@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# A patch's context markers include blank spaces and spaces before source tabs.
+*.patch -whitespace
+# Independent branches appending kernel patches to series keep both lines on merge.
+kernel/patches/*/series merge=union
+# Release source archives record their commit in tools/project_identity.py.
+tools/project_identity.py export-subst

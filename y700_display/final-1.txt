@@ -1,0 +1,29 @@
+      "frames-flipped" = 3933
+      "frames-copied" = 0
+shown=418 elapsed=4.049223 driver_fps=103.230
+{
+  "gpu_events": 3605, "gpu_wrapped": 0,
+  "display_events": 5657, "display_wrapped": 0,
+  "duration_s": 4.049879, "avg_fps": 103.213,
+  "shown_frames": 419, "flipped_frames": 419, "copied_frames": 0,
+  "long_frames": 50, "long_frame_pct": 11.962, "long_frame_threshold_ms": 16.667,
+  "gpu_retire_irq": 420, "gpu_retire_polled": 0,
+  "gpu_avg_busy_permille": 479.0, "gpu_freq_samples": 4,
+  "frame_ms": {"n": 418, "min": 8.242, "p50": 8.334, "p95": 16.693, "p99": 16.727, "max": 24.997, "mean": 9.689},
+  "submit_to_program_ms": {"n": 418, "min": 0.012, "p50": 0.018, "p95": 0.026, "p99": 0.310, "max": 0.489, "mean": 0.026},
+  "gpu_render_ms": {"n": 418, "min": 3.976, "p50": 5.370, "p95": 6.756, "p99": 7.238, "max": 9.812, "mean": 5.131},
+  "gpu_prior_overlap_ms": {"n": 417, "min": 0.000, "p50": 0.000, "p95": 0.000, "p99": 0.000, "max": 6.073, "mean": 0.029},
+  "gpu_final_tail_ms": {"n": 417, "min": 1.372, "p50": 5.367, "p95": 6.726, "p99": 7.171, "max": 7.328, "mean": 5.102},
+  "fence_wait_ms": {"n": 418, "min": 4.016, "p50": 7.024, "p95": 9.995, "p99": 12.474, "max": 22.178, "mean": 6.979},
+  "fence_to_flip_ms": {"n": 418, "min": 0.000, "p50": 0.001, "p95": 0.002, "p99": 0.002, "max": 0.003, "mean": 0.001},
+  "flip_latch_ms": {"n": 418, "min": 0.070, "p50": 4.089, "p95": 7.883, "p99": 8.275, "max": 8.372, "mean": 4.088},
+  "dpu_latch_us": {"n": 418, "min": 46.000, "p50": 4064.000, "p95": 7862.000, "p99": 8253.000, "max": 8350.000, "mean": 4062.615},
+  "program_to_shown_ms": {"n": 418, "min": 5.531, "p50": 12.086, "p95": 14.983, "p99": 19.362, "max": 22.793, "mean": 11.068},
+  "submit_to_shown_ms": {"n": 418, "min": 5.548, "p50": 12.103, "p95": 14.999, "p99": 19.383, "max": 22.812, "mean": 11.094},
+  "gpu_freq_mhz": {"n": 21, "min": 900.000, "p50": 1100.000, "p95": 1100.000, "p99": 1100.000, "max": 1100.000, "mean": 1046.095}
+}
+steps 792 dt 6509
+      "frames-flipped" = 4610
+      "frames-copied" = 0
+machdep.erhai_trace_display_on: 0
+machdep.erhai_trace_gpu_on: 0

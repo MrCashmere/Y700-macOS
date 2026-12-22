@@ -1,0 +1,245 @@
+<!-- SPDX-License-Identifier: BSD-2-Clause-Patent -->
+# Installation, upgrades and recovery
+
+[中文](INSTALL.md)
+
+Installation happens on the tablet: the computer runs a single `fastboot boot installer.img`, then on the tablet's touch interface you choose a layout, join Wi‑Fi and confirm, and the tablet downloads the files from Apple and from this repository's Release, assembles the system disk and writes it by itself. This page goes in order: preparation, installation, after installation, upgrades, multi-boot and recovery, then what to do when something goes wrong.
+
+Developers who want to build a bundle on a computer and install from there, see [Building](BUILD.en.md).
+
+> [!CAUTION]
+> A fresh installation erases all user data of Android, Linux and macOS on the tablet. The installer backs up only the partition table and the boot partitions, not your files. Back them up yourself first.
+
+## Preparation
+
+### Tablet
+
+| Item | Requirement |
+| --- | --- |
+| Model | OnePlus Pad 2 Pro, model OPD2413. The same tablet flashed with the global OxygenOS, whose project ID becomes 24976, also works. The OPPO Pad 4 Pro (OPD2409) and OnePlus Pad 3 (OPD2415) are community ports, not verified by the maintainer on a device. The installer recognises the model from the partition table; there is nothing to choose |
+| Memory and storage | 12 GB or 16 GB of RAM, 256 GB or 512 GB of storage. The 8 GB RAM version is not supported |
+| Bootloader | Unlocked |
+| Active slot | A: `fastboot getvar current-slot` shows `a` |
+| Stock system | Development and testing use ColorOS 16 `OPD2413_11.C.34_1340_202607031844`, the update package the bundled stock firmware comes from; installation on ColorOS 15 (`A.25`) has also worked. Do not move to ColorOS 17, for the reason in [Do not take Android system updates](#do-not-take-android-system-updates) |
+| Battery | At least 30%, or a charger connected. Below 30% without a charger the installer does not start writing |
+
+Ubuntu does not need to be installed first. Unlocking the bootloader itself erases the tablet, so back up before unlocking; this project does not describe how to unlock. On a tablet already updated to ColorOS 17, first make sure it can still enter bootloader fastboot (see [Entering fastboot](#entering-fastboot)).
+
+If slot B is active (common on a tablet that has taken a system update), do not switch with `fastboot --set-active=a`: it does not swap the vbmeta partitions' types, so the installer refuses, and slot A still holds the older Android. Instead, in the stock system on slot B, install the full package of the same version from Settings → Software update → Local install; the system writes it to slot A and restarts from slot A. Start once `current-slot` reads `a`.
+
+### Computer, network and charger
+
+| Item | Requirement |
+| --- | --- |
+| Computer | Windows, macOS or Linux; it only runs `fastboot boot` once |
+| Programs | `fastboot` from Google's [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools) |
+| Connection | A USB-C data cable |
+| Network | A Wi‑Fi network with internet access (open, WPA2 or WPA3 Personal). Installation downloads about 13 GiB. The Wi‑Fi screen states how much this installation downloads |
+| Charger | Connected throughout the installation |
+
+### Entering fastboot
+
+Installation and recovery start from bootloader fastboot; fastbootd does not work. To get there:
+
+- from Android: enable USB debugging and run `adb reboot bootloader` on the computer, or use the method you used to enter fastboot when unlocking the bootloader;
+- from Ubuntu: run `sudo reboot bootloader`;
+- with this project's macOS installed: hold a volume key while powering on to open the boot menu, then choose `Fastboot`;
+- from any state, including a boot loop or no response: hold the power key and volume down together for about 10 seconds and release them when the fastboot screen appears.
+
+Once it is connected, check it (`fastboot getvar` prints its result on standard error):
+
+```sh
+fastboot devices
+fastboot -s SERIAL getvar is-userspace 2>&1
+fastboot -s SERIAL getvar current-slot 2>&1
+fastboot -s SERIAL getvar unlocked 2>&1
+```
+
+`SERIAL` is the serial number in the first column of `fastboot devices`; replace it with yours in the commands below. The three values must be `is-userspace: no` (bootloader fastboot), `current-slot: a` and `unlocked: yes`. If it shows `is-userspace: yes`, the tablet is in fastbootd: run `fastboot -s SERIAL reboot bootloader`.
+
+## Installation
+
+### Starting the installer
+
+Download the asset `installer.img` of this repository's [latest Release](https://github.com/yzddmr6/onepluspad-2pro-macos/releases/latest). With the tablet in fastboot and connected, run:
+
+```sh
+fastboot -s SERIAL boot installer.img
+```
+
+This only starts the installation environment in memory; it writes nothing to the tablet. A few seconds later the tablet shows the installer. You can then unplug the data cable and connect the charger. The computer's part is done.
+
+`installer.img` installs the version of its own Release only: it carries the SHA-256 list of that version's other prebuilt archives and checks each download against it.
+
+### Installing on the tablet
+
+The interface is touch-driven; the "English" or "中文" button on the welcome screen switches its language. The screens are:
+
+1. **Welcome**: on the right, the tablet's model, memory and storage, installed systems, battery and bootloader state; on the left, the "Project version". On a tablet without this project, tap "Start"; with it installed, this screen has option cards instead, see [After installation](#after-installation).
+2. **Choose a layout**: a card for each of the four layouts, its bar drawn to the systems' sizes; see [Layouts](#layouts) below. The row underneath is "Language and region": 简体中文 · 中国大陆, 繁體中文 · 台灣, English · US, English · UK, 日本語 · 日本 and 한국어 · 대한민국. It sets the installed system's language, region and time zone, and the country whose rules Wi‑Fi follows. Then tap "Continue".
+3. **Connect to Wi‑Fi**: choose a network from the list on the left, type the password on the on-screen keyboard and tap "Connect". When it fails the screen says "The password is not correct.", "Joined, but no network address was assigned." or "The connection timed out.".
+4. **Confirm installation**: "Will be erased", in amber, lists what is erased, "Kept" what stays, and below them the size each system gets and "About N minutes"; layouts with Linux add a line saying that Ubuntu only gets its partitions reserved and is installed later with the OnePlus Linux project. Read it, then **hold "Hold 2 s to start" for two seconds** to begin; "Back" goes back to change something.
+5. **Installing**: on the left the percentage, the time left and a progress bar; on the right the steps: Check the tablet, Partition storage, Download (with the amount downloaded, the total and the rate), Assemble the system disk and Install the boot files. Keep the charger connected and do not power off.
+6. **Installation complete**: tap "Restart into macOS", or wait 10 seconds for the automatic restart. Layouts with Linux repeat here that Ubuntu is installed later with the OnePlus Linux project.
+
+The installed system's account is `erhai` with the password `yzddmr6`, logged in automatically, in the language of the region chosen in step 2. Nothing is written before "Confirm installation"; left on any screen for 15 minutes without a touch, the tablet restarts normally into the system it had.
+
+### Layouts
+
+The installer shrinks Android's `userdata` to 16 GiB; layouts with Linux split the remaining space evenly between Linux and macOS.
+
+| Layout | Systems | 512 GB model | 256 GB model |
+| --- | --- | --- | --- |
+| macOS | macOS only (`userdata` kept as a 16 GiB placeholder) | macOS about 443 GiB | macOS about 201 GiB |
+| Android + macOS | Stock Android and macOS | Android 16 GiB, macOS about 443 GiB | Android 16 GiB, macOS about 201 GiB |
+| Ubuntu + macOS | macOS, with partitions reserved for Ubuntu | Linux system 60 GiB, data about 162 GiB, macOS about 221 GiB | Linux system 60 GiB, data about 41 GiB, macOS about 100 GiB |
+| Android + Ubuntu + macOS | Stock Android and macOS, with partitions reserved for Ubuntu | Android 16 GiB, Linux as above, macOS about 221 GiB | Android 16 GiB, Linux as above, macOS about 100 GiB |
+
+The macOS column is the size of the system disk; there is also a 1 GiB `macos_esp` and an 8 MiB `macos_nvram`. The layouts with Ubuntu only reserve its partitions, see [Layouts with Linux: Ubuntu](#layouts-with-linux-ubuntu). Custom partition sizes and a custom account are offered on the computer route only, see [Building](BUILD.en.md#custom-account-and-files).
+
+### Partitions written
+
+| Partition | On a fresh installation |
+| --- | --- |
+| Partition table | The space after `userdata` is laid out again: `linux_rootfs` (60 GiB) and `linux_data` with Linux, then `macos_esp` (1 GiB), `macos_nvram` (8 MiB) and `macos` |
+| `userdata`, `metadata` | Erased. `userdata` shrinks to 16 GiB |
+| `macos_esp` | Formatted FAT32; receives the boot files, the device identity, the sensor calibration pack, the installation environment and the installer's backup (see [Recovery](#recovery)) |
+| `macos_nvram` | Zeroed |
+| `macos` | The system disk is assembled directly on the partition |
+| `linux_rootfs`, `linux_data` | Layouts with Linux: created, nothing written into them |
+| `boot_a` | Written last, then the whole partition is read back and compared |
+| `init_boot_a`, `vendor_boot_a` | Not written. Layouts with Android require them to be stock, or the installation is refused |
+| Stock bootloaders and firmware (xbl, abl, tz, hyp, aop, devcfg, uefi), Android system partitions, slot B, vbmeta, persist and calibration partitions, dtbo, recovery, misc | Not written |
+
+Before writing, the installer backs up the partition table and slot A's `boot_a`, `init_boot_a` and `vendor_boot_a` to `EFI/erhai-installer/backup/` on the ESP; "Restore Android" uses it. Later installations keep the first backup.
+
+### Power loss or reset midway
+
+`boot_a` is written in the last step. A power loss, reset or forced restart before then starts the system `boot_a` held, which may not boot; how far the installation got is recorded in `EFI/erhai-installer/state.json` on the ESP. Then:
+
+1. [enter fastboot](#entering-fastboot) and run `fastboot -s SERIAL boot installer.img` again;
+2. the first option on the welcome screen is the operation that stopped; choose it, go through the following screens again and hold to start;
+3. once the installer has checked that the partition table is the one it planned, it carries on where it stopped; finished steps are not repeated.
+
+If the welcome screen does not offer the stopped operation (it stopped right after the partition table changed, before the ESP existed), choose the same operation again from the start.
+
+## After installation
+
+- **Booting**: the macOS-only layout boots straight into macOS; multi-boot layouts show the boot menu and enter macOS after 5 seconds.
+- **Account**: `erhai` logs in automatically, password `yzddmr6`, an administrator. Change the password with `passwd` in Terminal.
+- **Checking the version**: in Terminal, `sw_vers` should show `ProductVersion` `27.3` and `BuildVersion` `26C62`; `ioreg -p IODeviceTree -n chosen -r -l | grep system-firmware-version` shows this project's version and 12-digit commit.
+- **Install and update**: the boot menu has a new entry "Install and update". It starts the same installation environment from the ESP, without a computer. Its welcome screen offers these (only those this tablet can use):
+
+| Option | What it does |
+| --- | --- |
+| Update to N | Keeps all data; replaces the boot files and kernel. See [Upgrade](#upgrade) |
+| Reinstall macOS | Erases macOS; Android and Ubuntu stay. See [Reinstalling macOS only](#reinstalling-macos-only) |
+| Clean install | Choose a layout again; erases what the layout replaces |
+| Restore Android | Removes macOS and returns to the stock Android layout. See [Restoring Android](#restoring-android) |
+
+The environment `fastboot boot installer.img` starts offers the same options.
+
+## Upgrade
+
+### Updating on the tablet
+
+A new version with the same macOS version is installed on the tablet: open the boot menu at power-on (hold a volume key on the macOS-only layout) and choose "Install and update", or run `fastboot boot` on the new version's `installer.img` from a computer. Then choose "Update to N", join Wi‑Fi and hold to start.
+
+The update downloads only the one Apple file the kernel collection needs and this version's prebuilt archives, and builds the new boot payload in memory:
+
+| Item | On update |
+| --- | --- |
+| `BOOT.BIN`, `UniXNU.efi` on the ESP | The old ones are kept as `BOOT.PREV.BIN` and `UniXNU.prev.efi`, then the new ones are written |
+| `VERSION`, `Ext4Dxe.efi` and the installation environment on the ESP | Replaced |
+| `boot_a` | Unchanged when it equals the new version's; otherwise the new one is written and read back, and on failure the original `boot_a` and ESP files are restored |
+| Menu configuration, device identity, sensor calibration pack | Kept |
+| The macOS system disk (your files and settings), Android, Ubuntu, the partition table | Not touched |
+
+The project's own components (graphics driver, Wi‑Fi and Bluetooth services, camera app, command line tools, peripheral firmware) are all in `BOOT.BIN`, so an update replaces them too; see [Architecture](ARCHITECTURE.en.md#project-image). When the new version fails to boot repeatedly, the boot firmware falls back to the previous `BOOT.PREV.BIN` by itself.
+
+The tablet's "Update" needs the scan of the system that the installer keeps on the ESP (`EFI/DARWIN/scan/`), which only systems installed with the tablet installer on this page have.
+
+### Upgrading from 0.13.x
+
+0.13.x was installed from a computer and its ESP has no scan for the tablet's update. Upgrade with `tools/install update` on the computer, which keeps your data; see [Building: upgrading from a computer](BUILD.en.md#upgrading-from-a-computer). Choosing "Reinstall macOS" on the tablet also works, but erases the data on macOS.
+
+### Reinstalling macOS only
+
+"Reinstall macOS" keeps Android and Ubuntu with their data and rewrites, for the installed layout, the macOS system disk, the boot files on the ESP and the NVRAM: **the files and settings on macOS are erased**. The partition table is not changed; the device identity, the menu configuration and `EFI/erhai-installer/` on the ESP are kept. The layout screen offers only the installed layout; the language and region can be chosen again.
+
+### Changing the macOS version
+
+For a new version that brings another macOS version, the tablet's "Update" does not apply: it does not replace the system disk, and when the system differs it stops and points to an installation bundle. To change the system and keep the data, use the computer route's `tools/install update`, see [Building: upgrading from a computer](BUILD.en.md#upgrading-from-a-computer); when the macOS data need not be kept, choose "Reinstall macOS" on the tablet.
+
+## Multi-boot
+
+### Boot menu
+
+Multi-boot layouts show the UniXNU boot menu at power-on and start the default system (macOS after installation) after a 5-second countdown. The volume keys move and the power key selects; the menu also has "Install and update", `Restart`, `Power off` and `Fastboot`. The macOS-only layout boots straight into macOS; hold a volume key while powering on to open the menu.
+
+In Ubuntu, `boot-switch list` shows the entries and `sudo boot-switch default macos|linux|android` changes the default. The countdown is `timeout` in the `[boot]` section of `EFI/UniXNU/unixnu.toml` on the ESP (seconds, 0 for none); to change it, mount `/dev/disk/by-partlabel/macos_esp` in Ubuntu and edit the file. Updates keep it. macOS cannot see this partition, so on a layout without Ubuntu the default and the countdown cannot be changed after installation: choose in the menu at each boot, or use `boot-switch next` below.
+
+### Switching from a running system
+
+In macOS or Ubuntu, run:
+
+```sh
+sudo boot-switch next linux
+```
+
+Replace `linux` with `macos`, `android` or `menu` (stop at the menu). The command records a one-time boot request in the PMIC and restarts at once; with `--no-reboot` it waits for you to restart. It does not write `boot_a`. The macOS status bar menu also has buttons to restart into Ubuntu or Android.
+
+### Layouts with Linux: Ubuntu
+
+For the layouts with Ubuntu, the installer creates `linux_rootfs` (60 GiB) and `linux_data` for the layout and writes nothing into them. Install Ubuntu into them later with the [OnePlus Pad 2 Pro Ubuntu project](https://github.com/yzddmr6/onepluspad-2pro-mainline); adding it by hand from a computer is described in [Building: adding Ubuntu](BUILD.en.md#layouts-with-linux-adding-ubuntu). Do not write `boot_a` while installing it: it holds this project's boot program.
+
+The boot menu lists Ubuntu only when `/boot/erhai/` on `linux_rootfs` holds the kernel, initrd, device tree and command line. While the partitions are empty the menu has no such entry, and neither the automatic boot nor the fallback after a failed start picks it. Reinstalling macOS leaves both partitions alone.
+
+### Do not take Android system updates
+
+On layouts with Android, do not install ColorOS updates in stock Android. A virtual A/B update writes the new system into slot A's dynamic partitions, after which Android in the menu no longer boots; later updates may also rewrite `boot_a`, and the boot menu disappears.
+
+Do not move to ColorOS 17 either. The community reports that its bootloader cannot enter fastboot, while installation and recovery here all start from fastboot; updating before unlocking the bootloader makes unlocking impossible.
+
+## Recovery
+
+The stock bootloaders are never changed, so the tablet can always [enter fastboot](#entering-fastboot) and can always run `fastboot boot installer.img` again.
+
+### The tablet does not boot
+
+- **macOS fails twice in a row**: the boot firmware first falls back to the previous `BOOT.PREV.BIN`; if that fails too, it stops in the boot menu with the notice `macOS failed twice in a row; Install and update selected`, "Install and update" selected, and starts it after a short idle wait. There you can choose "Reinstall macOS" or "Restore Android", or pick another system in the menu.
+- **The menu does not appear**: hold the power key to force a restart, [enter fastboot](#entering-fastboot), run `fastboot -s SERIAL boot installer.img` and choose an operation on the welcome screen.
+- **An installation or update stopped midway**: see [Power loss or reset midway](#power-loss-or-reset-midway).
+
+**Do not erase `boot_a` yourself**: this tablet's ABL refuses `fastboot boot` when `boot_a` has no AVB footer (`Load Error`), and the installation environment cannot start.
+
+### Restoring Android
+
+Choose "Restore Android" on the installer's welcome screen; the confirmation says "Will be erased: Everything on this tablet". Hold to start. No Wi‑Fi is needed. The installer checks that the backup on the ESP belongs to this tablet and this disk, writes back the stock `init_boot_a`, `vendor_boot_a` and `boot_a`, restores the partition table from before the installation, erases `userdata` and `metadata`, and restarts into Android, which goes through its first-boot setup again. Erased Android files and the earlier Linux and macOS cannot be recovered. The bootloader stays unlocked.
+
+This option appears only when the ESP holds the installer's backup. A tablet installed from a computer has its backup in the computer's `--work` directory; restore it with `tools/install restore-android`, see [Building: restoring Android](BUILD.en.md#restoring-android-from-a-computer).
+
+## When something goes wrong
+
+### The error screen
+
+The installer stops at an error and shows "Installation did not finish":
+
+- **Stopped at**: the step that failed (Check the tablet, Partition storage, Download, Assemble the system disk or Install the boot files);
+- a line with the reason, such as `Battery at 20% and not charging: connect a charger (at least 30% without one)` for a low battery or `HTTP 404 …` for a failed download;
+- where to open an issue and, once the ESP exists, the log file `EFI/erhai-installer/install.log`;
+- "Try again" returns to the confirmation, and holding to start again carries on from where it stopped (to the Wi‑Fi screen when the network is needed and gone); "Power off" turns the tablet off.
+
+For network and battery reasons, fix the cause and tap "Try again". When the "Check the tablet" step reports `Only active slot A is supported` or `Unlock the tablet before installation`, meet the [tablet](#tablet) requirements; when it does not recognise the partition table, nothing has been written: do not change the partition table yourself, open an issue.
+
+### Opening an issue
+
+Open an issue on [GitHub Issues](https://github.com/yzddmr6/onepluspad-2pro-macos/issues) with the error screen's "Stopped at" and reason (a photo of the screen is easiest), and attach the log `EFI/erhai-installer/install.log`. It is on the `macos_esp` partition and is updated as each step starts, fails and finishes. On layouts with Ubuntu, read it from Ubuntu:
+
+```sh
+sudo mount -o ro /dev/disk/by-partlabel/macos_esp /mnt
+cp /mnt/EFI/erhai-installer/install.log ~/
+sudo umount /mnt
+```
+
+When the error screen names no log file, the ESP does not exist yet; put the reason on the screen into the issue. More ways to collect logs are in [How to collect logs](FAQ.en.md#how-to-collect-logs).
