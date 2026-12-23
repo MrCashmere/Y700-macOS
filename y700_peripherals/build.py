@@ -123,6 +123,7 @@ def main(kind):
             from additions import apply
             apply(w,k,out.parent)
             runpy.run_path(str(src/'y700_refresh/f11.py'))['apply'](w,k)
+            runpy.run_path(str(src/'y700_refresh/cursor_probe.py'))['apply'](w,k)
             from energy import apply as energy
             energy(w,k)
         kc=link(w,out/'collection.log',kind)

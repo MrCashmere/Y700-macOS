@@ -3,7 +3,9 @@
 #include <sys/errno.h>
 #include <sys/sysctl.h>
 #include <kern/thread_call.h>
+#include <libkern/libkern.h>
 SYSCTL_DECL(_machdep);
+#include "touch_status.h"
 extern "C" int y700_pulse(unsigned);
 namespace {
 sysctl_oid cover,feedback,status;
@@ -57,4 +59,5 @@ extern "C" void y700_controls(void) {
     publish(cover,"y700_lid","Built-in panel covered");
     publish(status,"y700_haptic_result","Last finished AW86937 mask, negative on failure");
     publish(feedback,"y700_haptic","0 disable keyboard, 1/2/3 pulse, 4 enable keyboard");
+    registerTouchStatus();
 }

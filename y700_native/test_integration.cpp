@@ -59,6 +59,76 @@ extern "C" int handle(void *device,void *b,unsigned type,unsigned options){
 extern "C" void release(void *p){assert(p==data && liveBuffers==1);liveBuffers--;}
 #if defined(Y700_BUILTIN)
 #include "TestTouchMap.h"
+#include <cerrno>
+struct sysctl_req {
+    void *newptr,*oldptr;
+    size_t capacity,used;
+};
+struct sysctl_oid {
+    int *oid_parent,oid_number,oid_kind;
+    const char *oid_name,*oid_fmt,*oid_descr;
+    int (*oid_handler)(sysctl_oid *,void *,int,sysctl_req *);
+    int oid_version;
+};
+enum { OID_AUTO=-1, CTLTYPE_STRING=3, CTLFLAG_RD=4, CTLFLAG_LOCKED=8,
+       CTLFLAG_OID2=16, SYSCTL_OID_VERSION=1 };
+static int sysctl__machdep_children;
+static sysctl_oid *registered;
+static void sysctl_register_oid(sysctl_oid *oid) {assert(!registered);registered=oid;}
+static int SYSCTL_OUT(sysctl_req *r,const void *p,size_t size) {
+    if(r->oldptr && r->capacity<size)return ENOMEM;
+    if(r->oldptr)memcpy(r->oldptr,p,size);
+    r->used=size;
+    return 0;
+}
+#include "../y700_peripherals/touch_status.h"
+
+static void testTouchStatus() {
+    registerTouchStatus();
+    auto *oid=registered;
+    assert(oid && oid->oid_parent==&sysctl__machdep_children && oid->oid_number==OID_AUTO);
+    assert(!strcmp(oid->oid_name,"y700_touch_path") && !strcmp(oid->oid_fmt,"A"));
+    assert(oid->oid_kind==31 && oid->oid_version==SYSCTL_OID_VERSION);
+    sysctl_req req{};
+    auto read=[&](){return oid->oid_handler(oid,nullptr,0,&req);};
+    req.newptr=&req;
+    assert(read()==EPERM && !req.used);
+    req.newptr=nullptr;
+    char line[128];
+    assert(!read() && req.used==sizeof line);
+    req.oldptr=line;
+    req.capacity=4;
+    assert(read()==ENOMEM);
+    req.capacity=sizeof line;
+    auto check=[&](const char *expected){
+        memset(line,0x55,sizeof line);
+        assert(!read() && req.used==strlen(expected)+1 && !memcmp(line,expected,req.used));
+        assert(line[req.used]==0x55);
+    };
+    routeCounts={};
+    check("direct 0 keyboard 0 filtered 0 enabled 0 mirror 0 rotation 0 axes 0");
+    const Y7Layout layout={0,0,1920,1080,1080,90,1};
+    const auto keys=y7pack({380,476,1140,714});
+    assert(!y7_configure(instance,y7calibratedView(layout,1,0)));
+    assert(!y7_configure(instance,panelRequestForAngle(keys,1,0,270)));
+    check("direct 0 keyboard 0 filtered 0 enabled 0 mirror 1 rotation 90 axes 1");
+    assert(!y7_configure(instance,panelRequestForAngle(keys,1,0,90)));
+    Finger points[]={fingerAt(90,120,200,3040,1710,1),fingerAt(90,1520,1100,3040,1710,2),
+                     fingerAt(90,1500,-1,3040,1710,3)};
+    y7_contacts(instance,points,3);
+    y7_contacts(instance,points,3);
+    y7_contacts(instance,nullptr,0);
+    assert(y7_configure(instance,UINT64_C(0x5969000000000000))!=0);
+    check("direct 1 keyboard 1 filtered 1 enabled 1 mirror 1 rotation 90 axes 1");
+    tick+=Y7_TTL_NS;
+    check("direct 1 keyboard 1 filtered 1 enabled 0 mirror 0 rotation 90 axes 1");
+    assert(!y7_configure(instance,Y7_VIEW_CLEAR));
+    assert(!y7_configure(instance,Y7_TAG));
+    check("direct 1 keyboard 1 filtered 1 enabled 0 mirror 0 rotation 0 axes 0");
+    routeCounts.direct=routeCounts.keys=routeCounts.ignored=UINT32_MAX;
+    check("direct 4294967295 keyboard 4294967295 filtered 4294967295 enabled 0 mirror 0 rotation 0 axes 0");
+    puts("PASS machdep.y700_touch_path read-only registration, size, counts, lease and clear");
+}
 #endif
 int main(){
     uint8_t pen[115];
@@ -109,6 +179,7 @@ int main(){
     frame(0);assert(length==10 && !down);
 #if defined(Y700_BUILTIN)
     testTouchMap();
+    testTouchStatus();
 #endif
     puts("PASS driver integration model: original APIs, descriptor, absolute pointer, real pen, expiry and cancellation");
 }

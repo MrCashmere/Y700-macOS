@@ -35,6 +35,9 @@ c++ -std=c++17 -DHOST_TEST -I"$tmp" -Iy700-macos/drivers/soc/display/Sm8750Dpu y
 "$tmp/display"
 cc -std=c11 -Wall -Wextra -Werror Y700Keyboard/test_keys.c -o "$tmp/keys"
 "$tmp/keys"
+cc -std=c11 -Wall -Wextra -Werror -O2 -fsanitize=undefined -fno-sanitize-recover=undefined \
+    y700_peripherals/test_mirror.c -o "$tmp/mirror"
+"$tmp/mirror"
 
 # Exercise the freestanding overlays with mock devices and the production headers.
 cpp=(c++ -std=c++17 -O2 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined)

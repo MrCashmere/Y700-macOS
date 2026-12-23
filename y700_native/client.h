@@ -21,13 +21,14 @@ extern int IORegistryEntrySetCFProperty(unsigned,CFTypeRef,CFTypeRef);
 #include <IOKit/IOKitLib.h>
 #endif
 #include "DisplayGeometry.h"
-static Y7Layout y7layout(unsigned d,int angle) {
+static inline Y7Layout y7layoutSource(unsigned d,int angle,unsigned *leader) {
     Y7Layout none={0,0,0,0,0,-1,0};
+    if(leader)*leader=0;
     if(!d || angle<0 || !CGDisplayIsBuiltin(d) || CGDisplayIsAsleep(d))return none;
     unsigned main=CGMainDisplayID();
     int mirror=!!CGDisplayIsInMirrorSet(d);
     unsigned source=CGDisplayMirrorsDisplay(d);
-    if(!main || (source && !mirror))return none;
+    if(!main || source==d || (source && !mirror))return none;
     if(!source)source=d;
     if(!CGDisplayIsActive(source))return none;
 #ifdef Y700_CROSS
@@ -38,7 +39,16 @@ static Y7Layout y7layout(unsigned d,int angle) {
     Y7Layout layout={r.origin.x,r.origin.y,r.size.width,r.size.height,
                      CGDisplayBounds(main).size.height,angle,mirror};
 #endif
-    return y7layoutValid(layout)?layout:none;
+    // Do not combine bounds from one source with the axis policy of another
+    // while Quartz is changing the mirror group.
+    if(!y7layoutValid(layout) || main!=CGMainDisplayID() ||
+       mirror!=!!CGDisplayIsInMirrorSet(d) ||
+       CGDisplayMirrorsDisplay(d)!=(source==d?0:source) || !CGDisplayIsActive(source))return none;
+    if(leader)*leader=source;
+    return layout;
+}
+static inline Y7Layout y7layout(unsigned d,int angle) {
+    return y7layoutSource(d,angle,0);
 }
 static uint64_t y7read(Y7Layout layout) {
     if(!y7layoutValid(layout))return Y7_TAG;

@@ -37,17 +37,54 @@ static inline uint64_t y7desktopFrame(Y7Layout d,const char *frame) {
     return y7pack(r);
 }
 
+// On a single rotated internal screen, a floating keyboard may occupy
+// only a small part of its owning window. Never route that whole window.
+static inline int y7smallPanel(Y7Layout d,uint64_t saved) {
+    Y7Rect a=y7unpack(saved);
+    return y7layoutValid(d) && !d.mirrored && d.angle!=0 &&
+           (saved>>48)==(Y7_TAG>>48) && y7keyboard(a) &&
+           2*(a.right-a.left)*(a.bottom-a.top)<Y7_W*Y7_H;
+}
+
+// An online but inactive secondary display still rules out single-panel
+// fallback. Recheck rotation in case the topology changed during this tick.
+static inline int y7singlePanel(Y7Layout d,uint64_t saved,int builtin,int active,
+                                int mirror,int onlineOK,unsigned online,int shown) {
+    return builtin && active && !mirror && onlineOK && online==1 &&
+           d.left==0 && d.top==0 && d.mainHeight==d.height &&
+           shown==d.angle && y7smallPanel(d,saved);
+}
+
+static inline int y7windowAlpha(int present,double alpha,int single) {
+    return present ? alpha>0 && alpha<=1 : !!single;
+}
+
+// An out-of-range preference must not count as an explicit override of
+// native input at 0 degrees. Mode 8 disables keyboard pointer conversion.
+static inline int y7keyboardMode(Y7Layout d,int valid,long mode,int desktopAxes) {
+    if(!y7layoutValid(d))return 8;
+    if(valid && mode>=0 && mode<=8)return (int)mode;
+    if(d.mirrored)return 0;
+    if(d.angle==0)return 8;
+    return desktopAxes?1:0;
+}
+static inline int y7pointerMode(Y7Layout d,int valid,long mode) {
+    return y7keyboardMode(d,valid,mode,0);
+}
+
 // Compare the saved AppKit rectangle to an actual visible keyboard window.
 // Quartz supplies the window's top left in global desktop points. Never
 // convert touches in the part of a stale frame extending outside that window.
-static inline uint64_t y7visiblePanel(Y7Layout d,uint64_t saved,
-                                      double x,double y,double w,double h) {
+static inline uint64_t y7visiblePanelOnScreen(Y7Layout d,uint64_t saved,
+                                      double x,double y,double w,double h,int singleInternal) {
     const Y7Rect a=y7unpack(saved);
     if(!y7layoutValid(d) || (saved>>48)!=(Y7_TAG>>48) || !y7keyboard(a) ||
        !(w>=24 && w<=65536 && h>=16 && h<=65536))return Y7_TAG;
     double l=(x-d.left)*Y7_W/d.width,t=(y-d.top)*Y7_H/d.height;
     double r=l+w*Y7_W/d.width,b=t+h*Y7_H/d.height;
     if(!(l<a.right && r>a.left && t<a.bottom && b>a.top))return Y7_TAG;
+    if(singleInternal && y7smallPanel(d,saved) &&
+       l<=a.left && t<=a.top && r>=a.right && b>=a.bottom)return saved;
     if(l<a.left)l=a.left;
     if(r>a.right)r=a.right;
     if(t<a.top)t=a.top;
@@ -58,6 +95,11 @@ static inline uint64_t y7visiblePanel(Y7Layout d,uint64_t saved,
     if(2*overlap<(a.right-a.left)*(a.bottom-a.top) ||
        2*overlap<w*Y7_W/d.width*h*Y7_H/d.height)return Y7_TAG;
     return y7pack(clipped);
+}
+
+static inline uint64_t y7visiblePanel(Y7Layout d,uint64_t saved,
+                                      double x,double y,double w,double h) {
+    return y7visiblePanelOnScreen(d,saved,x,y,w,h,0);
 }
 
 // Use a desktop-oriented HID report when the panel mirrors an unrotated

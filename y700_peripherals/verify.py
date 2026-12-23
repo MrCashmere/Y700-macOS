@@ -91,6 +91,9 @@ def inspect(base,kind,baseline,seed,layers,d):
         body=(app/f'Resources/{lang}.lproj/Localizable.strings').read_text()
         for item in 'orient.0 orient.90 orient.180 orient.270 orient.lock torch.off torch.low torch.med torch.high'.split():
             assert f'"panel.{item}"' in body
+        if full:
+            for item in ('touch.report','touch.start','touch.stop','touch.keyboard','touch.cursor','touch.counts'):
+                assert f'"{item}"' in body,item
     rotation=(home/'libexec/sm8750-rotated').read_bytes()
     assert b'Y700 panel conversion' in rotation and b'_CFRunLoopTimerCreateWithHandler' in rotation
     assert (b'machdep.y700_lid' in rotation)==full
@@ -111,10 +114,20 @@ def inspect(base,kind,baseline,seed,layers,d):
         assert b'four rotations and mirror viewport' in kc and b'Y700Native: mirror=' in kc
         assert b'Y700Native: starts direct=' in kc and b'Y700Native: keyboard-route=' in kc
         menu=(app/'MacOS/ErhaiStatus').read_bytes()
-        for key in (b'Y700MirrorAxes%d',b'Y700MirrorCrop%d',b'Y700KeyboardPointerDisabled'):
+        for key in (b'Y700MirrorAxes%d',b'Y700MirrorCrop%d',b'Y700KeyboardPointerDisabled',
+                    b'Y700PanelAxes%d',b'Y700PanelCrop%d',b'Y700KeyboardDesktop%d'):
             assert key in rotation and key in menu,key
         assert b'_CGWindowListCopyWindowInfo' in rotation
-        print('PASS mirrored touch profiles, visible keyboard checks, aggregate route counters')
+        for name in (b'y700_cursor_path',b'y700_touch_path'):
+            assert name+b'\0' in kc and b'machdep.'+name+b'\0' in menu,name
+        for marker in (b'--y700-panel-source',b'_CGConfigureDisplayMirrorOfDisplay',
+                       b'_CGCancelDisplayConfiguration',b'_CGCompleteDisplayConfiguration',
+                       b'_CGDisplayIsAlwaysInMirrorSet',b'_CGDisplayMirrorsDisplay'):
+            assert marker in menu,marker
+        for symbol in (b'_CGDisplayHideCursor',b'_CGDisplayShowCursor',b'_CGWarpMouseCursorPosition',
+                       b'_CGEventPost',b'_CGConfigureDisplayWithDisplayMode'):
+            assert symbol not in menu,symbol
+        print('PASS F1.3 source-specific mirror profiles, keyboard axes, local trial and read-only diagnostics')
         plist=(folder/'System/Library/LaunchDaemons/org.erhai.camera.extension.plist').read_bytes()
         assert b'/opt/erhai/libexec/ErhaiCameraExtension.systemextension/Contents/MacOS/ErhaiCameraExtension' in plist
     print('PASS',kind,'project files',len(actual),'Mach-O identities',signable,'updated files',len(files),

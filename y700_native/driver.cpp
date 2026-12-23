@@ -111,6 +111,11 @@ static bool penFormat;
 struct RouteCounts {
     unsigned direct,keys,ignored;
     uint64_t last;
+    void sample(unsigned *out) const {
+        out[0]=__atomic_load_n(&direct,__ATOMIC_RELAXED);
+        out[1]=__atomic_load_n(&keys,__ATOMIC_RELAXED);
+        out[2]=__atomic_load_n(&ignored,__ATOMIC_RELAXED);
+    }
     void observe(unsigned previous,const Router &r,const Batch &b,uint64_t time) {
         unsigned freshIDs=r.seen & ~previous;
         if(!freshIDs)return;
@@ -118,16 +123,35 @@ struct RouteCounts {
         for(unsigned i=0;i<b.size;i++)next|=1u<<b.direct[i].id;
         for(unsigned bit=2;bit<=1024;bit<<=1){
             if(!(freshIDs&bit))continue;
-            if(next&bit)++direct;
-            else if(r.converted&bit)++keys;
-            else ++ignored;
+            unsigned *count=(next&bit)?&direct:(r.converted&bit)?&keys:&ignored;
+            __atomic_fetch_add(count,1u,__ATOMIC_RELAXED);
         }
         if(last && time-last<UINT64_C(10000000000))return;
         last=time;
-        IOLog("Y700Native: starts direct=%u keyboard=%u filtered=%u\n",direct,keys,ignored);
+        unsigned counts[3];
+        sample(counts);
+        IOLog("Y700Native: starts direct=%u keyboard=%u filtered=%u\n",counts[0],counts[1],counts[2]);
     }
 };
 static RouteCounts routeCounts;
+#if defined(Y700_BUILTIN)
+// Read only independent atomic values. The menu must never follow a live
+// SPI device pointer or read the worker's current fingers and pen state.
+extern "C" void y700_touch_sample(unsigned *out) {
+    routeCounts.sample(out);
+    const uint64_t stamp=__atomic_load_n(&updated,__ATOMIC_ACQUIRE);
+    const uint64_t value=__atomic_load_n(&geometry,__ATOMIC_ACQUIRE);
+    const uint64_t viewStamp=__atomic_load_n(&viewUpdated,__ATOMIC_ACQUIRE);
+    const uint64_t view=__atomic_load_n(&viewport,__ATOMIC_ACQUIRE);
+    const uint64_t time=now();
+    const bool active=view && fresh(time,viewStamp);
+    const unsigned turns=unsigned(view>>48)&3u;
+    out[3]=value && fresh(time,stamp) && (!active || panelTurns(value)==turns);
+    out[4]=active;
+    out[5]=turns*90;
+    out[6]=directMode(view);
+}
+#endif
 extern "C" void y7_contacts(void *self,const Finger *f,unsigned n) {
     uint64_t ts=__atomic_load_n(&updated,__ATOMIC_ACQUIRE);
     uint64_t value=__atomic_load_n(&geometry,__ATOMIC_ACQUIRE);

@@ -15,6 +15,7 @@ static void CFRelease(CFTypeRef) {}
 static constexpr unsigned panel=23,dp=19;
 static Y7Bounds inner={0,0,1520,952},outer={1520,0,1920,1080};
 static unsigned primary=panel,mirrorSource;
+static bool switchDuringRead;
 static bool mirrors,asleep,enabled=true,switchControl,fail;
 static const char *saved="{{461,357},{598,280}}";
 static unsigned writes;
@@ -25,7 +26,11 @@ unsigned CGDisplayIsBuiltin(unsigned d){return d==panel;}
 unsigned CGDisplayIsAsleep(unsigned d){assert(d==panel);return asleep;}
 unsigned CGDisplayIsActive(unsigned d){return d==dp || (d==panel && !mirrorSource);}
 unsigned CGDisplayIsInMirrorSet(unsigned d){assert(d==panel);return mirrors;}
-Y7Bounds CGDisplayBounds(unsigned d){assert(d==panel || d==dp);return d==panel?inner:outer;}
+Y7Bounds CGDisplayBounds(unsigned d){
+    assert(d==panel || d==dp);
+    if(switchDuringRead)mirrorSource=0;
+    return d==panel?inner:outer;
+}
 unsigned long CFGetTypeID(CFTypeRef){return 1;}
 unsigned long CFStringGetTypeID(){return 1;}
 unsigned char CFStringGetCString(CFTypeRef v,char *out,long len,unsigned) {
@@ -54,6 +59,14 @@ static void frameTests() {
     assert(y7visiblePanel(frame,old,461,315,598,280)==old);
     assert(y7visiblePanel(frame,old,480,330,598,280)==y7pack({480,330,1059,595}));
     assert(y7visiblePanel(frame,old,0,0,1520,952)==Y7_TAG);
+    for(int angle:{0,90,180,270}) {
+        Y7Layout d=frame;d.angle=angle;
+        assert(y7visiblePanelOnScreen(d,old,0,0,1520,952,1)==(angle?old:Y7_TAG));
+        assert(y7visiblePanelOnScreen(d,old,1100,315,420,280,1)==Y7_TAG);
+        assert(y7visiblePanelOnScreen(d,y7pack({0,0,Y7_W,Y7_H}),0,0,1520,952,1)==Y7_TAG);
+        d.mirrored=1;
+        assert(y7visiblePanelOnScreen(d,old,0,0,1520,952,1)==Y7_TAG);
+    }
     assert(y7visiblePanel(frame,old,1100,315,420,280)==Y7_TAG);
     assert(y7visiblePanel(frame,old,500,330,100,40)==Y7_TAG);
     assert(y7visiblePanel(frame,old,std::numeric_limits<double>::quiet_NaN(),315,598,280)==Y7_TAG);
@@ -130,11 +143,80 @@ static void frameTests() {
     assert(y7read(y7layout(panel,270))==Y7_TAG);
 }
 
+static void windowTests() {
+    constexpr double nan=std::numeric_limits<double>::quiet_NaN();
+    constexpr double inf=std::numeric_limits<double>::infinity();
+    for(int single:{0,1}) {
+        assert(y7windowAlpha(0,0,single)==single);
+        assert(y7windowAlpha(1,1,single) && y7windowAlpha(1,.25,single));
+        for(double bad:{nan,inf,-inf,-1.,-0.,0.,1.5})assert(!y7windowAlpha(1,bad,single));
+    }
+    const uint64_t frame=y7pack({380,476,1140,714});
+    const uint64_t half=y7pack({0,0,760,952});
+    for(int a:{0,90,180,270}) {
+        double w=a%180?1520:952,h=a%180?952:1520;
+        Y7Layout d={0,0,w,h,h,a,0};
+        auto single=[&](Y7Layout layout,uint64_t f){
+            return y7singlePanel(layout,f,1,1,0,1,1,a);
+        };
+        for(unsigned flags=0;flags<32;flags++)for(unsigned count:{0u,1u,2u,8u}) {
+            int shown=flags&16?a:(a+90)%360;
+            assert(y7singlePanel(d,frame,flags&1,flags&2,flags&4,flags&8,count,shown)
+                   ==(a!=0 && flags==27 && count==1));
+        }
+        assert(single(d,frame)==(a!=0));
+        assert(single(d,y7pack({0,0,759,952}))==(a!=0));
+        assert(!single(d,half) && !single(d,Y7_TAG) && !single(d,Y7_VIEW_CLEAR));
+        assert(!single(d,panelRequestForAngle(frame,1,0,a)));
+        for(auto stale:{Y7Layout{-w,0,w,h,h,a,0},Y7Layout{0,1,w,h,h,a,0},
+                        Y7Layout{0,0,w,h,h+1,a,0},Y7Layout{0,0,w,h,h,a,1}})
+            assert(!single(stale,frame));
+        // On-screen window metadata uses top-left Quartz points even in
+        // portrait. A containing parent cannot expand the saved rectangle.
+        const int allow=single(d,frame);
+        auto window=[&](double x,double y,double width,double height){
+            return y7visiblePanelOnScreen(d,frame,x,y,width,height,allow);
+        };
+        assert(window(0,0,w,h)==(a?frame:Y7_TAG));
+        assert(window(w/4,h/2,w/2,h/4)==frame);
+        assert(window(w/2,h/2,w/2,h/4)==y7pack({760,476,1140,714}));
+        assert(window(w/2+8,h/2,w/2,h/4)==Y7_TAG);
+        assert(window(w*3/4,h/2,w/4,h/4)==Y7_TAG);
+        for(double bad:{nan,inf,-inf}) {
+            assert(window(bad,0,w,h)==Y7_TAG && window(0,bad,w,h)==Y7_TAG);
+            assert(window(0,0,bad,h)==Y7_TAG && window(0,0,w,bad)==Y7_TAG);
+        }
+        for(double bad:{-1.,0.,15.,65537.})
+            assert(window(0,0,bad,h)==Y7_TAG && window(0,0,w,bad)==Y7_TAG);
+        for(int mirror:{0,1}) {
+            d.mirrored=mirror;
+            const int automatic=(!a && !mirror)?8:0;
+            assert(y7keyboardMode(d,0,0,1)==(mirror?0:a?1:8));
+            for(long m:{std::numeric_limits<long>::min(),-1L,9L,std::numeric_limits<long>::max()})
+                assert(y7pointerMode(d,1,m)==automatic);
+            for(int m=0;m<=8;m++) {
+                assert(y7pointerMode(d,0,m)==automatic);
+                assert(y7pointerMode(d,1,m)==m);
+                assert(y7keyboardMode(d,1,m,1)==m);
+            }
+        }
+        d.angle=-1;
+        assert(y7pointerMode(d,1,0)==8 && !single(d,frame));
+    }
+    puts("PASS keyboard window metadata, single-panel guards and 0/90/180/270 mode policy");
+}
+
 static void mirrorTests() {
     primary=dp;
     mirrorSource=dp;
     assert(!y7layoutValid(y7layout(panel,90))); // transient inconsistent topology
     mirrors=true;
+    unsigned leader=77;
+    switchDuringRead=true;
+    assert(!y7layoutValid(y7layoutSource(panel,90,&leader)) && !leader);
+    switchDuringRead=false;
+    mirrorSource=dp;
+    assert(y7layoutValid(y7layoutSource(panel,90,&leader)) && leader==dp);
     saved="{{480,270},{960,270}}";
     for(int a:{0,90,180,270}) {
         auto d=y7layout(panel,a);
@@ -175,6 +257,7 @@ static void mirrorTests() {
     primary=panel;
     mirrorSource=0;
     inner={0,0,1280,1024};
+    assert(y7layoutValid(y7layoutSource(panel,270,&leader)) && leader==panel);
     d=y7layout(panel,270);
     auto bars=y7unpack(y7viewport(d));
     assert(bars.left==330 && bars.right==2710 && !bars.top && bars.bottom==1904);
@@ -245,6 +328,7 @@ static void calibrationTests() {
 }
 int main(){
     frameTests();
+    windowTests();
     mirrorTests();
     calibrationTests();
     puts("PASS built-in keyboard and mirror geometry: four rotations, main/extended, clipping, scale, invalid layout, independent release and retry");
