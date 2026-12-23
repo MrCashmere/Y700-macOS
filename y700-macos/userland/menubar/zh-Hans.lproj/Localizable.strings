@@ -141,6 +141,16 @@
 "admin.orient.90" = "反向横屏（90°）";
 "admin.orient.180" = "反向竖屏（180°）";
 "admin.lockRotation" = "锁定屏幕方向";
+"admin.mirrorTouch.title" = "DP 镜像触控（%d°）";
+"admin.mirrorTouch.axes" = "触控方向";
+"admin.mirrorTouch.auto" = "自动";
+"admin.mirrorTouch.native" = "原生方向";
+"admin.mirrorTouch.forward" = "顺向预旋转";
+"admin.mirrorTouch.reverse" = "逆向预旋转";
+"admin.mirrorTouch.crop" = "触控范围";
+"admin.mirrorTouch.fit" = "适配黑边";
+"admin.mirrorTouch.full" = "全屏";
+"admin.keyboardPointer" = "屏幕键盘指针转换";
 "admin.torchToggle" = "手电筒开关";
 
 "update.check" = "检查更新";

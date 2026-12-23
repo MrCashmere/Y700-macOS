@@ -109,6 +109,12 @@ def inspect(base,kind,baseline,seed,layers,d):
         for symbol in (b'_CGDisplayIsInMirrorSet',b'_CGDisplayMirrorsDisplay',b'_CGDisplayBounds'):
             assert symbol in rotation,symbol
         assert b'four rotations and mirror viewport' in kc and b'Y700Native: mirror=' in kc
+        assert b'Y700Native: starts direct=' in kc and b'Y700Native: keyboard-route=' in kc
+        menu=(app/'MacOS/ErhaiStatus').read_bytes()
+        for key in (b'Y700MirrorAxes%d',b'Y700MirrorCrop%d',b'Y700KeyboardPointerDisabled'):
+            assert key in rotation and key in menu,key
+        assert b'_CGWindowListCopyWindowInfo' in rotation
+        print('PASS mirrored touch profiles, visible keyboard checks, aggregate route counters')
         plist=(folder/'System/Library/LaunchDaemons/org.erhai.camera.extension.plist').read_bytes()
         assert b'/opt/erhai/libexec/ErhaiCameraExtension.systemextension/Contents/MacOS/ErhaiCameraExtension' in plist
     print('PASS',kind,'project files',len(actual),'Mach-O identities',signable,'updated files',len(files),

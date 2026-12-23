@@ -279,6 +279,10 @@ static void *kAppearanceKVOContext = &kAppearanceKVOContext;
     NSMenuItem *_orientMenuItem;
     NSMenuItem *_orientItems[4];
     NSMenuItem *_rotationLockMenuItem;
+#ifdef Y700_MIRROR_TOUCH
+    NSMenuItem *_mirrorTouchMenuItem;
+    NSMenuItem *_keyboardPointerMenuItem;
+#endif
     NSMenuItem *_torchMenuItem;
     NSMenuItem *_aboutMenuItem;
 }
@@ -429,6 +433,16 @@ static void *kAppearanceKVOContext = &kAppearanceKVOContext;
                                                 keyEquivalent:@""];
     _rotationLockMenuItem.target = self;
     [self.adminMenu addItem:_rotationLockMenuItem];
+
+#ifdef Y700_MIRROR_TOUCH
+    _mirrorTouchMenuItem = [[NSMenuItem alloc] initWithTitle:@"" action:nil keyEquivalent:@""];
+    [self.adminMenu addItem:_mirrorTouchMenuItem];
+    _keyboardPointerMenuItem = [[NSMenuItem alloc] initWithTitle:L(@"admin.keyboardPointer")
+                                                        action:@selector(toggleKeyboardPointer:)
+                                                 keyEquivalent:@""];
+    _keyboardPointerMenuItem.target = self;
+    [self.adminMenu addItem:_keyboardPointerMenuItem];
+#endif
 
     _torchMenuItem = [[NSMenuItem alloc] initWithTitle:L(@"admin.torchToggle")
                                                 action:@selector(toggleTorchFromMenu:)
@@ -877,12 +891,89 @@ static void *kAppearanceKVOContext = &kAppearanceKVOContext;
     if (url) [[NSWorkspace sharedWorkspace] openURL:url];
 }
 
+#ifdef Y700_MIRROR_TOUCH
+- (void)saveTouchPreference:(CFPropertyListRef)value forKey:(CFStringRef)key {
+    CFPreferencesSetAppValue(key, value, ROTATION_DOMAIN);
+    if (CFPreferencesAppSynchronize(ROTATION_DOMAIN)) notify_post(ROTATION_PREFS_CHANGED);
+    else NSBeep();
+}
+
+- (void)toggleKeyboardPointer:(NSMenuItem *)item {
+    // Checked means enabled. Only an explicit opt-out disables conversion.
+    BOOL disable = item.state == NSControlStateValueOn;
+    [self saveTouchPreference:disable ? kCFBooleanTrue : kCFBooleanFalse
+                       forKey:CFSTR("Y700KeyboardPointerDisabled")];
+}
+
+- (void)selectMirrorTouchOption:(NSMenuItem *)item {
+    // The key includes the angle shown when the menu opened. A rotation
+    // during menu tracking must not change which profile is edited.
+    [self saveTouchPreference:(__bridge CFNumberRef)@(item.tag)
+                       forKey:(__bridge CFStringRef)item.representedObject];
+}
+
+- (void)addMirrorChoices:(NSArray<NSString *> *)labels toMenu:(NSMenu *)menu
+                     key:(NSString *)key defaultValue:(NSInteger)fallback {
+    Boolean valid = false;
+    CFIndex current = CFPreferencesGetAppIntegerValue((__bridge CFStringRef)key, ROTATION_DOMAIN, &valid);
+    const NSInteger count = (NSInteger)labels.count;
+    if (!valid || current < 0 || current >= count) current = fallback;
+    for (NSInteger i = 0; i < count; i++) {
+        // Labels follow the daemon's preference values. Show the default first.
+        NSInteger value = (fallback + i) % count;
+        NSMenuItem *item = [menu addItemWithTitle:labels[value] action:@selector(selectMirrorTouchOption:)
+                                   keyEquivalent:@""];
+        item.target = self;
+        item.representedObject = key;
+        item.tag = value;
+        item.state = value == current ? NSControlStateValueOn : NSControlStateValueOff;
+    }
+}
+
+- (void)refreshTouchMenu {
+    CFPreferencesAppSynchronize(ROTATION_DOMAIN);
+    Boolean valid = false;
+    BOOL disabled = CFPreferencesGetAppBooleanValue(CFSTR("Y700KeyboardPointerDisabled"),
+                                                    ROTATION_DOMAIN, &valid);
+    _keyboardPointerMenuItem.state = valid && disabled ? NSControlStateValueOff : NSControlStateValueOn;
+
+    // An online mirrored panel can be inactive. Never use an external
+    // main display's rotation, even if the panel temporarily disappears.
+    CGDirectDisplayID d = builtinPanelDisplay();
+    _mirrorTouchMenuItem.hidden = YES;
+    if (!d || !CGDisplayIsBuiltin(d)) return;
+    double rotation = CGDisplayRotation(d);
+    if (!isfinite(rotation)) return;
+    int angle = (int)((lround(rotation) % 360 + 360) % 360);
+    if (angle % 90) return;
+    NSString *title = [NSString stringWithFormat:L(@"admin.mirrorTouch.title"), angle];
+    NSMenu *menu = [[NSMenu alloc] initWithTitle:title];
+    menu.autoenablesItems = NO;
+    if (angle != 0) {
+        [menu addItem:[NSMenuItem sectionHeaderWithTitle:L(@"admin.mirrorTouch.axes")]];
+        [self addMirrorChoices:@[L(@"admin.mirrorTouch.native"), L(@"admin.mirrorTouch.forward"),
+                                 L(@"admin.mirrorTouch.reverse"), L(@"admin.mirrorTouch.auto")]
+                        toMenu:menu key:[NSString stringWithFormat:@"Y700MirrorAxes%d", angle] defaultValue:3];
+        [menu addItem:[NSMenuItem separatorItem]];
+    }
+    [menu addItem:[NSMenuItem sectionHeaderWithTitle:L(@"admin.mirrorTouch.crop")]];
+    [self addMirrorChoices:@[L(@"admin.mirrorTouch.fit"), L(@"admin.mirrorTouch.full")]
+                    toMenu:menu key:[NSString stringWithFormat:@"Y700MirrorCrop%d", angle] defaultValue:0];
+    _mirrorTouchMenuItem.title = title;
+    _mirrorTouchMenuItem.submenu = menu;
+    _mirrorTouchMenuItem.hidden = NO;
+}
+#endif
+
 - (void)popoverRequestShowAdminMenuFromView:(NSView *)anchorView {
     int curDeg = currentDisplayOrientation();
     for (int i = 0; i < 4; ++i) {
         _orientItems[i].state = (_orientItems[i].tag == curDeg) ? NSControlStateValueOn : NSControlStateValueOff;
     }
     _rotationLockMenuItem.state = rotationLocked() ? NSControlStateValueOn : NSControlStateValueOff;
+#ifdef Y700_MIRROR_TOUCH
+    [self refreshTouchMenu];
+#endif
     BOOL tLit = NO;
     int tMa = 0;
     BOOL tAvail = readTorchState(&tLit, &tMa);

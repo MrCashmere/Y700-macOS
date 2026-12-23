@@ -20,6 +20,23 @@ class LocalizationTest(unittest.TestCase):
                 self.assertEqual(len(entries), len(translations), 'duplicate localization key')
                 self.assertEqual(keys - translations.keys(), set())
 
+    def test_mirror_touch_profiles(self):
+        for locale in ('en', 'zh-Hans'):
+            table = MENU / f'{locale}.lproj/Localizable.strings'
+            labels = dict(re.findall(r'^"admin\.mirrorTouch\.(\w+)"\s*=\s*"(.+)";$', table.read_text(), re.MULTILINE))
+            with self.subTest(locale=locale):
+                self.assertEqual(set(labels), {'title', 'axes', 'native', 'forward', 'reverse', 'auto',
+                                               'crop', 'fit', 'full'})
+                self.assertEqual(len(set(labels.values())), len(labels))
+                for angle in (0, 90, 180, 270):
+                    self.assertIn(f'{angle}°', labels['title'] % angle)
+
+    def test_global_keyboard_pointer_label(self):
+        for locale, label in [('en', 'Keyboard pointer conversion'), ('zh-Hans', '屏幕键盘指针转换')]:
+            table = MENU / f'{locale}.lproj/Localizable.strings'
+            with self.subTest(locale=locale):
+                self.assertIn(f'"admin.keyboardPointer" = "{label}";', table.read_text().splitlines())
+
 
 if __name__ == '__main__':
     unittest.main()

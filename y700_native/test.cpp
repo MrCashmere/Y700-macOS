@@ -17,7 +17,8 @@ int main(){
         assert(y7frame(p)==Y7_TAG);
     assert(!y7valid({}) && !y7valid({0,0,1600,900}) && !y7valid({30,30,20,20}));
     assert(!fresh(11,0)&&!fresh(1,2)&&fresh(Y7_TTL_NS,1)&&!fresh(Y7_TTL_NS+1,1));
-    assert(intercept(k,at(480,500)) && intercept(k,at(760,630)));
+    assert(intercept(k,at(480,500)) && !intercept(k,at(760,630)));
+    assert(inside(k,raw(at(760,630))));
     assert(!intercept(k,at(1150,475)) && !intercept({},at(760,476)));
     unsigned long total=0;
     for(Y7Rect r:{k,Y7Rect{461,315,1059,638},Y7Rect{84,586,682,909},Y7Rect{380,700,1520,952}}) {
@@ -35,14 +36,18 @@ int main(){
                 return a>=r.left&&(a<r.right || (a==1520 && r.right==1520)) &&
                        b>=r.top&&(b<r.bottom || (b==952 && r.bottom==952));
             };
-            assert(intercept(r,f)==(within(1520*u,952*w)||within(1520*w,952*(1-u))));
-            total++;
+            assert(intercept(r,f,0)==within(1520*u,952*w));
+            assert(intercept(r,f,1)==within(1520*(1-w),952*u));
+            assert(intercept(r,f,2)==within(1520*(1-u),952*(1-w)));
+            assert(intercept(r,f,3)==within(1520*w,952*(1-u)));
+            total+=4;
         }
     }
     Router s{};
     Finger f[4]={at(760,475),at(100,200,2),at(740,600,3),at(100,850,4)};
     Batch b=s.route(f,4,k);
-    assert(b.start && b.hold && !b.end && b.size==2 && b.direct[0].id==2 && b.direct[1].id==4);
+    assert(b.start && b.hold && !b.end && b.size==3 && b.direct[0].id==2 &&
+           b.direct[1].id==3 && b.direct[2].id==4);
     Pointer ptr{};
     unsigned sequence=0,n=0;
     auto send=[&](const uint8_t *p,unsigned count){
@@ -53,15 +58,15 @@ int main(){
     assert(ptr.pressed && sequence==12);
     f[0]=at(1250,300); f[1]=at(730,535,2);
     b=s.route(f,3,k);
-    assert(!b.start && b.hold && b.size==1 && b.direct[0].id==2);
+    assert(!b.start && b.hold && b.size==2 && b.direct[0].id==2 && b.direct[1].id==3);
     ptr.apply(b,send);
     assert(sequence==122);
     b=s.route(f+1,2,k);
     ptr.apply(b,send);
-    assert(!ptr.pressed&&b.end&&sequence==1221 && b.size==1);
-    b=s.route(f+1,2,k);assert(!b.start && !b.hold && b.size==1);
+    assert(!ptr.pressed&&b.end&&sequence==1221 && b.size==2);
+    b=s.route(f+1,2,k);assert(!b.start && !b.hold && b.size==2);
     s.route(nullptr,0,k);
-    auto h=at(760,630);
+    auto h=at(760,580);
     b=s.route(&h,1,k);assert(b.start && !b.size);
     ptr.apply(b,send);
     b=s.route(&h,1,{});assert(b.end && !b.size);
@@ -80,5 +85,5 @@ int main(){
     ptr.release([&](const uint8_t*,unsigned){return ++attempts>1;});
     assert(!ptr.pressed&&attempts==2);
     assert(mouse[6]==0x85 && mouse[7]==2 && n==9);
-    printf("PASS %lu positions, direct/converted overlap, moved panel, mixed contacts, drag, expiry, release retry\n",total);
+    printf("PASS %lu positions across four angles, visible keyboard only, mixed contacts, drag, expiry, release retry\n",total);
 }

@@ -33,21 +33,63 @@ static inline uint64_t y7desktopFrame(Y7Layout d,const char *frame) {
     Y7Rect r={(unsigned)(left*Y7_W/d.width+.5),(unsigned)(top*Y7_H/d.height+.5),
               (unsigned)(right*Y7_W/d.width+.5),(unsigned)(bottom*Y7_H/d.height+.5)};
     // A stale full-screen frame would consume every multi-finger gesture.
-    if(!y7valid(r) || (!r.left && !r.top && r.right==Y7_W && r.bottom==Y7_H))return Y7_TAG;
+    if(!y7keyboard(r))return Y7_TAG;
     return y7pack(r);
 }
 
-static inline uint64_t y7viewport(Y7Layout d) {
-    if(!d.mirrored || !y7layoutValid(d))return Y7_VIEW_CLEAR;
+// Compare the saved AppKit rectangle to an actual visible keyboard window.
+// Quartz supplies the window's top left in global desktop points. Never
+// convert touches in the part of a stale frame extending outside that window.
+static inline uint64_t y7visiblePanel(Y7Layout d,uint64_t saved,
+                                      double x,double y,double w,double h) {
+    const Y7Rect a=y7unpack(saved);
+    if(!y7layoutValid(d) || (saved>>48)!=(Y7_TAG>>48) || !y7keyboard(a) ||
+       !(w>=24 && w<=65536 && h>=16 && h<=65536))return Y7_TAG;
+    double l=(x-d.left)*Y7_W/d.width,t=(y-d.top)*Y7_H/d.height;
+    double r=l+w*Y7_W/d.width,b=t+h*Y7_H/d.height;
+    if(!(l<a.right && r>a.left && t<a.bottom && b>a.top))return Y7_TAG;
+    if(l<a.left)l=a.left;
+    if(r>a.right)r=a.right;
+    if(t<a.top)t=a.top;
+    if(b>a.bottom)b=a.bottom;
+    Y7Rect clipped={(unsigned)(l+.5),(unsigned)(t+.5),(unsigned)(r+.5),(unsigned)(b+.5)};
+    if(!y7keyboard(clipped))return Y7_TAG;
+    unsigned overlap=(clipped.right-clipped.left)*(clipped.bottom-clipped.top);
+    if(2*overlap<(a.right-a.left)*(a.bottom-a.top) ||
+       2*overlap<w*Y7_W/d.width*h*Y7_H/d.height)return Y7_TAG;
+    return y7pack(clipped);
+}
+
+// Use a desktop-oriented HID report when the panel mirrors an unrotated
+// external source. The single-display and panel-led paths keep native axes.
+static inline int y7mirrorAxes(Y7Layout d,int requested,int externalSource,int sourceAngle) {
+    if(!y7layoutValid(d) || d.mirrored!=1 || !d.angle)return 0;
+    if(requested>=0 && requested<=2)return requested;
+    return externalSource && sourceAngle==0 ? 1:0;
+}
+
+// Low two tag bits hold the internal panel's quarter turns. The next two
+// request no additional rotation, forward rotation or inverse rotation of
+// direct contacts. Unsupported settings revert together to automatic fit.
+static inline uint64_t y7calibratedView(Y7Layout d,int axes,int crop) {
+    if(d.mirrored!=1 || !y7layoutValid(d))return Y7_VIEW_CLEAR;
+    if(axes<0 || axes>2 || crop<0 || crop>1)axes=crop=0;
     // Aspect-fit in oriented physical pixels. A 16:9 landscape image has
     // 97-pixel insets which cannot be represented in the keyboard grid.
     unsigned w=d.angle%180?Y7_PANEL_H:Y7_PANEL_W;
     unsigned h=d.angle%180?Y7_PANEL_W:Y7_PANEL_H;
-    double across=d.width*h, down=d.height*w;
     unsigned x=0,y=0;
-    if(across<down)x=(unsigned)((down-across)*(w*.5)/down+.5);
-    if(down<across)y=(unsigned)((across-down)*(h*.5)/across+.5);
+    if(!crop) {
+        double across=d.width*h, down=d.height*w;
+        if(across<down)x=(unsigned)((down-across)*(w*.5)/down+.5);
+        if(down<across)y=(unsigned)((across-down)*(h*.5)/across+.5);
+    }
     Y7Rect r={x,y,w-x,h-y};
-    if((!x && !y) || r.right-r.left<w/4 || r.bottom-r.top<h/4)return Y7_VIEW_CLEAR;
-    return (Y7_VIEW_CLEAR | ((uint64_t)(d.angle/90)<<48)) | (y7pack(r)-Y7_TAG);
+    if((!axes && !x && !y) || r.right-r.left<w/4 || r.bottom-r.top<h/4)return Y7_VIEW_CLEAR;
+    uint64_t mode=(uint64_t)(axes*4+d.angle/90);
+    return Y7_VIEW_CLEAR | (mode<<48) | (y7pack(r)-Y7_TAG);
+}
+
+static inline uint64_t y7viewport(Y7Layout d) {
+    return y7calibratedView(d,0,0);
 }

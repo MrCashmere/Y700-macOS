@@ -50,6 +50,23 @@ int IORegistryEntrySetCFProperty(unsigned d,CFTypeRef name,CFTypeRef v){
 
 static void frameTests() {
     auto old=y7pack({461,315,1059,595});
+    Y7Layout frame={0,0,1520,952,952,270,0};
+    assert(y7visiblePanel(frame,old,461,315,598,280)==old);
+    assert(y7visiblePanel(frame,old,480,330,598,280)==y7pack({480,330,1059,595}));
+    assert(y7visiblePanel(frame,old,0,0,1520,952)==Y7_TAG);
+    assert(y7visiblePanel(frame,old,1100,315,420,280)==Y7_TAG);
+    assert(y7visiblePanel(frame,old,500,330,100,40)==Y7_TAG);
+    assert(y7visiblePanel(frame,old,std::numeric_limits<double>::quiet_NaN(),315,598,280)==Y7_TAG);
+    assert(y7visiblePanel({-760,90,760,476,952,90,0},old,-529.5,247.5,299,140)==old);
+    assert(y7desktopFrame(frame,"{{1,1},{1518,950}}")==Y7_TAG);
+    for(int angle:{0,90,180,270}){
+        Y7Layout display={0,0,1920,1080,1080,angle,1};
+        assert(y7mirrorAxes(display,3,1,0)==(angle!=0));
+        assert(y7mirrorAxes(display,3,0,0)==0 && y7mirrorAxes(display,3,1,90)==0);
+        for(int m:{0,1,2})assert(y7mirrorAxes(display,m,1,0)==(angle?m:0));
+        display.mirrored=0;
+        assert(y7mirrorAxes(display,1,1,0)==0);
+    }
     assert(y7read(y7layout(panel,270))==old);
     assert(y7read(y7layout(dp,270))==Y7_TAG);
     assert(y7read(y7layout(0,270))==Y7_TAG);
@@ -176,8 +193,59 @@ static void mirrorTests() {
     assert(y7viewport({0,0,1920,1080,1080,45,1})==Y7_VIEW_CLEAR);
     assert(y7viewport({0,0,std::numeric_limits<double>::quiet_NaN(),1080,1080,90,1})==Y7_VIEW_CLEAR);
 }
+static void calibrationTests() {
+    for(int a:{0,90,180,270}) {
+        const unsigned w=a%180?3040:1904,h=a%180?1904:3040;
+        const unsigned bar=a%180?97:985;
+        const Y7Layout d={0,0,1920,1080,1080,a,1};
+        const Y7Layout exact={0,0,double(w),double(h),1080,a,1};
+        for(int axes:{0,1,2}) {
+            const uint64_t tag=(UINT64_C(0x5960)+axes*4+a/90)<<48;
+            const uint64_t full=axes ? tag | (uint64_t(w)<<12) | h : Y7_VIEW_CLEAR;
+            const uint64_t fit=tag | (uint64_t(bar)<<24) | (uint64_t(w)<<12) | (h-bar);
+            assert(y7calibratedView(d,axes,0)==fit);
+            assert(y7calibratedView(d,axes,1)==full);
+            assert(y7calibratedView(exact,axes,0)==full);
+            assert(y7calibratedView(exact,axes,1)==full);
+            assert(y7calibratedView({0,0,1,1080,1080,a,1},axes,0)==Y7_VIEW_CLEAR);
+            for(int crop:{0,1}) {
+                for(auto bad:{Y7Layout{0,0,1920,1080,1080,a,0},
+                              Y7Layout{0,0,1920,1080,1080,45,1},
+                              Y7Layout{0,0,1920,0,1080,a,1},
+                              Y7Layout{0,0,1920,1080,std::numeric_limits<double>::infinity(),a,1}})
+                    assert(y7calibratedView(bad,axes,crop)==Y7_VIEW_CLEAR);
+            }
+        }
+        for(int bad:{-1,3,std::numeric_limits<int>::max(),std::numeric_limits<int>::min()})
+            assert(y7calibratedView(d,bad,1)==y7viewport(d));
+        for(int bad:{-1,2,std::numeric_limits<int>::max()})
+            assert(y7calibratedView(d,2,bad)==y7viewport(d));
+    }
+    // Exercise both senders against the same clear cache, including retry
+    // and the periodic lease refresh required for non-empty viewports.
+    Y7Layout d={0,0,1920,1080,1080,270,1};
+    unsigned count=writes;
+    y7sendcalibrated(d,2,1);
+    assert(writes==++count && message==y7calibratedView(d,2,1));
+    y7sendcalibrated(d,2,1);
+    assert(writes==++count && message==y7calibratedView(d,2,1));
+    y7sendview(d);
+    assert(writes==++count && message==y7viewport(d));
+    y7sendcalibrated(d,1,0);
+    assert(writes==++count && message==y7calibratedView(d,1,0));
+    d.mirrored=0;
+    fail=true;
+    y7sendcalibrated(d,1,0);
+    assert(writes==++count && message==Y7_VIEW_CLEAR);
+    fail=false;
+    y7sendview(d);
+    assert(writes==++count && message==Y7_VIEW_CLEAR);
+    y7sendcalibrated(d,2,1);
+    assert(writes==count);
+}
 int main(){
     frameTests();
     mirrorTests();
+    calibrationTests();
     puts("PASS built-in keyboard and mirror geometry: four rotations, main/extended, clipping, scale, invalid layout, independent release and retry");
 }

@@ -41,8 +41,8 @@ extern "C" int y7_configure(void *self,uint64_t value) {
         __atomic_store_n(&viewUpdated,now(),__ATOMIC_RELEASE);
         if(prior!=next) {
             const auto area=y7unpack(next);
-            IOLog("Y700Native: mirror=%u rotation=%u inset=%u/%u\n",
-                  unsigned(next!=0),unsigned((next>>48)&3)*90,area.left,area.top);
+            IOLog("Y700Native: mirror=%u rotation=%u inset=%u/%u axes=%u\n",
+                  unsigned(next!=0),unsigned((next>>48)&3)*90,area.left,area.top,directMode(next));
         }
         return 0;
     }
@@ -51,10 +51,12 @@ extern "C" int y7_configure(void *self,uint64_t value) {
         && !integrated(value)
 #endif
        )return rotation(self,value);
-    if(value!=Y7_TAG && !y7valid(y7unpack(value)))return int(0xe00002c2);
-    __atomic_store_n(&geometry,value==Y7_TAG?0:value,__ATOMIC_RELEASE);
+    const bool bad=value!=Y7_TAG && !y7keyboard(y7unpack(value));
+    const uint64_t next=bad || value==Y7_TAG ? 0 : value;
+    const uint64_t prior=__atomic_exchange_n(&geometry,next,__ATOMIC_ACQ_REL);
     __atomic_store_n(&updated,now(),__ATOMIC_RELEASE);
-    return 0;
+    if(bool(prior)!=bool(next))IOLog("Y700Native: keyboard-route=%u\n",unsigned(next!=0));
+    return bad?int(0xe00002c2):0;
 }
 extern "C" void *y7_descriptor(const uint8_t *pen,unsigned long length,unsigned direction,void *spiPen) {
     constexpr unsigned original=115;
@@ -103,6 +105,29 @@ struct Output {
     }
 };
 static bool penFormat;
+// Called only by the serialized SPI worker. Keep aggregate route counts,
+// never coordinates, contact IDs, keycodes or HID payloads. Bound the log
+// rate even on a noisy panel. A report is not proof of desktop delivery.
+struct RouteCounts {
+    unsigned direct,keys,ignored;
+    uint64_t last;
+    void observe(unsigned previous,const Router &r,const Batch &b,uint64_t time) {
+        unsigned freshIDs=r.seen & ~previous;
+        if(!freshIDs)return;
+        unsigned next=0;
+        for(unsigned i=0;i<b.size;i++)next|=1u<<b.direct[i].id;
+        for(unsigned bit=2;bit<=1024;bit<<=1){
+            if(!(freshIDs&bit))continue;
+            if(next&bit)++direct;
+            else if(r.converted&bit)++keys;
+            else ++ignored;
+        }
+        if(last && time-last<UINT64_C(10000000000))return;
+        last=time;
+        IOLog("Y700Native: starts direct=%u keyboard=%u filtered=%u\n",direct,keys,ignored);
+    }
+};
+static RouteCounts routeCounts;
 extern "C" void y7_contacts(void *self,const Finger *f,unsigned n) {
     uint64_t ts=__atomic_load_n(&updated,__ATOMIC_ACQUIRE);
     uint64_t value=__atomic_load_n(&geometry,__ATOMIC_ACQUIRE);
@@ -126,7 +151,9 @@ extern "C" void y7_contacts(void *self,const Finger *f,unsigned n) {
         contacts(self,f,n);
         return;
     }
+    const unsigned previous=router.seen;
     Batch b=router.route(f,n,rect,turns,view);
+    routeCounts.observe(previous,router,b,time);
     if(b.cancelDirect) {
         // Nt36536's palm path sends Untouch before lift. Omitting active
         // IDs would instead commit a tap when the viewport changes.

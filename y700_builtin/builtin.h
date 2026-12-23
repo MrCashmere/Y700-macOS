@@ -55,6 +55,51 @@ static void nativeOnce(unsigned d){
     int started=runOnce(launch);
     note("Y700 lock panel start %s",started?"ok":"failed");
 }
+#ifdef Y700_MIRROR_TOUCH
+static int boardChoice(NSString *key,int fallback,int high) {
+    Boolean valid=false;
+    CFIndex n=CFPreferencesGetAppIntegerValue((__bridge CFStringRef)key,CFSTR(APP),&valid);
+    return valid && n>=0 && n<=high ? (int)n : fallback;
+}
+
+static void boardMirror(unsigned d,Y7Layout layout) {
+    int axes=0,crop=0;
+    if(layout.mirrored && y7layoutValid(layout)){
+        CFPreferencesAppSynchronize(CFSTR(APP));
+        int requested=boardChoice([NSString stringWithFormat:@"Y700MirrorAxes%d",layout.angle],3,3);
+        crop=boardChoice([NSString stringWithFormat:@"Y700MirrorCrop%d",layout.angle],0,1);
+        unsigned source=CGDisplayMirrorsDisplay(d);
+        int external=source && source!=d && !CGDisplayIsBuiltin(source) && CGDisplayIsActive(source);
+        axes=y7mirrorAxes(layout,requested,external,external?degreesShown(source):-1);
+    }
+    y7sendcalibrated(layout,axes,crop);
+}
+
+// Never infer visibility from a saved preference or a running process alone.
+// Use the matching application's on-screen window geometry. No window contents,
+// window titles, process lists or input events are kept.
+static uint64_t boardVisibleKeyboard(Y7Layout layout,uint64_t saved) {
+    if(CFPreferencesGetAppBooleanValue(CFSTR("Y700KeyboardPointerDisabled"),CFSTR(APP),NULL))return Y7_TAG;
+    NSArray *apps=[NSRunningApplication runningApplicationsWithBundleIdentifier:
+        @"com.apple.inputmethod.AssistiveControl"];
+    for(NSRunningApplication *app in apps) {
+        if(!panelRunning(app.isFinishedLaunching,app.isHidden,app.isTerminated))continue;
+        NSArray *windows=CFBridgingRelease(CGWindowListCopyWindowInfo(
+            kCGWindowListOptionOnScreenOnly|kCGWindowListExcludeDesktopElements,kCGNullWindowID));
+        for(NSDictionary *item in windows){
+            if([item[(__bridge NSString *)kCGWindowOwnerPID] intValue]!=app.processIdentifier ||
+               [item[(__bridge NSString *)kCGWindowAlpha] doubleValue]<=0)continue;
+            NSDictionary *bounds=item[(__bridge NSString *)kCGWindowBounds];
+            CGRect rect;
+            if(!bounds || !CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)bounds,&rect))continue;
+            uint64_t word=y7visiblePanel(layout,saved,rect.origin.x,rect.origin.y,rect.size.width,rect.size.height);
+            if(word!=Y7_TAG)return word;
+        }
+    }
+    return Y7_TAG;
+}
+#endif
+
 static int boardUpdate(Y7Layout layout,enum Session state) {
     uint64_t word=Y7_TAG;
     if((state==DESKTOP || state==LOCKED) && y7layoutValid(layout) && gTouch.service){
@@ -69,7 +114,12 @@ static int boardUpdate(Y7Layout layout,enum Session state) {
         CFPreferencesAppSynchronize(CFSTR(APP));
         CFIndex mode=CFPreferencesGetAppIntegerValue(CFSTR("Y700PointerMode"),CFSTR(APP),&valid);
         if(!valid || mode<0 || mode>8)mode=0;
+#ifdef Y700_MIRROR_TOUCH
+        word=boardVisibleKeyboard(layout,word);
+        word=panelRequestForAngle(word,word!=Y7_TAG,(int)mode,layout.angle);
+#else
         word=panelRequestForAngle(word,nativePanelRunning(),(int)mode,layout.angle);
+#endif
     }
     return y7sendbounds(word);
 }
@@ -95,6 +145,8 @@ static int boardTick(void){
     if(angle!=270 || layout.mirrored || layout.left || layout.top ||
        layout.width!=Y7_W || layout.height!=Y7_H ||
        CGGetActiveDisplayList(0,NULL,&active) || active!=1)layout.angle=-1;
+#elif defined(Y700_MIRROR_TOUCH)
+    boardMirror(d,layout);
 #else
     y7sendview(layout);
 #endif

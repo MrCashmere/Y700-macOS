@@ -74,7 +74,12 @@ int main(){
     Finger f[]={{1,0,951,1519},{2,0,1850,10}};
     auto frame=[&](unsigned n){y7_contacts(instance,f,n);assert(!liveBuffers);};
     const auto r=y7pack({461,315,1059,595});
+    assert(!y7_configure(instance,r));
+    assert(y7_configure(instance,y7pack({1,1,Y7_W-1,Y7_H-1}))!=0 && !geometry);
+    assert(y7_configure(instance,y7pack({0,0,Y7_W,Y7_H}))!=0 && !geometry);
     frame(2);assert(rawCount==2 && !reports);
+    assert(routeCounts.direct==2 && !routeCounts.keys && !routeCounts.ignored);
+    frame(2);assert(routeCounts.direct==2);
     assert(!y7_configure(instance,r));
     frame(2);assert(rawCount==2 && !reports); // no change mid-contact
     frame(0);

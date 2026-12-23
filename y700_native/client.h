@@ -77,10 +77,13 @@ static int y7sendbounds(uint64_t bounds) {
     sent=bounds!=Y7_TAG;
     return sent;
 }
-static inline void y7sendview(Y7Layout layout) {
+static inline void y7sendcalibrated(Y7Layout layout,int axes,int crop) {
     // The viewport has its own lease, even with no keyboard running.
     static int cleared;
-    uint64_t view=y7viewport(layout);
+    uint64_t view=y7calibratedView(layout,axes,crop);
     if(view==Y7_VIEW_CLEAR && cleared)return;
     cleared=y7write(view) && view==Y7_VIEW_CLEAR;
+}
+static inline void y7sendview(Y7Layout layout) {
+    y7sendcalibrated(layout,0,0);
 }

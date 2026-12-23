@@ -15,7 +15,21 @@ inline Pos rotated(Pos p,unsigned turns) {
     }
 }
 inline bool viewTag(uint64_t word) {
-    return (word>>50)==(Y7_VIEW_CLEAR>>50);
+    const unsigned tag=unsigned(word>>48);
+    return tag>=0x5960 && tag<=0x596b;
+}
+// Bits 48..49 carry the built-in orientation even when the keyboard is off.
+// 0: WindowServer rotates. 1: direct reports use desktop axes. 2: reverse.
+inline unsigned directMode(uint64_t view) {
+    return viewTag(view)?unsigned(view>>50)&3u:0;
+}
+inline unsigned directTurns(uint64_t view) {
+    const unsigned t=unsigned(view>>48)&3u;
+    switch(directMode(view)) {
+        case 1:return t;
+        case 2:return (4-t)&3u;
+        default:return 0;
+    }
 }
 inline bool validView(uint64_t word) {
     if(!viewTag(word))return false;
@@ -24,12 +38,12 @@ inline bool validView(uint64_t word) {
     const unsigned w=sideways?Y7_PANEL_H:Y7_PANEL_W;
     const unsigned h=sideways?Y7_PANEL_W:Y7_PANEL_H;
     const Y7Rect r=y7unpack(word);
-    return (bool(r.left)!=bool(r.top)) && r.left+r.right==w && r.top+r.bottom==h &&
+    const bool full=directMode(word) && !r.left && !r.top;
+    return (full || (bool(r.left)!=bool(r.top))) && r.left+r.right==w && r.top+r.bottom==h &&
            r.left+w/4<=r.right && r.top+h/4<=r.bottom;
 }
 
-// WindowServer rotates the native digitizer. Undo only the symmetric
-// margins here, in the SPI coordinate system, before either route.
+// Undo symmetric margins in the SPI coordinate system before either route.
 struct Insets {
     unsigned x,y;
     static Insets decode(uint64_t view) {

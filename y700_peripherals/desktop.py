@@ -29,6 +29,8 @@ def build(out,experimental):
     libs=[x for lib in 'AppKit Foundation CoreFoundation CoreGraphics QuartzCore CoreServices ApplicationServices IOKit'.split()
           for x in ['-framework',lib]]
     binary=app/'Contents/MacOS/ErhaiStatus'
+    if experimental:
+        cc.append('-DY700_MIRROR_TOUCH')
     run(*cc,'-I',menu,*sorted(menu.glob('*.m')),*libs,'-o',binary)
     for marker in (b'panel.orient.title',b'panel.orient.lock',b'panel.torch.title',b'sm8750-torch-set',
                    b'miaoyu114514-coder/Y700-macOS',b'panel.power.netCell'):

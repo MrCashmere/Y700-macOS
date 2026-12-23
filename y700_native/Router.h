@@ -17,10 +17,9 @@ inline bool inside(Y7Rect r,Pos p) {
 }
 inline bool intercept(Y7Rect r,Finger f,unsigned turns=3) {
     if(!y7valid(r) || f.palm || unsigned(f.x)>maxX || unsigned(f.y)>maxY)return false;
-    const Pos p=raw(f);
-    // Suppress direct touch in both the visible panel and the region that
-    // Assistive Control sees before WindowServer rotates this contact.
-    return inside(r,rotated(p,turns)) || inside(r,p);
+    // PanelFrame is in visible desktop coordinates. Testing the raw SPI
+    // projection too would capture a second region outside the keyboard.
+    return inside(r,rotated(raw(f),turns));
 }
 inline bool fresh(uint64_t now, uint64_t updated) {
     return updated && now>=updated && now-updated<Y7_TTL_NS;
@@ -42,6 +41,8 @@ struct Router {
     Batch route(const Finger *p,unsigned n,Y7Rect r,unsigned turns=3,uint64_t view=0) {
         Batch b{};
         const auto margins=Insets::decode(view);
+        const bool desktopAxes=directMode(view)!=0;
+        const unsigned spin=directTurns(view);
         // A display change must not turn an existing drag into a new tap.
         if(lastView!=view) {
             b.cancelDirect=seen & ~(converted|blocked);
@@ -65,7 +66,8 @@ struct Router {
             if(mask&bit)continue;
             mask|=bit;
             if(blocked&bit)continue;
-            if(!margins.remap(f.x,f.y,seen&bit)){
+            if((desktopAxes && (unsigned(f.x)>maxX || unsigned(f.y)>maxY)) ||
+               !margins.remap(f.x,f.y,seen&bit)){
                 blocked|=bit;
                 continue;
             }
@@ -74,6 +76,13 @@ struct Router {
                 if(!first && !owner)first=f.id;
             }
             if(!(converted&bit)) {
+                // Nt36536 normalizes X and Y independently. Rotate in HID
+                // space, then express the result in its original SPI ranges.
+                if(spin) {
+                    const Pos d=rotated(raw(f),spin);
+                    f.x=int32_t((d.x*maxX+axis/2)/axis);
+                    f.y=int32_t((d.y*maxY+axis/2)/axis);
+                }
                 b.direct[b.size++]=f;
                 continue;
             }

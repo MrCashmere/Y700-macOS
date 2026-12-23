@@ -141,6 +141,16 @@
 "admin.orient.90" = "Landscape Flipped (90°)";
 "admin.orient.180" = "Portrait Flipped (180°)";
 "admin.lockRotation" = "Lock Rotation";
+"admin.mirrorTouch.title" = "DP Mirror Touch (%d°)";
+"admin.mirrorTouch.axes" = "Touch Orientation";
+"admin.mirrorTouch.auto" = "Automatic";
+"admin.mirrorTouch.native" = "Native Orientation";
+"admin.mirrorTouch.forward" = "Pre-rotate with Display";
+"admin.mirrorTouch.reverse" = "Pre-rotate against Display";
+"admin.mirrorTouch.crop" = "Touch Area";
+"admin.mirrorTouch.fit" = "Exclude Black Bars";
+"admin.mirrorTouch.full" = "Full Screen";
+"admin.keyboardPointer" = "Keyboard pointer conversion";
 "admin.torchToggle" = "Toggle Flashlight";
 
 "update.check" = "Check for Updates";
