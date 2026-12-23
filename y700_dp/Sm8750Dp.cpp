@@ -53,6 +53,7 @@ class Sm8750Dp : public IOService {
             lease.release();
         }
         setProperty("DPLink", kOSBooleanFalse);
+        removeProperty("Y700DPOutput");
         setProperty("DPActiveMode", 0ULL, 32);
         setProperty("DPTimingModeId", 0ULL, 32);
         setProperty("HPD", kOSBooleanFalse);
@@ -107,6 +108,19 @@ class Sm8750Dp : public IOService {
             return again;
         }
         setProperty("DPTimingModeId", uint64_t(bridge.timingId()), 32);
+        // Expose the accepted raster and negotiated rate together. The
+        // pin assignment's maximum lane count can differ from the link.
+        if (const auto *mode=next.find(bridge.timingId())) {
+            const auto link=bridge.trainedLink();
+            char output[96];
+            snprintf(output,sizeof output,"%ux%u @ %u Hz   %s x%u   %s",
+                     mode->width,mode->height,mode->refreshHz,
+                     link.rateKhz==sm8750dp::kDpHbr3Khz?"HBR3":
+                     link.rateKhz==sm8750dp::kDpHbr2Khz?"HBR2":
+                     link.rateKhz==sm8750dp::kDpHbrKhz?"HBR":"RBR",link.lanes,
+                     erhaidpext::rgb565(mode->width,mode->height)?"FB 565":"FB 8888");
+            setProperty("Y700DPOutput",output);
+        }
         setProperty("DPActiveMode", 3ULL, 32);
         setProperty("HPD", kOSBooleanTrue);
         __atomic_store_n(&online, true, __ATOMIC_RELEASE);
@@ -164,9 +178,10 @@ class Sm8750Dp : public IOService {
                       serial,s->next.count,s->next.activeId,unsigned(fallback));
                 for (uint32_t i=0;i<s->next.count;i++) {
                     const auto &t=s->next.items[i];
-                    IOLog("Y700 DP: timing=%u %ux%u@%u pixel=%u buffers=%u\n",
+                    IOLog("Y700 DP: timing=%u %ux%u@%u pixel=%u buffers=%u ppc=%u bus=%u\n",
                           t.id,t.width,t.height,t.refreshHz,t.pixelHz,
-                          erhaidpext::doubleBuffered(t.width,t.height)?2u:1u);
+                          erhaidpext::doubleBuffered(t.width,t.height)?2u:1u,
+                          erhaidpext::wideBus(t)?2u:1u,erhaidpext::busTiming(t).pixelHz);
                 }
             }
             if (ack) s->acknowledgeSetPowerState();

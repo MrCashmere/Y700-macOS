@@ -24,13 +24,20 @@ assert 'if (fExternal && !externalDoubleActive()) workerCount = 1;' in source
 assert 'if (bandCount) {' in source and 'works[0].rect, job, &results[0]' in source
 assert 'const uint32_t score = t.id == fCatalog.activeId ? 1000' in source
 assert 'set_digital_out_mode(kColorID, fCatalog.activeId)' in source
+assert 'memcpy(scanout +' not in source
+for hook in ['writeRow(', 'linearRow(', 'scanoutFits(', 'expand565(', 'pack565(']:
+    assert 'y700copy::'+hook in source
 
 program = r'''
-#include "DpExt.h"
-#include "GopCompose.h"
+#include <DpExt.h>
+#include <GopCompose.h>
+#include <GopScale.h>
 #include <cassert>
+#include <cstdlib>
 #include <cstring>
 #include <type_traits>
+#include <vector>
+#include "DisplayCopyTest.h"
 #define GOPLOG(...) ((void)0)
 enum { kCurrentSwap, kSwapQueueFirst, kFenceQueueFirst };
 enum { kDisplayWidth, kDisplayHeight };
@@ -38,8 +45,12 @@ enum { kIOReturnSuccess, kIOReturnBusy, kIOReturnBadArgument, kIOReturnNotReady,
 constexpr int kColorID = 1;
 constexpr bool kOSBooleanFalse = false, kOSBooleanTrue = true;
 using IOReturn = int;
-using IOMFBSwapIORequest = int;
+using IOMFBSwapIORequest = uint8_t;
 using IOLock = bool;
+void *IOMalloc(size_t size) {return malloc(size);}
+void IOFree(void *p, size_t) {free(p);}
+uint64_t mach_absolute_time() {return 0;}
+void absolutetime_to_nanoseconds(uint64_t t, uint64_t *out) {*out=t;}
 void IOLockLock(bool *lock) { assert(!*lock); *lock = true; }
 void IOLockUnlock(bool *lock) { assert(*lock); *lock = false; }
 struct IOService {
@@ -86,7 +97,8 @@ struct NativeGopDisplay {
     struct {bool idle=true; bool empty() {return idle;}} fInFlight;
     struct {unsigned serial=0;} fBusy;
     struct {bool busy=false;} fSlot;
-    struct {unsigned v_width, v_height, v_rowBytes;} fVideo{};
+    struct {unsigned v_width, v_height, v_rowBytes, v_depth;} fVideo{};
+    bool fPackedLast=false;
     erhaidpext::Catalog fCatalog{};
     bool fExternal=true, fDpuNightShift=false, fExtOnline=false, fExtDoubleBuffer=false;
     bool fExtFlipWanted=true, fExtVblGate=false, fPlugged=false, fNeedFenced=false, fUnfinished=false;
@@ -96,12 +108,19 @@ struct NativeGopDisplay {
     uint32_t fDpAppliedTiming=0, fDpRequestedTiming=1000, fRefreshHz=60;
     uint64_t fCalibratedPeriodAbs=0, fVBLDue=0, fLastShape=0, fLastFullCompose=0;
     uint64_t fExtFlipStreak=0, fExtFlipFails=0, fExtFlips=0, fExtVblWaits=0, fExtLatchUsSum=0, fExtLatchUsMax=0;
-    int fPanel=0, fExtFront=0, fExtBack=1, a=1,b=2;
-    int *fExtBufs[2]={&a,&b}, *fScanout=nullptr, *fScanoutTarget=nullptr;
+    int fPanel=0, fExtFront=0, fExtBack=1;
+    std::vector<uint8_t> backing=std::vector<uint8_t>(erhaidpext::kMappingBytes+16,17);
+    uint8_t &a=backing[8], &b=backing[8+erhaidpext::kFramebufferBPhys-erhaidpext::kFramebufferPhys];
+    uint8_t *fExtBufs[2]={&a,&b}, *fScanout=nullptr, *fScanoutTarget=nullptr;
     unsigned fExtPhys[2]={erhaidpext::kFramebufferPhys, erhaidpext::kFramebufferBPhys};
     const char *fExtFlipSymbol="Sm8750DpExtFlip", *fExtVblSymbol="Sm8750DpExtVblank";
     unsigned fExtVblLeadUs=700, connects=0, disconnects=0, refreshes=0;
     using Job = gopcompose::Job;
+    using Rect = gopcompose::Rect;
+    gopcompose::Tables tables{}, *fTables=&tables;
+    uint64_t fAbortSerial=0;
+    struct BandResult {uint64_t readNs=0, convertNs=0, writeNs=0; bool aborted=false;};
+''' + part('    void composeBand(', '    const uint8_t *surfaceBytes(') + r'''
     gopcompose::Pipeline fPipe{};
     Job queued{};
     void queueRefresh(Job job) {queued=job; ++refreshes;}
@@ -142,11 +161,14 @@ struct NativeGopDisplay {
         return result->aborted;
     }
 };
-''' + part('bool NativeGopDisplay::externalIdle()', '// AppleParavirtDisplay::clean_queue_gated:') + \
+''' + part('void NativeGopDisplay::composeBand(', 'void NativeGopDisplay::copyBandThreadMain(').replace(
+    '__asm__ volatile("dsb sy" ::: "memory");', '') + \
+    part('bool NativeGopDisplay::externalIdle()', '// AppleParavirtDisplay::clean_queue_gated:') + \
     part('IOReturn NativeGopDisplay::set_digital_out_mode(', '// AppleParavirtDisplay: dots per inch') + \
     part('bool NativeGopDisplay::extFlipPresent()', '\n}\n') + r'''
 }
 int main() {
+    testDisplayCopy();
     NativeGopDisplay d;
     auto &dp=d.dp;
     auto &m=dp.live;
@@ -220,14 +242,44 @@ int main() {
     m=saved; m.items[1].width=3840; poll(); assert(!d.fPlugged);
     m=saved; m.generation=0; poll(); assert(!d.fPlugged);
     m=saved; poll(); assert(d.connects==3 && d.fPlugged);
+    d.fExtFlipWanted=true; ++m.generation;
+    m.items[m.count++]={1003,3840,2160,60,594000000,176,88,296,8,10,72};
+    poll();
+    assert(d.fExtOnline && d.externalDoubleActive() && d.a==17 && d.b==17);
+    assert(d.extFlipPresent() && d.fScanout==&d.b);
+    assert(mode(1003)==0 && !d.fExtOnline && !d.externalDoubleActive() && d.fScanout==&d.a);
+    assert(d.fVideo.v_width==3840 && d.fVideo.v_height==2160 && d.fVideo.v_rowBytes==7680);
+    assert(d.fVideo.v_depth==16 && d.fExtVblGate && !d.extFlipPresent());
+    poll();
+    assert(d.a==17 && d.b==17 && !d.fExtOnline);
+    m.activeId=1003; m.items[3].width=1920; m.items[3].height=1080;
+    poll();
+    assert(!d.fExtOnline && d.a==17 && d.b==17);
+    m.items[3].width=3840; m.items[3].height=2160;
+    poll();
+    assert(d.fExtOnline && d.fPackedLast && !d.externalDoubleActive() && !d.extFlipPresent());
+    assert(d.a==0 && d.b==0 && d.backing.front()==17 && d.backing.back()==17);
+    testPackedBand(d);
+    d.a=55; d.b=66;
+    poll();
+    assert(d.a==55 && d.b==66);
+    dp.ack=kIOReturnNotReady;
+    assert(mode(1000)==kIOReturnNotReady && d.fExtOnline && d.fVideo.v_depth==16);
+    assert(!d.externalDoubleActive() && d.fScanout==&d.a && d.a==55 && d.b==66);
+    dp.ack=0;
+    assert(mode(1000)==0 && !d.fExtOnline);
+    m.activeId=1000; poll();
+    assert(d.a==0 && d.b==0 && d.backing.front()==17 && d.backing.back()==17);
+    assert(d.fExtOnline && d.externalDoubleActive() && d.fVideo.v_depth==32 && d.fVideo.v_rowBytes==7680);
 }
 '''
 
-with tempfile.TemporaryDirectory(prefix="y700-external-") as tmp:
+with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="y700-external-") as tmp:
     binary = Path(tmp) / "test"
     subprocess.run(["xcrun", "clang++", "-std=c++20", "-O1", "-Wall", "-Wextra", "-Werror",
                     "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
-                    "-I", str(Path(sys.argv[1]).resolve().parent), "-x", "c++", "-", "-o", str(binary)],
+                    "-I", str(Path(sys.argv[1]).resolve().parent), "-I", str(Path(__file__).resolve().parent),
+                    "-x", "c++", "-", "-o", str(binary)],
                    input=program, text=True, check=True)
     subprocess.run([binary], check=True)
 print("external IOMFB transitions, layout and present guards PASS")

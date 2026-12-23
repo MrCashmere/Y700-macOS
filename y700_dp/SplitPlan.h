@@ -1,13 +1,63 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
-// Offline arithmetic for a potential RGB8 SST path. No register values, resource
-// acquisition, memory mapping or mode publication. All observations must belong
-// to the current sink and to a single idle, powered DPU snapshot.
+// Geometry for the running Y700 scanout and a separate host-only, two-store
+// XRGB8888 capacity model. Neither one grants any DPU resources.
 #pragma once
 #include <DpExt.h>
 #include <DpLinkTrain.h>
 
 namespace y700dp::split {
 using namespace sm8750dp;
+
+// SM8750 MDSS MDP tops out at 575 MHz (dispcc-sm8750.c). Use a source
+// split for high-rate wide bus as well as UHD. Both halves have the same
+// frame base and full-frame pitch, and use global source and destination X
+// (dpu_plane.c and TB322FC y700_display/board.cpp). Only INTF counts ticks.
+struct Scanout {
+    uint32_t width, height, wireHz;
+    uint32_t hTotal, hSync, hbp, hfp, vTotal, vSync, vbp, vfp;
+    uint32_t polarity, pixelHz, refreshHz;
+    bool dual;
+    constexpr bool packed() const { return erhaidpext::rgb565(width,height); }
+    constexpr uint32_t stride() const { return erhaidpext::scanoutPitch(width,height); }
+    constexpr uint32_t laneWidth() const { return dual ? width/2 : width; }
+    constexpr uint32_t size() const { return (height << 16) | laneWidth(); }
+    constexpr bool doubleFrame() const { return erhaidpext::doubleBuffered(width,height); }
+    constexpr bool validFrame(uint32_t addr) const {
+        using namespace erhaidpext;
+        if (!fits(width,height) || (dual && width%32) || (packed() && !dual)) return false;
+        const uint64_t end=uint64_t(addr)+uint64_t(stride())*height;
+        if (addr==kFramebufferPhys)
+            return end <= (doubleFrame() ? kFramebufferBPhys : kEnd);
+        return doubleFrame() && addr==kFramebufferBPhys && end<=kEnd;
+    }
+    constexpr bool configure(const erhaidpext::Timing &wire) {
+        using namespace erhaidpext;
+        const bool wide=wideBus(wire);
+        const auto bus=busTiming(wire);
+        if (!wire.pixelHz || wire.pixelHz%1000 || !wire.hsync || !wire.vsync ||
+            !wire.hfp || !wire.vfp || wire.polarity>3 || !fits(wire.width,wire.height) ||
+            wire.hfp>65535 || wire.hbp>65535 || wire.hsync>32767 ||
+            wire.vfp>65535 || wire.vbp>65535 || wire.vsync>32767 ||
+            (wide && ((wire.hsync | (wire.hfp + wire.hbp)) & 1u))) return false;
+        const uint32_t ht=wire.width+wire.hfp+wire.hsync+wire.hbp;
+        const uint32_t vt=wire.height+wire.vfp+wire.vsync+wire.vbp;
+        if (ht>65535 || vt>65535 || !bus.pixelHz || bus.pixelHz>600000000 ||
+            (wide && bus.pixelHz>575000000)) return false;
+        const uint64_t pixels=uint64_t(ht)*vt;
+        const unsigned hz=uint32_t((wire.pixelHz+pixels/2)/pixels);
+        if (hz<kMinRefreshHz || hz>kMaxRefreshHz || wire.refreshHz!=hz ||
+            (rgb565(wire.width,wire.height) && (wire.pixelHz>594000000 || hz>60))) return false;
+        *this={wire.width,wire.height,wire.pixelHz,
+               bus.width+bus.hsync+bus.hbp+bus.hfp,bus.hsync,bus.hbp,bus.hfp,
+               vt,bus.vsync,bus.vbp,bus.vfp,wire.polarity^3u,bus.pixelHz,hz,wide};
+        return laneWidth()==bus.width && validFrame(uint32_t(kFramebufferPhys));
+    }
+    constexpr uint32_t waitLimitUs() const {
+        const uint64_t us=(uint64_t(hTotal)*vTotal*1000000ull+pixelHz-1u)/pixelHz;
+        return us<20000u ? 25000u : uint32_t(us+5000u);
+    }
+};
+static_assert(erhaidpext::kFramebufferPhys+3840ull*2160*2+16384<=erhaidpext::kEnd);
 
 // Planning limits only. A wider output needs a verified merger route even
 // when the trained DP link has sufficient payload.

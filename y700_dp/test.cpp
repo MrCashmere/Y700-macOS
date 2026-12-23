@@ -9,6 +9,7 @@
 #include "ModeBudgetTest.h"
 #include "SplitPlanTest.h"
 #include "ModeMenuTest.h"
+#include "UltraModeTest.h"
 
 static Sm8750PortEvent snapshot{};
 extern "C" int y700_dp_snapshot(Sm8750PortEvent *out) {
@@ -217,7 +218,8 @@ static void monitors() {
     for (unsigned i=0;i<19;++i) edid.modes[i].timing = k4k60Rb;
     edid.modes[19].timing = k1080p60;
     y700dp::filterModes(edid);
-    CHECK(edid.modeCount == 1 && sameTiming(edid.modes[0].timing,k1080p60));
+    CHECK(edid.modeCount == 2 && sameTiming(edid.modes[0].timing,k4k60Rb) &&
+          sameTiming(edid.modes[1].timing,k1080p60));
 }
 static void paddedDisplayId() {
     // Synthetic 1440p sink. Prefer the tested CTA VIC 16 on initial plug.
@@ -410,6 +412,7 @@ int main() {
     testModeBudgetY700();
     testSplitPlanY700();
     testMenuY700();
+    testUltraY700();
     testCopyY700();
     comboColdReset();
     phyPower();

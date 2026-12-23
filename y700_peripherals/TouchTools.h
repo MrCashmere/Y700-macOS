@@ -1,7 +1,18 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
 #include <unistd.h>
+#include <IOKit/IOKitLib.h>
 #include "PanelMirror.h"
+
+// Snapshot only the current output when the menu opens. No monitor
+// identity, EDID or device-specific information is requested.
+static NSString *y7DPOutput(void) {
+    io_service_t dp=IOServiceGetMatchingService(kIOMainPortDefault,IOServiceMatching("Sm8750Dp"));
+    if(!dp)return nil;
+    id mode=CFBridgingRelease(IORegistryEntryCreateCFProperty(dp,CFSTR("Y700DPOutput"),NULL,0));
+    IOObjectRelease(dp);
+    return [mode isKindOfClass:[NSString class]] && [mode length]>0 && [mode length]<96 ? mode:nil;
+}
 
 // Invoked only in a dedicated, short-lived copy of ErhaiStatus. The parent
 // never owns an app-only mirror configuration and can cancel by stopping it.

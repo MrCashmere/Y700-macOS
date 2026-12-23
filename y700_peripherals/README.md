@@ -1,4 +1,4 @@
-# Y700 F1.3 离线合并构建
+# Y700 F1.3 DP 离线合并构建
 
 本目录在 `917f843` 的源码基础上，重新组合本机 E 镜像缺少的上游功能，并提供一套附加外设驱动。实测目标为国行 TB322FC，沿用项目的 elden 板级命名。原项目使用的 TB322FU 名称不能证明两种硬件的全部批次兼容。构建脚本覆盖主机模拟、编译、链接、签名和文件回读。实机记录单独列出。
 
@@ -7,11 +7,11 @@
 | 构建 | 内容 |
 | --- | --- |
 | upstream | 保留 E 的原生键盘、背光、双口数据、刷新率和图形库。启用 917f843 的内置双麦、传感器与自动旋转、手电四档、旋转中的键盘区域跟踪、方向锁和关于信息。启用 b938cc8 的 TF 读写热插拔、s2idle、GPU 和 UFS 挂起、四向手动旋转和空密码账户小组件修复。沿用原账户策略。 |
-| combined | 保留 E 的系统图形栈。单独放置 G7 实验插件，加入待机与调度优化、多档 DP、镜像触控、四向屏幕键盘及五项外设适配。仅此版本生成 F1.3 ZIP。 |
+| combined | 保留 E 的系统图形栈。单独放置 G7 实验插件，加入待机与调度优化、多档 DP、镜像触控、四向屏幕键盘及五项外设适配。仅此版本生成 F1.3 DP ZIP。 |
 
 - [相机](../y700_camera/README.md) 按顺序使用 S5KJNS 或 GC08A8。PMIC 与背光共用互斥锁。图像方向、对焦、实测帧率、颜色和休眠恢复需要真机确认。
 - [霍尔](Hall.h) 使用 SSC 的 hall SUID、按变化上报的 514 请求和 770 事件，检查两个必需字段、顺序和去抖。内核先遮断背光和触控，登录后的旋转服务仅在内屏单独在线时请求显示器睡眠。开盖只对先前由服务发起的显示器睡眠声明用户活动，不会解锁。检查 `sysctl machdep.y700_lid`、合盖极性和电源键兜底。未启用猜测的 AP 霍尔 GPIO。
-- [DP](../y700_dp/README.md) 使用长边主口。R3.3 在一台 QHD 260 Hz 屏上实测 HBR3 四通道、1080p60 镜像。F1.1 按 EDID 和链路过滤档位，优先使用 1080p60，离线覆盖 QHD 60/120/144 Hz 和 1080p 240 Hz。尚未开放 4K 或 DP 声音。独立 USB3 原型不在本构建中。
+- [DP](../y700_dp/README.md) 使用长边主口。R3.3 在一台 QHD 260 Hz 屏上实测 HBR3 四通道、1080p60 镜像。F1.3 DP 保留首选 1080p60，按 EDID 与实际链路筛选，增加 QHD 200/240 Hz 和 4K60 实验路径。4K 采用 RGB565 单缓冲。状态栏可核对驱动选择的信号和链路。高档位尚未实机验证。未开放 DP 音频和独立 USB3 原型。
 - [双马达](../y700_haptics/README.md) 使用 AW86937 的单次 RAM 波形，键盘反馈默认关闭。验证命令见[包内说明](PACKAGE.md)。
 - [被动模拟音频](../y700_headset/README.md) 支持两口分别申请，单次只给一路使用耳机编解码器。长边 DP 与短边耳机可分别申请。3.5 mm 端热插拔受芯片状态更新影响，未实现线控按键。
 
@@ -50,7 +50,7 @@ F1.1 隔离保留的 [G7 集成](native_metal.py) 使用 [Native Metal v2](https
 
 ```sh
 export PATH="$PWD/../bin:$PATH"
-out="$(cd .. && pwd)/peripheral-build/f1.3"
+out="$(cd .. && pwd)/peripheral-build/f1.3-dp"
 export Y700_BUILD_OUT="$out"
 bash y700_perf/build.sh
 bash y700_idle/test.sh
@@ -79,7 +79,7 @@ python3 -B y700_peripherals/build.py combined
 python3 -B y700_peripherals/bundle.py
 ```
 
-[project.py](project.py) 仅挂载提取到临时目录的 APFS 普通文件，更新应用、独立图形插件、调度组件和本地签名清单。卸载后仅在全新副本上[校正新增组件属主](project_owner.py)，核验其余项的元数据与文件内容，执行只读文件系统检查。[verify.py](verify.py) 重新打开输出文件，核对启动参数、内核模块、菜单语言资源、程序签名标识、原 Data 和系统信任层。[bundle.py](bundle.py) 仅收录两个 EFI 文件、校验值和附有 MITNC、G7 和 Mesa 许可文本的[实机验证说明](PACKAGE.md)，输出到 `../peripheral-build/f1.3/Y700-Gen4-F1.3.zip`。包内含单机数据，请勿上传。脚本不会连接平板或写入 ESP。
+[project.py](project.py) 仅挂载提取到临时目录的 APFS 普通文件，更新应用、独立图形插件、调度组件和本地签名清单。卸载后仅在全新副本上[校正新增组件属主](project_owner.py)，核验其余项的元数据与文件内容，执行只读文件系统检查。[verify.py](verify.py) 重新打开输出文件，核对启动参数、内核模块、菜单语言资源、程序签名标识、原 Data 和系统信任层。[bundle.py](bundle.py) 仅收录两个 EFI 文件、校验值和附有 MITNC、G7 和 Mesa 许可文本的[实机验证说明](PACKAGE.md)，输出到 `../peripheral-build/f1.3-dp/Y700-Gen4-F1.3-DP.zip`。包内含单机数据，请勿上传。脚本不会连接平板或写入 ESP。
 
 ## 镜像触控与四向键盘
 

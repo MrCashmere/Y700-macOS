@@ -5,6 +5,55 @@
 
 static void testSplitPlanY700() {
     namespace sp = y700dp::split;
+    // Test the production single-store path separately from the hypothetical
+    // two-store XRGB8888 model below. Never grant a second page for a split.
+    constexpr erhaidpext::Timing uhd{1001,3840,2160,60,594000000,176,88,296,8,10,72};
+    constexpr erhaidpext::Timing high{1002,2560,1440,240,972680000,48,32,80,3,5,42,1};
+    constexpr erhaidpext::Timing qhd{1003,2560,1440,144,580080000,48,32,80,3,5,33,1};
+    constexpr uint32_t a=erhaidpext::kFramebufferPhys, b=erhaidpext::kFramebufferBPhys;
+    sp::Scanout out{};
+    for (auto mode : {uhd,high,qhd,erhaidpext::kTimings[0]}) {
+        CHECK(out.configure(mode) && out.validFrame(a) && !out.validFrame(a+4));
+        const bool two=(mode.id==uhd.id || mode.id==high.id);
+        const uint64_t ht=mode.width+mode.hfp+mode.hsync+mode.hbp;
+        const uint64_t vt=mode.height+mode.vfp+mode.vsync+mode.vbp;
+        CHECK(out.dual==two && out.packed()==(mode.id==uhd.id));
+        CHECK(out.hTotal*out.vTotal*uint64_t(mode.pixelHz)==ht*vt*out.pixelHz);
+        CHECK(out.polarity==(mode.polarity^3u) && out.wireHz==mode.pixelHz);
+        CHECK(out.size()==((mode.height<<16)|(mode.width>>(two?1:0))));
+        CHECK(out.validFrame(b)==(mode.id==1000));
+        CHECK(out.stride()==mode.width*(out.packed()?2:4));
+        if (!two) {
+            CHECK(out.hfp==mode.hfp && out.hbp==mode.hbp && out.laneWidth()==mode.width);
+            continue;
+        }
+        CHECK(!out.hfp && !out.vfp && out.hbp*2==mode.hfp+mode.hbp && out.vbp==mode.vfp+mode.vbp);
+        const uint64_t half=out.laneWidth()*(out.packed()?2:4);
+        const uint64_t lastLine=uint64_t(a)+uint64_t(out.stride())*(mode.height-1);
+        CHECK(half*2==out.stride() && !(half%64));
+        CHECK(lastLine+half*2+16384<=erhaidpext::kEnd);
+    }
+    auto edge=uhd;
+    edge.hfp++; edge.hbp--; // fold before halving, no lost tick
+    CHECK(out.configure(edge) && out.hbp==236 && out.hTotal==2200);
+    edge.hbp++;
+    CHECK(!out.configure(edge));
+    edge=uhd; edge.hsync++; edge.hbp--;
+    CHECK(!out.configure(edge));
+    edge=uhd; edge.pixelHz=594001000;
+    CHECK(!out.configure(edge));
+    edge=uhd; edge.hbp=65536;
+    CHECK(!out.configure(edge));
+    edge=uhd; edge.vbp=UINT32_MAX;
+    CHECK(!out.configure(edge));
+    edge=high; edge.pixelHz=0;
+    CHECK(!out.configure(edge));
+    edge=high; edge.width=2561;
+    CHECK(!out.configure(edge));
+    edge=uhd; edge.hfp=1276; edge.pixelHz=297000000; edge.refreshHz=24;
+    CHECK(out.configure(edge) && out.waitLimitUs()==46667);
+    puts("Y700 split scanout: two pixels/clock, full pitch, both halves and 16 KiB headroom");
+
     using R = sp::Result;
     static_assert(!sp::mixers(0) && sp::mixers(2560) == 1 && sp::mixers(2561) == 2);
     static_assert(sp::mixers(4096) == 2 && !sp::mixers(4097));

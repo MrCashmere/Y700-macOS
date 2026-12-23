@@ -30,6 +30,8 @@
                        forKey:(__bridge CFStringRef)item.representedObject];
 }
 - (void)y7AddTools:(NSMenu *)menu display:(CGDirectDisplayID)d angle:(int)angle {
+    NSString *output=y7DPOutput();
+    if(output)[menu insertItem:[NSMenuItem sectionHeaderWithTitle:output] atIndex:0];
     if(angle && !CGDisplayIsInMirrorSet(d) && _keyboardPointerMenuItem.state==NSControlStateValueOn){
         NSString *key=[NSString stringWithFormat:@"Y700KeyboardDesktop%d",angle];
         _y7KeyboardAxes.title=[NSString stringWithFormat:L(@"touch.keyboard"),angle];

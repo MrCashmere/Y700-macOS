@@ -24,15 +24,17 @@ static void testMenuY700() {
     uhd.modes[uhd.modeCount++]={k4k60Cta,0,true};
     y700dp::filterModes(uhd);
     y700dp::filterModes(edid);
-    CHECK(edid.modeCount==5 && uhd.modeCount==edid.modeCount);
+    CHECK(edid.modeCount==7 && uhd.modeCount==edid.modeCount+1);
     const auto modes=buildDpExternalModes(edid,link,DpPixelFormat::Rgb8);
-    CHECK(modes.count==5 && y700dp::select(modes)==modes.modes);
+    CHECK(modes.count==7 && y700dp::select(modes)==modes.modes);
     Catalog full{};
-    CHECK(y700dp::catalog(full,modes,1000) && full.count==5);
+    CHECK(y700dp::catalog(full,modes,1000) && full.count==7);
     CHECK(full.minHz()==60 && full.maxHz()==240 && !full.find(999));
     CHECK(full.find(1002) && full.find(1002)->hsync==64 && full.find(1002)->hfp==32);
     CHECK(full.find(1003) && full.find(1003)->refreshHz==144 && full.find(1003)->polarity==1);
-    CHECK(full.find(1004) && full.find(1004)->refreshHz==240 && full.find(1004)->width==1920);
+    CHECK(full.find(1004) && full.find(1004)->refreshHz==200 && full.find(1004)->pixelHz==805660000);
+    CHECK(full.find(1005) && full.find(1005)->refreshHz==240 && full.find(1005)->pixelHz==972680000);
+    CHECK(full.find(1006) && full.find(1006)->refreshHz==240 && full.find(1006)->width==1920);
     if (!full.find(1002) || !full.find(1003)) return;
     const auto narrow=buildDpExternalModes(edid,{kDpHbr3Khz,2},DpPixelFormat::Rgb8);
     CHECK(narrow.count==3 && y700dp::select(narrow,*full.find(1002)));
@@ -53,7 +55,7 @@ static void testMenuY700() {
         full.activeId=t.id;
         state.finish(full,false);
         CHECK(!state.changing() && state.live.generation==serial);
-        CHECK(state.permit(serial,t.id,i==4) && !state.permit(serial,t.id,i!=4));
+        CHECK(state.permit(serial,t.id,i==6) && !state.permit(serial,t.id,i!=6));
     }
     // Failed high mode: re-enumerate without it until a physical reconnect.
     Catalog fallback=full;
@@ -62,7 +64,7 @@ static void testMenuY700() {
     CHECK(!state.live.find(1003) && state.live.generation!=serial && !state.permit(serial,1000,true));
     CHECK(!state.queue(state.live.generation,1003));
     state.finish(full,true);
-    CHECK(state.live.count==5 && state.queue(state.live.generation,1003));
+    CHECK(state.live.count==7 && state.queue(state.live.generation,1003));
     CHECK(!state.begin(true).id);
     Catalog empty{};
     state.finish(empty,true);
@@ -88,7 +90,7 @@ static void testMenuY700() {
     sink.edid=wireEdid({baseBlock(k1080p60)});
     CHECK(hp.hpd(sink,true,false,4)==Hotplug::NoMode && hp.activations==2);
     checkParked(hp,sink);
-    puts("Y700 menu: exact EDID, VICs, link budget, QHD60/120/144, FHD240, stale IDs and rollback exercised");
+    puts("Y700 menu: exact EDID, VICs, link budget, QHD60/120/144/200/240, FHD240, stale IDs and rollback exercised");
 }
 
 static void testCopyY700() {

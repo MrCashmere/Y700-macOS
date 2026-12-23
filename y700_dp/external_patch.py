@@ -30,6 +30,9 @@ def dynamic_external(s):
     fCatalog.items[0] = *erhaidpext::timingForId(fCatalog.activeId);''')
     once('        GOPLOG("cannot map the external framebuffer',
          '        OSSafeReleaseNULL(fScanoutMap);\n        GOPLOG("cannot map the external framebuffer')
+    once('    if (!mapBuffer(erhaidpext::kFramebufferPhys, &fScanoutMap, &fExtBufs[0])) {',
+         '''    if (!mapBuffer(erhaidpext::kFramebufferPhys, &fScanoutMap, &fExtBufs[0]) ||
+        fScanoutMap->getLength() < bytes) {''')
     span('    if (!fExtDoubleBuffer || !mapBuffer', '    __asm__ volatile("dsb sy"',
          '''    fExtBufs[1] = fScanout + (erhaidpext::kFramebufferBPhys - erhaidpext::kFramebufferPhys);
     memset(fScanout, 0, bytes);
@@ -37,7 +40,9 @@ def dynamic_external(s):
     once('        fDamageMode = (fExtDamageWanted && !fExtFlipWanted) ? 1 : 0;',
          '        fDamageMode = 0; // only enabled on a confirmed single-page layout')
     once('extFlip = 1, extDamage = 0, extVbl = 0', 'extFlip = 1, extDamage = 1, extVbl = 0')
-    once('    bool fExternal', '    uint64_t fLinearContent = 0;\n    bool fExternal')
+    once('    bool fExternal', '''    uint64_t fLinearContent = 0;
+    bool fPackedLast = false;
+    bool fExternal''')
     once('gopcompose::damageAllowed(fDamageMode && !fDamageAuditOff, frameCovered, fullDue)',
          '''gopcompose::damageAllowed(fDamageMode && !fDamageAuditOff && base && !scaled &&
                   !job.refresh && !job.frameDamage.empty() && !job.overlayChanged && fPanel.cursor == onPanel &&
@@ -79,6 +84,39 @@ def dynamic_external(s):
             r.bottom() > int64_t(fVideo.v_height)) return true;
     }
     if (!fScanout || !plan.count || !ensureBuffers())''')
+    # fVideo describes actual WC storage. All source descriptors retain
+    # their own format and pitch, including the frame held across a retime.
+    once('    fScanoutTarget = (externalDoubleActive() && (plan.full || plan.damage)) ? fExtBufs[fExtBack] : fScanout;',
+         '''    if (fExtBack > 1 || fExtFront > 1 || fScanout != fExtBufs[fExtFront]) return true;
+    fScanoutTarget = (externalDoubleActive() && (plan.full || plan.damage)) ? fExtBufs[fExtBack] : fScanout;
+    if (!fScanoutTarget || !y700copy::scanoutFits(uint32_t(fVideo.v_width),uint32_t(fVideo.v_height),
+                                               fVideo.v_rowBytes,fScanoutTarget != fExtBufs[0])) return true;''')
+    once('        memcpy(scanout + uint64_t(y) * fVideo.v_rowBytes + uint64_t(r.x) * 4, line + r.x, static_cast<size_t>(r.w) * 4);',
+         '''        if (!y700copy::writeRow(scanout, fVideo.v_rowBytes, uint32_t(fVideo.v_width), uint32_t(fVideo.v_height),
+                                r, y, reinterpret_cast<const uint8_t *>(line))) {
+            result->aborted = true;
+            break;
+        }''')
+    # Never apply a 32-bit source offset to a packed destination. The
+    # completed worker's scratch line is available for thumbnail sampling.
+    once('            sampleRow(row, nullptr, 4, y, width, height, stats, thumb);',
+         '''            if (erhaidpext::rgb565(uint32_t(width),uint32_t(height))) {
+                const auto *pixels = reinterpret_cast<const uint16_t *>(row);
+                for (uint32_t x = 0; x < width; x += kSampleStep) fLine[x] = y700copy::expand565(pixels[x]);
+                row = fLine;
+            }
+            sampleRow(row, nullptr, 4, y, width, height, stats, thumb);''')
+    once('''        const uint32_t wanted = fLine[x];
+        const uint32_t shown = reinterpret_cast<const volatile uint32_t *>(fScanout + uint64_t(y) * fVideo.v_rowBytes)[x];''',
+         '''        const bool packed = erhaidpext::rgb565(uint32_t(fVideo.v_width),uint32_t(fVideo.v_height));
+        const auto *row = fScanout + uint64_t(y) * fVideo.v_rowBytes;
+        const uint32_t wanted = packed ? y700copy::pack565(fLine[x]) : fLine[x];
+        const uint32_t shown = packed ? reinterpret_cast<const volatile uint16_t *>(row)[x]
+                                      : reinterpret_cast<const volatile uint32_t *>(row)[x];''')
+    # Panel-only debug views and startup bars are never 565 clients.
+    once('void NativeGopDisplay::drawBars()\n{','void NativeGopDisplay::drawBars()\n{\n    if (fExternal) return;')
+    once('        const auto *display = read->display;',
+         '        const auto *display = read->display;\n        if (display->fExternal) return ENXIO;')
 
     span('void NativeGopDisplay::externalPlugPoll()', '// AppleParavirtDisplay::clean_queue_gated:', _poll)
     once('static_cast<uintptr_t>(phys)), &latchUs,\n                                                    nullptr, nullptr);',
@@ -200,7 +238,8 @@ void NativeGopDisplay::setExternalLayout(const erhaidpext::Timing &mode)
     fDpAppliedTiming = 0;
     fVideo.v_width = mode.width;
     fVideo.v_height = mode.height;
-    fVideo.v_rowBytes = mode.width * 4;
+    fVideo.v_rowBytes = erhaidpext::scanoutPitch(mode.width,mode.height);
+    fVideo.v_depth = erhaidpext::rgb565(mode.width,mode.height) ? 16 : 32;
     fRefreshHz = mode.refreshHz;
     fVBLDue = 0;
     __atomic_store_n(&fCalibratedPeriodAbs, 0ull, __ATOMIC_RELEASE);
@@ -257,8 +296,22 @@ void NativeGopDisplay::externalPlugPoll()
         setProperty("DPCatalogGeneration", uint64_t(fCatalog.generation), 32);
     } else {
         if (snapshot.activeId != fDpRequestedTiming || fDpAppliedTiming == snapshot.activeId) return;
+        const auto *requested = fCatalog.find(snapshot.activeId);
+        if (!requested || !(*requested == *snapshot.find(snapshot.activeId))) return;
         fCatalog.activeId = snapshot.activeId;
     }
+    const bool packed = erhaidpext::rgb565(uint32_t(fVideo.v_width),uint32_t(fVideo.v_height));
+    if (packed || fPackedLast) {
+        // Old layout retired, every copy worker idle and presentation paused.
+        // Erase both aliases including the old B tail before admitting swaps.
+        memset(fExtBufs[0],0,erhaidpext::kMappingBytes);
+#if defined(__aarch64__)
+        __asm__ volatile("dsb sy" ::: "memory");
+#endif
+    }
+    fPackedLast = packed;
+    setProperty("ext-scanout-bpp",uint64_t(fVideo.v_depth),32);
+    setProperty("ext-scanout-stride",uint64_t(fVideo.v_rowBytes),32);
     fDpAppliedTiming = snapshot.activeId;
     setProperty("DPTimingModeIdApplied", uint64_t(fDpAppliedTiming), 32);
     setProperty("ext-double-buffer-active", uint64_t(externalDoubleActive()), 32);

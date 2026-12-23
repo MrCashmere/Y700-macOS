@@ -39,9 +39,18 @@ static void testModeBudgetY700() {
         EdidInfo info{};
         info.modeCount = 1;
         info.modes[0] = {t,0,true};
-        // Link fit alone is insufficient for the current single-pixel path.
+        // Two pixels per DPU clock still consume the entire wire budget.
         const auto supported=buildDpExternalModes(info,link,DpPixelFormat::Rgb8);
-        CHECK(bool(y700dp::select(supported))==(m.hz<=144));
+        const auto *actual=y700dp::select(supported);
+        CHECK(bool(actual)==(m.hz<=240));
+        if (actual) {
+            auto wire=y700dp::entry(*actual,1000);
+            CHECK(erhaidpext::wideBus(wire)==(m.hz>144));
+            const auto bus=erhaidpext::busTiming(wire);
+            CHECK(bus.pixelHz==m.pixelKhz*(m.hz>144?500u:1000u));
+            CHECK((bus.width+bus.hfp+bus.hbp+bus.hsync)*(m.hz>144?2u:1u)==2720);
+            CHECK(wire.pixelHz==m.pixelKhz*1000 && wire.width==2560);
+        }
         printf("QHD %uHz %u kHz RGB8 %u kbit/s TU %u/64 MVID %u model-fit %d\n",
                m.hz,m.pixelKhz,unsigned(rgbKbps),m.valid,m.mvid,int(fit));
     }

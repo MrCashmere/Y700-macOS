@@ -114,6 +114,12 @@ def inspect(base,kind,baseline,seed,layers,d):
         assert b'four rotations and mirror viewport' in kc and b'Y700Native: mirror=' in kc
         assert b'Y700Native: starts direct=' in kc and b'Y700Native: keyboard-route=' in kc
         menu=(app/'MacOS/ErhaiStatus').read_bytes()
+        for mark in (b'Y700DPOutput', b'wide-tu-budget', b'wide-rcg-readback',
+                     b'p0-bus-readback', b'ext-scanout-bpp', b'ext-scanout-stride',
+                     b'2ppc/LM4+5', b'FB 565', b'FB 8888'):
+            assert mark in kc,mark
+        assert b'Y700DPOutput' in menu
+        print('PASS F1.3 DP dual-pixel clock checks, split DPU, RGB565 scanout and local active-mode display')
         for key in (b'Y700MirrorAxes%d',b'Y700MirrorCrop%d',b'Y700KeyboardPointerDisabled',
                     b'Y700PanelAxes%d',b'Y700PanelCrop%d',b'Y700KeyboardDesktop%d'):
             assert key in rotation and key in menu,key

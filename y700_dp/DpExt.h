@@ -10,7 +10,7 @@ constexpr const char *kUuid = "4E474F50-4449-5350-0001-0000000322FC";
 constexpr const char *kProductName = "Y700 DisplayPort";
 constexpr uint32_t kProductId = 0x322f;
 constexpr uint32_t kWidth = 1920, kHeight = 1080;
-constexpr uint32_t kMaxWidth = 2560, kMaxHeight = 1440;
+constexpr uint32_t kMaxWidth = 3840, kMaxHeight = 2160;
 constexpr uint32_t kWidthMM = 0, kHeightMM = 0; // actual monitor dimensions unknown
 constexpr uint32_t kRowBytes = 4 * kWidth;
 constexpr uint32_t kMaxSrcRectTotal = 0;
@@ -21,6 +21,30 @@ struct Timing {
     uint32_t polarity = 3;
     constexpr bool operator==(const Timing &) const = default;
 };
+// RGB565 is a storage format only. The DP wire stays RGB 8:8:8.
+constexpr bool rgb565(uint32_t width, uint32_t height) {
+    return width == 3840 && height == 2160;
+}
+constexpr uint32_t scanoutPitch(uint32_t width, uint32_t height) {
+    return width * (rgb565(width,height) ? 2u : 4u);
+}
+constexpr bool wideBus(const Timing &t) {
+    return rgb565(t.width,t.height) || t.pixelHz > 600000000;
+}
+// As in msm/dpu_encoder_phys_vid.c, fold the DP porches before
+// converting horizontal timing from wire pixels to INTF clock ticks.
+// The controller MSA and TU calculations must still use the original.
+constexpr Timing busTiming(Timing t) {
+    if (wideBus(t)) {
+        t.hbp = (t.hbp + t.hfp) / 2;
+        t.vbp += t.vfp;
+        t.hfp = t.vfp = 0;
+        t.hsync /= 2;
+        t.width /= 2;
+        t.pixelHz /= 2;
+    }
+    return t;
+}
 constexpr uint32_t kDefaultTimingId = 1000;
 constexpr uint32_t kLimit = 16;
 // Sent only between the DP worker and the external IOMFB. No pointers or
@@ -62,15 +86,16 @@ constexpr uint64_t kFramebufferBPhys = (kEnd - kFramebufferBytes) & ~0x3fffULL;
 constexpr uint64_t kFramebufferPhys = (kFramebufferBPhys - kFramebufferBytes) & ~0x3fffULL;
 constexpr uint64_t kMappingBytes = kEnd - kFramebufferPhys;
 constexpr bool fits(uint32_t w, uint32_t h) {
-    return w >= 640 && h >= 480 && w <= kMaxWidth && h <= kMaxHeight &&
-           !(w & 15) && uint64_t(w)*h*4 <= kMappingBytes;
+    return w >= 640 && h >= 480 && ((w <= 2560 && h <= 1440) || rgb565(w,h)) &&
+           !(w & 15) && uint64_t(scanoutPitch(w,h))*h <= kMappingBytes;
 }
 constexpr bool doubleBuffered(uint32_t w, uint32_t h) {
     return fits(w,h) && w <= kWidth && h <= kHeight &&
            uint64_t(w)*h*4 <= kFramebufferBytes;
 }
 static_assert(fits(2560,1440) && !doubleBuffered(2560,1440));
-static_assert(doubleBuffered(1920,1080) && !fits(3840,2160));
+static_assert(doubleBuffered(1920,1080) && fits(3840,2160) && !doubleBuffered(3840,2160));
+static_assert(uint64_t(scanoutPitch(3840,2160))*2160 == 2*kFramebufferBytes);
 constexpr bool validLayout(uint64_t base, uint64_t bytes, uint64_t width,
                            uint64_t height, uint64_t stride, uint64_t depth) {
     return base == kBase && bytes == kBytes && width == 1904 && height == 3040 &&

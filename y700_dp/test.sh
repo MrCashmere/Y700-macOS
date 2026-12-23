@@ -5,6 +5,7 @@ cd "$(dirname "$0")"
 out=$(mktemp -d /private/tmp/y700-display-test.XXXXXX)
 trap 'rm -rf "$out"' EXIT
 ../../bin/python3 -B prepare.py "$out"
+../../bin/python3 -B test_wide.py "$out"
 ../../bin/python3 -B output_test.py "$out"
 dp="$out/drivers/soc/dp"
 gop="$out/drivers/soc/display/NativeGopDisplay"

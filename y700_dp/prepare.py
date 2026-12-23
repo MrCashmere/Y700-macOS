@@ -9,6 +9,7 @@ import subprocess
 import sys
 from output_patch import dynamic_output
 from external_patch import dynamic_external
+from wide_patch import apply as wide_stream
 
 here = Path(__file__).resolve().parent
 root = here.parent / 'y700-macos'
@@ -26,6 +27,7 @@ shutil.copyfile(here/'DpExt.h', gop/'DpExt.h')
 shutil.copyfile(here/'DisplayCopy.h', gop/'DisplayCopy.h')
 shutil.copyfile(here/'Sm8750Dp.cpp', dp/'Sm8750Dp.cpp')
 shutil.copyfile(here/'Y700Dp.h', dp/'Y700Dp.h')
+shutil.copyfile(here/'SplitPlan.h', dp/'SplitPlan.h')
 shutil.copyfile(here/'Y700PhyPower.h', dp/'Y700PhyPower.h')
 spec = json.loads((root/'drivers/soc/dp/Sm8750Dp.json').read_text())
 spec['personalities']['Sm8750Dp']['IOProviderClass'] = 'Sm8750Dwc3'
@@ -77,7 +79,7 @@ def hotplug(s):
     probe_.attempts = training.attempts;
     if (training.status != DpTrainStatus::Trained)''')
     s = once(s, '    const DpExternalModes modes = buildDpExternalModes',
-             '    y700dp::filterModes(edid);\n    const DpExternalModes modes = buildDpExternalModes')
+             '    y700dp::filterModes(edid,training.link);\n    const DpExternalModes modes = buildDpExternalModes')
     return once(s, 'if (!io.startStream(training.link, modes.modes[0]))', '''const auto *selected = y700dp::select(modes, requested);
     if (!selected) return DpHotplugStatus::NoMode;
     probe_.active = modes.timingId(size_t(selected-modes.modes));
@@ -120,6 +122,7 @@ def bridge_header(s):
         if (restart || !fLinkUp) fHotplug.requested = mode;
     }
     uint32_t activations() const { return fHotplug.activations; }
+    sm8750dp::DpLink trainedLink() const { return fHotplug.link(); }
     bool catalog(erhaidpext::Catalog &out) const {
         return fLinkUp && y700dp::catalog(out, fHotplug.modes(), fTimingId);
     }
@@ -290,6 +293,7 @@ def bridge(s):
     s = once(s, 'if (!sm8750dpout::start(timing))', 'if (!y700_dp_current() || !sm8750dpout::start(timing))')
     s = s.replace('!y700_dp_current()', '!sameConnection() || !y700_dp_current()')
     s = s[:s.index('// The EDID mode behind a timing element ID:')]
+    s = wide_stream(s)
     return s + '''
 // Called only under the lease held by the worker. Disconnect also rolls back
 // partial power-up, including the case where the first AUX transaction failed.
