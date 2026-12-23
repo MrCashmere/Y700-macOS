@@ -25,7 +25,7 @@
 
 static NSString *const kIdentityVersionPath = @"/Library/Application Support/onepluspad-2pro-macos/VERSION";
 static NSString *const kIdentityNoticePath  = @"/Library/Application Support/onepluspad-2pro-macos/NOTICE";
-static NSString *const kProjectURLString    = @"https://github.com/yzddmr6/onepluspad-2pro-macos";
+static NSString *const kProjectURLString    = @"https://github.com/miaoyu114514-coder/Y700-macOS";
 // sm8750-rotated's rotation lock: the preference Locked of its domain, which it reads again on this notification
 // (drivers/soc/sensors/Sm8750Rotate/daemon/sm8750-rotated.m reloadPrefs).
 #define ROTATION_DOMAIN CFSTR("org.erhai.sm8750-rotated")
@@ -119,6 +119,47 @@ static void applyDisplayOrientation(int degrees) {
     }
 }
 
+static BOOL readTorchState(BOOL *litOut, int *maOut) {
+    if (litOut) *litOut = NO;
+    if (maOut) *maOut = 0;
+    io_service_t svc = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("Sm8750Torch"));
+    if (!svc) return NO;
+    long level = 0;
+    CFTypeRef lv = IORegistryEntryCreateCFProperty(svc, CFSTR("sm8750-torch"), kCFAllocatorDefault, 0);
+    if (lv && CFGetTypeID(lv) == CFNumberGetTypeID()) {
+        CFNumberGetValue((CFNumberRef)lv, kCFNumberLongType, &level);
+    }
+    if (lv) CFRelease(lv);
+    if (level < 2) {
+        IOObjectRelease(svc);
+        return NO;
+    }
+    CFTypeRef litProp = IORegistryEntryCreateCFProperty(svc, CFSTR("sm8750-torch-lit"), kCFAllocatorDefault, 0);
+    if (litProp && CFGetTypeID(litProp) == CFBooleanGetTypeID() && litOut) {
+        *litOut = CFBooleanGetValue((CFBooleanRef)litProp) ? YES : NO;
+    }
+    if (litProp) CFRelease(litProp);
+    CFTypeRef maProp = IORegistryEntryCreateCFProperty(svc, CFSTR("sm8750-torch-ma"), kCFAllocatorDefault, 0);
+    if (maProp && CFGetTypeID(maProp) == CFNumberGetTypeID() && maOut) {
+        int ma = 0;
+        CFNumberGetValue((CFNumberRef)maProp, kCFNumberIntType, &ma);
+        *maOut = ma;
+    }
+    if (maProp) CFRelease(maProp);
+    IOObjectRelease(svc);
+    return YES;
+}
+
+static void applyTorchMa(int milliamps) {
+    io_service_t svc = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("Sm8750Torch"));
+    if (!svc) return;
+    if (milliamps < 0) milliamps = 0;
+    if (milliamps > 1000) milliamps = 1000;
+    NSDictionary *props = @{ @"sm8750-torch-set": @(milliamps) };
+    (void)IORegistryEntrySetCFProperties(svc, (__bridge CFDictionaryRef)props);
+    IOObjectRelease(svc);
+}
+
 static ErhaiStatusPrefs defaultStatusPrefs(void) {
     ErhaiStatusPrefs p;
     p.showCpu = YES;
@@ -198,7 +239,6 @@ static void *kAppearanceKVOContext = &kAppearanceKVOContext;
     ErhaiMetricsCollector *_metrics;
     ErhaiMenuBarRenderer *_barRenderer;
     ErhaiStatusPopoverController *_popoverController;
-    ErhaiUpdateController *_updater;
     NSString *_appVersion;
     NSString *_commitShort;
 
@@ -235,12 +275,11 @@ static void *kAppearanceKVOContext = &kAppearanceKVOContext;
     NSTimer *_popoverTimer;
     CFRunLoopSourceRef _limitedPowerSource;
 
-    NSMenuItem *_updateMenuItem;
-    NSMenuItem *_changelogMenuItem;
     NSMenuItem *_customizeMenuItem;
     NSMenuItem *_orientMenuItem;
     NSMenuItem *_orientItems[4];
     NSMenuItem *_rotationLockMenuItem;
+    NSMenuItem *_torchMenuItem;
     NSMenuItem *_aboutMenuItem;
 }
 
@@ -260,12 +299,6 @@ static void *kAppearanceKVOContext = &kAppearanceKVOContext;
     _appVersion = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"0.0.0";
     _commitShort = readInstalledCommit();
     _thermalState = [NSProcessInfo processInfo].thermalState;
-
-    _updater = [[ErhaiUpdateController alloc] initWithCurrentVersion:_appVersion];
-    __weak typeof(self) weakSelf = self;
-    _updater.onStateChange = ^{
-        [weakSelf refreshUpdateState];
-    };
 
     [self buildStatusBarAndPopover];
     [self buildAdminMenu];
@@ -364,18 +397,6 @@ static void *kAppearanceKVOContext = &kAppearanceKVOContext;
     self.adminMenu = [[NSMenu alloc] initWithTitle:@""];
     self.adminMenu.autoenablesItems = NO;
 
-    _updateMenuItem = [[NSMenuItem alloc] initWithTitle:L(@"update.check")
-                                                 action:@selector(handleUpdateAction:)
-                                          keyEquivalent:@""];
-    _updateMenuItem.target = self;
-    [self.adminMenu addItem:_updateMenuItem];
-
-    _changelogMenuItem = [[NSMenuItem alloc] initWithTitle:L(@"update.changelog")
-                                                    action:@selector(showChangelog:)
-                                             keyEquivalent:@""];
-    _changelogMenuItem.target = self;
-    [self.adminMenu addItem:_changelogMenuItem];
-
     _customizeMenuItem = [[NSMenuItem alloc] initWithTitle:L(@"admin.customize")
                                                     action:@selector(openCustomizeFromMenu:)
                                              keyEquivalent:@""];
@@ -408,6 +429,12 @@ static void *kAppearanceKVOContext = &kAppearanceKVOContext;
                                                 keyEquivalent:@""];
     _rotationLockMenuItem.target = self;
     [self.adminMenu addItem:_rotationLockMenuItem];
+
+    _torchMenuItem = [[NSMenuItem alloc] initWithTitle:L(@"admin.torchToggle")
+                                                action:@selector(toggleTorchFromMenu:)
+                                         keyEquivalent:@""];
+    _torchMenuItem.target = self;
+    [self.adminMenu addItem:_torchMenuItem];
 
     _aboutMenuItem = [[NSMenuItem alloc] initWithTitle:L(@"about.menu")
                                                 action:@selector(showAbout:)
@@ -529,34 +556,6 @@ static void *kAppearanceKVOContext = &kAppearanceKVOContext;
     [_popoverController updateBootSwitchHaveLinux:erhaiHaveLinux()
                                       haveAndroid:erhaiHaveAndroid()
                                       pendingNext:erhaiPendingNext()];
-}
-
-- (void)refreshUpdateState {
-    switch (_updater.state) {
-        case ErhaiUpdateStateIdle:
-            _updateMenuItem.title = L(@"update.check");
-            _updateMenuItem.enabled = YES;
-            break;
-        case ErhaiUpdateStateChecking:
-            _updateMenuItem.title = L(@"update.checking");
-            _updateMenuItem.enabled = NO;
-            break;
-        case ErhaiUpdateStateUpToDate:
-            _updateMenuItem.title = L(@"update.upToDate");
-            _updateMenuItem.enabled = YES;
-            break;
-        case ErhaiUpdateStateAvailable:
-            _updateMenuItem.title = [NSString stringWithFormat:L(@"update.available"),
-                                     _updater.latestAvailableVersion ?: @""];
-            _updateMenuItem.enabled = YES;
-            break;
-        case ErhaiUpdateStateFailed:
-            _updateMenuItem.title = L(@"update.failed");
-            _updateMenuItem.enabled = YES;
-            break;
-    }
-    [_popoverController updateReleaseState:_updater.state
-                             latestVersion:_updater.latestAvailableVersion];
 }
 
 #pragma mark - Timers, Power Sources, and Zero-Wakeup Sleep Lifecycle
@@ -734,6 +733,8 @@ static void *kAppearanceKVOContext = &kAppearanceKVOContext;
     [self pushNetSparklineSample];
     [self updateStatusBarImage];
     [self refreshPopoverTelemetry];
+    [_popoverController updateOrientationDegrees:currentDisplayOrientation() locked:rotationLocked()];
+    [self refreshTorchState];
 }
 
 #pragma mark - Popover Opening & NSPopoverDelegate
@@ -818,12 +819,10 @@ static void *kAppearanceKVOContext = &kAppearanceKVOContext;
 
     [self updateStatusBarImage];
     [self refreshPopoverTelemetry];
-    [_popoverController updateOrientationDegrees:currentDisplayOrientation()];
+    [_popoverController updateOrientationDegrees:currentDisplayOrientation() locked:rotationLocked()];
+    [self refreshTorchState];
     [self refreshPopoverBootSwitch];
-    [self refreshUpdateState];
     [self updateActiveSubscriptions];
-
-    [_updater checkIfDue];
 }
 
 - (void)popoverDidClose:(NSNotification *)notification {
@@ -878,31 +877,56 @@ static void *kAppearanceKVOContext = &kAppearanceKVOContext;
     if (url) [[NSWorkspace sharedWorkspace] openURL:url];
 }
 
-- (void)popoverRequestShowChangelog {
-    if (self.popover.shown) {
-        [self.popover performClose:nil];
-    }
-    [_updater showChangelogPanel];
-}
-
 - (void)popoverRequestShowAdminMenuFromView:(NSView *)anchorView {
-    [self refreshUpdateState];
     int curDeg = currentDisplayOrientation();
     for (int i = 0; i < 4; ++i) {
         _orientItems[i].state = (_orientItems[i].tag == curDeg) ? NSControlStateValueOn : NSControlStateValueOff;
     }
     _rotationLockMenuItem.state = rotationLocked() ? NSControlStateValueOn : NSControlStateValueOff;
+    BOOL tLit = NO;
+    int tMa = 0;
+    BOOL tAvail = readTorchState(&tLit, &tMa);
+    _torchMenuItem.hidden = !tAvail;
+    _torchMenuItem.state = tLit ? NSControlStateValueOn : NSControlStateValueOff;
     NSPoint pt = NSMakePoint(0.0, anchorView.bounds.size.height + 4.0);
     [self.adminMenu popUpMenuPositioningItem:nil atLocation:pt inView:anchorView];
 }
 
+- (void)refreshTorchState {
+    BOOL lit = NO;
+    int ma = 0;
+    BOOL avail = readTorchState(&lit, &ma);
+    [_popoverController updateTorchAvailable:avail lit:lit milliamps:ma];
+}
+
+- (void)popoverRequestSetTorchMa:(int)milliamps {
+    applyTorchMa(milliamps);
+    [_popoverController updateTorchAvailable:YES lit:(milliamps > 0) milliamps:milliamps];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(250 * NSEC_PER_MSEC)),
+                   dispatch_get_main_queue(), ^{
+        [self refreshTorchState];
+    });
+}
+
+- (void)toggleTorchFromMenu:(id)sender {
+    (void)sender;
+    BOOL lit = NO;
+    int ma = 0;
+    if (!readTorchState(&lit, &ma)) return;
+    [self popoverRequestSetTorchMa:(lit ? 0 : 500)];
+}
+
 - (void)popoverRequestSetOrientation:(int)degrees {
     applyDisplayOrientation(degrees);
-    [_popoverController updateOrientationDegrees:degrees];
+    [_popoverController updateOrientationDegrees:degrees locked:rotationLocked()];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(400 * NSEC_PER_MSEC)),
                    dispatch_get_main_queue(), ^{
-        [self->_popoverController updateOrientationDegrees:currentDisplayOrientation()];
+        [self->_popoverController updateOrientationDegrees:currentDisplayOrientation() locked:rotationLocked()];
     });
+}
+
+- (void)popoverRequestToggleRotationLock {
+    [self toggleRotationLock:nil];
 }
 
 - (void)selectOrientationFromMenu:(id)sender {
@@ -964,21 +988,6 @@ static void *kAppearanceKVOContext = &kAppearanceKVOContext;
     }
 }
 
-- (void)handleUpdateAction:(id)sender {
-    (void)sender;
-    if (_updater.state == ErhaiUpdateStateAvailable) {
-        if (self.popover.shown) [self.popover performClose:nil];
-        [_updater showChangelogPanel];
-    } else {
-        [_updater checkNow];
-    }
-}
-
-- (void)showChangelog:(id)sender {
-    (void)sender;
-    [self popoverRequestShowChangelog];
-}
-
 - (void)showAbout:(id)sender {
     (void)sender;
     if (self.popover.shown) {
@@ -995,12 +1004,12 @@ static void *kAppearanceKVOContext = &kAppearanceKVOContext;
 
     NSMutableAttributedString *credits = [[NSMutableAttributedString alloc] init];
     [credits appendAttributedString:[[NSAttributedString alloc] initWithString:
-        [NSString stringWithFormat:@"%@\n%@\n", L(@"about.author"), L(@"about.license")] attributes:base]];
+        [NSString stringWithFormat:@"%@\n%@\n%@\n", L(@"about.desc"), L(@"about.author"), L(@"about.license")] attributes:base]];
 
     [credits appendAttributedString:[[NSAttributedString alloc] initWithString:L(@"about.project") attributes:base]];
     NSMutableDictionary *projLink = [base mutableCopy];
     projLink[NSLinkAttributeName] = [NSURL URLWithString:kProjectURLString];
-    [credits appendAttributedString:[[NSAttributedString alloc] initWithString:@"yzddmr6/onepluspad-2pro-macos\n"
+    [credits appendAttributedString:[[NSAttributedString alloc] initWithString:@"miaoyu114514-coder/Y700-macOS\n"
                                                                     attributes:projLink]];
 
     [credits appendAttributedString:[[NSAttributedString alloc] initWithString:L(@"about.notices") attributes:base]];
@@ -1010,7 +1019,7 @@ static void *kAppearanceKVOContext = &kAppearanceKVOContext;
                                                                     attributes:noticeLink]];
 
     NSMutableDictionary<NSAboutPanelOptionKey, id> *opts = [NSMutableDictionary dictionary];
-    opts[NSAboutPanelOptionApplicationName] = @"onepluspad-2pro-macos";
+    opts[NSAboutPanelOptionApplicationName] = @"Y700-macOS";
     opts[NSAboutPanelOptionApplicationVersion] = _appVersion;
     opts[NSAboutPanelOptionVersion] = _commitShort ?: @"";
     opts[NSAboutPanelOptionCredits] = credits;
@@ -1021,9 +1030,11 @@ static void *kAppearanceKVOContext = &kAppearanceKVOContext;
 
 - (void)toggleRotationLock:(id)sender {
     (void)sender;
-    CFPreferencesSetAppValue(CFSTR("Locked"), rotationLocked() ? kCFBooleanFalse : kCFBooleanTrue, ROTATION_DOMAIN);
+    BOOL nextLocked = !rotationLocked();
+    CFPreferencesSetAppValue(CFSTR("Locked"), nextLocked ? kCFBooleanTrue : kCFBooleanFalse, ROTATION_DOMAIN);
     CFPreferencesAppSynchronize(ROTATION_DOMAIN);
     notify_post(ROTATION_PREFS_CHANGED);
+    [_popoverController updateOrientationDegrees:currentDisplayOrientation() locked:nextLocked];
 }
 
 - (void)quitApp:(id)sender {

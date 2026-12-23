@@ -10,7 +10,7 @@
 bash check.sh
 ```
 
-该脚本使用临时目录，检查 Y700 脚本语法、USB-C 控制器状态机、双显示管线、既有帧率记录、键盘布局及触摸分区。还会测试电源键策略、四档刷新时序、SD 卡参数解析、空密码账号的锁定状态处理、菜单栏本地化和充电读数。它不尝试访问串口或写入平板。
+该脚本使用临时目录，检查 Y700 脚本语法、USB-C 控制器状态机、双显示管线、既有帧率记录、键盘布局及触摸分区。还会测试电源键策略、四档刷新时序、SD 卡参数解析、手电筒访问判断、空密码账号的锁定状态处理、菜单栏本地化和充电读数。它不尝试访问串口或写入平板。
 
 横屏键盘需要额外的 `llvm-nm`、`llvm-objdump` 和 `ld64.lld-18`。可在同一环境中运行以下命令。
 
@@ -58,7 +58,7 @@ python3 prepare_vendor.py /path/to/onepluspad-2pro-macos
 | `y700_input/build_input.py` | 原有音频、背光、显示、触摸、双 USB 和音量键 |
 | `y700_status/firmware.py` | 加入电源键、原生键盘、旋转服务和菜单栏应用 |
 | `y700_refresh/build.py` | 再加入四档刷新率 |
-| `y700_sdhc/build.py` | 全部功能，含 TF 卡、s2idle 和小组件锁状态修复 |
+| `y700_sdhc/build.py` | 全部功能，含 TF 卡、s2idle、小组件锁状态修复、双麦克风、手电筒和传感器 |
 
 ```sh
 export Y700_DARWIN_HEADERS=/path/to/iPhoneOS16.5.xnu.sdk
@@ -70,6 +70,19 @@ python3 -B y700_sdhc/build.py
 `Y700_STAGE` 是组合构建的临时目录。最终的 `BOOT.BIN` 在所选入口所在目录的 `candidate/` 下。该文件依赖匹配的系统卷和引导配置，不能作为整分区镜像写入。在本地从零制作系统时，账户模板仍默认要求非空密码。只有新镜像配方显式设置 `allow_empty_password = true` 和 `password = ""` 才会使用空密码。任何能接触设备的人都可以登录空密码账号，请勿在共享设备上这样设置。
 
 这些脚本依赖特定预编译对象和启动文件布局。已在具备上述本地输入的环境中验证最后的驱动重建和打包，未在一台空白机器上从零走完整个系统构建。源码版移除了依赖开发机具体文件簇的增量刷写流程。构建产物只在本地使用，请遵守 [上游分发说明](NOTICE)。
+
+## 传感器配置
+
+组合构建会启用传感器和自动旋转。还需要从对应机型的 `vendor/etc/sensors` 和目标平板自己的 `persist` 分区备份生成配置。前者须包含 `sns_reg_config` 和完整的 `config/` 目录，后者须为原始 ext4 镜像。请在本地运行以下命令，并把路径替换为自己的文件位置。
+
+```sh
+python3 -B y700_sdhc/make_y700_sensor_pack.py \
+  --vendor /path/to/vendor/etc/sensors \
+  --persist /path/to/this-tablet/persist.img \
+  --out /path/to/private/erhai-sensors.pack
+```
+
+工具只读解析备份里的传感器注册表，不挂载分区，遇到不支持的格式或已有的输出文件会停止。制作本机的 EFI 系统分区时，将生成文件放在 `EFI/DARWIN/erhai-sensors.pack`。单独替换 `BOOT.BIN` 不会同时安装这个文件。请勿公开备份和生成的配置，也不要将一台平板的校准文件复用到另一台。
 
 ## 显示与性能
 

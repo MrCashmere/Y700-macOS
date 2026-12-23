@@ -16,11 +16,12 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)popoverDidUpdatePrefs:(ErhaiStatusPrefs)prefs;
 - (void)popoverDidResetDefaultPrefs;
 - (void)popoverRequestOpenProjectURL;
-- (void)popoverRequestShowChangelog;
 - (void)popoverRequestShowAdminMenuFromView:(NSView *)anchorView;
 - (void)popoverRequestSwitchOS:(NSString *)target;
 - (void)popoverRequestCancelPendingSwitch;
 - (void)popoverRequestSetOrientation:(int)degrees;
+- (void)popoverRequestToggleRotationLock;
+- (void)popoverRequestSetTorchMa:(int)milliamps;
 @end
 
 @interface ErhaiStatusPopoverController : NSViewController
@@ -56,7 +57,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)updateReleaseState:(ErhaiUpdateState)state
              latestVersion:(nullable NSString *)latestVersion;
 
-- (void)updateOrientationDegrees:(int)degrees;
+- (void)updateOrientationDegrees:(int)degrees locked:(BOOL)locked;
+- (void)updateTorchAvailable:(BOOL)available lit:(BOOL)lit milliamps:(int)milliamps;
 
 @end
 

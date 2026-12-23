@@ -73,42 +73,58 @@ static int boardUpdate(CGDirectDisplayID d,enum Session state,int angle) {
     }
     return word==Y7_TAG ? y7publish(d,0) : y7sendbounds(word);
 }
+static Switch gBoardState={0};
+static int gBoardOld=-1,gBoardMapped=-1,gBoardTouchAngle=-1,gBoardInit=0;
+static char gBoardPrevious[1024]={0};
+
+static int boardTick(void){
+    if(!gBoardInit){
+        const char *home=getenv("HOME");
+        if(home)snprintf(gBoardPrevious,sizeof(gBoardPrevious),"%s/Library/LaunchAgents/local.y700.LockKeyboard.plist",home);
+        gBoardInit=1;
+    }
+    unsigned d=panelDisplay();
+    int prior=gBoardPrevious[0] && !access(gBoardPrevious,F_OK);
+    int asleep=d && CGDisplayIsAsleep(d);
+    enum Session session=prior || !d || !CGDisplayIsBuiltin(d) ? UNKNOWN : asleep ? ASLEEP : boardSession();
+    int angle=session==UNKNOWN || asleep ? -1:degreesShown(d);
+    if(!gTouch.service)gBoardTouchAngle=-1;
+    else if(angle>=0 && angle!=gBoardTouchAngle && pushTouch(angle))gBoardTouchAngle=angle;
+    if(prior!=gBoardOld){
+        note("Y700 built-in panel policy %s",prior?"inactive (previous agent installed)":"active");
+        gBoardOld=prior;
+    }
+    int tracking=prior?y7sendbounds(Y7_TAG):boardUpdate(d,session,angle);
+    if(gBoardMapped!=tracking){
+        note("Y700 panel conversion %s",tracking?"on":"off");
+        gBoardMapped=tracking;
+    }
+    switch(step(&gBoardState,session,d,angle)){
+        case TO_PORTRAIT:
+            // Keep landscape on lock screen instead of rotating to 0 deg portrait.
+            gBoardState.handled=1;
+            gBoardState.original=0;
+            gBoardState.attempts=0;
+            if(boardSession()==LOCKED)nativeOnce(d);
+            break;
+        case SHOW_NATIVE:if(boardSession()==LOCKED)nativeOnce(d);break;
+        case RESTORE:if(boardSession()==DESKTOP)setOnce(gBoardState.original,0);break;
+        case IDLE:break;
+    }
+    return tracking ? 1 : (prior || asleep ? 2 : 0);
+}
 static int boardLoop(void){
     if(getuid()<500)return 0;
-    char previous[1024]={0};
-    const char *home=getenv("HOME");
-    if(home)snprintf(previous,sizeof(previous),"%s/Library/LaunchAgents/local.y700.LockKeyboard.plist",home);
-    Switch state={0};
-    int old=-1,mapped=-1,touchAngle=-1;
     for(;;) @autoreleasepool {
-        unsigned d=panelDisplay();
-        int prior=previous[0] && !access(previous,F_OK);
-        int asleep=d && CGDisplayIsAsleep(d);
-        enum Session session=prior || !d || !CGDisplayIsBuiltin(d) ? UNKNOWN : asleep ? ASLEEP : boardSession();
-        int angle=session==UNKNOWN || asleep ? -1:degreesShown(d);
-        if(!gTouch.service)touchAngle=-1;
-        else if(angle>=0 && angle!=touchAngle && pushTouch(angle))touchAngle=angle;
-        if(prior!=old){
-            note("Y700 built-in panel policy %s",prior?"inactive (previous agent installed)":"active");
-            old=prior;
-        }
-        int tracking=prior?y7sendbounds(Y7_TAG):boardUpdate(d,session,angle);
-        if(mapped!=tracking){
-            note("Y700 panel conversion %s",tracking?"on":"off");
-            mapped=tracking;
-        }
-        switch(step(&state,session,d,angle)){
-            case TO_PORTRAIT:
-                // Keep landscape on lock screen instead of rotating to 0 deg portrait.
-                state.handled=1;
-                state.original=0;
-                state.attempts=0;
-                if(boardSession()==LOCKED)nativeOnce(d);
-                break;
-            case SHOW_NATIVE:if(boardSession()==LOCKED)nativeOnce(d);break;
-            case RESTORE:if(boardSession()==DESKTOP)setOnce(state.original,0);break;
-            case IDLE:break;
-        }
-        CFRunLoopRunInMode(kCFRunLoopDefaultMode,tracking?.18:prior||asleep?.8:.4,false);
+        int mode=boardTick();
+        CFRunLoopRunInMode(kCFRunLoopDefaultMode,mode==1?.18:mode==2?.8:.4,false);
     }
+}
+static void boardStartTimer(void){
+    if(getuid()<500)return;
+    CFRunLoopTimerRef bt=CFRunLoopTimerCreateWithHandler(NULL,CFAbsoluteTimeGetCurrent()+0.25,0.25,0,0,^(CFRunLoopTimerRef t){
+        (void)t;
+        @autoreleasepool { (void)boardTick(); }
+    });
+    if(bt)CFRunLoopAddTimer(CFRunLoopGetMain(),bt,kCFRunLoopDefaultMode);
 }

@@ -25,8 +25,10 @@ def build():
     assert code.count('if (!gLevel) {')==code.count('int main(int argc')==1
     text=code.replace('int main(int argc','#include "builtin.h"\nint main(int argc').replace(
         'if (!gLevel) {','if(argc==1 && !gLevel)return boardLoop();\n        if (!gLevel) {')
-    assert text.count('if (doProbe) {')==1
+    assert text.count('if (doProbe) {')==1 and text.count('CFRunLoopRun();')==1 and text.count('par_defaults(c);')==1
+    text=text.replace('par_defaults(c);','par_defaults(c);\n    c->rot.degrees[0]=270; c->rot.degrees[1]=0; c->rot.degrees[2]=90; c->rot.degrees[3]=180;')
     text=text.replace('if (doProbe) {','if (doProbe) {\n            printf("Y700 panel running=%d\\n",nativePanelRunning());')
+    text=text.replace('CFRunLoopRun();','boardStartTimer();\n        CFRunLoopRun();')
     (stage/'rotate.m').write_text(text)
     objs=[]
     for src in [stage/'rotate.m',a/'AutoRotate.c',s/'SensorsPolicy.c',s/'SensorsOrient.c',s/'SensorsFixed.c']:

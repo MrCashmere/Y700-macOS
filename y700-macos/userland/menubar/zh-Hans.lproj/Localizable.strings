@@ -88,6 +88,15 @@
 "panel.orient.0" = "竖屏";
 "panel.orient.90" = "反横";
 "panel.orient.180" = "反竖";
+"panel.orient.lock" = "锁定屏幕方向";
+"panel.orient.locked" = "已锁定屏幕方向";
+
+"panel.torch.title" = "手电筒";
+"panel.torch.off" = "关闭";
+"panel.torch.low" = "低亮";
+"panel.torch.med" = "中亮";
+"panel.torch.high" = "高亮";
+"panel.torch.onFmt" = "开启 · %d mA";
 
 "switch.target.linux" = "Ubuntu";
 "switch.target.android" = "Android";
@@ -132,6 +141,7 @@
 "admin.orient.90" = "反向横屏（90°）";
 "admin.orient.180" = "反向竖屏（180°）";
 "admin.lockRotation" = "锁定屏幕方向";
+"admin.torchToggle" = "手电筒开关";
 
 "update.check" = "检查更新";
 "update.checking" = "正在检查更新…";
@@ -149,8 +159,9 @@
 "changelog.upgradeGuide" = "升级说明…";
 "changelog.releasesPage" = "发布页…";
 
-"about.menu" = "关于 onepluspad-2pro-macos";
-"about.author" = "作者：yzddmr6";
+"about.menu" = "关于 Y700-macOS";
+"about.desc" = "联想拯救者 Y700 第四代（TB322FU）macOS 适配项目 · 触控、双 USB-C、内置音频、背光、硬件垂直同步与横屏键盘";
+"about.author" = "作者：Fish_Neko";
 "about.license" = "许可：BSD-2-Clause-Patent";
 "about.project" = "项目：";
 "about.notices" = "第三方声明：";

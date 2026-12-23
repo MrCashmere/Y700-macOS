@@ -88,6 +88,15 @@
 "panel.orient.0" = "Port";
 "panel.orient.90" = "Land 90°";
 "panel.orient.180" = "Port 180°";
+"panel.orient.lock" = "Lock Rotation";
+"panel.orient.locked" = "Rotation Locked";
+
+"panel.torch.title" = "Flashlight";
+"panel.torch.off" = "Off";
+"panel.torch.low" = "Low";
+"panel.torch.med" = "Med";
+"panel.torch.high" = "High";
+"panel.torch.onFmt" = "On · %d mA";
 
 "switch.target.linux" = "Ubuntu";
 "switch.target.android" = "Android";
@@ -132,6 +141,7 @@
 "admin.orient.90" = "Landscape Flipped (90°)";
 "admin.orient.180" = "Portrait Flipped (180°)";
 "admin.lockRotation" = "Lock Rotation";
+"admin.torchToggle" = "Toggle Flashlight";
 
 "update.check" = "Check for Updates";
 "update.checking" = "Checking for Updates…";
@@ -149,8 +159,9 @@
 "changelog.upgradeGuide" = "Upgrade Guide…";
 "changelog.releasesPage" = "Releases Page…";
 
-"about.menu" = "About onepluspad-2pro-macos";
-"about.author" = "Author: yzddmr6";
+"about.menu" = "About Y700-macOS";
+"about.desc" = "Lenovo Legion Y700 Gen 4 (TB322FU) macOS Port · Touch, Dual USB-C, Built-in Audio, Backlight, Hardware VSync & Landscape Keyboard";
+"about.author" = "Author: Fish_Neko";
 "about.license" = "License: BSD-2-Clause-Patent";
 "about.project" = "Project: ";
 "about.notices" = "Third-party notices: ";

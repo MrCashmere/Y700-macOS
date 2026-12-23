@@ -124,7 +124,7 @@ def display_args(s):
     s=change(s,'y700-bl=2','y7bl=2')
     return change(s,'native-gop-display-builtin=1','yg=1 sm8750-dpu=2 yf=4 yl=1 ys=0')
 
-def build(extra=None,out=None,project_dir=None,boot_args_fn=None):
+def build(extra=None,out=None,project_dir=None,boot_args_fn=None,extra_modules=()):
     if not __debug__: raise RuntimeError('requires assertions')
     av.stage();av.lamps();av.audio(False);specialize()
     if extra is not None: extra()
@@ -134,7 +134,7 @@ def build(extra=None,out=None,project_dir=None,boot_args_fn=None):
     g=fn.__globals__
     modules=list(g['MODULES'])
     at=modules.index('ErhaiAdsp')+1
-    modules[at:at]=['ErhaiAudio','ErhaiAudioOutput','ErhaiBacklight','Sm8750Dpu']
+    modules[at:at]=['ErhaiAudio','ErhaiAudioOutput','ErhaiBacklight','Sm8750Dpu',*extra_modules]
     g['MODULES']=tuple(modules)
     sys.argv=[str(coll),str(work),'--persistent-data']
     fn()

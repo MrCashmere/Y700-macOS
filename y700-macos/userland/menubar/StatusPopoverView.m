@@ -910,7 +910,18 @@ static void appendSmoothCurve(CGContextRef ctx, const CGPoint pts[kErhaiSparklin
     // Screen Orientation Card (always accessible, including from 0° Portrait)
     ErhaiBentoCardView *_orientCard;
     ErhaiPillView *_orientBtns[4];
+    ErhaiPillView *_orientLockBtn;
     int _currentOrientation;
+    BOOL _rotationLocked;
+
+    // Rear Flashlight / Torch Card (Sm8750Torch)
+    ErhaiBentoCardView *_torchCard;
+    NSImageView *_torchSym;
+    NSTextField *_torchStatusLabel;
+    ErhaiPillView *_torchBtns[4];
+    BOOL _torchAvailable;
+    BOOL _torchLit;
+    int _torchMa;
 
     ErhaiBentoCardView *_switchCard;
     ErhaiFlippedView *_pendingBanner;
@@ -999,10 +1010,7 @@ static void appendSmoothCurve(CGContextRef ctx, const CGPoint pts[kErhaiSparklin
     _versionPill.font = [NSFont monospacedSystemFontOfSize:10.0 weight:NSFontWeightMedium];
     _versionPill.cornerRadius = 5.5;
     _versionPill.horizontalPadding = 6.0;
-    _versionPill.onAction = ^{
-        __strong typeof(weakSelf) s = weakSelf;
-        if (s) [s.delegate popoverRequestShowChangelog];
-    };
+    _versionPill.enabled = NO;
     [_headerRow addSubview:_versionPill];
 
     _macOSField = makeLabel([NSFont systemFontOfSize:11.5 weight:NSFontWeightRegular],
@@ -1012,7 +1020,7 @@ static void appendSmoothCurve(CGContextRef ctx, const CGPoint pts[kErhaiSparklin
     [_headerRow addSubview:_macOSField];
 
     _authorPill = [[ErhaiPillView alloc] initWithFrame:NSMakeRect(0, 0, 74.0, 16.0)];
-    _authorPill.text = @"@yzddmr6";
+    _authorPill.text = @"Fish_Neko";
     _authorPill.font = [NSFont systemFontOfSize:10.5 weight:NSFontWeightMedium];
     _authorPill.pillStyle = ErhaiPillStyleAccentSubtle;
     _authorPill.cornerRadius = 5.5;
@@ -1323,8 +1331,8 @@ static void appendSmoothCurve(CGContextRef ctx, const CGPoint pts[kErhaiSparklin
     };
     [_dashboardGroup addSubview:_expandToggleBtn];
 
-    // 4b. Screen Orientation Quick Switch Card (336 x 66)
-    _orientCard = [[ErhaiBentoCardView alloc] initWithFrame:NSMakeRect(0, 0, kInnerWidth, 66.0)];
+    // 4b. Screen Orientation Quick Switch + Rotation Lock Card (336 x 98)
+    _orientCard = [[ErhaiBentoCardView alloc] initWithFrame:NSMakeRect(0, 0, kInnerWidth, 98.0)];
     [_dashboardGroup addSubview:_orientCard];
 
     NSImageView *orientSym = makeSymbolView(@"rotate.right", 12.0, NSFontWeightMedium, [NSColor controlAccentColor]);
@@ -1359,7 +1367,58 @@ static void appendSmoothCurve(CGContextRef ctx, const CGPoint pts[kErhaiSparklin
         [_orientCard addSubview:pill];
         _orientBtns[i] = pill;
     }
+
+    _orientLockBtn = [[ErhaiPillView alloc] initWithFrame:NSMakeRect(12.0, 62.0, kInnerWidth - 24.0, 26.0)];
+    _orientLockBtn.font = [NSFont systemFontOfSize:11.0 weight:NSFontWeightMedium];
+    _orientLockBtn.cornerRadius = 7.0;
+    _orientLockBtn.onAction = ^{
+        __strong typeof(weakSelf) s = weakSelf;
+        if (s) [s.delegate popoverRequestToggleRotationLock];
+    };
+    [_orientCard addSubview:_orientLockBtn];
     [self refreshOrientationButtons];
+
+    // 4c. Rear Flashlight / Torch Control Card (336 x 66)
+    _torchCard = [[ErhaiBentoCardView alloc] initWithFrame:NSMakeRect(0, 0, kInnerWidth, 66.0)];
+    [_dashboardGroup addSubview:_torchCard];
+
+    _torchSym = makeSymbolView(@"flashlight.off.fill", 12.0, NSFontWeightMedium, [NSColor secondaryLabelColor]);
+    _torchSym.frame = NSMakeRect(12.0, 9.0, 15.0, 15.0);
+    [_torchCard addSubview:_torchSym];
+
+    NSTextField *torchTitle = makeLabel([NSFont systemFontOfSize:11.5 weight:NSFontWeightMedium],
+                                        [NSColor secondaryLabelColor], NSTextAlignmentLeft);
+    torchTitle.stringValue = LPop(@"panel.torch.title");
+    torchTitle.frame = NSMakeRect(30.0, 8.0, 120.0, 16.0);
+    [_torchCard addSubview:torchTitle];
+
+    _torchStatusLabel = makeLabel([NSFont monospacedDigitSystemFontOfSize:10.5 weight:NSFontWeightMedium],
+                                  [NSColor tertiaryLabelColor], NSTextAlignmentRight);
+    _torchStatusLabel.frame = NSMakeRect(156.0, 9.0, kInnerWidth - 168.0, 15.0);
+    _torchStatusLabel.stringValue = LPop(@"panel.torch.off");
+    [_torchCard addSubview:_torchStatusLabel];
+
+    static const int kTorchLevels[4] = { 0, 200, 500, 1000 };
+    NSArray<NSString *> *torchLabels = @[
+        LPop(@"panel.torch.off"),
+        LPop(@"panel.torch.low"),
+        LPop(@"panel.torch.med"),
+        LPop(@"panel.torch.high"),
+    ];
+    for (int i = 0; i < 4; ++i) {
+        int ma = kTorchLevels[i];
+        ErhaiPillView *pill = [[ErhaiPillView alloc] initWithFrame:NSMakeRect(12.0 + i * (orientW + orientGap), 30.0, orientW, 26.0)];
+        pill.text = torchLabels[i];
+        pill.font = [NSFont systemFontOfSize:11.0 weight:NSFontWeightMedium];
+        pill.cornerRadius = 7.0;
+        pill.onAction = ^{
+            __strong typeof(weakSelf) s = weakSelf;
+            if (s) [s.delegate popoverRequestSetTorchMa:ma];
+        };
+        [_torchCard addSubview:pill];
+        _torchBtns[i] = pill;
+    }
+    [self refreshTorchCard];
 
     // 5. Multi-OS Quick Switch Bar
     _switchCard = [[ErhaiBentoCardView alloc] initWithFrame:NSMakeRect(0, 0, kInnerWidth, 48.0)];
@@ -1742,8 +1801,15 @@ static void appendSmoothCurve(CGContextRef ctx, const CGPoint pts[kErhaiSparklin
 
         if (visibleSections++) y += 8.0;
         _orientCard.hidden = NO;
-        _orientCard.frame = NSMakeRect(0, y, kInnerWidth, 66.0);
-        y += 66.0;
+        _orientCard.frame = NSMakeRect(0, y, kInnerWidth, 98.0);
+        y += 98.0;
+
+        _torchCard.hidden = !_torchAvailable;
+        if (_torchAvailable) {
+            if (visibleSections++) y += 8.0;
+            _torchCard.frame = NSMakeRect(0, y, kInnerWidth, 66.0);
+            y += 66.0;
+        }
 
         BOOL hasPending = (_pendingNext.length > 0);
         ErhaiSwitchCardLayout swLayout = erhai_compute_switch_layout(_haveLinux, _haveAndroid, hasPending);
@@ -1809,12 +1875,62 @@ static void appendSmoothCurve(CGContextRef ctx, const CGPoint pts[kErhaiSparklin
             : ErhaiPillStyleNeutral;
         [_orientBtns[i] setNeedsDisplay:YES];
     }
+    if (_orientLockBtn) {
+        _orientLockBtn.symbolName = _rotationLocked ? @"lock.rotation" : @"lock.rotation.open";
+        _orientLockBtn.text = LPop(_rotationLocked ? @"panel.orient.locked" : @"panel.orient.lock");
+        _orientLockBtn.pillStyle = _rotationLocked ? ErhaiPillStyleAccentSolid : ErhaiPillStyleNeutral;
+        [_orientLockBtn setNeedsDisplay:YES];
+    }
 }
 
-- (void)updateOrientationDegrees:(int)degrees {
+- (void)updateOrientationDegrees:(int)degrees locked:(BOOL)locked {
     _currentOrientation = degrees;
+    _rotationLocked = locked;
     if (self.isViewLoaded) {
         [self refreshOrientationButtons];
+    }
+}
+
+- (void)refreshTorchCard {
+    if (!_torchCard) return;
+    int activeIdx = 0;
+    if (_torchLit && _torchMa > 0) {
+        if (_torchMa <= 350) activeIdx = 1;
+        else if (_torchMa <= 750) activeIdx = 2;
+        else activeIdx = 3;
+    }
+    for (int i = 0; i < 4; ++i) {
+        if (!_torchBtns[i]) continue;
+        _torchBtns[i].pillStyle = (i == activeIdx)
+            ? ErhaiPillStyleAccentSolid
+            : ErhaiPillStyleNeutral;
+        [_torchBtns[i] setNeedsDisplay:YES];
+    }
+    if (@available(macOS 11.0, *)) {
+        NSImageSymbolConfiguration *cfg = [NSImageSymbolConfiguration configurationWithPointSize:12.0 weight:NSFontWeightMedium];
+        NSImage *img = [NSImage imageWithSystemSymbolName:(_torchLit ? @"flashlight.on.fill" : @"flashlight.off.fill")
+                                 accessibilityDescription:nil];
+        _torchSym.image = [img imageWithSymbolConfiguration:cfg];
+        _torchSym.contentTintColor = _torchLit ? [NSColor systemYellowColor] : [NSColor secondaryLabelColor];
+    }
+    if (_torchLit && _torchMa > 0) {
+        _torchStatusLabel.stringValue = [NSString stringWithFormat:LPop(@"panel.torch.onFmt"), _torchMa];
+        _torchStatusLabel.textColor = [NSColor controlAccentColor];
+    } else {
+        _torchStatusLabel.stringValue = LPop(@"panel.torch.off");
+        _torchStatusLabel.textColor = [NSColor tertiaryLabelColor];
+    }
+}
+
+- (void)updateTorchAvailable:(BOOL)available lit:(BOOL)lit milliamps:(int)milliamps {
+    BOOL availChanged = (_torchAvailable != available);
+    _torchAvailable = available;
+    _torchLit = lit;
+    _torchMa = milliamps;
+    if (!self.isViewLoaded) return;
+    [self refreshTorchCard];
+    if (availChanged) {
+        [self relayoutPopover];
     }
 }
 

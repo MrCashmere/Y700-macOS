@@ -49,6 +49,9 @@ done
 "$tmp/sdhc"
 "${cpp[@]}" y700_sdhc/test_aks.cpp y700_sdhc/aks_unlock.cpp -o "$tmp/aks"
 "$tmp/aks"
+"${cpp[@]}" y700_sdhc/test_torch.cpp y700_sdhc/torch_priv.cpp -o "$tmp/torch"
+"$tmp/torch"
+python3 y700_sdhc/make_y700_sensor_pack.py --help >/dev/null
 
 menu=y700-macos/userland/menubar
 for name in format version charge; do

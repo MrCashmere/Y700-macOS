@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-2-Clause-Patent
-"""Build the TB322FU microSD, s2idle and lock state overlay."""
+"""Build TB322FU storage, sleep, audio, torch and sensor overlays."""
 import hashlib, importlib.util, json, struct, subprocess as sp, sys
 from pathlib import Path
 
@@ -16,6 +16,7 @@ _ref_spec.loader.exec_module(refresh_build)
 
 RAMBLOCK_SHA = '66876902f56135f0b3391fbcf9393246e15627bcf824ea6fc7c6e8107107afe0'
 KEYSTORE_SHA = '48b0201aab8cc26e6e3d1d716a19a7dfcd40a96ffce5f7818c16e70e8408042f'
+TORCH_SHA = '6022011488345aa8eddf4dfc56e30c3749952eb9bba7d36b284b09c592e46c63'
 
 
 def verify_no_indirect_calls(obj: Path, require_pac_thread: bool = True) -> None:
@@ -275,16 +276,101 @@ def apply_sleep_overlay() -> None:
         ('sm8750-usb-trace', 'yut', [display.k / 'Sm8750Dwc3/Sm8750Dwc3.o']),
         ('sm8750-usbhost-a2', 'yha', [display.k / 'Sm8750UsbHost/Sm8750UsbHost.o']),
         ('sm8750-video-vt', 'yvv', [display.k / 'Sm8750Video/Sm8750Video.o', display.k / 'Sm8750Video/Sm8750VideoVTParavirt.o']),
+        ('sm8750-wifi-apple80211', 'ywa', [display.k / 'Sm8750Wifi/Sm8750Wifi.o', display.k / 'Sm8750WifiEthernet/Sm8750WifiEthernet.o']),
+        ('sm8750-wifi-native-boot', 'ywn', [display.k / 'Sm8750Wifi/Sm8750Wifi.o']),
+        ('sm8750-wifi-l8status', 'ywl', [display.k / 'Sm8750Wifi/Sm8750Wifi.o']),
+        ('sm8750-usb-handoff', 'yuh', [display.k / 'Sm8750Dwc3/Sm8750Dwc3.o', display.k / 'Sm8750UsbHost/Sm8750UsbHost.o']),
     ]
     for old, new, objs in renames:
         for obj in objs:
             display.rename(obj, old, new)
-    print('PASS Y700 s2idle deep-sleep boot-arg aliases + DpuCold disable applied')
+    print('PASS Y700 s2idle deep-sleep + torch/sensors boot-arg aliases + DpuCold disable applied')
+
+
+def apply_mic_overlay() -> None:
+    """Enable Y700 Gen 4 built-in dual-AMIC microphone capture on WCD939x SoundWire.
+
+    TB322FU live.dts + mixer_paths_sun_qrd_sku2.xml + resourcemanager_sun_qrd_sku2.xml:
+      - Same SM8750 LPASS macros, LPI SWR GPIOs (0/1/2/14 & 3/4/5), WCD reset GPIO 101,
+        WCD939x SoundWire TX/RX slaves (0x0217:0x010e UID 3/4), CODEC_DMA-LPAIF_RXTX-TX-3.
+      - Paths: AMIC1/ADC1/MICBIAS1/DEC0 + AMIC4/ADC2/MICBIAS4/DEC1 (was AMIC5/ADC4/MICBIAS3/DEC1).
+      - MICBIAS1 & MICBIAS4 = 2000 mV (code 0x14, was 2700 mV code 0x22); ADC gain = 12 (was 13).
+      - SoundWire DP1 channel mask = 0x3 (ADC1+ADC2, was 0x9 for ADC1+ADC4).
+    """
+    aud = display.k / 'ErhaiAudio'
+
+    def macho_section_offset(buf: bytes, secname: bytes) -> tuple[int, int]:
+        ncmds = struct.unpack_from('<I', buf, 16)[0]
+        off = 32
+        for _ in range(ncmds):
+            cmd, cmdsize = struct.unpack_from('<II', buf, off)
+            if cmd == 0x19:
+                nsects = struct.unpack_from('<I', buf, off + 64)[0]
+                for i in range(nsects):
+                    s = off + 72 + i * 80
+                    if buf[s:s + 16].split(b'\0', 1)[0] == secname:
+                        addr = struct.unpack_from('<Q', buf, s + 32)[0]
+                        foff = struct.unpack_from('<I', buf, s + 48)[0]
+                        return addr, foff
+            off += cmdsize
+        raise ValueError(f'missing section {secname!r}')
+
+    # 1. ErhaiAudio.o: restore capture usability check at 0x2724 (undo y700_av disable)
+    ea = aud / 'ErhaiAudio.o'
+    b = bytearray(ea.read_bytes())
+    _, tfoff = macho_section_offset(b, b'__text')
+    assert struct.unpack_from('<I', b, tfoff + 0x2724)[0] == 0x52800013
+    struct.pack_into('<I', b, tfoff + 0x2724, 0xaa0003f3)
+    ea.write_bytes(b)
+
+    # 2. CaptureHardware.o: paths[1] {5,4,3,1} -> {4,2,4,1} and status string
+    ch = aud / 'CaptureHardware.o'
+    b = bytearray(ch.read_bytes())
+    caddr, cfoff = macho_section_offset(b, b'__const')
+    p1 = cfoff + (0x31f0 - caddr)
+    assert struct.unpack_from('<4I', b, p1) == (5, 4, 3, 1), struct.unpack_from('<4I', b, p1)
+    struct.pack_into('<4I', b, p1, 4, 2, 4, 1)
+    old_s, new_s = b'ADC1/ADC4 and DEC0/DEC1 active\0', b'ADC1/ADC2 and DEC0/DEC1 active\0'
+    assert b.count(old_s) == 1
+    b = bytearray(bytes(b).replace(old_s, new_s))
+    ch.write_bytes(b)
+
+    # 3. SoundWire.o: DP1 active ADC mask 0x9 (ADC1+ADC4) -> 0x3 (ADC1+ADC2)
+    sw = aud / 'SoundWire.o'
+    b = bytearray(sw.read_bytes())
+    _, tfoff = macho_section_offset(b, b'__text')
+    assert struct.unpack_from('<I', b, tfoff + 0xc80)[0] == 0x52800122
+    struct.pack_into('<I', b, tfoff + 0xc80, 0x52800062)
+    sw.write_bytes(b)
+
+    # 4. Wcd9390.o: paths[1] {5,4,3,1} -> {4,2,4,1}, micbias 2700 mV (0x22) -> 2000 mV (0x14), ADC gain 13 -> 12
+    wc = aud / 'Wcd9390.o'
+    b = bytearray(wc.read_bytes())
+    _, tfoff = macho_section_offset(b, b'__text')
+    caddr, cfoff = macho_section_offset(b, b'__const')
+    p1 = cfoff + (0x5a8 - caddr)
+    assert struct.unpack_from('<4I', b, p1) == (5, 4, 3, 1), struct.unpack_from('<4I', b, p1)
+    struct.pack_into('<4I', b, p1, 4, 2, 4, 1)
+    wcd_words = {
+        0xb4: (0x52800443, 0x52800283),   # micbias1: 0x22 -> 0x14 (2000 mV)
+        0xe4: (0x52800443, 0x52800283),   # micbias2: 0x22 -> 0x14 (2000 mV)
+        0x114: (0x52800443, 0x52800283),  # micbias3: 0x22 -> 0x14 (2000 mV)
+        0x144: (0x52800443, 0x52800283),  # micbias4: 0x22 -> 0x14 (2000 mV)
+        0x3bc: (0x528001a3, 0x52800183),  # adc_gain: 13 -> 12
+        0x404: (0x52800c43, 0x52800a83),  # verify biasControl: 0x40|0x22 -> 0x40|0x14
+    }
+    for pc, (old_w, new_w) in wcd_words.items():
+        cur = struct.unpack_from('<I', b, tfoff + pc)[0]
+        assert cur == old_w, f'Wcd9390.o {hex(pc)}: got {hex(cur)}, want {hex(old_w)}'
+        struct.pack_into('<I', b, tfoff + pc, new_w)
+    wc.write_bytes(b)
+    print('PASS Y700 built-in dual-AMIC microphone overlay applied (AMIC1/ADC1/MB1 + AMIC4/ADC2/MB4 @ 2000mV)')
 
 
 def sleep_boot_args(s: str) -> str:
     # Enable SM8750 s2idle deep sleep (state=2 cl5, power-key wake only, Hall/lid disabled for Y700,
-    # DPU scanout stop with DpuCold permanently disabled, GPU/UFS/SDHC/Wi-Fi full power-down).
+    # DPU scanout stop with DpuCold permanently disabled, GPU/UFS/SDHC/Wi-Fi full power-down),
+    # plus rear flash torch (sm8750-torch=2), ADSP sensors suite (sm8750-sensors=4), and auto-rotation (sm8750-rotate=3).
     # Omit redundant sm8750-usb-smmu=2 (already defaults to 2 when handoff=1 & usbhost-handoff=6).
     s = display.change(s, 'ys=0', 'ys=1')
     s = display.change(s, ' sm8750-usb-smmu=2', '')
@@ -297,6 +383,10 @@ def sleep_boot_args(s: str) -> str:
         ('sm8750-usb-trace=', 'yut='),
         ('sm8750-usbhost-a2=', 'yha='),
         ('sm8750-video-vt=', 'yvv='),
+        ('sm8750-wifi-apple80211=', 'ywa='),
+        ('sm8750-wifi-native-boot=', 'ywn='),
+        ('sm8750-wifi-l8status=', 'ywl='),
+        ('sm8750-usb-handoff=', 'yuh='),
     ]:
         s = display.change(s, old, new)
     return (
@@ -304,6 +394,7 @@ def sleep_boot_args(s: str) -> str:
         ' sm8750-llcc-island=0 sm8750-llcc-island-live=1'
         ' sm8750-sleep-hall-gpio=0'
         ' sm8750-gpu-suspend=1 native-ufs-suspend=1'
+        ' sm8750-torch=2 sm8750-sensors=4 sm8750-rotate=3 keepsyms=1'
     )
 
 
@@ -423,6 +514,21 @@ def patch_keystore(path: Path) -> None:
                for l in rel_out.splitlines()), 'missing 0x75e8 reloc'
 
 
+def apply_torch_overlay() -> None:
+    """Allow Sm8750Torch::setProperties from either root or the active local console user
+    (kIOClientPrivilegeLocalUser), matching ErhaiBootMailbox so ErhaiStatus can toggle the flashlight."""
+    tdir = display.k / 'Sm8750Torch'
+    tobj = tdir / 'Y700TorchPriv.o'
+    av.cc(here / 'torch_priv.cpp', tobj, ('-mgeneral-regs-only', '-fno-builtin'))
+    verify_no_indirect_calls(tobj, require_pac_thread=False)
+    av.patch(tdir / 'Sm8750Torch.o', TORCH_SHA, {}, {0x452c: 'y700_torch_has_privilege'})
+    manifest = tdir / 'objects.json'
+    objs = json.loads(manifest.read_text())
+    assert not any('Y700TorchPriv' in x for x in objs)
+    manifest.write_text(json.dumps(objs + ['/build/native-kexts/Sm8750Torch/Y700TorchPriv.o']))
+    print('PASS Y700TorchPriv.o compiled, PAC-audited, and hooked into Sm8750Torch')
+
+
 def apply_aks_overlay() -> None:
     aks_dir = display.k / 'ARMPlatformStandIn'
     aks_obj = aks_dir / 'Y700Aks.o'
@@ -452,6 +558,8 @@ def apply_sdhc_overlay() -> None:
 def apply_board_overlay():
     refresh_build.apply_refresh_overlay()
     apply_sleep_overlay()
+    apply_mic_overlay()
+    apply_torch_overlay()
     apply_sdhc_overlay()
     apply_aks_overlay()
 
@@ -460,4 +568,7 @@ if __name__ == '__main__':
     firmware.build_board(here, apply_board_overlay, sleep_boot_args,
                          refresh_build.TAGS + (b'Y700Sdhc:', b'Y700Sdhc: suspend',
                          b'Y700Sdhc: resume ok', b'Legion Y700 TF ', b'SM8750 SDCC2 TF',
-                         b'Y700Aks: empty-password'))
+                         b'Y700Aks: empty-password', b'ADC1/ADC2 and DEC0/DEC1 active',
+                         b'org.erhai.driver.Sm8750Torch', b'org.erhai.driver.Sm8750Sensors',
+                         b'sm8750-torch=2', b'sm8750-sensors=4', b'sm8750-rotate=3'),
+                         extra_modules=('Sm8750Torch', 'Sm8750Sensors'))

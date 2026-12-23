@@ -39,7 +39,7 @@ def build_project():
         assert image.count(f.read_bytes()) == 1, f
 
 
-def build_board(here, extra=None, boot_args_fn=None, tags=()):
+def build_board(here, extra=None, boot_args_fn=None, tags=(), extra_modules=()):
     if not __debug__:
         raise RuntimeError('Build with assertions enabled')
     checking = '--check' in sys.argv
@@ -59,7 +59,7 @@ def build_board(here, extra=None, boot_args_fn=None, tags=()):
             shutil.copyfile(project.work / 'inventory.json', work / 'desktop/volumes/inventory.json')
 
     dest = here / 'candidate'
-    display.build(overlays, dest, project_dir=project.work, boot_args_fn=boot_args_fn)
+    display.build(overlays, dest, project_dir=project.work, boot_args_fn=boot_args_fn, extra_modules=extra_modules)
     if checking:
         return
     data = (dest / 'BOOT.BIN').read_bytes()

@@ -36,6 +36,7 @@
 *.gz
 *.b64
 *.delta
+*.pack
 *.exe
 *.dll
 port_trace.txt
