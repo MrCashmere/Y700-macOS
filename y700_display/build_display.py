@@ -124,7 +124,7 @@ def display_args(s):
     s=change(s,'y700-bl=2','y7bl=2')
     return change(s,'native-gop-display-builtin=1','yg=1 sm8750-dpu=2 yf=4 yl=1 ys=0')
 
-def build(extra=None,out=None):
+def build(extra=None,out=None,project_dir=None,boot_args_fn=None):
     if not __debug__: raise RuntimeError('requires assertions')
     av.stage();av.lamps();av.audio(False);specialize()
     if extra is not None: extra()
@@ -141,14 +141,30 @@ def build(extra=None,out=None):
     os.environ['APFS_PREBUILT_DIR']=str(av.B/'prebuilt-host-tools')
     pack=runpy.run_path(str(av.REPO/'tools/build'))['pack_boot']
     api=pack.__globals__; args=api['boot_arguments']
-    api['boot_arguments']=lambda *a,**kw:display_args(change(args(*a,**kw),'sm8750-gpu-cohtest=1','sm8750-gpu-cohtest=1 y700-bl=2'))
+    split_args=runpy.run_path(str(av.REPO/'tools/boot-build-kc.py'))['split_boot_args']
+    expected_head=expected_tail=None
+    def make_args(*a,**kw):
+        nonlocal expected_head,expected_tail
+        s=display_args(change(args(*a,**kw),'sm8750-gpu-cohtest=1','sm8750-gpu-cohtest=1 y700-bl=2'))
+        if boot_args_fn:
+            s=boot_args_fn(s)
+        # boot-build-kc appends project-image before splitting the command line.
+        expected_head,expected_tail=split_args(s if 'project-image=1' in s.split() else s+' project-image=1')
+        return s
+    api['boot_arguments']=make_args
     vol=av.B/'desktop/volumes'
-    pack(work,root/'inputs',vol/'scratch-disk.img',vol/'graphics.trustcache',persistent=True,esp=True,reset_after=0,root_image=vol/'disk.img',project=vol/'scratch-project.img')
+    project=project_dir or vol
+    pack(work,root/'inputs',vol/'scratch-disk.img',project/'graphics.trustcache',persistent=True,esp=True,reset_after=0,root_image=vol/'disk.img',project=project/'scratch-project.img')
     prior=av.V
     old=(prior/'BOOT.BIN').read_bytes()
     new=(work/'BOOT.BIN').read_bytes()
     print('length',len(old),len(new),struct.unpack_from('<4I',new))
-    assert len(old)==len(new)==167441696 and new[16:1040].rstrip(b'\0')==display_args(old[16:1040].rstrip(b'\0').decode()+' y700-bl=2').encode()
+    assert len(old)==len(new)==167441696 and new[16:1040].rstrip(b'\0')==expected_head
+    kc,tree=struct.unpack_from('<2I',new)
+    if expected_tail:
+        assert expected_tail.encode() in new[1040+kc:1040+kc+tree]
+    if boot_args_fn is None:
+        assert expected_head==display_args(old[16:1040].rstrip(b'\0').decode()+' y700-bl=2').encode()
     assert len(new[16:1040].rstrip(b'\0'))<896 and new.count(b'y7bl\0')>=2
     for tag in [b'Y700BL:',b'Y700Amp:',b'Y700 UCSI: mux',b'Y700DPU:',b'Sm8750DpuVsync',b'org.erhai.driver.Sm8750Dpu']:assert tag in new,tag
     av.run('python3',root/'analysis_y700/verify_touch.py',work/'BOOT.BIN')

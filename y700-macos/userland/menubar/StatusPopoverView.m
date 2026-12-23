@@ -907,6 +907,11 @@ static void appendSmoothCurve(CGContextRef ctx, const CGPoint pts[kErhaiSparklin
     // Prominent Expand / Collapse Toggle Button
     ErhaiPillView *_expandToggleBtn;
 
+    // Screen Orientation Card (always accessible, including from 0° Portrait)
+    ErhaiBentoCardView *_orientCard;
+    ErhaiPillView *_orientBtns[4];
+    int _currentOrientation;
+
     ErhaiBentoCardView *_switchCard;
     ErhaiFlippedView *_pendingBanner;
     NSTextField *_pendingLabel;
@@ -945,6 +950,7 @@ static void appendSmoothCurve(CGContextRef ctx, const CGPoint pts[kErhaiSparklin
     _prefs = prefs;
     _expandAllDetails = prefs.expandAllDetails;
     _haveLinux = YES;
+    _currentOrientation = 270;
     return self;
 }
 
@@ -983,7 +989,7 @@ static void appendSmoothCurve(CGContextRef ctx, const CGPoint pts[kErhaiSparklin
 
     _titleLabel = makeLabel([NSFont systemFontOfSize:13.5 weight:NSFontWeightSemibold],
                             [NSColor labelColor], NSTextAlignmentLeft);
-    _titleLabel.stringValue = @"OnePlus Pad 2 Pro";
+    _titleLabel.stringValue = @"Y700";
     [_titleLabel sizeToFit];
     [_headerRow addSubview:_titleLabel];
 
@@ -1316,6 +1322,44 @@ static void appendSmoothCurve(CGContextRef ctx, const CGPoint pts[kErhaiSparklin
         if (s) s.expandAllDetails = !s.expandAllDetails;
     };
     [_dashboardGroup addSubview:_expandToggleBtn];
+
+    // 4b. Screen Orientation Quick Switch Card (336 x 66)
+    _orientCard = [[ErhaiBentoCardView alloc] initWithFrame:NSMakeRect(0, 0, kInnerWidth, 66.0)];
+    [_dashboardGroup addSubview:_orientCard];
+
+    NSImageView *orientSym = makeSymbolView(@"rotate.right", 12.0, NSFontWeightMedium, [NSColor controlAccentColor]);
+    orientSym.frame = NSMakeRect(12.0, 9.0, 15.0, 15.0);
+    [_orientCard addSubview:orientSym];
+
+    NSTextField *orientTitle = makeLabel([NSFont systemFontOfSize:11.5 weight:NSFontWeightMedium],
+                                         [NSColor secondaryLabelColor], NSTextAlignmentLeft);
+    orientTitle.stringValue = LPop(@"panel.orient.title");
+    orientTitle.frame = NSMakeRect(30.0, 8.0, 200.0, 16.0);
+    [_orientCard addSubview:orientTitle];
+
+    static const int kOrientAngles[4] = { 270, 0, 90, 180 };
+    NSArray<NSString *> *orientLabels = @[
+        LPop(@"panel.orient.270"),
+        LPop(@"panel.orient.0"),
+        LPop(@"panel.orient.90"),
+        LPop(@"panel.orient.180"),
+    ];
+    const CGFloat orientGap = 6.0;
+    const CGFloat orientW = (kInnerWidth - 24.0 - 3.0 * orientGap) / 4.0;
+    for (int i = 0; i < 4; ++i) {
+        int deg = kOrientAngles[i];
+        ErhaiPillView *pill = [[ErhaiPillView alloc] initWithFrame:NSMakeRect(12.0 + i * (orientW + orientGap), 30.0, orientW, 26.0)];
+        pill.text = orientLabels[i];
+        pill.font = [NSFont systemFontOfSize:11.0 weight:NSFontWeightMedium];
+        pill.cornerRadius = 7.0;
+        pill.onAction = ^{
+            __strong typeof(weakSelf) s = weakSelf;
+            if (s) [s.delegate popoverRequestSetOrientation:deg];
+        };
+        [_orientCard addSubview:pill];
+        _orientBtns[i] = pill;
+    }
+    [self refreshOrientationButtons];
 
     // 5. Multi-OS Quick Switch Bar
     _switchCard = [[ErhaiBentoCardView alloc] initWithFrame:NSMakeRect(0, 0, kInnerWidth, 48.0)];
@@ -1696,6 +1740,11 @@ static void appendSmoothCurve(CGContextRef ctx, const CGPoint pts[kErhaiSparklin
         [_expandToggleBtn setNeedsDisplay:YES];
         y += 28.0;
 
+        if (visibleSections++) y += 8.0;
+        _orientCard.hidden = NO;
+        _orientCard.frame = NSMakeRect(0, y, kInnerWidth, 66.0);
+        y += 66.0;
+
         BOOL hasPending = (_pendingNext.length > 0);
         ErhaiSwitchCardLayout swLayout = erhai_compute_switch_layout(_haveLinux, _haveAndroid, hasPending);
         BOOL showSwitchCard = _prefs.showPanelBootSwitch && swLayout.show_card;
@@ -1748,6 +1797,24 @@ static void appendSmoothCurve(CGContextRef ctx, const CGPoint pts[kErhaiSparklin
     _latestVersion = [latestVersion copy];
     if (self.isViewLoaded) {
         [self refreshVersionPill];
+    }
+}
+
+- (void)refreshOrientationButtons {
+    static const int kOrientAngles[4] = { 270, 0, 90, 180 };
+    for (int i = 0; i < 4; ++i) {
+        if (!_orientBtns[i]) continue;
+        _orientBtns[i].pillStyle = (_currentOrientation == kOrientAngles[i])
+            ? ErhaiPillStyleAccentSolid
+            : ErhaiPillStyleNeutral;
+        [_orientBtns[i] setNeedsDisplay:YES];
+    }
+}
+
+- (void)updateOrientationDegrees:(int)degrees {
+    _currentOrientation = degrees;
+    if (self.isViewLoaded) {
+        [self refreshOrientationButtons];
     }
 }
 
@@ -2089,10 +2156,10 @@ static void appendSmoothCurve(CGContextRef ctx, const CGPoint pts[kErhaiSparklin
     }
 
     _powerBadgePill.hidden = NO;
-    double inW = (double)power.systemPowerInMw / 1000.0;
-    if (inW <= 0.05 && power.online && power.batteryPowerMw > 0) {
-        inW = (double)power.batteryPowerMw / 1000.0;
-    }
+    double inW = (double)power.meter.mw / 1000.0;
+    BOOL cellOnly = power.online && power.meter.source == MeterCell;
+    BOOL missingInput = power.online && power.meter.source != MeterInput;
+    BOOL charging = power.charging || cellOnly;
     double loadW = power.systemLoadMw > 0
         ? (double)power.systemLoadMw / 1000.0
         : fabs((double)power.batteryPowerMw) / 1000.0;
@@ -2104,7 +2171,7 @@ static void appendSmoothCurve(CGContextRef ctx, const CGPoint pts[kErhaiSparklin
 
     NSString *battSym = @"battery.100percent";
     NSColor *gaugeColor = [NSColor systemGreenColor];
-    if (power.charging) {
+    if (charging) {
         battSym = @"battery.100percent.bolt";
         gaugeColor = isFast ? [NSColor systemMintColor] : [NSColor systemGreenColor];
     } else if (power.online) {
@@ -2131,7 +2198,7 @@ static void appendSmoothCurve(CGContextRef ctx, const CGPoint pts[kErhaiSparklin
     _powerSymbolView.image = bImg;
     _powerSymbolView.contentTintColor = gaugeColor;
 
-    if (power.charging) {
+    if (charging) {
         _powerStateLabel.stringValue = [NSString stringWithFormat:LPop(@"panel.power.charging"), power.percent];
     } else if (power.online && power.fullyCharged) {
         _powerStateLabel.stringValue = [NSString stringWithFormat:LPop(@"panel.power.full"), power.percent];
@@ -2146,10 +2213,9 @@ static void appendSmoothCurve(CGContextRef ctx, const CGPoint pts[kErhaiSparklin
             ? rawDesc
             : (isFast ? LPop(@"panel.power.fastTag") : LPop(@"panel.power.usbTag"));
         tag = truncateComposedString(tag, 10);
-        double displayW = inW > 0.05 ? inW : (double)power.adapterWatts;
-        NSString *wStr = displayW >= 10.0
-            ? [NSString stringWithFormat:@"%.0f W", displayW]
-            : [NSString stringWithFormat:@"%.1f W", displayW];
+        NSString *wStr = power.meter.source == MeterUnknown ? @"--" :
+            cellOnly ? [NSString stringWithFormat:@"+%.1f W", inW] :
+            [NSString stringWithFormat:inW >= 10.0 ? @"%.0f W" : @"%.1f W", inW];
         _powerBadgePill.symbolName = @"bolt.fill";
         _powerBadgePill.text = [NSString stringWithFormat:@"%@ · %@", tag, wStr];
         _powerBadgePill.pillStyle = isFast ? ErhaiPillStyleFastCharge : ErhaiPillStyleNeutral;
@@ -2172,7 +2238,9 @@ static void appendSmoothCurve(CGContextRef ctx, const CGPoint pts[kErhaiSparklin
     [_powerBarView setNeedsDisplay:YES];
 
     NSString *timeStr = nil;
-    if (power.charging) {
+    if (cellOnly) {
+        timeStr = LPop(@"panel.power.netCell");
+    } else if (power.charging) {
         timeStr = formatTimeRemaining(power.timeToFullMin, YES) ?: LPop(@"panel.power.chargingSub");
     } else if (power.online) {
         timeStr = LPop(@"panel.power.externalSub");
@@ -2185,7 +2253,7 @@ static void appendSmoothCurve(CGContextRef ctx, const CGPoint pts[kErhaiSparklin
         double v = (double)power.systemVoltageInMv / 1000.0;
         double a = (double)power.systemCurrentInMa / 1000.0;
         _powerKvInKey.stringValue = LPop(@"panel.power.kv.input");
-        _powerKvInVal.stringValue = [NSString stringWithFormat:@"%.2f V · %.2f A", v, a];
+        _powerKvInVal.stringValue = missingInput ? @"--" : [NSString stringWithFormat:@"%.2f V · %.2f A", v, a];
     } else {
         double v = (double)power.voltageMv / 1000.0;
         double a = fabs((double)power.amperageMa) / 1000.0;
@@ -2194,8 +2262,9 @@ static void appendSmoothCurve(CGContextRef ctx, const CGPoint pts[kErhaiSparklin
     }
     double battW = (double)power.batteryPowerMw / 1000.0;
     NSString *sign = battW > 0.05 ? @"+" : (battW < -0.05 ? @"-" : @"");
-    _powerKvBattSysVal.stringValue = [NSString stringWithFormat:LPop(@"panel.power.val.battSys"),
-                                      sign, fabs(battW), loadW];
+    _powerKvBattSysVal.stringValue = missingInput
+        ? [NSString stringWithFormat:LPop(@"panel.power.val.battOnly"), sign, fabs(battW)]
+        : [NSString stringWithFormat:LPop(@"panel.power.val.battSys"), sign, fabs(battW), loadW];
 }
 
 @end

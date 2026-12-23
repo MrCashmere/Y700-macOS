@@ -10,7 +10,7 @@
 bash check.sh
 ```
 
-该脚本使用临时目录，检查 Y700 脚本语法、USB-C 控制器状态机、双显示管线、既有帧率记录和键盘布局。它不尝试访问串口或写入平板。
+该脚本使用临时目录，检查 Y700 脚本语法、USB-C 控制器状态机、双显示管线、既有帧率记录、键盘布局及触摸分区。还会测试电源键策略、四档刷新时序、SD 卡参数解析、空密码账号的锁定状态处理、菜单栏本地化和充电读数。它不尝试访问串口或写入平板。
 
 横屏键盘需要额外的 `llvm-nm`、`llvm-objdump` 和 `ld64.lld-18`。可在同一环境中运行以下命令。
 
@@ -47,12 +47,32 @@ python3 prepare_vendor.py /path/to/onepluspad-2pro-macos
 2. [基础系统构建](build_y700_macos.py) 复用上游 v0.14.0 预编译对象和本机引导组件。需要自行设置环境变量 `Y700_MACOS_SECTORS`，值为当前 macOS 分区实际的 4096 字节扇区数量。只用于本地镜像大小计算。工作目录为 `/root/y700-build`。
 3. 确认基础驱动对象已解包后，在工作副本上运行 [触摸与 ADSP 适配](patch_y700_touch.py) 和 [GPU 与蓝牙适配](patch_y700_gpu_bt.py)，再重新运行基础系统构建。检查对象版本、固件来源及缓存状态。遇到指令或哈希不匹配时停止，勿跳过校验。
 4. `bash y700_dual/build.sh` 在 `/root/y700-combined` 生成含触摸及双 USB-C 适配的基线，执行 USB 模型和触摸坐标检查。
-5. 准备好上述本地输入后，运行 `python3 -B y700_input/build_input.py --check`，检查音频、背光、显示和按键适配。去掉 `--check` 后生成最终本地文件 `y700_input/candidate/BOOT.BIN`。该入口依次复用 [音频与背光](y700_av/build.py)、[显示](y700_display/build_display.py) 和 [实体按键](y700_input/build_input.py) 的实现。
+5. 准备好上述本地输入后，运行 `python3 -B y700_sdhc/build.py --check` 编译驱动并检查对象布局。更新过 USB 角色切换代码后，务必先重新执行第 4 步，以免复用旧对象。
+
+## 组合构建
+
+最后三个入口共用 [firmware.py](y700_status/firmware.py)。任选一个即可，无需按顺序生成前一版镜像。加 `--check` 时只检查驱动，跳过桌面程序及系统打包。完整构建另需匹配的 SDK、LLVM 18、ASan 运行库和基础构建产出的桌面卷、工具及程序。请把环境变量设到自己有权使用的本地 SDK 根目录。
+
+| 入口 | 包含功能 |
+| --- | --- |
+| `y700_input/build_input.py` | 原有音频、背光、显示、触摸、双 USB 和音量键 |
+| `y700_status/firmware.py` | 加入电源键、原生键盘、旋转服务和菜单栏应用 |
+| `y700_refresh/build.py` | 再加入四档刷新率 |
+| `y700_sdhc/build.py` | 全部功能，含 TF 卡、s2idle 和小组件锁状态修复 |
+
+```sh
+export Y700_DARWIN_HEADERS=/path/to/iPhoneOS16.5.xnu.sdk
+export STATUS_SDK=/path/to/MacOSX26.5.sdk
+export Y700_STAGE=/root/y700-port
+python3 -B y700_sdhc/build.py
+```
+
+`Y700_STAGE` 是组合构建的临时目录。最终的 `BOOT.BIN` 在所选入口所在目录的 `candidate/` 下。该文件依赖匹配的系统卷和引导配置，不能作为整分区镜像写入。在本地从零制作系统时，账户模板仍默认要求非空密码。只有新镜像配方显式设置 `allow_empty_password = true` 和 `password = ""` 才会使用空密码。任何能接触设备的人都可以登录空密码账号，请勿在共享设备上这样设置。
 
 这些脚本依赖特定预编译对象和启动文件布局。已在具备上述本地输入的环境中验证最后的驱动重建和打包，未在一台空白机器上从零走完整个系统构建。源码版移除了依赖开发机具体文件簇的增量刷写流程。构建产物只在本地使用，请遵守 [上游分发说明](NOTICE)。
 
 ## 显示与性能
 
-两条 VIG 管线各负责 952 × 3040 像素，共用 CTL0。原生尺寸下使用硬件垂直同步和多缓冲翻页，启动时检查图层布局、步幅和缓冲区。测试版保留了原来的背光关屏控制，未启用一加机型的面板断电重建。
+两条 VIG 管线各负责 952 × 3040 像素，共用 CTL0。原生尺寸下使用硬件垂直同步和多缓冲翻页，启动时检查图层布局、步幅和缓冲区。[刷新率时序表](y700_refresh/refresh_table.h) 定义各档的面板与 DPU 参数。[cgmodes.c](y700_refresh/cgmodes.c) 可在 macOS 上枚举显示模式，不带参数时只查询。
 
 [性能记录](y700_display/) 提供短时测试的原始统计。`measure.ps1` 仅适合已经开启 USB 调试 Shell 的测试机，运行前核对串口、图形用户与 UID。它会弹出临时移动窗口、短暂打开两项性能追踪并在采集结束后检查追踪状态。

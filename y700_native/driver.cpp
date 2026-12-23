@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+// Board extension for the pinned TB322FU Nt36536.o only. All report
+// routing happens on the existing serialized SPI worker.
+#include "Pointer.h"
+#if defined(Y700_BUILTIN)
+#include "NativeOutput.h"
+#endif
+using namespace y7;
+extern "C" void contacts(void *,const Finger *,unsigned)
+    __asm__("__ZN13ErhaiTouchHID15processContactsEPKN10erhaitouch11InjectPointEj");
+extern "C" void deliver(void *,const void *)
+    __asm__("__ZN13ErhaiTouchHID13deliverNativeERKN10erhaitouch9NativeOutE");
+extern "C" int rotation(void *,uint64_t) __asm__("__ZN13ErhaiTouchHID15requestRotationEy");
+extern "C" void *copyBuffer(const void *,unsigned long,unsigned,bool)
+    __asm__("__ZN24IOBufferMemoryDescriptor9withBytesEPKvmjb");
+extern "C" int handle(void *,void *,unsigned,unsigned)
+    __asm__("__ZN11IOHIDDevice12handleReportEP18IOMemoryDescriptor15IOHIDReportTypej");
+extern "C" void release(void *) __asm__("__ZNK8OSObject7releaseEv");
+extern "C" uint64_t mach_absolute_time(void);
+extern "C" void absolutetime_to_nanoseconds(uint64_t,uint64_t *);
+extern "C" void IOLog(const char *,...);
+extern "C" bool markInternal(void *,const char *,bool)
+    __asm__("__ZN15IORegistryEntry11setPropertyEPKcb");
+static uint64_t geometry, updated;
+static Router router;
+static Pointer pointer;
+static uint64_t now() {
+    uint64_t ns=0;
+    absolutetime_to_nanoseconds(mach_absolute_time(),&ns);
+    return ns;
+}
+// Only reached after the stock OSNumber, single-key and caller checks.
+// Existing degree values retain their original meaning. The tagged value
+// represents only a rectangle, never an event or a pointer to memory.
+extern "C" int y7_configure(void *self,uint64_t value) {
+    if((value>>48)!=(Y7_TAG>>48) && (value>>48)!=(Y7_PEN_TAG>>48)
+#if defined(Y700_BUILTIN)
+        && !integrated(value)
+#endif
+       )return rotation(self,value);
+    if(value!=Y7_TAG && !y7valid(y7unpack(value)))return int(0xe00002c2);
+    __atomic_store_n(&geometry,value==Y7_TAG?0:value,__ATOMIC_RELEASE);
+    __atomic_store_n(&updated,now(),__ATOMIC_RELEASE);
+    return 0;
+}
+extern "C" void *y7_descriptor(const uint8_t *pen,unsigned long length,unsigned direction,void *spiPen) {
+    constexpr unsigned original=115;
+    if(length!=original)return copyBuffer(pen,length,direction,false);
+    // NT36536's pen and finger endpoints are both soldered to the same SPI bus.
+    if(spiPen)markInternal(spiPen,"Built-In",true);
+    uint8_t desc[original+sizeof(mouse)];
+    __builtin_memcpy(desc,pen,original);
+    __builtin_memcpy(desc+original,mouse,sizeof(mouse));
+    IOLog("Y700Native: auxiliary digitizer puck, id 2; disabled until panel announcement\n");
+    return copyBuffer(desc,sizeof(desc),direction,false);
+}
+static inline void *device(void *self) {
+    void *p;
+    __builtin_memcpy(&p,static_cast<uint8_t *>(self)+0x1e8,sizeof(p));
+    return p;
+}
+struct Output {
+    void *pen;
+    bool penFormat;
+    bool operator()(const uint8_t *bytes,unsigned len) const {
+        if(!pen)return false;
+        // Optional comparison mode: only if explicitly requested by the
+        // panel owner, use the original 10-byte SPI tablet report instead.
+        uint8_t tablet[10]={};
+        bool button=bytes[1]==3;
+        if(penFormat){
+            unsigned x=(bytes[2]+256u*bytes[3])*33919u/32767u;
+            unsigned y=(bytes[4]+256u*bytes[5])*23999u/32767u;
+            tablet[0]=1;tablet[1]=button?0x11:bytes[1]?0x10:0;
+            tablet[2]=uint8_t(x);tablet[3]=uint8_t(x>>8);
+            tablet[4]=uint8_t(y);tablet[5]=uint8_t(y>>8);
+            tablet[7]=button?0x20:0;
+            bytes=tablet;len=sizeof(tablet);
+        }
+        void *buf=copyBuffer(bytes,len,0,false);
+        if(!buf)return false;
+        int result=handle(pen,buf,0,0);
+        release(buf);
+        static bool verified,failed;
+        if(result && !failed){failed=true; IOLog("Y700Native: report error %#x\n",result);}
+        if(!result && !verified && button){
+            verified=true; IOLog("Y700Native: first pointer down submitted\n");
+        }
+        return !result;
+    }
+};
+static bool penFormat;
+extern "C" void y7_contacts(void *self,const Finger *f,unsigned n) {
+    uint64_t ts=__atomic_load_n(&updated,__ATOMIC_ACQUIRE);
+    uint64_t value=__atomic_load_n(&geometry,__ATOMIC_ACQUIRE);
+    auto *bytes=static_cast<uint8_t *>(self);
+    void *pen=device(self);
+    Y7Rect rect{};
+    // Real pen in range takes precedence. No panel or stale announcement
+    // means no new conversions. Existing gestures keep their initial route.
+    if(pen && !bytes[0x20f] && value && fresh(now(),ts))rect=y7unpack(value);
+    if(!rect.right && !router.seen && !pointer.pressed && !n) {
+        contacts(self,f,n);
+        return;
+    }
+    Batch b=router.route(f,n,rect);
+    contacts(self,b.direct,b.size);
+#if defined(Y700_BUILTIN)
+    if(b.start && !pointer.pressed) {
+        currentMode=integrated(value)?unsigned((value>>48)-0x5940):legacy;
+        penFormat=(value>>48)==(Y7_PEN_TAG>>48) || (currentMode!=legacy && currentMode>=4);
+    }
+    pointer.apply(b,NativeOutput{Output{pen,penFormat},currentMode});
+#else
+    if(b.start && !pointer.pressed)penFormat=(value>>48)==(Y7_PEN_TAG>>48);
+    pointer.apply(b,Output{pen,penFormat});
+#endif
+}
+extern "C" void y7_cancel(void *self,const void *original) {
+#if defined(Y700_BUILTIN)
+    pointer.release(NativeOutput{Output{device(self),penFormat},currentMode});
+#else
+    pointer.release(Output{device(self),penFormat});
+#endif
+    router={};
+    deliver(self,original);
+}

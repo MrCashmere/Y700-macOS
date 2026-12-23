@@ -757,6 +757,8 @@ static uint32_t clusterSortKey(const ErhaiClusterInfo *c) {
         }
         if (adRef) CFRelease(adRef);
     }
+    out.meter = chargeReading(out.online, out.systemVoltageInMv, out.systemCurrentInMa,
+                              out.systemPowerInMw, out.batteryPowerMw);
 
     return out;
 }

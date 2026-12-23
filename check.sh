@@ -11,7 +11,8 @@ bash -n y700_dual/build.sh
 python3 - "$tmp" <<'PY'
 import ast, json, pathlib, statistics, sys
 tmp = pathlib.Path(sys.argv[1])
-for folder in ('.','analysis_y700','y700_input','y700_display','y700_dual','y700_av','Y700Keyboard'):
+for folder in ('.','analysis_y700','y700_input','y700_display','y700_dual','y700_av','Y700Keyboard',
+               'y700_power','y700_native','y700_builtin','y700_status','y700_refresh','y700_sdhc'):
     for src in pathlib.Path(folder).glob('*.py'):
         ast.parse(src.read_text(), filename=str(src))
 sys.path.insert(0, 'y700_dual')
@@ -33,3 +34,27 @@ c++ -std=c++17 -DHOST_TEST -I"$tmp" -Iy700-macos/drivers/soc/display/Sm8750Dpu y
 "$tmp/display"
 cc -std=c11 -Wall -Wextra -Werror Y700Keyboard/test_keys.c -o "$tmp/keys"
 "$tmp/keys"
+
+# Exercise the freestanding overlays with mock devices and the production headers.
+cpp=(c++ -std=c++17 -O2 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined)
+"${cpp[@]}" -Iy700-macos/drivers/common/policy/Sm8750Policy y700_power/test.cpp -o "$tmp/power"
+"$tmp/power"
+for test in y700_native/test.cpp y700_native/test_integration.cpp y700_builtin/test.cpp; do
+    "${cpp[@]}" -DY700_BUILTIN -Iy700_native -Iy700_builtin "$test" -o "$tmp/touch"
+    "$tmp/touch"
+done
+"${cpp[@]}" y700_refresh/test_refresh.cpp -o "$tmp/refresh"
+"$tmp/refresh"
+"${cpp[@]}" y700_sdhc/test_sdhc.cpp -o "$tmp/sdhc"
+"$tmp/sdhc"
+"${cpp[@]}" y700_sdhc/test_aks.cpp y700_sdhc/aks_unlock.cpp -o "$tmp/aks"
+"$tmp/aks"
+
+menu=y700-macos/userland/menubar
+for name in format version charge; do
+    cc -std=c11 -Wall -Wextra -Werror -I"$menu" "$menu/tests/${name}_test.c" -lm -o "$tmp/$name"
+done
+"$tmp/format"
+"$tmp/version"
+"$tmp/charge" y700_status/{charge,second,meter,final-meter}.txt
+python3 "$menu/tests/localization_test.py"

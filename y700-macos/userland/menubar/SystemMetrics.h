@@ -4,6 +4,7 @@
 // sorted CPU cluster frequency domains, GPU/display/storage/uptime state,
 // and AppleSmartBattery power telemetry.
 #import <Foundation/Foundation.h>
+#include "ChargeReading.h"
 
 typedef struct {
     BOOL valid;
@@ -122,6 +123,7 @@ typedef struct {
     uint64_t systemPowerInMw;
     int64_t batteryPowerMw;
     uint64_t systemLoadMw;
+    ChargeReading meter;
 } ErhaiPowerSample;
 
 NS_ASSUME_NONNULL_BEGIN

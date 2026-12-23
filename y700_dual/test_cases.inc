@@ -24,6 +24,21 @@ int main() {
         CHECK(p.c.connector==1 && p.c.valid && p.acks==8);
         p.plug(3); p.step();
         CHECK(!p.c.status_valid && p.c.last_error==SM8750_CONTRACT_CCI);
+
+        // PD/PPS charger on port 1 (PartnerType=UFP(2), sink, PD opmode=3, PartnerFlags.USB=0)
+        // must NOT claim the data mux or publish UFP to Sm8750UsbHost, and port 2 mouse/hub must work.
+        const unsigned pd_charger=(1u<<19)|(3u<<16)|(2u<<29); // matches real 0x400b0800 high bits
+        ColdPpm q; q.version=ver; q.connectors=2; q.flags[1]=pd_charger; q.finish();
+        CHECK(q.c.connector==1 && q.c.connected && q.c.sink && q.c.valid && (q.c.status_flags>>29)==0);
+        q.flags[2]=mouse; q.plug(2); q.finish();
+        CHECK(q.c.connector==2 && q.c.connected && !q.c.sink && (q.c.status_flags>>29)==2);
+        CHECK(model_mux()==2);
+        // Subsequent PD/PPS status event on port 1 must NOT steal GPIO 29 from port 2 peripherals.
+        q.plug(1); q.finish();
+        CHECK(q.c.connector==2 && q.c.connected && !q.c.sink && model_mux()==2);
+        // Unplugging port 2 peripherals restores port 1 PD/PPS contract reporting.
+        q.flags[2]=0; q.plug(2); q.finish();
+        CHECK(q.c.connector==1 && q.c.connected && q.c.sink && q.c.valid && (q.c.status_flags>>29)==0);
     }
     for(unsigned stage:{Sm8750ContractStatus, Sm8750ContractPdos0, Sm8750ContractPdos4,
                         Sm8750ContractVerify, Sm8750ContractAck}) {

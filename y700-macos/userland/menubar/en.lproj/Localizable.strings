@@ -45,6 +45,8 @@
 "panel.power.drawBadge" = "Draw %@";
 "panel.power.externalSub" = "External Power";
 "panel.power.chargingSub" = "Charging";
+"panel.power.netCell" = "+ shows net battery charge";
+"panel.power.val.battOnly" = "Batt %@%.1f W · Sys --";
 "panel.power.batterySub" = "Battery Power";
 "panel.power.kv.input" = "Input";
 "panel.power.kv.cell" = "Cell";
@@ -80,6 +82,12 @@
 "panel.switch.ubuntu" = "Restart to Ubuntu";
 "panel.switch.android" = "Restart to Android";
 "panel.switch.fastboot" = "Restart to Fastboot";
+
+"panel.orient.title" = "Screen Orientation";
+"panel.orient.270" = "Land";
+"panel.orient.0" = "Port";
+"panel.orient.90" = "Land 90°";
+"panel.orient.180" = "Port 180°";
 
 "switch.target.linux" = "Ubuntu";
 "switch.target.android" = "Android";
@@ -118,6 +126,11 @@
 "cust.done" = "Done";
 
 "admin.customize" = "Customize Display…";
+"admin.orientation" = "Screen Orientation";
+"admin.orient.270" = "Landscape (Default · 270°)";
+"admin.orient.0" = "Portrait (Standard · 0°)";
+"admin.orient.90" = "Landscape Flipped (90°)";
+"admin.orient.180" = "Portrait Flipped (180°)";
 "admin.lockRotation" = "Lock Rotation";
 
 "update.check" = "Check for Updates";

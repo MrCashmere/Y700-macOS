@@ -45,6 +45,8 @@
 "panel.power.drawBadge" = "功耗 %@";
 "panel.power.externalSub" = "外部电源供电";
 "panel.power.chargingSub" = "正在充电";
+"panel.power.netCell" = "+ 表示电池净充功率";
+"panel.power.val.battOnly" = "电芯 %@%.1f W · 整机 --";
 "panel.power.batterySub" = "电池放电中";
 "panel.power.kv.input" = "外部输入";
 "panel.power.kv.cell" = "电芯采样";
@@ -80,6 +82,12 @@
 "panel.switch.ubuntu" = "重启到 Ubuntu";
 "panel.switch.android" = "重启到 Android";
 "panel.switch.fastboot" = "重启到 Fastboot";
+
+"panel.orient.title" = "屏幕方向";
+"panel.orient.270" = "横屏";
+"panel.orient.0" = "竖屏";
+"panel.orient.90" = "反横";
+"panel.orient.180" = "反竖";
 
 "switch.target.linux" = "Ubuntu";
 "switch.target.android" = "Android";
@@ -118,6 +126,11 @@
 "cust.done" = "完成";
 
 "admin.customize" = "自定义显示…";
+"admin.orientation" = "屏幕方向";
+"admin.orient.270" = "横屏（默认 · 270°）";
+"admin.orient.0" = "竖屏（标准 · 0°）";
+"admin.orient.90" = "反向横屏（90°）";
+"admin.orient.180" = "反向竖屏（180°）";
 "admin.lockRotation" = "锁定屏幕方向";
 
 "update.check" = "检查更新";

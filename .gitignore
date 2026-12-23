@@ -11,6 +11,10 @@
 **/release/
 **/backup/
 **/device/
+**/device[0-9]*/
+**/source-prev/
+**/Jobs/
+**/Runtime/
 **/private/
 **/__pycache__/
 *.py[cod]
@@ -28,6 +32,13 @@
 *.7z
 *.rar
 *.tar
+*.tgz
+*.gz
+*.b64
+*.delta
+*.exe
+*.dll
+port_trace.txt
 *.zst
 *.xml
 *.pem

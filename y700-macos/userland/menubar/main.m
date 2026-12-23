@@ -13,8 +13,11 @@
 #import "StatusPrefs.h"
 #import "SystemMetrics.h"
 #import "UpdateChecker.h"
+#include <dlfcn.h>
 #include <math.h>
 #include <notify.h>
+#include <objc/message.h>
+#include <objc/runtime.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/sysctl.h>
@@ -70,6 +73,50 @@ static BOOL rotationLocked(void) {
     CFPreferencesAppSynchronize(ROTATION_DOMAIN);
     Boolean valid = false;
     return CFPreferencesGetAppBooleanValue(CFSTR("Locked"), ROTATION_DOMAIN, &valid) && valid;
+}
+
+static CGDirectDisplayID builtinPanelDisplay(void) {
+    CGDirectDisplayID ids[8];
+    uint32_t n = 0;
+    if (CGGetOnlineDisplayList(8, ids, &n) == kCGErrorSuccess) {
+        for (uint32_t i = 0; i < n; ++i) {
+            if (CGDisplayIsBuiltin(ids[i])) return ids[i];
+        }
+    }
+    return CGMainDisplayID();
+}
+
+static int currentDisplayOrientation(void) {
+    CGDirectDisplayID d = builtinPanelDisplay();
+    if (!d) return 270;
+    int deg = ((int)(CGDisplayRotation(d) + 0.5) % 360 + 360) % 360;
+    return (deg == 0 || deg == 90 || deg == 180 || deg == 270) ? deg : 270;
+}
+
+static void applyDisplayOrientation(int degrees) {
+    if (degrees != 0 && degrees != 90 && degrees != 180 && degrees != 270) return;
+    CGDirectDisplayID d = builtinPanelDisplay();
+    if (!d) return;
+    static void *mpHandle = NULL;
+    if (!mpHandle) {
+        mpHandle = dlopen("/System/Library/PrivateFrameworks/MonitorPanel.framework/MonitorPanel", RTLD_LAZY);
+    }
+    if (!mpHandle) return;
+    Class mgrCls = objc_getClass("MPDisplayMgr");
+    if (!mgrCls) return;
+    id mgr = ((id (*)(Class, SEL))objc_msgSend)(mgrCls, sel_registerName("sharedMgr"));
+    if (!mgr) return;
+    id disp = ((id (*)(id, SEL, int))objc_msgSend)(mgr, sel_registerName("displayWithID:"), (int)d);
+    if (!disp) return;
+    SEL canSel = sel_registerName("canChangeOrientation");
+    SEL setSel = sel_registerName("setOrientation:");
+    if (!class_getInstanceMethod(object_getClass(disp), canSel) ||
+        !class_getInstanceMethod(object_getClass(disp), setSel)) {
+        return;
+    }
+    if (((BOOL (*)(id, SEL))objc_msgSend)(disp, canSel)) {
+        ((void (*)(id, SEL, int))objc_msgSend)(disp, setSel, degrees);
+    }
 }
 
 static ErhaiStatusPrefs defaultStatusPrefs(void) {
@@ -191,6 +238,8 @@ static void *kAppearanceKVOContext = &kAppearanceKVOContext;
     NSMenuItem *_updateMenuItem;
     NSMenuItem *_changelogMenuItem;
     NSMenuItem *_customizeMenuItem;
+    NSMenuItem *_orientMenuItem;
+    NSMenuItem *_orientItems[4];
     NSMenuItem *_rotationLockMenuItem;
     NSMenuItem *_aboutMenuItem;
 }
@@ -332,6 +381,27 @@ static void *kAppearanceKVOContext = &kAppearanceKVOContext;
                                              keyEquivalent:@""];
     _customizeMenuItem.target = self;
     [self.adminMenu addItem:_customizeMenuItem];
+
+    _orientMenuItem = [[NSMenuItem alloc] initWithTitle:L(@"admin.orientation") action:nil keyEquivalent:@""];
+    NSMenu *orientMenu = [[NSMenu alloc] initWithTitle:L(@"admin.orientation")];
+    static const int kMenuAngles[4] = { 270, 0, 90, 180 };
+    NSArray<NSString *> *menuTitles = @[
+        L(@"admin.orient.270"),
+        L(@"admin.orient.0"),
+        L(@"admin.orient.90"),
+        L(@"admin.orient.180"),
+    ];
+    for (int i = 0; i < 4; ++i) {
+        NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:menuTitles[i]
+                                                      action:@selector(selectOrientationFromMenu:)
+                                               keyEquivalent:@""];
+        item.target = self;
+        item.tag = kMenuAngles[i];
+        [orientMenu addItem:item];
+        _orientItems[i] = item;
+    }
+    _orientMenuItem.submenu = orientMenu;
+    [self.adminMenu addItem:_orientMenuItem];
 
     _rotationLockMenuItem = [[NSMenuItem alloc] initWithTitle:L(@"admin.lockRotation")
                                                        action:@selector(toggleRotationLock:)
@@ -748,6 +818,7 @@ static void *kAppearanceKVOContext = &kAppearanceKVOContext;
 
     [self updateStatusBarImage];
     [self refreshPopoverTelemetry];
+    [_popoverController updateOrientationDegrees:currentDisplayOrientation()];
     [self refreshPopoverBootSwitch];
     [self refreshUpdateState];
     [self updateActiveSubscriptions];
@@ -816,9 +887,27 @@ static void *kAppearanceKVOContext = &kAppearanceKVOContext;
 
 - (void)popoverRequestShowAdminMenuFromView:(NSView *)anchorView {
     [self refreshUpdateState];
+    int curDeg = currentDisplayOrientation();
+    for (int i = 0; i < 4; ++i) {
+        _orientItems[i].state = (_orientItems[i].tag == curDeg) ? NSControlStateValueOn : NSControlStateValueOff;
+    }
     _rotationLockMenuItem.state = rotationLocked() ? NSControlStateValueOn : NSControlStateValueOff;
     NSPoint pt = NSMakePoint(0.0, anchorView.bounds.size.height + 4.0);
     [self.adminMenu popUpMenuPositioningItem:nil atLocation:pt inView:anchorView];
+}
+
+- (void)popoverRequestSetOrientation:(int)degrees {
+    applyDisplayOrientation(degrees);
+    [_popoverController updateOrientationDegrees:degrees];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(400 * NSEC_PER_MSEC)),
+                   dispatch_get_main_queue(), ^{
+        [self->_popoverController updateOrientationDegrees:currentDisplayOrientation()];
+    });
+}
+
+- (void)selectOrientationFromMenu:(id)sender {
+    NSMenuItem *item = (NSMenuItem *)sender;
+    [self popoverRequestSetOrientation:(int)item.tag];
 }
 
 - (void)popoverRequestSwitchOS:(NSString *)target {

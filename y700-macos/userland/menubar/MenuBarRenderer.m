@@ -13,12 +13,7 @@ static const CGFloat kIconTextGapX    = 4.0;
 static const CGFloat kNetDualColWidth = 64.0;
 
 static uint64_t effectiveBarPowerMw(ErhaiPowerSample power) {
-    if (power.online) {
-        if (power.systemPowerInMw > 0) return power.systemPowerInMw;
-        if (power.batteryPowerMw > 0) return (uint64_t)power.batteryPowerMw;
-        if (power.adapterWatts > 0) return (uint64_t)power.adapterWatts * 1000ULL;
-        return 0;
-    }
+    if (power.online) return power.meter.mw;
     if (power.systemLoadMw > 0) return power.systemLoadMw;
     if (power.batteryPowerMw != 0) {
         return (uint64_t)(power.batteryPowerMw < 0 ? -power.batteryPowerMw : power.batteryPowerMw);
@@ -31,8 +26,10 @@ static uint64_t effectiveBarPowerMw(ErhaiPowerSample power) {
 }
 
 static NSString *formatBarPowerString(ErhaiPowerSample power) {
-    if (!power.valid) return @"--";
+    if (!power.valid || (power.online && power.meter.source == MeterUnknown)) return @"--";
     uint64_t mw = effectiveBarPowerMw(power);
+    if (power.online && power.meter.source == MeterCell)
+        return [NSString stringWithFormat:@"+%.1f W", (double)mw / 1000.0];
     int deciwatts = (int)llround((double)mw / 100.0);
     if (deciwatts < 100) {
         return [NSString stringWithFormat:@"%.1f W", (double)deciwatts / 10.0];

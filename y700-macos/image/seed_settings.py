@@ -145,7 +145,9 @@ def files(settings, originals):
     if not re.fullmatch(r'[a-z][a-z0-9_]{0,30}', name):
         raise ValueError('invalid local account name')
     password = settings['password'].encode()
-    if not password or b'\0' in password:
+    # Only a fresh image recipe may explicitly opt into a blank initial
+    # password. Use the normal account and auto-login formats in either case.
+    if b'\0' in password or (not password and settings.get('allow_empty_password') is not True):
         raise ValueError('supply a nonempty account password')
     uid = 501
     accounts = [plistlib.loads(data) for path, data in originals.items() if path.startswith(USERS + '/')]

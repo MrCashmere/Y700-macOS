@@ -96,11 +96,22 @@ static int commit_selected(Sm8750ChargeContract *c, uint64_t now)
     }
     unsigned id = c->connector;
     unsigned partner = c->stage_flags >> 29;
-    int data = c->stage_connected && (partner == 1 || partner == 2 || partner == 4);
+    // Match stock Lenovo ucsi_qti_glink.ko (ucsi_callback +0x174..0x2f8):
+    // A PD/PPS sink charger often sets PartnerType=UFP(2) with PartnerFlags.USB(bit 21)=0.
+    // Treat it as power-only so it neither claims the shared GPIO 29 data mux nor triggers
+    // bogus xHCI host mode on the charger port, leaving the other port free for peripherals.
+    int usb_flag = (c->stage_flags & (1u << 21)) != 0;
+    int pure_pd_charger = c->stage_connected && c->stage_sink && c->stage_pd && !usb_flag;
+    int data = c->stage_connected && !pure_pd_charger && (partner == 1 || partner == 2 || partner == 4);
     if (ports.selected && id != ports.selected && !(id==1 && data)) {
         // An event on the inactive port cannot replace the live data path.
         query(c, ports.selected, 0);
         return 1;
+    }
+    if (pure_pd_charger && (partner == 2 || partner == 4)) {
+        // Mask non-USB partner type so Sm8750UsbHost never enters host mode for a pure charger,
+        // while preserving connected, sink, PD opmode, RDO, and PDO contract fields for ErhaiPower.
+        c->stage_flags &= 0x1fffffffu;
     }
     if (data && !select_data(id)) {
         LOG("mux unavailable for port %u\n", id);

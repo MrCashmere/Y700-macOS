@@ -20,6 +20,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)popoverRequestShowAdminMenuFromView:(NSView *)anchorView;
 - (void)popoverRequestSwitchOS:(NSString *)target;
 - (void)popoverRequestCancelPendingSwitch;
+- (void)popoverRequestSetOrientation:(int)degrees;
 @end
 
 @interface ErhaiStatusPopoverController : NSViewController
@@ -54,6 +55,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 - (void)updateReleaseState:(ErhaiUpdateState)state
              latestVersion:(nullable NSString *)latestVersion;
+
+- (void)updateOrientationDegrees:(int)degrees;
 
 @end
 
