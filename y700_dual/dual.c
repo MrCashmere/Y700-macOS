@@ -15,8 +15,9 @@ extern void IOLog(const char *, ...);
 #define LOG(...) ((void)0)
 #endif
 
+enum { NO_SCAN, CHECK_SIBLING, CHECK_BEHIND_CHARGER, CONFIRM_LONG_HOST };
 static struct {
-    unsigned pending, selected, looking, last_flags, last_error;
+    unsigned pending, selected, looking, last_flags, last_error, draining;
 } ports;
 
 // TB322FU vendor_boot, ucsi_qti_glink.ko ucsi_callback +0x494..0x558:
@@ -88,8 +89,53 @@ static unsigned route_change(Sm8750ChargeContract *c, unsigned cci)
     return cci & ~0xfeu;
 }
 
+// A change on the unused socket still needs its own GET_STATUS and ACK.
+// Only do this between commands, with a recent, non-charging host owner.
+// Keep its published bytes untouched and unavailable while connector names
+// the other socket. Never cache or reinstate a charging authorization.
+static int drain_other(Sm8750ChargeContract *c, unsigned id, uint64_t now)
+{
+    unsigned partner = c->status_flags >> 29;
+    if (c->stage != Sm8750ContractIdle || ports.looking || ports.draining ||
+        !ports.selected || ports.selected != c->connector || id == ports.selected ||
+        c->connector_event || c->wanted || c->last_error || !c->connected ||
+        c->valid || c->sink || c->pd || !(c->status_flags & (1u << 21)) ||
+        (partner != 2 && partner != 4) || !sm8750_contract_status_fresh(c, now) ||
+        now - c->updated_ms >= 5000) return 0;
+    ports.draining = id;
+    c->status_valid = 0;
+    c->connector = (uint8_t)id;
+    c->connector_event = 1;
+    c->stage = Sm8750ContractStatus;
+    return 1;
+}
+
+// Reached only after the codec validates CCI, reply type and status length.
+static int drain_status(Sm8750ChargeContract *c, unsigned flags)
+{
+    if (!ports.draining || c->stage != Sm8750ContractStatus ||
+        c->connector != ports.draining || !c->connector_event) return 0;
+    (void)flags;
+    LOG("sibling port=%u flags=%08x owner=%u\n", c->connector, flags, ports.selected);
+    sm8750_contract_ack_stage(c, Sm8750ContractCommit, 1);
+    return 1;
+}
+
 static int commit_selected(Sm8750ChargeContract *c, uint64_t now)
 {
+    if (ports.draining) {
+        c->connector = (uint8_t)ports.selected;
+        ports.draining = 0;
+        c->stage = Sm8750ContractIdle;
+        // Never extend the old timestamp. Recheck the owner on expiry,
+        // a queued refresh, or an interleaved connector indication.
+        if (ports.pending || c->wanted || now < c->updated_ms || now - c->updated_ms >= 5000) {
+            c->wanted = 1;
+            return 1;
+        }
+        c->status_valid = 1;
+        return 2;
+    }
     if (ports.pending) {
         c->stage = Sm8750ContractIdle;
         return 1;
@@ -103,8 +149,22 @@ static int commit_selected(Sm8750ChargeContract *c, uint64_t now)
     int usb_flag = (c->stage_flags & (1u << 21)) != 0;
     int pure_pd_charger = c->stage_connected && c->stage_sink && c->stage_pd && !usb_flag;
     int data = c->stage_connected && !pure_pd_charger && (partner == 1 || partner == 2 || partner == 4);
-    if (ports.selected && id != ports.selected && !(id==1 && data)) {
-        // An event on the inactive port cannot replace the live data path.
+    // Short-edge PC (DFP, tablet sinking) and long-edge hub (UFP):
+    // prefer the hub, without a role swap or any power-policy command.
+    // Do not evict a short-edge host. Confirm on a second STATUS after
+    // the event ACK, before touching the mux or publishing a role change.
+    int short_pc = ports.selected == 2 && (ports.last_flags >> 13) == 1 &&
+                   !(ports.last_flags & (1u << 4));
+    int long_host = id == 1 && data && usb_flag && (partner == 2 || partner == 4);
+    if (short_pc && long_host) {
+        if (ports.looking != CONFIRM_LONG_HOST) {
+            ports.looking = CONFIRM_LONG_HOST;
+            query(c, 1, 0);
+            return 1;
+        }
+        LOG("long host confirmed, short PC data released\n");
+    } else if (ports.selected && id != ports.selected) {
+        ports.looking = NO_SCAN;
         query(c, ports.selected, 0);
         return 1;
     }
@@ -112,6 +172,9 @@ static int commit_selected(Sm8750ChargeContract *c, uint64_t now)
         // Mask non-USB partner type so Sm8750UsbHost never enters host mode for a pure charger,
         // while preserving connected, sink, PD opmode, RDO, and PDO contract fields for ErhaiPower.
         c->stage_flags &= 0x1fffffffu;
+        // UsbcObservation copies the wire bytes, not status_flags. Keep the
+        // two views consistent without touching the RDO or the change bits.
+        sm8750_contract_put32(c->stage_status_raw, c->stage_flags);
     }
     if (data && !select_data(id)) {
         LOG("mux unavailable for port %u\n", id);
@@ -121,16 +184,37 @@ static int commit_selected(Sm8750ChargeContract *c, uint64_t now)
     if (ports.selected != (data ? id : 0) || ports.last_flags != (c->stage_flags >> 16))
         LOG("status port=%u flags=%08x count=%u selected=%u\n",
             id, c->stage_flags, c->cap_connectors, data ? id : 0);
+    int lost_data = ports.selected && !data;
     ports.selected = data ? id : 0;
     ports.last_flags = c->stage_flags >> 16;
+    // Preserve a confirmed disconnect until the worker has published the
+    // presence counter. Querying the PC immediately would hide that edge,
+    // turn an unplug into a role change and leave ControllerLoan latched.
+    // The next refresh reads this socket again before scanning its sibling.
+    if (lost_data && !c->stage_connected && c->cap_connectors >= 2) {
+        ports.looking = NO_SCAN;
+        sm8750_contract_publish(c, now);
+        sm8750_contract_refresh(c);
+        return 2;
+    }
     // A controller reset can clear both change bits. Check the other socket
     // once before publishing an empty bus, also on a confirmed disconnect.
-    if (!c->stage_connected && c->cap_connectors >= 2 && !ports.looking) {
-        ports.looking = 1;
+    // A charger can also hide an already present dock at boot. Probe once
+    // and re-read the charger if the sibling was empty. Never loop on two
+    // chargers or rescan on every periodic PD refresh.
+    if (ports.looking == CONFIRM_LONG_HOST) ports.looking = NO_SCAN;
+    if (c->cap_connectors >= 2 && pure_pd_charger && !ports.looking &&
+        (!c->seq || lost_data)) {
+        ports.looking = CHECK_BEHIND_CHARGER;
         query(c, 3 - id, 0);
         return 1;
     }
-    ports.looking = 0;
+    if (!c->stage_connected && c->cap_connectors >= 2 && ports.looking != CHECK_SIBLING) {
+        ports.looking = CHECK_SIBLING;
+        query(c, 3 - id, 0);
+        return 1;
+    }
+    ports.looking = NO_SCAN;
     sm8750_contract_publish(c, now);
     return 2;
 }
@@ -145,7 +229,8 @@ int y700_receive(Sm8750ChargeContract *c, uint64_t now, const uint8_t *buf, uint
             LOG("error=%d CCI=%08x id=%u ports=%u\n", c->last_error, c->cci,
                 c->connector, c->cap_connectors);
         ports.last_error = (unsigned)c->last_error;
-        ports.pending = ports.looking = c->connector_event = 0;
+        if (ports.draining) c->connector = (uint8_t)ports.selected;
+        ports.draining = ports.pending = ports.looking = c->connector_event = 0;
         return r;
     }
     if (r && ports.pending && c->initialized && !c->in_flight && !c->wire &&
@@ -156,7 +241,7 @@ int y700_receive(Sm8750ChargeContract *c, uint64_t now, const uint8_t *buf, uint
             sm8750_contract_fail(c, SM8750_CONTRACT_CCI, 0);
             return -1;
         }
-        query(c, id, 1);
+        if (!drain_other(c, id, now)) query(c, id, 1);
         return 1;
     }
     if (c->status_valid) ports.last_error = 0;

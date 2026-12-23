@@ -1,0 +1,55 @@
+# Y700 E 基线的离线合并构建
+
+本目录在 `917f843` 的源码基础上，重新组合本机 E 镜像缺少的上游功能，并提供一套附加外设驱动。实测目标为国行 TB322FC，沿用项目的 elden 板级命名。原项目使用的 TB322FU 名称不能证明两种硬件的全部批次兼容。这里的测试仅覆盖主机模拟、编译、链接、签名和文件回读。
+
+## 版本与边界
+
+| 构建 | 内容 |
+| --- | --- |
+| upstream | 保留 E 的原生键盘、背光、双口数据、刷新率和图形库。启用 917f843 的内置双麦、传感器与自动旋转、手电四档、旋转中的键盘区域跟踪、方向锁和关于信息。启用 b938cc8 的 TF 读写热插拔、s2idle、GPU 和 UFS 挂起、四向手动旋转和空密码账户小组件修复。沿用原账户策略。 |
+| combined | 包含上一行所有功能，并加入下面五项外设适配。最终只为此版本生成本地 ZIP。 |
+
+- [相机](../y700_camera/README.md) 按顺序使用 S5KJNS 或 GC08A8。PMIC 与背光共用互斥锁。图像方向、对焦、实测帧率、颜色和休眠恢复需要真机确认。
+- [霍尔](Hall.h) 使用 SSC 的 hall SUID、按变化上报的 514 请求和 770 事件，检查两个必需字段、顺序和去抖。内核先遮断背光和触控，登录后的旋转服务仅在内屏单独在线时请求显示器睡眠。开盖只对先前由服务发起的显示器睡眠声明用户活动，不会解锁。检查 `sysctl machdep.y700_lid`、合盖极性和电源键兜底。未启用猜测的 AP 霍尔 GPIO。
+- [DP](../y700_dp/README.md) 使用长边主口，EDID 需支持标准 1080p60。训练、屏幕发布和热拔插需实测。未提供 DP 声音和高刷。独立 USB3 原型不在本构建中。
+- [双马达](../y700_haptics/README.md) 使用 AW86937 的单次 RAM 波形，键盘反馈默认关闭。验证命令见[包内说明](PACKAGE.md)。
+- [被动模拟音频](../y700_headset/README.md) 支持两口分别申请，单次只给一路使用耳机编解码器。长边 DP 与短边耳机可分别申请。3.5 mm 端热插拔受芯片状态更新影响，未实现线控按键。
+
+## 私有输入
+
+使用 macOS、Xcode Command Line Tools、macOS 26.5 Kernel.framework 头、Python 3.11+、7zz 和项目的 LLVM 工具链。构建依赖已经复现的 E 工作目录。公开仓库不提供这些二进制文件。以下相对路径从仓库根目录开始。
+
+- `../work/{builder,native-kexts,persistent-kexts,driver-inputs}` 对应 E 的工作树。构建在一次性副本中先重建 E，内核必须与基线逐字节相同。
+- `../bin` 放置 python3、7zz、clang、clang++ 和 llvm-* 包装器。原 E 使用的编译器需一致，新增跨对象回调使用 Apple Clang。
+- `../project.img` 为匹配 E 的项目镜像，用于取得状态栏应用的资源和元数据。通过环境变量 `Y700_E_BOOT` 指定 E 的 BOOT.BIN，通过 `Y700_E_SHA256` 指定已确认的 SHA-256。也可使用 `../settings/candidate/E-dual-settings.BOOT.BIN` 和 `../peripheral-build/private/E.sha256`。
+- 需要本机的 persist 备份、匹配的 vendor 目录及其中的固件。传感器和波形仅在本地生成，不能混用别的设备的注册表。
+
+## 构建和检查
+
+在仓库根目录运行。可将 vendor 和 persist 路径替换为实际输入。相机构建会拒绝复用已有的源码暂存目录，重复构建时使用新的空暂存目录。
+
+```sh
+export PATH="$PWD/../bin:$PATH"
+out="$(cd .. && pwd)/peripheral-build"
+python3 -B y700_peripherals/inputs.py --vendor /path/to/vendor --persist /path/to/persist.bin
+bash check.sh
+for part in peripherals camera dp haptics headset
+do
+    bash "y700_$part/test.sh" || exit 1
+done
+bash y700_camera/build.sh "$out/camera"
+python3 -B y700_camera/audit.py "$out/camera"
+python3 -B y700_peripherals/desktop.py "$out/apps"
+python3 -B y700_peripherals/desktop.py "$out/apps-exp" --experimental
+python3 -B y700_peripherals/project.py "$out/upstream" "$out/apps"
+python3 -B y700_peripherals/project.py "$out/combined" "$out/apps-exp" "$out/camera/install"
+python3 -B y700_peripherals/build.py upstream
+python3 -B y700_peripherals/build.py combined
+python3 -B y700_peripherals/bundle.py
+```
+
+[project.py](project.py) 仅挂载提取到临时目录的 APFS 普通文件，更新项目拥有的应用和本地签名清单，卸载后运行只读文件系统检查。[verify.py](verify.py) 重新打开输出文件，核对启动参数、内核模块、菜单语言资源、程序签名标识、原 Data 和系统信任层。[bundle.py](bundle.py) 仅收录两个 EFI 文件、校验值和[实机验证说明](PACKAGE.md)，输出到 `../peripheral-build/Y700-Gen4-E-Combined.zip`。包内含单机数据，请勿上传。脚本不会连接平板或写入 ESP。
+
+## 代码来源
+
+沿用仓库原有许可与作者声明，参考[双摄来源](../y700_camera/NOTICE.md)、[外显补丁和许可证](../y700_dp/README.md)、[音频参考](../y700_headset/README.md)和[马达硬件参考](../y700_haptics/README.md)。外设补丁仅在临时副本内应用。

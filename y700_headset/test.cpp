@@ -1,0 +1,142 @@
+// SPDX-License-Identifier: GPL-2.0-only
+#include <cassert>
+#include <cstdio>
+#include <cstring>
+#include "Route.h"
+#include "Codec.h"
+#include "ErhaiMicBoard.h"
+using namespace y700audio;
+static bool externalMic;
+extern "C" bool y700_external_mic(){return externalMic;}
+static unsigned activePort;
+static bool muted, refuse, streamingTest;
+static unsigned resumes;
+int commit(unsigned pause,unsigned port,unsigned jack) {
+    if(pause==2 && streamingTest) return 2;
+    if(pause==3) ++resumes;
+    if(pause) { assert(!muted); if(refuse) return 0; muted=true; }
+    else { assert(muted); muted=false; activePort=port; externalMic=hasMic(jack); }
+    return 1;
+}
+struct Fsa {
+    uint8_t r[32]={9};
+    int fail=-1;
+    unsigned operations=0,writes=0;
+    uint8_t jack=4;
+    bool timeout=false;
+    bool read(int reg,uint8_t &v) {
+        if((int)operations++==fail) return false;
+        v=r[reg]; return true;
+    }
+    bool write(unsigned reg,uint8_t v) {
+        if((int)operations++==fail) return false;
+        ++writes; r[reg]=v;
+        if(reg==4) {
+            r[6]=(r[5]&24)?5:10;
+            r[7]=(v&96)?(r[5]==0x78?0x1c:0x23):0;
+        }
+        if(reg==0x12 && !timeout) {
+            r[reg]=0; r[0x17]=jack; r[7]=jack==4?0x11:0xa;
+        }
+        return true;
+    }
+    void delay(unsigned){}
+    void sleep(unsigned){}
+};
+struct Bus {
+    unsigned r[0x3500]{};
+    unsigned n=0;
+    int fail=-1;
+    bool update(unsigned reg,unsigned mask,unsigned v) {
+        assert(reg<0x3500); if((int)n++==fail) return false;
+        r[reg]=(r[reg]&~mask)|(v&mask);
+        return true;
+    }
+    bool verify(unsigned reg,unsigned mask,unsigned value) {
+        return (r[reg]&mask)==(value&mask);
+    }
+    unsigned read(unsigned reg) {assert(reg<0x1000);return r[reg];}
+    void write(unsigned reg,unsigned v) {assert(reg<0x1000);r[reg]=v;}
+};
+int main(){
+    Route<Fsa> route;
+    Fsa a,b;
+    assert(!route.apply(a,0,1,commit) && !route.apply(a,2,Dp,commit) && !a.operations);
+    assert(route.apply(a,1,Dp,commit) && a.r[7]==0x23);
+    assert(!route.apply(a,1,Analog,commit));
+    assert(route.apply(b,2,Analog,commit) && externalMic && activePort==2);
+    assert(!route.apply(a,1,Analog,commit) && a.r[7]==0x23);
+    assert(route.apply(a,1,Usb,commit) && activePort==2);
+    assert(!route.apply(a,1,Analog,commit));
+    assert(route.apply(a,1,Flipped,commit) && a.r[7]==0x1c);
+    assert(route.apply(b,2,Usb,commit) && !activePort);
+    assert(route.apply(a,1,Usb,commit));
+    for(unsigned j=0;j<16;++j) {
+        a.jack=j;
+        assert(route.apply(a,1,Analog,commit)==(j==1 || j==2 || j==4 || j==8));
+        assert(!muted && externalMic==hasMic(j));
+        if(externalMic) {
+            auto x=erhai::micboard::paths.begin();
+            assert(x->amic==2 && x->adc==2 && x->dec==0 && x->bias==2);
+            assert(erhai::micboard::swrInput(x->adc)==5);
+        }
+        assert(route.apply(a,1,Usb,commit));
+        auto p=erhai::micboard::paths.begin();
+        assert(p[0].amic==1 && p[1].amic==4 && p[1].adc==2 && p[1].bias==4);
+    }
+    a.timeout=true;
+    assert(!route.apply(a,1,Analog,commit) && a.r[4]==0x98 && !activePort && !muted);
+    a.timeout=false; a.r[0x12]=0; a.jack=4; refuse=true;
+    assert(!route.apply(a,1,Analog,commit) && !muted);
+    refuse=false;
+    Fsa x;
+    assert(route.apply(x,1,Analog,commit));
+    auto ops=x.operations;
+    assert(route.apply(x,1,Usb,commit));
+    for(unsigned i=0;i<ops;++i) {
+        Fsa y; y.fail=i;
+        assert(!route.apply(y,1,Analog,commit) && !muted && !activePort);
+    }
+    Fsa adapter;
+    adapter.jack=1;
+    adapter.r[0x1d]=255; adapter.r[0x12]=12;
+    assert(route.apply(adapter,2,Analog,commit) && route.owner==2 && !activePort);
+    assert(route.poll(adapter,2,false,commit) && !activePort && !muted);
+    adapter.jack=8;
+    assert(route.poll(adapter,2,false,commit) && activePort==2 && externalMic);
+    auto written=adapter.writes;
+    streamingTest=true;
+    assert(route.poll(adapter,2,false,commit) && adapter.writes==written);
+    adapter.r[0]=0;
+    assert(route.poll(adapter,2,true,commit) && adapter.writes==written && !resumes);
+    adapter.r[0]=9; adapter.r[4]=0; adapter.r[5]=0x18;
+    assert(route.poll(adapter,2,false,commit) && adapter.r[4]==0x99 && resumes==1);
+    assert(activePort==2 && externalMic && !muted);
+    adapter.jack=adapter.r[0x17]=1;
+    assert(route.poll(adapter,2,false,commit) && !activePort && !externalMic);
+    adapter.jack=2;
+    assert(route.poll(adapter,2,false,commit) && activePort==2 && !externalMic);
+    streamingTest=false;
+    adapter.r[0x1a]=adapter.r[0x1b]=255;
+    assert(route.poll(adapter,2,false,commit) && !activePort && route.owner==2);
+    adapter.r[0x1a]=adapter.r[0x1b]=3;
+    assert(route.poll(adapter,2,false,commit) && activePort==2 && !externalMic);
+    adapter.timeout=true;
+    assert(!route.poll(adapter,2,false,commit) && !activePort && !muted);
+    assert(route.apply(adapter,2,Usb,commit));
+    assert(!route.poll(adapter,2,false,commit));
+    puts("PASS empty adapter, idle reprobe, passive stream monitoring and resume retry");
+    auto wait=[](unsigned){};
+    for(unsigned i=0;i<=sizeof(enableHP)/sizeof(Step);++i) {
+        Bus bus;
+        bus.fail=i;
+        assert(codec(bus,true,wait)==(i==sizeof(enableHP)/sizeof(Step)));
+        bus.fail=-1;
+        assert(codec(bus,false,wait));
+        assert(!bus.r[0x3009] && !bus.r[0x3008]);
+        assert(rxPath(bus,true) && bus.r[0x400]==0x34 && bus.r[0x4c0]==0x34);
+        assert(rxPath(bus,false) && !(bus.r[0x400]&0x20) && !bus.r[0x200]);
+    }
+    puts("PASS FSA4480 two ports, AUX polarity, jack classification, I2C faults, WCD unwind and AMIC restore");
+    return 0;
+}

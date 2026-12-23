@@ -18,6 +18,7 @@ for folder in ('.','analysis_y700','y700_input','y700_display','y700_dual','y700
 sys.path.insert(0, 'y700_dual')
 import overlay
 overlay.WORK = tmp
+overlay.POWER = tmp
 overlay.prepare()
 import runpy
 runpy.run_path('y700_dual/test.py')
@@ -45,9 +46,13 @@ for test in y700_native/test.cpp y700_native/test_integration.cpp y700_builtin/t
 done
 "${cpp[@]}" y700_refresh/test_refresh.cpp -o "$tmp/refresh"
 "$tmp/refresh"
+"${cpp[@]}" y700_refresh/test_switch.cpp -o "$tmp/switch"
+"$tmp/switch"
 "${cpp[@]}" y700_sdhc/test_sdhc.cpp -o "$tmp/sdhc"
 "$tmp/sdhc"
-"${cpp[@]}" y700_sdhc/test_aks.cpp y700_sdhc/aks_unlock.cpp -o "$tmp/aks"
+# Host mocks export C names even on Darwin. Keep production asm labels intact.
+sed 's/^#ifdef __APPLE__$/#if 0/' y700_sdhc/aks_unlock.cpp > "$tmp/aks_host.cpp"
+"${cpp[@]}" y700_sdhc/test_aks.cpp "$tmp/aks_host.cpp" -o "$tmp/aks"
 "$tmp/aks"
 "${cpp[@]}" y700_sdhc/test_torch.cpp y700_sdhc/torch_priv.cpp -o "$tmp/torch"
 "$tmp/torch"

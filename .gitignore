@@ -65,3 +65,10 @@ port_trace.txt
 /y700-macos/drivers/soc/display/Sm8750Dpu/DpuScaleLut.h
 /y700-macos/drivers/board/erhai/backlight/vendor/display_brightness_config_P_D.xml
 !**/*.license
+
+# Per-tablet build inputs and local bundle staging
+/peripheral-build/
+**/wave.inc
+*.su
+*.trustcache
+*.packed

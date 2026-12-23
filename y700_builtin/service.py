@@ -14,11 +14,7 @@ s=source/'Sm8750Sensors'
 original=base/'rotate/install/usr/local/libexec/sm8750-rotated'
 def run(*args):sp.run(args,check=True)
 def read(*args):return sp.check_output(args,text=True)
-def build():
-    stage.mkdir(exist_ok=True,parents=True)
-    sdk=Path(os.environ['Y700_DARWIN_HEADERS'])
-    assert (sdk/'usr/include/crt_externs.h').exists()
-    run(sys.executable,source/'board-header.py',repo/'boards/erhai/board.toml',stage/'ErhaiSensorsBoard.h')
+def rotation_source():
     path=a/'daemon/sm8750-rotated.m'
     assert hashlib.sha256(path.read_bytes()).hexdigest()=='880ddc69bba68dd8ef19488dc23f7a53fcdef85d03d6c2fb86d4cb98cd611060'
     code=path.read_text()
@@ -29,7 +25,13 @@ def build():
     text=text.replace('par_defaults(c);','par_defaults(c);\n    c->rot.degrees[0]=270; c->rot.degrees[1]=0; c->rot.degrees[2]=90; c->rot.degrees[3]=180;')
     text=text.replace('if (doProbe) {','if (doProbe) {\n            printf("Y700 panel running=%d\\n",nativePanelRunning());')
     text=text.replace('CFRunLoopRun();','boardStartTimer();\n        CFRunLoopRun();')
-    (stage/'rotate.m').write_text(text)
+    return text
+def build():
+    stage.mkdir(exist_ok=True,parents=True)
+    sdk=Path(os.environ['Y700_DARWIN_HEADERS'])
+    assert (sdk/'usr/include/crt_externs.h').exists()
+    run(sys.executable,source/'board-header.py',repo/'boards/erhai/board.toml',stage/'ErhaiSensorsBoard.h')
+    (stage/'rotate.m').write_text(rotation_source())
     objs=[]
     for src in [stage/'rotate.m',a/'AutoRotate.c',s/'SensorsPolicy.c',s/'SensorsOrient.c',s/'SensorsFixed.c']:
         obj=stage/(src.stem+'.o')

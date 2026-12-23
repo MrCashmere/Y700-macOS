@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+// Lenovo TB322FC elden only. Never combine with the Erhai sensor supply list.
+#pragma once
+#define ERHAI_CAMERA_REAR_ADDRESS 0x56
+#define ERHAI_CAMERA_REAR_SDA 113
+#define ERHAI_CAMERA_REAR_SCL 114
+#define ERHAI_CAMERA_REAR_MCLK 3
+#define ERHAI_CAMERA_REAR_MCLK_GPIO 92
+#define ERHAI_CAMERA_REAR_RESET_GPIO 11
+#define ERHAI_CAMERA_REAR_PHY 3
+#define ERHAI_CAMERA_REAR_LINK_HZ 672000000
+#define ERHAI_CAMERA_FRONT_ADDRESS 0x31
+#define ERHAI_CAMERA_FRONT_SDA 117
+#define ERHAI_CAMERA_FRONT_SCL 118
+#define ERHAI_CAMERA_FRONT_MCLK 4
+#define ERHAI_CAMERA_FRONT_MCLK_GPIO 93
+#define ERHAI_CAMERA_FRONT_RESET_GPIO 7
+#define ERHAI_CAMERA_FRONT_PHY 4
+#define ERHAI_CAMERA_FRONT_LINK_HZ 336000000
+#define ERHAI_CAMERA_MCLK_HZ 19200000
+#define ERHAI_CAMERA_LANES 4
+#define ERHAI_CAMERA_RAIL_6 {"phy-pll","ldog3","ldog3",6,3,1200,true}
+#define ERHAI_CAMERA_RAIL_7 {"phy3","ldof1","ldof1",5,1,880,true}
+#define ERHAI_CAMERA_RAIL_8 {"phy4","ldoi3","ldoi3",8,3,880,true}

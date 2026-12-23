@@ -1,0 +1,938 @@
+--- a/drivers/soc/camera/CameraHw.h
++++ b/drivers/soc/camera/CameraHw.h
+@@ -4,7 +4,7 @@
+ #pragma once
+ #include <stdint.h>
+ #include "ErhaiCameraBoard.h"
+-#include "SmartSens.h"
++#include "EldenSensor.h"
+ 
+ namespace sm8750camera {
+ 
+@@ -42,7 +42,7 @@
+   {"tfe-lite0", 0x0ad6e000, BlockKind::tfeLite, 0, 0x11168},   {"tfe-lite1", 0x0ad73000, BlockKind::tfeLite, 0, 0x11168},
+ };
+ constexpr unsigned kBlockCount = sizeof kBlocks / sizeof kBlocks[0];
+-// CSIPHY n at 0x0ada9000 + 0x2000 n (DT csiphy0..5); the rear's is 1, the front's 4 (KDTS ports 1 and 4). Not read before level 3.
++// CSIPHY n at 0x0ada9000 + 0x2000 n (DT csiphy0..5); the rear uses port 3 and the front uses port 4. Not read before level 3.
+ constexpr uint64_t csiphyBase(unsigned n) { return 0x0ada9000ull + 0x2000ull * n; }
+ 
+ // --------------------------------------------------------------------------------------------------------------- GCC
+@@ -164,10 +164,12 @@
+  {"front-sda", ERHAI_CAMERA_FRONT_SDA, PinRole::i2cSda, 1, 2, 3},
+  {"front-scl", ERHAI_CAMERA_FRONT_SCL, PinRole::i2cScl, 1, 2, 3},
+  {"front-mclk", ERHAI_CAMERA_FRONT_MCLK_GPIO, PinRole::mclk, 1, 2, 0},
++ {"rear-reset", ERHAI_CAMERA_REAR_RESET_GPIO, PinRole::reset, 0, 2, 0},
++ {"wl2868c-enable", 126, PinRole::supplyEnable, 0, 2, 0},
+  {"front-reset", ERHAI_CAMERA_FRONT_RESET_GPIO, PinRole::reset, 0, 2, 0},
+ };
+ constexpr unsigned kPinCount = sizeof kPins / sizeof kPins[0];
+-enum : unsigned { kPinCciSda, kPinCciScl, kPinRearMclk, kPinFrontSda, kPinFrontScl, kPinFrontMclk, kPinFrontReset };
++enum : unsigned { kPinCciSda, kPinCciScl, kPinRearMclk, kPinFrontSda, kPinFrontScl, kPinFrontMclk, kPinRearReset, kPinPmicEnable, kPinFrontReset };
+ constexpr uint32_t drvField(unsigned ma) { return uint32_t(ma / 2 - 1) << kTlmmDrvShift; }
+ constexpr unsigned drvMa(uint32_t cfg) { return (((cfg & kTlmmDrvMask) >> kTlmmDrvShift) + 1) * 2; }
+ constexpr unsigned pinFunction(uint32_t cfg) { return (cfg & kTlmmFuncMask) >> kTlmmFuncShift; }
+@@ -182,14 +184,11 @@
+   bool voted;   // false: read only
+ };
+ constexpr Rail kRails[] = {
+- ERHAI_CAMERA_RAIL_0, ERHAI_CAMERA_RAIL_1, ERHAI_CAMERA_RAIL_2,
+- ERHAI_CAMERA_RAIL_3, ERHAI_CAMERA_RAIL_4, ERHAI_CAMERA_RAIL_5,
+  ERHAI_CAMERA_RAIL_6, ERHAI_CAMERA_RAIL_7, ERHAI_CAMERA_RAIL_8,
+ };
+ constexpr unsigned kRailCount = sizeof kRails / sizeof kRails[0];
+-enum : unsigned { kRailRearVddd, kRailRearVddio, kRailRearAfvdd, kRailFrontVddio, kRailFrontDvdd, kRailFrontAvdd,
+- kRailCsiphy1p2, kRailL1f, kRailL3i };
+-constexpr bool sharedRail(unsigned i) { return i >= kRailCsiphy1p2; }
++enum : unsigned { kRailCsiphy1p2, kRailL1f, kRailL3i };
++constexpr bool sharedRail(unsigned i) { return i < kRailCount; }
+ constexpr uint8_t ldoPage(unsigned n) { return uint8_t(0xc0 + n); }
+ constexpr uint8_t ldoPageAlt(unsigned n) { return uint8_t(0x40 + n - 1); }
+ constexpr uint8_t kPmicType = 0x04, kPmicSubtype = 0x05, kPmicStatus1 = 0x08, kPmicVset = 0x40, kPmicMode = 0x45, kPmicEnCtl = 0x46;
+@@ -237,7 +236,7 @@
+ constexpr unsigned kCciMaster = 1;
+ 
+ // ------------------------------------------------------------------------------------------------------------------ sensors
+-// SmartSens identities; board routing is generated.
++// Y700 identities; board routing is generated.
+ enum class Sensor : uint8_t { rear, front };
+ struct SensorFacts {
+   const char *name, *part;
+@@ -250,17 +249,13 @@
+   uint32_t linkHz;
+ };
+ constexpr SensorFacts kSensors[2] = {
+- {"rear", "SC1300CS", ERHAI_CAMERA_REAR_ADDRESS, 0x3107, 0xc658, 1, 0, ERHAI_CAMERA_REAR_MCLK, ERHAI_CAMERA_MCLK_HZ, ERHAI_CAMERA_REAR_PHY, ERHAI_CAMERA_LANES, ERHAI_CAMERA_REAR_LINK_HZ},
+- {"front", "SC820CS", ERHAI_CAMERA_FRONT_ADDRESS, 0x3107, 0xd154, 1, 0, ERHAI_CAMERA_FRONT_MCLK, ERHAI_CAMERA_MCLK_HZ, ERHAI_CAMERA_FRONT_PHY, ERHAI_CAMERA_LANES, ERHAI_CAMERA_FRONT_LINK_HZ},
++ {"rear", "S5KJNS", ERHAI_CAMERA_REAR_ADDRESS, 0x0000, 0x38ee, 1, 0, ERHAI_CAMERA_REAR_MCLK, ERHAI_CAMERA_MCLK_HZ, ERHAI_CAMERA_REAR_PHY, ERHAI_CAMERA_LANES, ERHAI_CAMERA_REAR_LINK_HZ},
++ {"front", "GC08A8", ERHAI_CAMERA_FRONT_ADDRESS, 0x03f0, 0x08a8, 1, 0, ERHAI_CAMERA_FRONT_MCLK, ERHAI_CAMERA_MCLK_HZ, ERHAI_CAMERA_FRONT_PHY, ERHAI_CAMERA_LANES, ERHAI_CAMERA_FRONT_LINK_HZ},
+ };
+ constexpr erhaicamera::BoardSensor kSensorBoards[] = {
+- {ERHAI_CAMERA_REAR_ADDRESS,ERHAI_CAMERA_REAR_MCLK,ERHAI_CAMERA_MCLK_HZ,ERHAI_CAMERA_REAR_PHY,ERHAI_CAMERA_REAR_LINK_HZ,ERHAI_CAMERA_LANES,ERHAI_CAMERA_REAR_SDA,ERHAI_CAMERA_REAR_SCL,0,ERHAI_CAMERA_REAR_RESET_PPID},
+- {ERHAI_CAMERA_FRONT_ADDRESS,ERHAI_CAMERA_FRONT_MCLK,ERHAI_CAMERA_MCLK_HZ,ERHAI_CAMERA_FRONT_PHY,ERHAI_CAMERA_FRONT_LINK_HZ,ERHAI_CAMERA_LANES,ERHAI_CAMERA_FRONT_SDA,ERHAI_CAMERA_FRONT_SCL,ERHAI_CAMERA_FRONT_RESET_GPIO,0},
+-};
+-// Legacy diagnostic timing constants; sensor timing is in SmartSens.h.
+-constexpr unsigned kRearVdddToVddaUs = 2000, kRearResetToIdUs = 15000, kRearOffVdddUs = 2000;
+-constexpr unsigned kFrontSupplyToMclkUs = 6000, kFrontMclkToResetUs = 12000, kFrontResetToIdUs = 25000;
+-
++ {ERHAI_CAMERA_REAR_ADDRESS,ERHAI_CAMERA_REAR_MCLK,ERHAI_CAMERA_MCLK_HZ,ERHAI_CAMERA_REAR_PHY,ERHAI_CAMERA_REAR_LINK_HZ,ERHAI_CAMERA_LANES,ERHAI_CAMERA_REAR_SDA,ERHAI_CAMERA_REAR_SCL,ERHAI_CAMERA_REAR_RESET_GPIO},
++ {ERHAI_CAMERA_FRONT_ADDRESS,ERHAI_CAMERA_FRONT_MCLK,ERHAI_CAMERA_MCLK_HZ,ERHAI_CAMERA_FRONT_PHY,ERHAI_CAMERA_FRONT_LINK_HZ,ERHAI_CAMERA_LANES,ERHAI_CAMERA_FRONT_SDA,ERHAI_CAMERA_FRONT_SCL,ERHAI_CAMERA_FRONT_RESET_GPIO},
++};
+ // ================================================================================================================= level 3
+ // Sources besides the above: CSIPHY = drivers/media/platform/qcom/camss/camss-csiphy-3ph-1-0.c (the common block's writes; the lane
+ // table itself is data: data/camera/csiphy-v2.4.tbl), CSID980 = camss-csid-980.c (the lite CSID's registers), CSID680 =
+@@ -398,10 +393,10 @@
+ constexpr uint64_t kWmAddressLimit = 1ull << 40;   // address >> 8 in 32 bits
+ 
+ // Sensor preview dimensions and RAW10 packing.
+-constexpr unsigned kRearL3Width = 2104, kRearL3Height = 1560, kFrontL3Width = 1632, kFrontL3Height = 1224;
++constexpr unsigned kRearL3Width = 4080, kRearL3Height = 3072, kFrontL3Width = 3264, kFrontL3Height = 2448;
+ inline uint32_t raw10Bytes(unsigned width) { return width / 4 * 5; }
+ 
+-// SmartSens exposure in lines and gain in units of 1/1024.
++// Y700 exposure in lines and gain in units of 1/1024.
+ struct ExposureFacts {
+   uint16_t eReg;
+   uint8_t eBytes;
+@@ -410,9 +405,9 @@
+   uint8_t gBytes;
+   uint32_t gMin, gMax, gDefault, gUnit;   // gUnit: the code of 1x
+ };
+-constexpr ExposureFacts kRearExposure = {0x3e00, 3, 4, 5, 1000, 0x3e09, 1, 1024, 16384, 1024, 1024};
+-constexpr ExposureFacts kFrontExposure = {0x3e00, 3, 2, 4, 1000, 0x3e08, 1, 1024, 16384, 1024, 1024};
+-constexpr unsigned kRawBlack = 64;      // SmartSens RAW10 fixed black level
++constexpr ExposureFacts kRearExposure = {0x0202, 2, 2, 10, 1000, 0x0204, 2, 1024, 16384, 1024, 1024};
++constexpr ExposureFacts kFrontExposure = {0x0202, 2, 4, 16, 1000, 0x0204, 2, 1024, 16384, 1024, 1024};
++constexpr unsigned kRawBlack = 64;      // Y700 RAW10 fixed black level
+ constexpr unsigned kRawSaturated = 1000;
+ 
+ }  // namespace sm8750camera
+--- a/drivers/soc/camera/CameraTables.h
++++ b/drivers/soc/camera/CameraTables.h
+@@ -7,10 +7,8 @@
+ #include <stdint.h>
+ struct CameraTableMode { const char sensor[12], name[12]; uint32_t width,height,a,b,c,d; };
+ static constexpr CameraTableMode kCameraTableModes[] = {
+- {"sc1300cs","2104x1560",2104,1560,1250,3200,1000,5},
+- {"sc1300cs","4160x3120",4160,3120,1250,3200,1000,5},
+- {"sc820cs","1632x1224",1632,1224,1760,2500,2500,4},
+- {"sc820cs","3264x2448",3264,2448,1760,2500,2500,4},
++ {"s5kjns","4080x3072",4080,3072,5840,3184,1000,10},
++ {"gc08a8","3264x2448",3264,2448,3652,2548,1000,16},
+ };
+ struct CsiphyLaneReg {
+   uint16_t offset;
+--- a/drivers/soc/camera/CameraLease.h
++++ b/drivers/soc/camera/CameraLease.h
+@@ -27,14 +27,14 @@
+ }
+ 
+ namespace sm8750camera {
+-// Both SmartSens sensors read out BGGR in the binned modes used here (no mirror or flip,
+-// 0x3221 = 0, even window start). The Linux reference drivers declare RGGB from Android
+-// bus captures without a colour target, which swaps red and blue in the software ISP.
+-constexpr uint32_t kSensorBayer = kSm8750CameraBGGR;
++// The kernel does not rotate the Bayer mosaic.
++inline uint32_t sensorBayer(uint32_t sensor) {
++    return sensor == kSm8750CameraRear ? kSm8750CameraGRBG : kSm8750CameraRGGB;
++}
+ inline bool validAntiBandingHz(uint32_t hz) { return hz == 0u || hz == 50u || hz == 60u; }
+ inline Sm8750CameraLiveFrame describeLiveFrame(uint32_t sensor, uint32_t slot, uint32_t width, uint32_t height,
+     uint32_t bytes, uint32_t exposure, uint32_t gain, uint64_t sequence, uint64_t sof, uint64_t drops) {
+-    return {kSm8750CameraLiveVersion,sensor,slot,width,height,bytes/height,kSensorBayer,64,
++    return {kSm8750CameraLiveVersion,sensor,slot,width,height,bytes/height,sensorBayer(sensor),64,
+             exposure,gain,1024,bytes,sequence,sof,drops};
+ }
+ }
+--- a/drivers/soc/camera/CameraSurvey.h
++++ b/drivers/soc/camera/CameraSurvey.h
+@@ -41,7 +41,7 @@
+ };
+ 
+ struct SurveyOptions {
+-  bool cc = true, mclkcc = true, blocks = true, qup = true, spmi = true, smmu = true;
++  bool cc = true, mclkcc = true, blocks = true, qup = false, spmi = true, smmu = true;
+ };
+ 
+ // ------------------------------------------------------------------------------------------------------------- decoders
+@@ -454,7 +454,6 @@
+ // ------------------------------------------------------------------------------------------------------- level 2's checks
+ // Whether level 2 may power a sensor, from the survey alone. nullptr = yes; else why not (nothing is written for that sensor).
+ struct BusChoice {
+-  bool rearCci = true;   // the rear sensor through CCI0 (else software I2C on gpio115/116)
+   bool blind = false;    // vote a rail whose PMIC state could not be read
+ };
+ inline const char *railRefusal(const Survey &s, unsigned i, bool blind)
+@@ -473,15 +472,14 @@
+   if (!s.mclk.read) return s.mclk.why && !strcmp(s.mclk.why, "not surveyed") ? "the MCLK controller was not surveyed"
+                                                                                        : "the MCLK controller was not read (its GCC AHB is off)";
+   if (branchEnabled(s.mclk.branch[f.mclk]) || branchRunning(s.mclk.branch[f.mclk])) return "its MCLK branch is already on";
+-  if (!rear && pinDrivenHigh(s.pins[kPinFrontReset].cfg, s.pins[kPinFrontReset].io)) return "sensor reset already released";
+-  const unsigned first = rear ? kRailRearVddd : kRailFrontVddio, count = 3;
+-  for (unsigned i = first; i < first + count; ++i)
+-    if (const char *why = railRefusal(s, i, bus.blind)) return why;
+-  if (rear && bus.rearCci) {
+-    if (!s.cc.read) return "CAMCC was not read: the rear's CCI0 cannot be checked";
+-    if (branchEnabled(s.cc.branchAt(kCcCci0)) && s.cci.read && (s.cci.curCount[0] || s.cci.curCount[1]))
+-      return "CCI0 is running with queued words (someone else drives it)";
+-  }
++  const auto reset = rear ? kPinRearReset : kPinFrontReset;
++  if (pinDrivenHigh(s.pins[reset].cfg, s.pins[reset].io)) return "sensor reset already released";
++  if (!s.cc.read || s.cc.titanOn() || branchEnabled(s.cc.branchAt(rear ? kCcCci0 : kCcCci1)))
++    return "CAMSS/CCI busy or not surveyed";
++  for (const auto &p : s.pins)
++    if (p.cfg == UINT32_MAX || p.io == UINT32_MAX) return "pin mapping failure";
++  if (const char *why = railRefusal(s, kRailCsiphy1p2, bus.blind)) return why;
++  if (const char *why = railRefusal(s, rear ? kRailL1f : kRailL3i, bus.blind)) return why;
+   return nullptr;
+ }
+ 
+--- a/drivers/soc/camera/CameraPower.h
++++ b/drivers/soc/camera/CameraPower.h
+@@ -1,6 +1,6 @@
+ // SPDX-License-Identifier: BSD-2-Clause-Patent
+ // Origin: https://github.com/lenzhang/UniXNU-xiaomipad8pro commit 751a0a12a6169c1af1d1d9f3e2b7ae2a8bd004cb
+-// Clock, bus and power sequencing; SmartSens owns sensor rails and reset.
++// Clock, bus and power sequencing; EldenSensor owns sensor rails and reset.
+ #pragma once
+ #include <stdint.h>
+ #include "Sm8750BitI2c.h"
+@@ -8,6 +8,8 @@
+ #include "CameraSurvey.h"
+ #include "CciMaster.h"
+ 
++extern "C" bool y700_camera_pmic(uint8_t reg, uint8_t *value, bool write);
++
+ namespace sm8750camera {
+ using sm8750i2c::BitI2c;
+ using sm8750i2c::I2c;
+@@ -18,9 +20,6 @@
+ };
+ 
+ struct PowerOptions {
+-  bool rearCci = true;       // CCI0; false: software I2C on gpio115/116
+-  bool mclk24 = true;        // retained diagnostic field; both SmartSens parts require 24 MHz
+-  unsigned cciKhz = 400;     // 100 or 400 (CCI clock from the XO)
+   unsigned bitHalfUs = 5;    // the software I2C's half bit (5: about 80-100 kHz)
+   bool busPullUp = true;     // SM8750 TLMM bias-pull-up on the software I2C lines
+   bool blind = false;        // vote a rail whose PMIC state could not be read
+@@ -135,19 +134,18 @@
+     r_.which = which;
+     rear_ = which == Sensor::rear;
+     f_ = &kSensors[rear_ ? 0 : 1];
+-    r_.bus = rear_ ? (opt.rearCci ? "CCI0 master 1" : "software I2C gpio115/116") : "software I2C gpio4/5";
++    r_.bus = rear_ ? "I2C GPIO113/114" : "I2C GPIO117/118";
+     found_ = s;
+     bringUp(loader, pmic, so, s);
+     return r_.idOk;
+   }
+   void end() { powerDown(); }
+   const SensorResult &result() const { return r_; }
+-  bool viaCci() const { return rear_ && opt.rearCci; }
+   bool ownsTitan() const { return u_.titan; }   // TITAN_TOP was found collapsed and powered by this session
+   void assertReset()
+   {
+-    if (rear_) { if (sensorConstructed_ && !ops.rearReset(false)) ++r_.offWarnings; }
+-    else if (u_.pin[kPinFrontReset]) pinLevel(kPinFrontReset, false, "reset asserted");
++    const unsigned pin = rear_ ? kPinRearReset : kPinFrontReset;
++    if (u_.pin[pin]) pinLevel(pin, false, "reset asserted");
+   }
+   // One register write over the sensor's bus (level 3: its tables and controls): the 16-bit register address, then `bytes` (1..3)
+   // of the value, big-endian. Only while begin()'s bus is up.
+@@ -156,16 +154,8 @@
+     if (!bytes || bytes > 3 || !r_.idOk) return false;
+     uint8_t b[5] = {uint8_t(reg >> 8), uint8_t(reg)};
+     for (unsigned i = 0; i < bytes; ++i) b[2 + i] = uint8_t(value >> (8 * (bytes - 1 - i)));
+-    bool ok;
+-    if (viaCci()) {
+-      quietBus_ = true;
+-      r_.cci = cci_.write(f_->address, b, 2 + bytes);
+-      quietBus_ = false;
+-      ok = r_.cci == CciResult::ok;
+-    } else {
+-      r_.i2c = bit_.write(f_->address, b, 2 + bytes);
+-      ok = r_.i2c == I2c::ok;
+-    }
++    r_.i2c = bit_.write(f_->address, b, 2 + bytes);
++    const bool ok = r_.i2c == I2c::ok;
+     ++r_.sensorWrites;
+     if (!ok) ++r_.sensorWriteFailures;
+     return ok;
+@@ -173,16 +163,15 @@
+   bool sensorRead(uint16_t reg, uint8_t *out, unsigned n)
+   {
+     if (!n || n > 4 || !r_.idOk) return false;
+-    if (viaCci()) return (r_.cci = cci_.readReg(f_->address, reg, 2, out, n)) == CciResult::ok;
+     const uint8_t a[2] = {uint8_t(reg >> 8), uint8_t(reg)};
+     return (r_.i2c = bit_.writeRead(f_->address, a, 2, out, n)) == I2c::ok;
+   }
+ 
+   bool configureSensor(bool bin) { return sensorConstructed_ && device().configure(bin); }
+   bool controlSensor(unsigned exposure, unsigned gain) {
+-    if (rear_) exposure &= ~1u;
+     return sensorConstructed_ && device().controls(exposure, gain);
+   }
++  bool focus(unsigned position) { return rear_ && sensorConstructed_ && device().focus(position); }
+   bool startSensor() { return sensorConstructed_ && device().start(); }
+   bool stopSensor() { return !sensorConstructed_ || device().stop(); }
+   // ------------------------------------------------------------------------------------------------------ the allowlist
+@@ -191,24 +180,19 @@
+     const uint64_t gcc[3] = {kGccCameraAhb, kGccCameraXo, kGccMclkAhb};
+     for (uint64_t o : gcc)
+       if (pa == kGcc + o) return true;
+-    const uint64_t cc[] = {kGdscTitanTop, kCcDrvAhb, kCcDrvXo, kCcGdscClk, kCcSleepClk, kCcCamTopAhb, kCcCci0,
+-                           kCcSlowAhbRcg, kCcSlowAhbRcg + kRcgCfg, kCcCci0Rcg, kCcCci0Rcg + kRcgCfg, kCcCci0Rcg + kRcgM,
+-                           kCcCci0Rcg + kRcgN, kCcCci0Rcg + kRcgD};
++    const uint64_t cc[] = {kGdscTitanTop, kCcDrvAhb, kCcDrvXo, kCcGdscClk, kCcSleepClk, kCcCamTopAhb, kCcSlowAhbRcg, kCcSlowAhbRcg + kRcgCfg};
+     for (uint64_t o : cc)
+       if (pa == kCamCc + o) return true;
+-    const unsigned mclks[2] = {1, 4};
++    const unsigned mclks[2] = {ERHAI_CAMERA_REAR_MCLK, ERHAI_CAMERA_FRONT_MCLK};
+     const uint32_t rcgRegs[5] = {0, kRcgCfg, kRcgM, kRcgN, kRcgD};
+     for (unsigned n : mclks) {
+       for (uint32_t o : rcgRegs)
+         if (pa == kMclkCc + mclkRcg(n) + o) return true;
+       if (pa == kMclkCc + mclkBranch(n)) return true;
+     }
+-    const uint32_t pllRegs[11] = {0x00, 0x04, 0x10, 0x14, 0x18, 0x1c, 0x20, 0x24, 0x28, 0x2c, 0x30};   // Rivian ELU, MODE .. TEST_CTL_U
+-    for (uint32_t o : pllRegs)
+-      if (pa == kMclkCc + kMclkPll + o) return true;
+     for (unsigned i = 0; i < kPinCount; ++i)
+       if (pa == tlmmCfg(kPins[i].gpio) || pa == tlmmIo(kPins[i].gpio)) return true;
+-    return pa >= kCci0 && pa < kCci0 + 0xc10 && !(pa & 3);
++    return false;
+   }
+ 
+  private:
+@@ -399,47 +383,6 @@
+   }
+ 
+   // ------------------------------------------------------------------------------------------------------------- MCLK
+-  // The MCLK PLL (Rivian ELU): matches Linux drivers/clk/qcom/cambistmclkcc-sm8750.c (cam_bist_mclk_cc_sm8750_regs_configure)
+-  // and drivers/clk/qcom/clk-alpha-pll.c (clk_rivian_evo_pll_configure / alpha_pll_lucid_5lpe_enable). Configured only once
+-  // when not already in standby with our 960 MHz config (never rewriting CONFIG_CTL or L_VAL while RESET_N is deasserted/high
+-  // on standby reopen); a PLL found running is used only at L 0x32 (960 MHz).
+-  bool pllOn()
+-  {
+-    const uint64_t p = kMclkCc + kMclkPll;
+-    const uint32_t mode = ops.rd(p), opmode = ops.rd(p + 4);
+-    if (pllRunning(mode, opmode)) return ops.rd(p + kPllRivianL) == 0x32;
+-    const bool configured = (mode & 6u) == 6u && !(mode & kPllOutctrl) && !(opmode & 1u) &&
+-                            ops.rd(p + kPllRivianL) == 0x32 && ops.rd(p + 0x18) == 0 && ops.rd(p + 0x28) == 0 &&
+-                            ops.rd(p + 0x1c) == 0x12000000 && ops.rd(p + 0x20) == 0x00890263 &&
+-                            ops.rd(p + 0x24) == 0x1af04237;
+-    if (!configured) {
+-      if (mode & 7u) put(p, mode & ~7u, "MCLK PLL0 MODE: assert reset before configure");
+-      put(p + 0x18, 0, "MCLK PLL0 USER_CTL_U");
+-      put(p + 0x28, 0, "MCLK PLL0 CONFIG_CTL_U2");
+-      put(p + 0x1c, 0x12000000, "MCLK PLL0 CONFIG_CTL");
+-      put(p + 0x20, 0x00890263, "MCLK PLL0 CONFIG_CTL_U");
+-      put(p + 0x24, 0x1af04237, "MCLK PLL0 CONFIG_CTL_U1");
+-      put(p + kPllRivianL, 0x32, "MCLK PLL0 L_VAL: 0x32 (960 MHz)");
+-      put(p + 4, 0, "MCLK PLL0 OPMODE: standby");
+-      put(p, (ops.rd(p) & ~7u) | 6u, "MCLK PLL0 MODE: RESET_N | BYPASSNL");
+-      u_.pllConfigured = true;
+-    }
+-    u_.pll = true;
+-    put(p, ops.rd(p) | 4u, "MCLK PLL0 MODE: RESET_N");
+-    put(p + 4, 1, "MCLK PLL0 OPMODE: run");
+-    if (!poll(p, kPllLockDet, kPllLockDet, 1500)) return false;
+-    put(p + kPllRivianUserCtl, ops.rd(p + kPllRivianUserCtl) | 7u, "MCLK PLL0 USER_CTL: outputs on");
+-    return put(p, ops.rd(p) | kPllOutctrl, "MCLK PLL0 MODE: OUTCTRL");
+-  }
+-  void pllOff()
+-  {
+-    if (!u_.pll) return;
+-    const uint64_t p = kMclkCc + kMclkPll;
+-    put(p, ops.rd(p) & ~kPllOutctrl, "MCLK PLL0 MODE: OUTCTRL off");
+-    put(p + kPllRivianUserCtl, ops.rd(p + kPllRivianUserCtl) & ~7u, "MCLK PLL0 USER_CTL: outputs off");
+-    put(p + 4, 0, "MCLK PLL0 OPMODE: standby");
+-    u_.pll = false;
+-  }
+   bool mclkOn(int step)
+   {
+     const unsigned n = f_->mclk;
+@@ -449,13 +392,10 @@
+     u_.mclkWords[1] = ops.rd(rcg + kRcgM);
+     u_.mclkWords[2] = ops.rd(rcg + kRcgN);
+     u_.mclkWords[3] = ops.rd(rcg + kRcgD);
+-    if (!pllOn()) return fail(step, Failure::pll);
+-    // 24 MHz = 960 MHz / 10 x 1/4: source 3, half divider 19, dual-edge M/N with M 1, N 4 (N reg ~(N - M), D reg ~clamp(N, M, 2 (N - M))).
+-    const uint32_t m = 1, nn = 4, mask = 0xff, nReg = ~(nn - m) & mask, dReg = ~nn & mask;
+     u_.mclkRcg = true;
+-    if (!rcgSet(rcg, 19u | 3u << 8 | 2u << 12, true, m, nReg, dReg, "MCLK RCG CFG: PLL0 / 10, M/N 1/4 (24 MHz)"))
+-      return fail(step, Failure::rcg);
+-    r_.mclkHz = 24000000;
++    if (!rcgSet(rcg, kRcgCfgXo, false, 0, 0, 0, "MCLK XO (19.2 MHz)") ||
++        !rcgIsXoUndivided(ops.rd(rcg + kRcgCfg))) return fail(step, Failure::rcg);
++    r_.mclkHz = ERHAI_CAMERA_MCLK_HZ;
+     u_.mclkBranch = true;
+     if (!branchOn(kMclkCc + mclkBranch(n), "MCLK branch on")) {
+       mclkReport(n, "its branch did not run");
+@@ -482,7 +422,6 @@
+         ++r_.offWarnings;
+       u_.mclkRcg = false;
+     }
+-    pllOff();
+   }
+ 
+   // ------------------------------------------------------------------------------------------------------------- CAMCC
+@@ -525,57 +464,24 @@
+         u_.ccCritical[i] = false;
+       }
+   }
+-  // The CCI's clocks: the slow AHB source and CCI0's source on the XO (their reset state; programmed only if found otherwise), the
+-  // top AHB and CCI0 branches. withCci false (level 3 without CCI0): the AHB part only.
+-  bool cciClocksOn(int step, bool withCci = true)
+-  {
+-    const uint64_t slow = kCamCc + kCcSlowAhbRcg, cci = kCamCc + kCcCci0Rcg;
+-    const uint32_t slowCfg = ops.rd(slow + kRcgCfg), cciCfg = withCci ? ops.rd(cci + kRcgCfg) : 0;
+-    if (!rcgIsXoUndivided(slowCfg)) {
++  // Both buses use open drain on the camera pins. Do not enable the CCI controllers.
++  bool topOn(int step)
++  {
++    const uint64_t slow = kCamCc + kCcSlowAhbRcg;
++    const uint32_t cfg = ops.rd(slow + kRcgCfg);
++    if (!rcgIsXoUndivided(cfg)) {
+       u_.slowAhbRcg = true;
+-      u_.slowAhbCfg = slowCfg;
+-      if (!rcgSet(slow, kRcgCfgXo, false, 0, 0, 0, "slow AHB RCG CFG: XO / 1")) return fail(step, Failure::rcg);
+-    }
+-    if (withCci && !rcgIsXoUndivided(cciCfg)) {
+-      u_.cci0Rcg = true;
+-      u_.cci0Words[0] = cciCfg;
+-      u_.cci0Words[1] = ops.rd(cci + kRcgM);
+-      u_.cci0Words[2] = ops.rd(cci + kRcgN);
+-      u_.cci0Words[3] = ops.rd(cci + kRcgD);
+-      if (!rcgSet(cci, kRcgCfgXo, false, 0, 0, 0, "CCI0 RCG CFG: XO / 1 (19.2 MHz)")) return fail(step, Failure::rcg);
+-    }
+-    const uint32_t top = ops.rd(kCamCc + kCcCamTopAhb), c0 = withCci ? ops.rd(kCamCc + kCcCci0) : 0;
++      u_.slowAhbCfg = cfg;
++      if (!rcgSet(slow, kRcgCfgXo, false, 0, 0, 0, "slow AHB XO")) return fail(step, Failure::rcg);
++    }
++    const uint32_t top = ops.rd(kCamCc + kCcCamTopAhb);
+     if (!((top & kCbcrEnable) && branchRunning(top))) {
+       u_.topAhb = true;
+-      if (!branchOn(kCamCc + kCcCamTopAhb, "camera top AHB branch on")) return fail(step, Failure::branch);
+-    }
+-    if (withCci && !((c0 & kCbcrEnable) && branchRunning(c0))) {
+-      u_.cci0 = true;
+-      if (!branchOn(kCamCc + kCcCci0, "CCI0 branch on")) return fail(step, Failure::branch);
++      if (!branchOn(kCamCc + kCcCamTopAhb, "camera top AHB")) return fail(step, Failure::branch);
+     }
+     return true;
+   }
+-  void cciClocksOff()
+-  {
+-    if (u_.cci0) branchOff(kCamCc + kCcCci0, "CCI0 branch off");
+-    if (u_.cci0Rcg)
+-      rcgSet(kCamCc + kCcCci0Rcg, u_.cci0Words[0] & kRcgCfgMask, rcgMode(u_.cci0Words[0]) != 0, u_.cci0Words[1], u_.cci0Words[2],
+-             u_.cci0Words[3], "CCI0 RCG CFG: as found");
+-    if (u_.topAhb) branchOff(kCamCc + kCcCamTopAhb, "camera top AHB branch off");
+-    if (u_.slowAhbRcg) rcgSet(kCamCc + kCcSlowAhbRcg, u_.slowAhbCfg & kRcgCfgMask, false, 0, 0, 0, "slow AHB RCG CFG: as found");
+-    u_.cci0 = u_.cci0Rcg = u_.topAhb = u_.slowAhbRcg = false;
+-  }
+-
+-  // -------------------------------------------------------------------------------------------------------------- bus
+-  static uint32_t cciRd(void *c, uint32_t off) { return static_cast<Session *>(c)->ops.rd(kCci0 + off); }
+-  // The CCI's register stores: logged, except during level 3's table writes (counted: several hundred transfers)
+-  static void cciWr(void *c, uint32_t off, uint32_t v, const char *what)
+-  {
+-    Session *s = static_cast<Session *>(c);
+-    if (s->quietBus_) s->putQuiet(kCci0 + off, v);
+-    else s->put(kCci0 + off, v, what);
+-  }
+-  static void cciDelay(void *c, unsigned us) { static_cast<Session *>(c)->ops.udelay(us); }
++
+   unsigned sdaPin() const { return rear_ ? kPinCciSda : kPinFrontSda; }
+   unsigned sclPin() const { return rear_ ? kPinCciScl : kPinFrontScl; }
+   void line(unsigned pin, bool release)
+@@ -600,20 +506,7 @@
+ 
+   bool busUp(int step)
+   {
+-    if (rear_ && opt.rearCci) {
+-      if (!titanOn(step) || !cciClocksOn(step)) return false;
+-      if (!pinFunc(kPinCciSda, "CCI SDA: cci_i2c_sda, 2 mA, pull-up") || !pinFunc(kPinCciScl, "CCI SCL: cci_i2c_scl, 2 mA, pull-up"))
+-        return fail(step, Failure::allowlist);
+-      u_.cciIrqMask = ops.rd(kCci0 + kCciIrqMask);
+-      u_.cciUp = true;
+-      cci_ = CciMaster(CciIo{this, cciRd, cciWr, cciDelay});
+-      const CciResult rc = cci_.init(opt.cciKhz == 100 ? kCciXo100k : kCciXo400k);
+-      r_.cciVersion = cci_.version;
+-      r_.cci = rc;
+-      if (rc != CciResult::ok) return fail(step, Failure::cci);
+-      return true;
+-    }
+-    if (opt.camss && (!titanOn(step) || !cciClocksOn(step, false))) return false;   // level 3: CAMSS without CCI0
++    if (!titanOn(step) || !topOn(step)) return false;
+     if (!pinOpenDrain(sdaPin(), "I2C SDA: GPIO, open drain (released)") || !pinOpenDrain(sclPin(), "I2C SCL: GPIO, open drain (released)"))
+       return fail(step, Failure::allowlist);
+     bit_.configure(LineIo{this, sdaLine, sclLine, sdaRead, sclRead, lineDelay}, opt.bitHalfUs, 20000);
+@@ -621,20 +514,19 @@
+   }
+   void busDown()
+   {
+-    if (u_.cciUp) {
+-      cci_.quiesce(u_.cciIrqMask);
+-      u_.cciUp = false;
+-    }
+     pinRestore(sdaPin());
+     pinRestore(sclPin());
+-    cciClocksOff();   // each part only when it was ours (the rear on CCI0, or level 3's CAMSS)
++    if (u_.topAhb) branchOff(kCamCc + kCcCamTopAhb, "camera top AHB off");
++    if (u_.slowAhbRcg && !rcgSet(kCamCc + kCcSlowAhbRcg, u_.slowAhbCfg & kRcgCfgMask,
++                                 false, 0, 0, 0, "restore slow AHB")) ++r_.offWarnings;
++    u_.topAhb = u_.slowAhbRcg = false;
+     titanOff();
+   }
+ 
+   // ------------------------------------------------------------------------------------------------------------ the run
+   bool bringUp(const Loader &loader, const Pmic &pmic, const SurveyOptions &so, Survey &s)
+   {
+-    const bool camcc = (rear_ && opt.rearCci) || opt.camss;   // this path touches CAMCC
++    const bool camcc = opt.camss;   // this path touches CAMCC
+     ops.step(kStepGcc, camcc ? (opt.votes ? "CAMCC's domains (MXC, MMCX: shared votes); GCC: camera AHB, camera XO, MCLK controller AHB (on where off)"
+                                           : "GCC: camera AHB, camera XO, MCLK controller AHB (on where off)")
+                              : "GCC: camera XO, MCLK controller AHB (on where off)");
+@@ -656,7 +548,6 @@
+     checkpoint(kStepResurvey);
+     ops.step(kStepRefusals, "level 2's checks");
+     BusChoice bus;
+-    bus.rearCci = opt.rearCci;
+     bus.blind = opt.blind;
+     if (const char *why = sensorRefusal(s, r_.which, bus)) {
+       r_.why = why;
+@@ -664,14 +555,13 @@
+     }
+     if (stopHere(kStepRefusals)) return false;
+     // The bus first, as in Linux (the controller and its pins are up from its probe, before any sensor is powered).
+-    ops.step(kStepBus, rear_ && opt.rearCci ? "the bus: TITAN_TOP, CCI0's clocks from the XO, its pins, the controller"
+-                                            : "the bus: software I2C pins (GPIO, released)");
++    ops.step(kStepBus, "camera bus: open-drain GPIO");
+     if (!busUp(kStepBus)) return false;
+     if (stopHere(kStepBus)) return false;
+     const unsigned mclkPin = rear_ ? kPinRearMclk : kPinFrontMclk;
+     if (!pinFunc(mclkPin, "MCLK pin")) return fail(kStepPins, Failure::allowlist);
+     if (stopHere(kStepPins)) return false;
+-    new (sensorStorage_) erhaicamera::SmartSens<Adapter>(adapter_, kSensorBoards[rear_ ? 0 : 1],
++    new (sensorStorage_) erhaicamera::EldenSensor<Adapter>(adapter_, kSensorBoards[rear_ ? 0 : 1],
+         rear_ ? erhaicamera::Sensor::rear : erhaicamera::Sensor::front);
+     sensorConstructed_ = true;
+     if (!device().powerOn()) return fail(kStepId, r_.id && r_.id != f_->idValue ? Failure::idMismatch : Failure::idRead);
+@@ -685,12 +575,13 @@
+     ops.step(kStepDown, "power down (reverse order, only what this level changed)");
+     if (sensorConstructed_) {
+       if (!device().powerOff()) ++r_.offWarnings;
+-      device().~SmartSens();
++      device().~EldenSensor();
+       sensorConstructed_ = false;
+     }
+     busDown();
+     pinRestore(rear_ ? kPinRearMclk : kPinFrontMclk);
+-    if (!rear_) pinRestore(kPinFrontReset);
++    pinRestore(rear_ ? kPinRearReset : kPinFrontReset);
++    pinRestore(kPinPmicEnable);
+     gccBranchOff(2, kGccMclkAhb, "GCC MCLK controller AHB off (as found)");
+     gccBranchOff(1, kGccCameraXo, "GCC camera XO off (as found)");
+     gccBranchOff(0, kGccCameraAhb, "GCC camera AHB off (as found)");
+@@ -707,59 +598,56 @@
+ 
+   struct Adapter {
+     Session *session;
+-    bool vote(erhaicamera::Rail rail, bool on) {
++    bool vote(erhaicamera::Rail rail) {
++      const unsigned i = rail == erhaicamera::Rail::phyRear ? kRailL1f :
++                         rail == erhaicamera::Rail::phyFront ? kRailL3i : kRailCsiphy1p2;
++      return session->railOn(i, kStepRailFirst);
++    }
++    bool chipEnable(bool high) {
+       auto &s = *session;
+-      unsigned i = 0;
+-      switch (rail) {
+-      case erhaicamera::Rail::dovdd: i=s.rear_ ? kRailRearVddio : kRailFrontVddio; break;
+-      case erhaicamera::Rail::rearDvdd: i=kRailRearVddd; break;
+-      case erhaicamera::Rail::frontDvdd: i=kRailFrontDvdd; break;
+-      case erhaicamera::Rail::avdd: i=s.rear_ ? kRailRearAfvdd : kRailFrontAvdd; break;
+-      case erhaicamera::Rail::phyRear: i=kRailL3i; break;
+-      case erhaicamera::Rail::phyFront: i=kRailL1f; break;
+-      case erhaicamera::Rail::phyPll: i=kRailCsiphy1p2; break;
+-      default: return false;
+-      }
+-      if (on) {
+-        const int step = rail==erhaicamera::Rail::dovdd ? kStepRailFirst :
+-            (rail==erhaicamera::Rail::rearDvdd || rail==erhaicamera::Rail::frontDvdd) ? kStepAvdd : kStepRails;
+-        if (!s.railOn(i, step)) return false;
+-        return sharedRail(i) || !s.stopHere(step);
+-      }
+-      unsigned before=s.r_.offWarnings; s.railOff(i); return s.r_.offWarnings==before;
+-    }
+-    bool reset(const erhaicamera::BoardSensor &, bool high) {
+-      auto &s=*session;
+-      const bool ok = s.rear_ ? s.ops.rearReset(high) : !s.u_.pin[kPinFrontReset] ?
+-          s.pinOut(kPinFrontReset, high, "front reset") : s.pinLevel(kPinFrontReset, high, "front reset");
++      // Preserve a chip that was already out of reset.
++      if (pinDrivenHigh(s.found_.pins[kPinPmicEnable].cfg, s.found_.pins[kPinPmicEnable].io)) return true;
++      return high ? s.pinOut(kPinPmicEnable, true, "camera LDO enable") :
++                    !s.u_.pin[kPinPmicEnable] || s.pinLevel(kPinPmicEnable, false, "camera LDO disable");
++    }
++    bool pmic(uint8_t reg, uint8_t &val, bool write) {
++      return y700_camera_pmic(reg, &val, write);
++    }
++    bool vcm(uint8_t reg, unsigned value, bool wide) {
++      if (!session->rear_ || !session->r_.idOk || value > (wide ? 1023u : 255u)) return false;
++      const uint8_t data[] = {reg, uint8_t(wide ? value >> 8 : value), uint8_t(value)};
++      return session->bit_.write(0x0c, data, wide ? 3 : 2) == I2c::ok;
++    }
++    bool reset(bool high) {
++      auto &s = *session;
++      const unsigned pin = s.rear_ ? kPinRearReset : kPinFrontReset;
++      const bool ok = s.u_.pin[pin] ? s.pinLevel(pin, high, "sensor reset") : s.pinOut(pin, high, "sensor reset");
+       return ok && (!high || !s.stopHere(kStepReset));
+     }
+-    bool mclk(unsigned, unsigned, bool on) {
++    bool mclk(bool on) {
+       auto &s=*session;
+       if (on) return s.mclkOn(kStepMclk) && !s.stopHere(kStepMclk);
+       unsigned before=s.r_.offWarnings; s.mclkOff(); return s.r_.offWarnings==before;
+     }
+     void delay(unsigned us) { session->ops.udelay(us); }
+     bool read(unsigned address, unsigned reg, unsigned bytes, uint32_t &value) {
+-      auto &s=*session; uint8_t data[4]={}; bool ok;
+-      if (s.viaCci()) ok=(s.r_.cci=s.cci_.readReg(address, reg, 2, data, bytes))==CciResult::ok;
+-      else { const uint8_t a[]={uint8_t(reg>>8),uint8_t(reg)};
+-        ok=(s.r_.i2c=s.bit_.writeRead(address,a,2,data,bytes))==I2c::ok; }
++      auto &s=*session; uint8_t data[4]={};
++      if (address != s.f_->address || reg != s.f_->idReg || bytes != 2) return false;
++      const uint8_t a[]={uint8_t(reg>>8),uint8_t(reg)};
++      const bool ok = (s.r_.i2c=s.bit_.writeRead(s.f_->address,a,2,data,bytes))==I2c::ok;
+       value=0; for (unsigned i=0;i<bytes;++i) value=(value<<8)|data[i];
+       s.r_.id=uint16_t(value); ++s.r_.tries; return ok;
+     }
+-    bool write(unsigned, unsigned reg, unsigned bytes, unsigned value) { return session->sensorWrite(reg,bytes,value); }
++    bool write(unsigned, uint16_t reg, unsigned bytes, unsigned value) { return session->sensorWrite(reg,bytes,value); }
+   } adapter_{this};
+-  alignas(erhaicamera::SmartSens<Adapter>) unsigned char sensorStorage_[sizeof(erhaicamera::SmartSens<Adapter>)];
++  alignas(erhaicamera::EldenSensor<Adapter>) unsigned char sensorStorage_[sizeof(erhaicamera::EldenSensor<Adapter>)];
+   bool sensorConstructed_ = false;
+-  erhaicamera::SmartSens<Adapter> &device() { return *reinterpret_cast<erhaicamera::SmartSens<Adapter> *>(sensorStorage_); }
++  erhaicamera::EldenSensor<Adapter> &device() { return *reinterpret_cast<erhaicamera::EldenSensor<Adapter> *>(sensorStorage_); }
+   SensorResult r_;
+   Undo u_;
+   Survey found_;
+   bool rear_ = true;
+-  bool quietBus_ = false;
+   const SensorFacts *f_ = &kSensors[0];
+-  CciMaster cci_{CciIo{}};
+   BitI2c bit_;
+ };
+ 
+--- a/drivers/soc/camera/Sm8750Camera.cpp
++++ b/drivers/soc/camera/Sm8750Camera.cpp
+@@ -1,6 +1,6 @@
+ // SPDX-License-Identifier: BSD-2-Clause-Patent
+ // Origin: https://github.com/lenzhang/UniXNU-xiaomipad8pro commit 751a0a12a6169c1af1d1d9f3e2b7ae2a8bd004cb
+-// Native dual SmartSens camera service and UserClient for SM8750.
++// Native Y700 dual camera service and UserClient for SM8750.
+ #include <IOKit/IOService.h>
+ #include <IOKit/IOPlatformExpert.h>
+ #include <IOKit/IOLib.h>
+@@ -20,7 +20,6 @@
+ #include "CameraSurvey.h"
+ #include "Sm8750CameraABI.h"
+ #include "Sm8750SpmiObserver.h"
+-#include "CameraReset.h"
+ #include "CameraLease.h"
+ #include <Sm8750SmmuLock.h>
+ extern "C" boolean_t pmap_valid_address(uint64_t);
+@@ -200,11 +199,6 @@
+   if (m) m->release();
+   r.va = r.map ? uintptr_t(r.map->getVirtualAddress()) + uintptr_t(pa - base) : 0;
+   return r.va != 0;
+-}
+-void unmapRegion(Region &r)
+-{
+-  if (r.map) r.map->release();
+-  r = {};
+ }
+ uintptr_t windowBase(Window w) { return w == Window::core ? gCore.va : w == Window::cnfg ? gCnfg.va : gObsv.va; }
+ uint32_t ioRd(void *, Window w, uint32_t offset) { return rd32(windowBase(w) + offset); }
+@@ -520,22 +514,6 @@
+     bool held;
+     explicit SmmuGuard(Ops &) : guard(kTag), held(guard.held) {}
+   };
+-  bool rearReset(bool high) {
+-    if (!mapSpmi()) return false;
+-    auto a = sm8750spmi::spmiFindApid(gIo, gArbiter, ERHAI_CAMERA_REAR_RESET_PPID);
+-    if (a.apid < 0 || a.owner != 0) return false;
+-    Region channel = {};
+-    if (!mapRegion(channel, 0x0c500000ull + uint64_t(a.apid)*0x1000, 0x20)) return false;
+-    const bool ok = erhaicamera::pmicReset(high,
+-      [&](uint8_t reg, uint8_t &value) { return pmicRead(nullptr,a.apid,reg,&value,1)==0; },
+-      [&](uint8_t reg, uint8_t value) {
+-        return sm8750spmi::write([&](uint32_t off) { return rd32(channel.va+off); },
+-          [&](uint32_t off,uint32_t v) { wr32(channel.va+off,v); },
+-          [&](unsigned us) { IODelay(us); },reg,&value,1)==sm8750spmi::Result::ok;
+-      });
+-    unmapRegion(channel);
+-    return ok;
+-  }
+   static bool managedPage(uint64_t pa) { return pmap_valid_address(pa) != 0; }
+   uint32_t rd(uint64_t pa) { return load(pa); }
+   void wr(uint64_t pa, uint32_t v, const char *what)
+@@ -807,7 +785,7 @@
+   }
+   void liveFrame(const uint8_t *buf, const StreamResult &r, uint64_t sequence, uint64_t sof, uint64_t missing)
+   {
+-    const uint32_t bytes = r.frameBytes;
++    const uint32_t bytes = r.liveBytes;
+     IOLockLock(gServeLock);
+     gLiveStatus.dropped += missing;
+     gLiveMissed += missing;
+--- a/drivers/soc/camera/CameraStream.h
++++ b/drivers/soc/camera/CameraStream.h
+@@ -5,6 +5,7 @@
+ #include <stdint.h>
+ #include <string.h>
+ #include "CameraPower.h"
++#include "EldenFocus.h"
+ #include "CameraSmmu.h"
+ #include "CameraTables.h"   // generated from data/camera (tooling/camera/sensor-tables.py header)
+ 
+@@ -244,6 +245,7 @@
+   unsigned aeCount = 0, aeFrames = 0, aeWrites = 0;
+   AeVerdict aeVerdict = AeVerdict::none;
+   uint32_t exposure = 0, gain = 0;
++  uint32_t liveBytes = 0; // Emitted stride may be packed or padded to 16 bytes.
+   bool readBack = false;
+   uint32_t readExposure = 0, readGain = 0;
+   SensorResult sensor;
+@@ -501,11 +503,11 @@
+     r_.width = mode.width;
+     r_.height = mode.height;
+     if (opt.pattern) {
+-      fail(kStepL3Sensor2, StreamFailure::refused, "SmartSens test pattern is not implemented");
++      fail(kStepL3Sensor2, StreamFailure::refused, "Y700 test pattern is not implemented");
+       r_.cleanOff = true;
+       return r_;
+     }
+-    mode_ = tableMode(rear_ ? "sc1300cs" : "sc820cs", r_.width, r_.height);
++    mode_ = tableMode(rear_ ? "s5kjns" : "gc08a8", r_.width, r_.height);
+     if (!mode_) {
+       fail(kStepL3Sensor2, StreamFailure::table, "the mode's parameters are missing");
+       r_.cleanOff = true;
+@@ -922,7 +924,7 @@
+              f_->csiphy, r_.phyVersion, r_.phyWritten, r_.settle, f_->linkHz, r_.phySkipped);
+     if (stopHere(kStepL3Phy)) return false;
+ 
+-    ops.step(kStepL3Sensor2, "SmartSens mode, exposure, gain and stream on");
++    ops.step(kStepL3Sensor2, "Y700 mode, exposure, gain and stream on");
+     if (!sensorTables()) return false;
+     return true;
+   }
+@@ -987,10 +989,11 @@
+   }
+   bool sensorTables()
+   {
+-    if (!s.configureSensor(!opt.full)) return fail(kStepL3Sensor2, StreamFailure::table, "SmartSens configuration");
++    if (!s.configureSensor(!opt.full)) return fail(kStepL3Sensor2, StreamFailure::table, "Y700 configuration");
+     r_.exposure = 1000;
+     r_.gain = 1024;
+-    r_.readBack = true;
++    r_.tableWrites = s.result().sensorWrites;
++    r_.readBack = false;
+     if (stopHere(kStepL3Sensor2)) {
+       ops.note("stopped before stream-on (step %d): the tables and controls written, the stream-on table not", opt.stopAt);
+       return false;
+@@ -1138,6 +1141,7 @@
+ 
+   void streamLive()
+   {
++    erhaicamera::Focus focus;
+     AeStep current, previous;
+     bool havePrevious = false;
+     unsigned nextAe = 1;
+@@ -1161,6 +1165,12 @@
+       } else if (sofTicks_ && sequence_ > completedSequence_) {
+         const uint64_t missing = sequence_ - completedSequence_ - 1;
+         ops.cacheInvalidate(frameCpu(), r_.frameBytes);
++        const unsigned liveStride = aeStride();
++        r_.liveBytes = liveStride * r_.height;
++        if (rear_ && !focus.sample(s, frameCpu(), liveStride, r_.width, r_.height)) {
++          fail(kStepL3Stream, StreamFailure::table, "GT9764 focus");
++          return;
++        }
+         ops.liveFrame(frameCpu(), r_, sequence_, sofTicks_, missing);
+         completedSequence_ = sequence_;
+       } else {
+@@ -1173,7 +1183,7 @@
+         current.gain = r_.gain;
+         aeSample(current);
+         const auto &f = xf();
+-        const uint32_t vts = mode_ ? (rear_ ? mode_->b : mode_->c) : 0;
++        const uint32_t vts = mode_ ? mode_->b : 0;
+         if (opt.antiBandingHz && firstBufUs && r_.bufDone > 1 && last_ > firstBufUs) {
+           const uint64_t spanFrames = (sequence_ > firstSeq) ? (sequence_ - firstSeq) : uint64_t(r_.bufDone - 1);
+           const unsigned wantStage = spanFrames >= 30 ? 2u : spanFrames >= 6 ? 1u : 0u;
+@@ -1346,10 +1356,10 @@
+   // ------------------------------------------------------------------------------------------------------- exposure loop
+   bool aeOn() const { return opt.ae && (!rear_ || !opt.pattern); }
+   const ExposureFacts &xf() const { return rear_ ? kRearExposure : kFrontExposure; }
+-  uint32_t eMax() const { return mode_ ? (rear_ ? mode_->b : mode_->c) - xf().eMargin : xf().eDefault; }
++  uint32_t eMax() const { return mode_ ? mode_->b - xf().eMargin : xf().eDefault; }
+   bool aeApply(uint32_t e, uint32_t g)
+   {
+-    if (rear_) e &= ~1u;
++    if (rear_) g = ((g + 16u) / 32u) * 32u;
+     if (!s.controlSensor(e, g)) return false;
+     r_.aeWrites += 2;
+     r_.exposure = e;
+--- a/drivers/soc/camera/CameraPreview.h
++++ b/drivers/soc/camera/CameraPreview.h
+@@ -4,7 +4,7 @@
+ // Caller supplies RGB (3 bytes/pixel), work (3 floats/pixel), BGRA (4 bytes/pixel).
+ // Rotation follows demosaic, so it cannot silently change the Bayer phase.
+ static inline int erhaiPreview(const uint8_t *raw, uint32_t width, uint32_t height,
+-    uint32_t stride, uint32_t bayer, uint32_t black, uint32_t scale,
++    uint32_t stride, uint32_t bayer, uint32_t black, uint32_t scale, int rotate180,
+     float *work, uint8_t *rgb, uint8_t *bgra, Sm8750IspStats *stats)
+ {
+     if (!scale) return -1;
+@@ -14,7 +14,7 @@
+                            work, (size_t)pixels * 3, rgb, (size_t)pixels * 3, stats)) return -1;
+     const uint64_t n = (uint64_t)stats->width * stats->height;
+     for (uint64_t i = 0; i < n; ++i) {
+-        const uint8_t *p = rgb + (n - 1 - i) * 3;
++        const uint8_t *p = rgb + (rotate180 ? n - 1 - i : i) * 3;
+         bgra[i*4] = p[2]; bgra[i*4+1] = p[1]; bgra[i*4+2] = p[0]; bgra[i*4+3] = 255;
+     }
+     return 0;
+--- a/userland/camera/CameraClient.m
++++ b/userland/camera/CameraClient.m
+@@ -43,7 +43,7 @@
+         uint8_t *rgb = malloc(pixels * 3), *bgra = malloc(pixels * 4);
+         Sm8750IspStats stats = {0};
+         if (work && rgb && bgra && !erhaiPreview((const uint8_t *)(uintptr_t)(_ring + offset), f.width, f.height,
+-              f.stride, f.bayer, f.black, 1, work, rgb, bgra, &stats)) {
++              f.stride, f.bayer, f.black, 1, f.sensor == kSm8750CameraRear, work, rgb, bgra, &stats)) {
+             image = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:w pixelsHigh:h
+                   bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace
+                   bitmapFormat:NSBitmapFormatAlphaNonpremultiplied bytesPerRow:w*4 bitsPerPixel:32];
+--- a/userland/camera-extension/ErhaiCameraExtension.m
++++ b/userland/camera-extension/ErhaiCameraExtension.m
+@@ -28,7 +28,7 @@
+   kErhaiFormatCount = 4,
+ };
+ 
+-// SC820CS live mode streams at fixed 30 fps (drivers/soc/camera/SmartSens.h, CameraTables.h).
++// Nominal Y700 RAW10 mode cadence. Delivery follows capture timestamps.
+ enum {
+   kErhaiFps = 30,
+   kErhaiPoolBuffers = 24,
+@@ -173,6 +173,8 @@
+                                sensor:(uint32_t)sensor;
+ @end
+ 
++// One shared capture pipeline. Reject a second CMIO stream synchronously.
++static _Atomic(uint32_t) activeSensor;
+ @implementation ErhaiCameraStreamSource {
+   uint32_t _sensor;
+   NSArray<CMIOExtensionStreamFormat *> *_formats;
+@@ -454,7 +456,7 @@
+ 
+         const uint64_t offset = (uint64_t)f.slot * kSm8750CameraSlotBytes;
+         const BOOL valid = (fSize == sizeof(f) && f.version == kSm8750CameraLiveVersion &&
+-                            f.slot < kSm8750CameraSlots && f.width >= 8 && f.height >= 8 &&
++                            f.sensor == _sensor && f.slot < kSm8750CameraSlots && f.width >= 8 && f.height >= 8 &&
+                             (f.width & 3u) == 0 && (f.height & 1u) == 0 && f.bayer < 4u && f.black < 1023u &&
+                             f.stride >= (uint64_t)(f.width / 4u) * 5u &&
+                             (uint64_t)f.stride * f.height <= f.bytes &&
+@@ -505,7 +507,7 @@
+               const uint8_t *rawPtr = (const uint8_t *)(uintptr_t)(ringAddr + offset);
+               const float sensorGain = (float)f.gain / (float)(f.gainUnit ? f.gainUnit : 1024u);
+               int ispRc = erhaiIspRenderEx(rawPtr, f.bytes, f.width, f.height, f.stride, f.bayer, f.black,
+-                                           1 /* rotate180 */, linBuf, linCap, &awb, sensorGain, &denoiseBuf,
++                                           _sensor == kSm8750CameraRear /* landscape 270 */, linBuf, linCap, &awb, sensorGain, &denoiseBuf,
+                                            spec->is420v, p0, s0, p1, s1, spec->width, spec->height);
+               CVPixelBufferUnlockBaseAddress(pb, 0);
+ 
+@@ -607,11 +609,17 @@
+   (void)outError;
+   @synchronized(_lifecycleLock) {
+     if (atomic_load(&_activeGen) != 0) return YES;
++    uint32_t expected = 0;
++    if (!atomic_compare_exchange_strong(&activeSensor, &expected, _sensor)) {
++      if (outError) *outError = [NSError errorWithDomain:NSPOSIXErrorDomain code:EBUSY userInfo:nil];
++      return NO;
++    }
+     const uint64_t gen = ++_nextGen;
+     os_log(gLog, "startStream sensor=%u gen=%llu", _sensor, (unsigned long long)gen);
+     atomic_store(&_activeGen, gen);
+     dispatch_group_async(_captureGroup, _captureQueue, ^{
+       [self captureLoopForGeneration:gen];
++      atomic_store(&activeSensor, 0);
+     });
+   }
+   return YES;
+@@ -688,7 +696,7 @@
+ {
+   (void)outError;
+   CMIOExtensionDeviceProperties *p = [CMIOExtensionDeviceProperties devicePropertiesWithDictionary:@{}];
+-  if ([properties containsObject:CMIOExtensionPropertyDeviceModel]) p.model = @"OnePlus Pad 2 Pro";
++  if ([properties containsObject:CMIOExtensionPropertyDeviceModel]) p.model = @"Lenovo Legion Y700 Gen 4";
+   if ([properties containsObject:CMIOExtensionPropertyDeviceTransportType])
+     p.transportType = @((uint32_t)kErhaiTransportBuiltIn);
+   if ([properties containsObject:CMIOExtensionPropertyDeviceIsSuspended]) p.suspended = @NO;
+@@ -709,6 +717,7 @@
+ @interface ErhaiCameraProviderSource : NSObject <CMIOExtensionProviderSource>
+ @property(nonatomic, strong) CMIOExtensionProvider *provider;
+ @property(nonatomic, strong) ErhaiCameraDeviceSource *frontDevice;
++@property(nonatomic, strong) ErhaiCameraDeviceSource *rearDevice;
+ - (instancetype)initWithClientQueue:(dispatch_queue_t)clientQueue;
+ @end
+ 
+@@ -726,13 +735,23 @@
+                                                                deviceID:frontDevId
+                                                                streamID:frontStrId
+                                                                  sensor:kSm8750CameraFront];
+-  if (!_frontDevice) return nil;
++  NSUUID *rearDevId = [[NSUUID alloc] initWithUUIDString:@"E4A10001-5C82-40C5-9001-000000000002"];
++  NSUUID *rearStrId = [[NSUUID alloc] initWithUUIDString:@"E4A10001-5C82-40C5-9002-000000000002"];
++  _rearDevice = [[ErhaiCameraDeviceSource alloc] initWithLocalizedName:@"Rear Camera"
++                                                              deviceID:rearDevId
++                                                              streamID:rearStrId
++                                                                sensor:kSm8750CameraRear];
++  if (!_frontDevice || !_rearDevice) return nil;
+ 
+   NSError *err = nil;
+   if (![_provider addDevice:_frontDevice.device error:&err]) {
+     os_log_error(gLog, "addDevice(front) failed: %{public}@", err);
+     return nil;
+   }
++  if (![_provider addDevice:_rearDevice.device error:&err]) {
++    os_log_error(gLog, "addDevice(rear) failed: %{public}@", err);
++    return nil;
++  }
+   return self;
+ }
+ 
+@@ -762,7 +781,7 @@
+   (void)outError;
+   CMIOExtensionProviderProperties *p = [CMIOExtensionProviderProperties providerPropertiesWithDictionary:@{}];
+   if ([properties containsObject:CMIOExtensionPropertyProviderName]) p.name = @"Erhai Camera";
+-  if ([properties containsObject:CMIOExtensionPropertyProviderManufacturer]) p.manufacturer = @"OnePlus Pad 2 Pro";
++  if ([properties containsObject:CMIOExtensionPropertyProviderManufacturer]) p.manufacturer = @"Lenovo Legion Y700 Gen 4";
+   return p;
+ }
+ 
+--- a/userland/camera-extension/build.py
++++ b/userland/camera-extension/build.py
+@@ -54,7 +54,7 @@
+         'CFBundlePackageType': 'SYSX',
+         'CFBundleSupportedPlatforms': ['MacOSX'],
+         'LSMinimumSystemVersion': '14.0',
+-        'NSSystemExtensionUsageDescription': 'Provides the built-in front camera on OnePlus Pad 2 Pro.',
++        'NSSystemExtensionUsageDescription': 'Provides the built-in front and rear cameras on Lenovo Legion Y700 Gen 4.',
+         'CMIOExtension': {
+             'CMIOExtensionMachServiceName': BUNDLE_ID,
+         },

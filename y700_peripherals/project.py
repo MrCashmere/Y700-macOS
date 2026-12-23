@@ -1,0 +1,117 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+"""Replace only project-owned files in a fresh copy of E, never mount a physical disk."""
+from pathlib import Path
+import os, sys, struct, hashlib, re, tempfile, subprocess as sp
+here=Path(__file__).resolve().parent
+root=here.parents[1]
+sys.path.insert(0,str(here.parent/'y700-macos/image'))
+import trust_gate as gate, packed_ramdisk as packed
+original=Path(os.getenv('Y700_E_BOOT',root/'settings/candidate/E-dual-settings.BOOT.BIN')).resolve()
+digest=os.getenv('Y700_E_SHA256') or (root/'peripheral-build/private/E.sha256').read_text().strip()
+if not re.fullmatch('[0-9a-f]{64}',digest):raise ValueError('expected a trusted E SHA-256')
+def sha(data): return hashlib.sha256(data).hexdigest()
+def run(*args):
+    sp.run(args,check=True)
+def identity(p):
+    v=sp.check_output(['codesign','-dvvv',p],stderr=sp.STDOUT,text=True)
+    assert 'Hash type=sha256' in v
+    return (re.search('^CDHash=([0-9a-f]{40})$',v,re.M)[1],2)
+def records(tc,files):
+    return gate.make_trust([dict(cdhash=h,hash_type=t,cpu=0x100000c,path='Project') for h,t in files],tc)
+def unpack(project):
+    n,ext=packed.regions(project)
+    assert n==106954752
+    data=bytearray(n)
+    for pos,chunk in ext:data[pos:pos+len(chunk)]=chunk
+    return data
+def replacements(apps,camera):
+    table={'libexec/sm8750-rotated':apps/'sm8750-rotated'}
+    for item in ['_CodeSignature/CodeResources','MacOS/ErhaiStatus','Resources/en.lproj/Localizable.strings','Resources/zh-Hans.lproj/Localizable.strings']:
+        f='ErhaiStatus.app/Contents/'+item
+        table['Applications/'+f]=apps/f
+    if camera:
+        for p in sorted(camera.rglob('*')):
+            if not p.is_file():continue
+            f=str(p.relative_to(camera))
+            if f.startswith('Library/'):continue
+            assert f.startswith(('Applications/','usr/local/libexec/','usr/local/bin/'))
+            table[f.removeprefix('usr/local/')]=p
+    assert all(p.is_file() and not p.is_symlink() for p in table.values())
+    return {'opt/erhai/'+name:p for name,p in table.items()}
+def inventory(base):
+    return {str(p.relative_to(base)):sha(p.read_bytes()) for p in base.rglob('*') if p.is_file()}
+def extract(img,d):
+    sp.run([root/'bin/7zz','x','-o'+str(d),img],check=True,stdout=sp.DEVNULL)
+    return inventory(d)
+def build(out,apps,camera=None):
+    if not __debug__: raise RuntimeError('enable assertions')
+    assert sha(original.read_bytes())==digest
+    _,_,rd,tc=gate.payload(original)
+    layers=gate.modules(tc)
+    assert len(layers)==4
+    base=struct.pack('<4I',3,16,16+len(layers[1]),16+len(layers[1])+len(layers[2]))+b''.join(layers[1:])
+    own=gate.trusted(tc)-gate.trusted(base)
+    assert records(base,own)==tc
+    files=replacements(apps,camera)
+    with tempfile.TemporaryDirectory(prefix='y700-project-') as tmp:
+        d=Path(tmp).resolve(); img=d/'Project.img'; mount=d/'mnt'; mount.mkdir()
+        img.write_bytes(unpack(packed.split(rd)[1]))
+        expected=extract(img,d/'original')
+        for name,p in files.items():
+            if name not in expected:
+                assert name.endswith('.app/Contents/_CodeSignature/CodeResources')
+                expected[name]=sha(p.read_bytes())
+                continue
+            old=d/'original'/name
+            if old.read_bytes()[:4]==bytes.fromhex('cffaedfe'):
+                run("codesign","--verify","--strict",p)
+                own.remove(identity(old))
+                own.add(identity(p))
+            expected[name]=sha(p.read_bytes())
+        newtc=records(base,own)
+        assert gate.modules(newtc)[1:]==layers[1:]
+        # Attach the temporary regular file only. No raw volume paths or shell scripts.
+        run('/usr/bin/hdiutil','attach','-imagekey','diskimage-class=CRawDiskImage','-owners','off','-nobrowse',
+            '-noautoopen','-mountpoint',mount,img)
+        try:
+            assert os.path.ismount(mount) and not mount.is_symlink()
+            for name,p in files.items():
+                target=mount/name
+                assert target.resolve()==target
+                if not (d/'original'/name).exists():
+                    assert not target.exists() and name.endswith('.app/Contents/_CodeSignature/CodeResources')
+                    target.parent.mkdir(mode=0o755)
+                    target.parent.chmod(0o755)
+                    target.write_bytes(p.read_bytes())
+                    target.chmod(0o644)
+                    continue
+                assert target.read_bytes()==(d/'original'/name).read_bytes(),name
+                # Preserve inode, ownership and mode, never copy macOS host xattrs.
+                target.write_bytes(p.read_bytes())
+        finally:
+            run('/usr/bin/hdiutil','detach',mount)
+        run('/sbin/fsck_apfs','-n',img)
+        actual=extract(img,d/'verified')
+        # APFS can record com.apple.provenance on in-place writes. 7zz lists xattrs as streams.
+        for f in files:
+            stream=f+":com.apple.provenance"
+            if stream not in expected and stream in actual:
+                actual.pop(stream)
+                (d/'verified'/stream).unlink()
+        diffs=[k for k in sorted(set(expected)|set(actual)) if expected.get(k)!=actual.get(k)]
+        assert not diffs,diffs
+        for name in files:
+            p=d/'verified'/name
+            if p.read_bytes()[:4]==bytes.fromhex('cffaedfe'):
+                run("codesign","--verify","--strict",p)
+                assert identity(p) in gate.trusted(newtc)
+        packed.pack(img,d/'project.packed')
+        proj=(d/'project.packed').read_bytes()
+        assert unpack(proj)==img.read_bytes()
+        out.mkdir(exist_ok=True,parents=True)
+        (out/'project.packed').write_bytes(proj)
+        (out/'project.trustcache').write_bytes(newtc)
+        print('PASS project files',len(expected),'updated',len(files),'packed',len(proj),'unchanged Apple modules')
+if __name__=='__main__':
+    os.umask(0o077)
+    build(*[Path(a).resolve() for a in sys.argv[1:]])

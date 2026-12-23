@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+"""Read final files from disk and compare the two candidates to the pinned E image."""
+from pathlib import Path
+import os, struct, tempfile, subprocess as sp
+from project import root, original, digest, sha, gate, packed, unpack, extract, identity, replacements
+
+def inspect(base,kind,baseline,seed,layers,d):
+    full=kind=='combined'
+    out=base/kind
+    dest=out/'EFI/DARWIN'
+    with (out/'SHA256SUMS').open() as f:
+        lines=f.readlines()
+    assert len(lines)==2
+    for name,entry in zip(('BOOT.BIN','erhai-sensors.pack'),lines):
+        assert f'{sha((dest/name).read_bytes())}  EFI/DARWIN/{name}\n'==entry
+    assert (dest/'erhai-sensors.pack').read_bytes()==(base/'private/erhai-sensors.pack').read_bytes()
+    boot=dest/'BOOT.BIN'
+    with boot.open('rb') as f:
+        header=f.read(1040)
+    assert sum(struct.unpack_from('<4I',header))+1040==boot.stat().st_size
+    kc,tree,rd,tc=gate.payload(boot)
+    off=tree.index(b'erhai-boot-args'.ljust(32,b'\0'))+32
+    length,=struct.unpack_from('<I',tree,off)
+    tail=tree[off+4:off+4+length]
+    assert tail[-1:]==b'\0'
+    head=header[16:].rstrip(b'\0')
+    assert len(head)<896 and b'sm8750-rotate=3' in head.split()
+    assert head+b' '+tail[:-1]==(out/'boot-args.txt').read_bytes().strip()
+    flags=(head+b' '+tail[:-1]).split()
+    for token in b'ys=1 sm8750-sleep-state=2 sm8750-sleep=1 sm8750-sensors=4 sm8750-torch=2 native-ufs-suspend=1 sm8750-gpu-suspend=1'.split():
+        assert flags.count(token)==1
+    for token in ('Sm8750Sensors','Sm8750Torch','Y700Sdhc: resume','Y700Aks: empty-password',
+                  'ADC1/ADC2 and DEC0/DEC1 active','Y700RefreshDPU:','Y700Native: auxiliary','Y700 UCSI: sibling'):
+        assert token.encode() in kc,token
+    for token in ('Y700 Hall:', 'y700_haptic_result','Y700 AW86937','Y700 FSA4480','Y700ExternalDisplay',
+                  'org.erhai.driver.Sm8750Camera','org.erhai.driver.Sm8750Dp\x00','USB-C Headphones'):
+        assert (token.encode() in kc)==full,token
+    assert gate.modules(tc)[1:]==layers
+    parts=packed.split(rd)
+    assert parts==[seed,(out/'project.packed').read_bytes()]
+    assert tc==(out/'project.trustcache').read_bytes()
+    image=d/f'{kind}.img'
+    image.write_bytes(unpack(parts[1]))
+    folder=d/kind
+    actual=extract(image,folder)
+    expected=dict(baseline)
+    files=replacements(base/('apps-exp' if full else 'apps'),base/'camera/install' if full else None)
+    for name,p in files.items():
+        expected[name]=sha(p.read_bytes())
+        stream=name+':com.apple.provenance'
+        if stream not in expected and stream in actual:
+            actual.pop(stream)
+            (folder/stream).unlink()
+    assert actual==expected
+    trusted=gate.trusted(tc)
+    signable=0
+    for name in actual:
+        f=folder/name
+        with f.open('rb') as handle:
+            if handle.read(4)!=bytes.fromhex('cffaedfe'):continue
+        if name in files:sp.run(['codesign','--verify','--strict',f],check=True)
+        assert identity(f) in trusted,name
+        signable+=1
+    assert signable>=5
+    home=folder/'opt/erhai'
+    app=home/'Applications/ErhaiStatus.app/Contents'
+    for lang in ['en','zh-Hans']:
+        body=(app/f'Resources/{lang}.lproj/Localizable.strings').read_text()
+        for item in 'orient.0 orient.90 orient.180 orient.270 orient.lock torch.off torch.low torch.med torch.high'.split():
+            assert f'"panel.{item}"' in body
+    rotation=(home/'libexec/sm8750-rotated').read_bytes()
+    assert b'Y700 panel conversion' in rotation and b'_CFRunLoopTimerCreateWithHandler' in rotation
+    assert (b'machdep.y700_lid' in rotation)==full
+    if full:
+        plist=(folder/'System/Library/LaunchDaemons/org.erhai.camera.extension.plist').read_bytes()
+        assert b'/opt/erhai/libexec/ErhaiCameraExtension.systemextension/Contents/MacOS/ErhaiCameraExtension' in plist
+    print('PASS',kind,'project files',len(actual),'Mach-O identities',signable,'updated files',len(files),
+          'unchanged Data and Apple trust layers, KC',sha(kc))
+
+if __name__=='__main__':
+    if not __debug__:raise RuntimeError('assertions required')
+    os.umask(0o077)
+    assert sha(original.read_bytes())==digest
+    _,_,rd,tc=gate.payload(original)
+    seed,old=packed.split(rd)
+    with tempfile.TemporaryDirectory() as t:
+        d=Path(t)
+        img=d/'E.img'
+        img.write_bytes(unpack(old))
+        baseline=extract(img,d/'E')
+        for k in ('upstream','combined'):
+            inspect(root/'peripheral-build',k,baseline,seed,gate.modules(tc)[1:],d)

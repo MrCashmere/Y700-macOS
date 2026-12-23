@@ -36,8 +36,23 @@ s=change(s,'cci = 1u<<29;', '''if (pending & (1u<<16)) {
 s=change(s,'cci = 1u<<31 | statusLength<<8;', '''statusID=(pending>>16)&127;
             CHECK(statusID==1 || statusID==2);
             statusFlags=flags[statusID];
-            pd=statusID==1 && (statusFlags & (1u<<19)) && !(statusFlags & (1u<<20)) && features;
+            pd=(statusID==1 || ((statusFlags>>16)&7)==3) && (statusFlags & (1u<<19)) && !(statusFlags & (1u<<20)) && features;
             cci = 1u<<31 | statusLength<<8;''')
-s=change(s,'CHECK(pd && (features&16)', 'CHECK(((pending>>16)&127)==1 && pd && (features&16)')
+s=change(s,'CHECK(pd && (features&16)', 'CHECK(((pending>>16)&127)==statusID && pd && (features&16)')
 s=change(s,'sm8750_contract_put32(out+16, cci);','sm8750_contract_put32(out+16, cci | (event<<1));')
 check('dual_model',s+(HERE/'test_cases.inc').read_text())
+
+# The v4 board overlay accepts connector 2 in addition to connector 1.
+# Mirror only that ABI adaptation in the temporary header for this test.
+usb=REPO/'drivers/soc/usb'
+host=usb/'host/Sm8750UsbHost'
+run('python3',usb/'host/board-header.py',REPO/'boards/erhai/board.toml',WORK/'ErhaiUsbHostBoard.h')
+contract='Sm8750UsbcContract.h'
+(WORK/contract).write_text(change((common/contract).read_text(),'s->connector == 1 &&','(s->connector == 1 || s->connector == 2) &&'))
+manager=(usb/'host/tests/host_session.cpp').read_text().split('// A UFP plugged in:')[0]
+path=WORK/'port_cycles.cpp'
+path.write_text(s+'\nextern "C" unsigned model_mux(void);\n'+manager+'\n}\n'+(HERE/'session_cases.inc').read_text())
+run('g++','-std=c++17','-fsanitize=address,undefined','-fno-sanitize-recover=all',
+    '-I',WORK,'-I',SRC,'-I',common,'-I',host,'-I',usb/'Sm8750Dwc3','-I',REPO/'drivers/common/smmu',
+    path,WORK/'model.o','-o',WORK/'port_cycles')
+run(WORK/'port_cycles')

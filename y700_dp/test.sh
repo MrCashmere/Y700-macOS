@@ -1,0 +1,18 @@
+#!/bin/bash
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+set -euo pipefail
+cd "$(dirname "$0")"
+out=$(mktemp -d /private/tmp/y700-display-test.XXXXXX)
+trap 'rm -rf "$out"' EXIT
+../../bin/python3 -B prepare.py "$out"
+dp="$out/drivers/soc/dp"
+gop="$out/drivers/soc/display/NativeGopDisplay"
+xcrun clang++ -std=c++20 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all \
+    -I../y700-macos/drivers/soc/usb/Sm8750Dwc3 -I"$dp" -I"$gop" -O1 test.cpp -o "$out/test"
+"$out/test"
+bash build.sh "$out/objects"
+../../bin/llvm-nm -u "$out/objects/"*.o > "$out/imports"
+for sym in y700_dp_acquire y700_dp_current y700_dp_release sm8750_port_events; do
+    grep -qx "_${sym}$" "$out/imports"
+done
+if grep -E '___chkstk_darwin|erhai_usbss|___cxa_atexit|___dso_handle' "$out/imports"; then exit 1; fi

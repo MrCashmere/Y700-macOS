@@ -1,0 +1,27 @@
+# Y700 Gen4 外接 DisplayPort
+
+实现目标是 TB322FC 主 USB-C 口的单台外接显示器，固定 CTA-861 VIC 16，1920×1080、60 Hz、RGB 8 bpc。附带内核驱动和主机测试。尚无本板冷启动、实际出图、热插拔或待机功耗的实测结果。
+
+## 构建和集成
+
+从本目录执行 `bash test.sh`，会在临时目录派生驱动、运行带 ASan 和 UBSan 的 C++ 测试、编译四个 arm64e 对象并检查跨模块导入。环境使用 Apple Clang 编译 arm64e 内核回调，使用 repro-v4/bin 的 LLVM 18 工具、Python 3、MacOSX 26.5 Kernel.framework 头和 work/driver-inputs/desktop_collection.bin 的 IOMFB ABI。非默认 SDK 可指定 `Y700_SDK`。
+
+- `bash build.sh /absolute/output` 输出三个 Sm8750Dp 对象、一个 Y700ExternalDisplay 对象和两个描述文件。
+- `../../bin/python3 -B stage.py /absolute/output /absolute/disposable/native-kexts` 将外屏类加入构建副本的 NativeGopDisplay 包，保留原内屏对象和 Y700 刷新率路径。Sm8750Dp 使用原有胶水对象，需在 KC 的 ErhaiPower 后加入模块。统一构建由 [y700_peripherals/additions.py](../y700_peripherals/additions.py) 和 [build.py](../y700_peripherals/build.py) 调用。
+- ErhaiPower 提供 `sm8750_port_events` 及 [ports.cpp](../y700_peripherals/ports.cpp) 的 `y700_dp_acquire`、`y700_dp_current`、`y700_dp_release`。没有强制插入或绕过 FSA 仲裁的启动参数。依赖已注册的 Sm8750Dwc3 和能正常接收 GLINK 通知的 ErhaiPower。
+
+[prepare.py](prepare.py) 从只读 [y700-macos](../y700-macos) 基线 917f84359349d8ea928efa47267408c0a13eea2c 和上游 [PR #533](https://github.com/yzddmr6/onepluspad-2pro-macos/pull/533) 的 33f5e71439701f4a52532082e108d9017124aa32 派生。原 patch 随附，按 SHA-256 校验，只将 drivers/soc 部分应用到临时副本。保留上游版权及 [DP](LICENSE.dp) 和 [GOP](LICENSE.gop) 许可证。板级覆盖独立生成，不修改上游源码、原生内屏对象或启动镜像。
+
+## 板级限制与保护
+
+- 按本机 SKU2 V8 的 DTBO fragment@50 选择主 FSA4480 的 DP AUX。仅接受 GLINK 端口 0 的 DP SVID、有效方向、HPD 和匹配的 mux 与 pin。C/E 对应 4 通道，D/F 对应 2 通道。当前按主口 UCSI 1 仲裁，仍要用实机端口日志核对映射。副口不申请 DP。回调只记录状态，训练、断开和 FSA 释放在独立线程执行。
+- [Y700PhyPower.h](Y700PhyPower.h) 只复用 [UsbSleep.h](../y700-macos/drivers/soc/usb/Sm8750Dwc3/UsbSleep.h) 的 USB3 参考时钟和 PHY GDSC 唤醒步骤，限时等 CFG_GDSCR。DP 作为 DWC3 电源子设备，关机前先停流并异步确认。共享参考时钟和保留域交 DWC3 在休眠时回收。DP 不操作 USB30、PIPE、QSCRATCH 或 PMIC 电压。依赖已运行的 MDSS、USB 的 L2D 和 UFS 共用的 L3G 供电，未单独添加 RPMh 投票。DWC3 唤醒是异步的，需验证恢复时序。
+- 混合 2 通道保留 USB3 reset 位，4 通道必须独占组合 PHY。现有 [y700_usb3](../y700_usb3/README.md) 是独立原型，不随本功能启用。若未来并入 Superspeed 路径，必须先完成同一连接代际的 PHY 互斥。
+- [DpExt.h](DpExt.h) 核对 E 的 ADT 和控制台，要求 0xfc800000 起的 0x02b00000 字节 splash 保留区，1904×3040、stride 7616、32 bpp。内屏结束地址为 0xfde14800。外屏仅使用 [0xfe328000, 0xfeb11000) 与 [0xfeb14000, 0xff2fd000)，均按 16 KiB 对齐。禁止沿用上游其他机型的物理地址。还需核实实际 DPU SMMU 恒等映射及固件未占用尾部。相机使用托管页和不同 SMMU 窗口，SDHC 走 PIO 和 SDCC2 专用时钟。
+- 外屏使用 CTL1、LM4、DMA0、INTF0，启动前检查其他 CTL 占用。仅在 EDID 1.3 或 1.4 宣告精确 1080p60 时序、链路训练和 DPU 启流成功后上报热插入。未支持高分辨率、高刷、MST、DSC 或 DP 数字音频。
+
+## 上板验收
+
+1. 先无外屏核对内屏、触控、亮度和相机预览，检查没有虚假第二显示器。插主口前启动日志采集，核对 Sm8750Dp 的 AltMode、Orientation、LaneCount、DPStatus、DPLink 和 Y700ExternalDisplay 的 DPPlugged、ext-flips、ext-flip-failures。
+2. 两方向直连 DP 和经扩展坞转 HDMI，分别验证 4 通道与 2 通道，确认扩展与镜像、颜色、动态画面、音频配件互斥、短边口使用和 USB 数据。只有 1440p 且无 VIC 16 或等效 DTD 的显示器应拒绝出图。
+3. 连续拔插、HPD IRQ、睡眠和合盖时换线，复核屏幕恢复、SD 卡读写、相机并发和功耗。GLINK 注册之前的事件不重放，需分别测试带线冷启动与系统启动后插线。上报状态不能替代显示器实际出图。

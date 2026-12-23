@@ -78,6 +78,11 @@ void osObjectRelease(void *obj)
     __asm__("__ZNK8OSObject7releaseEv");
 }
 
+#ifdef Y700_REFRESH_HOST_TEST
+inline uint32_t rd32(uintptr_t addr) { return *reinterpret_cast<uint32_t *>(addr); }
+inline void wr32(uintptr_t addr, uint32_t v) { *reinterpret_cast<uint32_t *>(addr) = v; }
+inline void dsb() {}
+#else
 inline uint32_t rd32(uintptr_t addr) {
     uint32_t v;
     __asm__ volatile("ldr %w0, [%1]" : "=r"(v) : "r"(addr) : "memory");
@@ -91,6 +96,7 @@ inline void wr32(uintptr_t addr, uint32_t v) {
 inline void dsb() {
     __asm__ volatile("dsb sy" : : : "memory");
 }
+#endif
 
 uint64_t nowUs() {
     uint64_t ns = 0;
@@ -167,21 +173,26 @@ IOReturn applyRefreshHz(uint32_t hz) {
         return kIOReturnNotReady;
     }
 
-    // If hardware already matches the target timing, just record and return success.
-    const uint32_t curPeriod = rd32(gRegs.intf[0] + kIntfVsyncPeriod);
-    const uint32_t curDsiTotal = rd32(gRegs.dsi[0] + kDsiTotal);
-    if (curPeriod == m->intfVsyncPeriod() && curDsiTotal == m->dsiTotal()) {
-        gRegs.currentHz = hz;
-        IOLockUnlock(lock);
-        return kIOReturnSuccess;
-    }
-
     const uint64_t t0 = nowUs();
 
     // 1. Drain any pending CTL0 flush (up to 25 ms).
     for (unsigned i = 0; i < 125; ++i) {
         if (!(rd32(gRegs.ctl0 + kCtlFlush) & 0xffffffffu)) break;
         IODelay(200);
+    }
+    if (rd32(gRegs.ctl0 + kCtlFlush)) {
+        IOLockUnlock(lock);
+        IOLog("Y700RefreshDPU: previous flush pending, skipping %u Hz\n", hz);
+        return kIOReturnNotReady;
+    }
+    auto matches = [&](unsigned i) {
+        return rd32(gRegs.intf[i] + kIntfVsyncPeriod) == m->intfVsyncPeriod() &&
+               rd32(gRegs.dsi[i] + kDsiTotal) == m->dsiTotal();
+    };
+    if (matches(0) && matches(1)) {
+        gRegs.currentHz = hz;
+        IOLockUnlock(lock);
+        return kIOReturnSuccess;
     }
 
     // 2. Wait for a safe active-scanout window (lines 120..2500) so all DSI + INTF writes
@@ -192,6 +203,11 @@ IOReturn applyRefreshHz(uint32_t hz) {
         curLine = rd32(gRegs.intf[0] + kIntfLineCount);
         if (curLine >= 120u && curLine <= 2500u) break;
         IODelay(50);
+    }
+    if (curLine < 120u || curLine > 2500u) {
+        IOLockUnlock(lock);
+        IOLog("Y700RefreshDPU: missed scanout window, skipping %u Hz\n", hz);
+        return kIOReturnNotReady;
     }
 
     // 3. Program DSI0 & DSI1 double-buffered video timing shadow (matches msm_drm.ko
@@ -253,7 +269,9 @@ IOReturn applyRefreshHz(uint32_t hz) {
     // 7. Ensure at least one VSync edge has passed before clearing DSI_VIDEO_TIMING_DB_MODE
     //    (mirrors msm_drm.ko dsi_conn_post_kickoff -> dsi_ctrl_timing_db_update(false)).
     uint32_t frameAfter = rd32(gRegs.intf[0] + kIntfFrameCount);
-    for (unsigned i = 0; i < 40 && frameAfter == frameBefore; ++i) {
+    // At 60 Hz the next edge can be 16.7 ms away. Do not add a second
+    // wait after a failed 40 ms flush.
+    for (unsigned i = 0; latched && i < 80 && frameAfter == frameBefore; ++i) {
         IODelay(250);
         frameAfter = rd32(gRegs.intf[0] + kIntfFrameCount);
     }
@@ -265,13 +283,14 @@ IOReturn applyRefreshHz(uint32_t hz) {
     const uint32_t rbPeriod = rd32(gRegs.intf[0] + kIntfVsyncPeriod);
     const uint32_t rbDsiTot = rd32(gRegs.dsi[0] + kDsiTotal);
     const uint32_t elapsedUs = static_cast<uint32_t>(nowUs() - t0);
-    gRegs.currentHz = hz;
+    const bool confirmed = latched && frameAfter != frameBefore && matches(0) && matches(1);
+    if (confirmed) gRegs.currentHz = hz;
 
     IOLockUnlock(lock);
 
     IOLog("Y700RefreshDPU: %u Hz latched=%u %u us line=%u frame=%u->%u period=%08x dsi=%08x pfetch=%08x\n",
           hz, unsigned(latched), elapsedUs, curLine, frameBefore, frameAfter, rbPeriod, rbDsiTot, progFetch);
-    return kIOReturnSuccess;
+    return confirmed ? kIOReturnSuccess : kIOReturnNotReady;
 }
 
 } // namespace
