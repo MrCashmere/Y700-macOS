@@ -20,7 +20,15 @@ def build(w,k):
     for arg,short in [('sm8750-usbhost-handoff','yhh'),('sm8750-usbhost-a2','yha'),
                       ('sm8750-usb-handoff','yuh')]:
         s=edit(s,'bootArg("'+arg+'"','bootArg("'+short+'"')
-    s=edit(s,'#include "PortRole.h"','#include "HostLoan.h"')
+    s=edit(s,'#include "PortRole.h"','#include "HostLoan.h"\n#include "../y700_peripherals/DockTrace.h"')
+    s=edit(s,'struct AppleWatch {','struct AppleWatch {\n  y700::DockTrace dock;')
+    s=edit(s,'  w.start = w.lastLine = nowMs();','  w.dock.begin();\n  w.start = w.lastLine = nowMs();')
+    s=edit(s,'  const AppleState &last = w.last;', '''  const AppleState &last = w.last;
+  unsigned progress, busy;
+  const uint64_t elapsed = nowMs() - w.start;
+  if (w.dock.sample(elapsed,progress,busy))
+    note("Y700 dock: ms=%llu devices=%u irq=%llu touch-progress=%u dispatch-busy=%u",
+         (unsigned long long)elapsed, s.devices, (unsigned long long)gNubIrq.src.delivered, progress, busy);''')
     s=edit(s,'"FAILED held for boot guard", sharedDomain(false));',
              '"FAILED held for boot guard", reclaimed && sharedDomain(false));')
     s=edit(s,'      if (!dwc3Owns || !sharedDomain(diagnostic)) {','''      if (!y700LoanAvailable(gLoan)) {

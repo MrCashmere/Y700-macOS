@@ -103,6 +103,276 @@ static void auxTest() {
     }
     puts("PASS both AUX polarities, break/select/settle, independent USB, bounded timeout and rollback");
 }
+struct Dio : Aux {
+    bool blockRestore=false, badUsb=false, stuckSbu=false;
+    Dio() { r[0]=0xf1; }
+    bool write(unsigned reg,uint8_t value) {
+        // No reset, audio configuration, jack detection or IRQ clear.
+        assert((reg==4 && (value==0x80 || value==0xf8 || value==0x98)) ||
+               (reg==5 && (value==0x18 || value==0x78)));
+        if (reg==4 && value==0x98) {
+            assert(r[4]==0x80 && elapsed-selectedAt>=50);
+            if (blockRestore) return false;
+        }
+        return Aux::write(reg,value);
+    }
+    bool read(int reg,uint8_t &value) {
+        assert(reg==0 || reg==4 || reg==5 || reg==6 || reg==7);
+        if (reg==6 && r[4]==0xf8) return false; // AUX doesn't depend on USB
+        if (!Aux::read(reg,value)) return false;
+        if (r[4]==0x98) {
+            if (reg==6 && badUsb) value=0;
+            if (reg==7 && stuckSbu) value=0x23;
+        }
+        return true;
+    }
+};
+static void dioTest() {
+    for (unsigned id=0;id<256;++id) {
+        Dio dev;
+        dev.r[0]=id;
+        Route<Dio> route;
+        const bool supported=(id&0xf8)==8 || id==0xf1;
+        if (supported && id!=0xf1) continue; // tested with the FSA model
+        assert(bool(route.apply(dev,1,Dp,nullptr))==supported);
+        if (!supported) assert(dev.operations==1 && !dev.writes);
+    }
+    for (auto mode:{Dp,Flipped}) {
+        Dio dev, other;
+        Route<Dio> route;
+        granted=0;
+        assert(!route.apply(dev,1,Analog,commit) && !dev.writes);
+        assert(!route.apply(other,2,Analog,commit) && !other.writes);
+        granted=6;
+        assert(!route.apply(other,2,mode,commit));
+        other.r[4]=0xf8; other.r[5]=0x78; other.r[7]=0x1c;
+        auto otherOps=other.operations;
+        dev.settled=3000;
+        assert(route.apply(dev,1,mode,nullptr));
+        assert(dev.n==3 && dev.order[0]==0x480 && dev.order[1]==(mode==Dp?0x518:0x578) &&
+               dev.order[2]==0x4f8 && dev.elapsed>=dev.settled);
+        Route<Dio> inherited;
+        assert(inherited.apply(dev,1,mode,nullptr) && dev.n==3);
+        assert(!route.apply(dev,1,Analog,commit));
+        assert(route.apply(other,2,Usb,nullptr) && other.operations==otherOps);
+        for (unsigned id:{0x09,0xf0,0xf2}) {
+            dev.r[0]=id;
+            assert(!route.apply(dev,1,Usb,nullptr) && dev.n==3);
+        }
+        dev.r[0]=0xf1;
+        assert(route.apply(dev,1,Usb,nullptr) && dev.n==6 && dev.order[3]==0x480 &&
+               dev.order[4]==0x518 && dev.order[5]==0x498 && dev.r[6]==5 && !dev.r[7]);
+        auto ops=dev.operations;
+        assert(route.apply(dev,1,Usb,nullptr) && dev.operations==ops);
+    }
+    Dio ref;
+    Route<Dio> baseline;
+    assert(baseline.apply(ref,1,Flipped,nullptr));
+    for (unsigned i=0;i<ref.operations;++i) {
+        Route<Dio> route;
+        Dio dev;
+        dev.fail=i;
+        assert(!route.apply(dev,1,Flipped,nullptr));
+        assert(!route.dirty[0] && dev.r[4]==0x98 && dev.r[5]==0x18 && !dev.r[7]);
+    }
+    for (unsigned fault=0;fault<3;++fault) {
+        Route<Dio> route;
+        Dio dev;
+        dev.wrong=true;
+        dev.blockRestore=fault==0;
+        dev.badUsb=fault==1;
+        dev.stuckSbu=fault==2;
+        assert(!route.apply(dev,1,Flipped,nullptr) && route.dirty[0]);
+        assert(dev.elapsed<12000 && !route.apply(dev,1,Dp,nullptr));
+        dev.blockRestore=dev.badUsb=dev.stuckSbu=dev.wrong=false;
+        assert(route.apply(dev,1,Usb,nullptr) && !route.dirty[0]);
+        assert(route.apply(dev,1,Dp,nullptr) && route.apply(dev,1,Usb,nullptr));
+    }
+    puts("PASS DIO4480 main AUX, ID guard, both polarities, partial I2C failures, USB retry and idle port isolation");
+}
+// DIO4480 Rev.1.2 pp.13-24 and TB322FC fsa4480-i2c.ko analog_setup.
+// Only documented status registers can be read. In particular there are
+// no 1Ah/1Bh measurements, and 02h would consume an interrupt.
+struct DioAudio {
+    uint8_t r[32]{};
+    unsigned operations=0, writes=0, resets=0, starts=0, elapsed=0;
+    unsigned readyAt=0, offAt=0, swapAt=0;
+    int fail=-1, pins=-1, channels=-1;
+    unsigned jack=Empty, revoke=0;
+    bool timeout=false, noReset=false, stereoFixed=false, unplugOnDrain=false;
+    DioAudio(){ reset(); }
+    void reset(){
+        memset(r,0,sizeof r);
+        r[0]=0xf1; r[4]=0x98; r[5]=0x18; r[6]=5;
+        r[0x17]=Empty; r[0x1c]=0x20; r[0x1d]=0xff;
+        stereoFixed=false;
+    }
+    bool allowed(unsigned port) const {return granted&(1u<<port);}
+    void delay(unsigned us){elapsed+=us;}
+    void sleep(unsigned ms){
+        elapsed+=ms*1000;
+        if(revoke && starts) granted&=~(1u<<revoke);
+    }
+    bool read(unsigned reg,uint8_t &value) {
+        assert(reg==0 || (reg>=4 && reg<=12) || reg==0x12 || reg==0x17);
+        if(int(operations++)==fail)return false;
+        if((r[0x12]&1) && !timeout && elapsed>=readyAt){
+            r[0x12]=0x0c; r[0x17]=jack;
+            r[6]=jack==Mic1?0x2a:jack==Mic2?0x1a:jack==Stereo?0xa:5;
+            r[7]=jack==Mic1?0x11:jack==Mic2?0x0a:jack==Stereo?2:0;
+        }
+        if(reg==0x17)assert(!(r[0x12]&1));
+        value=r[reg];
+        if(reg==0x17 && unplugOnDrain && muted)value=Empty;
+        if(r[4]==0x9f && reg==6 && channels>=0)value=channels;
+        if(r[4]==0x9f && reg==7 && pins>=0)value=pins;
+        return true;
+    }
+    bool write(unsigned reg,uint8_t value){
+        assert(reg==4 || reg==5 || (reg>=8 && reg<=12) ||
+               reg==0x12 || reg==0x1c || reg==0x1e);
+        if(int(operations++)==fail)return false;
+        ++writes;
+        if(reg==0x1e){
+            assert(value==1);
+            if(noReset)return false;
+            ++resets;
+            reset();
+            return true;
+        }
+        if(reg==0x12){
+            assert(value==0x0d && !(r[reg]&1) && resets && r[0x1c]==0);
+            for(unsigned i=8;i<=12;++i)assert(r[i]==0x4f);
+            assert(r[4]==0x9f && (r[5]==0 || r[5]==7));
+            ++starts;
+            readyAt=elapsed+10000; // first 5 ms poll must not consume stale 17h
+            stereoFixed=false;
+        }
+        if(reg==4 && value==0x87)offAt=elapsed;
+        if(reg==5 && value==7){
+            assert(r[4]==0x87 && elapsed-offAt>=1000);
+            swapAt=elapsed;
+        }
+        if(reg==4 && value==0x9f && r[4]==0x87){
+            assert(r[5]==7 && elapsed-swapAt>=5000);
+            r[6]=0x2a; r[7]=0x11;
+            stereoFixed=true;
+        }
+        if(reg==4 && (value==0x98 || value==0xf8)){
+            r[6]=5; r[7]=value==0x98?0:r[5]==0x78?0x1c:0x23;
+        }
+        r[reg]=value;
+        return true;
+    }
+    bool usb() const {return r[4]==0x98 && r[5]==0x18 && r[6]==5 && !r[7];}
+};
+static void dioAudioTest(){
+    for(unsigned port:{1u,2u}){
+        Route<DioAudio> route;
+        DioAudio dev, other;
+        assert(route.apply(dev,port,Analog,commit) && dev.resets==1 && dev.starts==1);
+        assert(route.owner==port && !activePort && !externalMic && !muted);
+        assert(!route.apply(other,3-port,Analog,commit) && !other.writes);
+        assert(!route.apply(dev,port,Dp,commit));
+        assert(route.poll(dev,port,false,commit) && dev.starts==2 && dev.resets==1);
+        for(auto jack:{Stereo,Empty,Mic1,Empty,Mic2}){
+            dev.jack=jack;
+            assert(route.poll(dev,port,false,commit));
+            assert(route.owner==port && route.jackState==jack && !muted);
+            assert(activePort==(jack==Empty?0:port) && externalMic==hasMic(jack));
+            if(jack==Stereo) assert(dev.stereoFixed && !externalMic);
+        }
+        unsigned writes=dev.writes;
+        streamingTest=true;
+        assert(route.poll(dev,port,false,commit) && dev.writes==writes);
+        dev.jack=dev.r[0x17]=Empty;
+        assert(route.poll(dev,port,false,commit) && !activePort && !externalMic);
+        dev.jack=Mic2;
+        assert(route.poll(dev,port,false,commit) && activePort==port && externalMic);
+        streamingTest=false;
+        auto before=dev.resets;
+        dev.reset();
+        assert(route.poll(dev,port,true,commit) && dev.resets==before+1);
+        assert(activePort==port && externalMic && !muted);
+        dev.jack=Empty;
+        assert(route.poll(dev,port,false,commit) && !activePort && !externalMic);
+        assert(route.apply(dev,port,Usb,commit) && dev.usb() && !route.owner);
+        assert(!route.poll(dev,port,false,commit));
+        for(auto jack:{Stereo,Mic1,Mic2}){
+            for(int pins=0;pins<64;++pins){
+                DioAudio d;
+                d.jack=jack; d.pins=pins;
+                bool valid=jack==Stereo ? (pins==0x10 || pins==0x11) : pins==(jack==Mic1?0x11:0xa);
+                assert(bool(route.apply(d,port,Analog,commit))==valid);
+                assert(!muted && externalMic==(valid && hasMic(jack)) && activePort==(valid?port:0));
+                assert(route.apply(d,port,Usb,commit) && d.usb());
+            }
+        }
+        for(auto jack:{Stereo,Mic1,Mic2}){
+            DioAudio ref;
+            ref.jack=jack;
+            assert(route.apply(ref,port,Analog,commit));
+            const unsigned count=ref.operations;
+            assert(route.apply(ref,port,Usb,commit));
+            // Fault each I2C transaction, including the return to USB.
+            for(unsigned i=0;i<ref.operations;++i){
+                DioAudio d;
+                d.jack=jack; d.fail=i;
+                if(i<count)assert(!route.apply(d,port,Analog,commit));
+                else {
+                    assert(route.apply(d,port,Analog,commit));
+                    assert(!route.apply(d,port,Usb,commit));
+                    assert(route.apply(d,port,Usb,commit));
+                }
+                assert(d.usb() && !route.dirty[port-1] && !route.owner && !activePort && !muted);
+            }
+        }
+        for(unsigned fault=0;fault<8;++fault){
+            DioAudio d;
+            d.jack=fault==0?3:Mic1;
+            if(fault==1)d.channels=5;
+            if(fault==2)d.channels=0x1a; // sense line on the wrong return
+            if(fault==3)d.timeout=true;
+            if(fault==4)d.revoke=port;
+            if(fault==5)refuse=true;
+            if(fault==6)revokeOnDrain=port;
+            if(fault==7)d.unplugOnDrain=true;
+            unsigned beforeCommits=externalCommits;
+            assert(!route.apply(d,port,Analog,commit));
+            assert(!muted && !activePort && !externalMic && !route.owner && d.usb());
+            assert(externalCommits==beforeCommits && d.elapsed<500000);
+            refuse=false; revokeOnDrain=0; granted=6;
+        }
+        dev.jack=Mic1;
+        assert(route.apply(dev,port,Analog,commit));
+        dev.timeout=true;
+        assert(!route.poll(dev,port,false,commit) && !muted && !activePort && !externalMic);
+        dev.noReset=true;
+        assert(!route.apply(dev,port,Usb,commit) && route.dirty[port-1]);
+        assert(!route.apply(dev,port,Analog,commit));
+        dev.noReset=false;
+        // An unexpected ID in a retry must not receive DIO reset writes.
+        dev.r[0]=9;
+        writes=dev.writes;
+        assert(!route.apply(dev,port,Usb,commit) && dev.writes==writes);
+        dev.r[0]=0xf1;
+        assert(route.apply(dev,port,Usb,commit) && dev.usb() && !route.dirty[port-1]);
+        dev.r[4]=0xf8; dev.r[5]=0x78; dev.r[7]=0x1c;
+        writes=dev.writes;
+        assert(!route.apply(dev,port,Analog,commit) && dev.writes==writes);
+    }
+    Route<DioAudio> route;
+    DioAudio main, sub;
+    sub.jack=Mic2;
+    assert(route.apply(main,1,Flipped,nullptr));
+    assert(!route.apply(main,1,Analog,commit) && !main.resets);
+    assert(route.apply(sub,2,Analog,commit) && activePort==2 && externalMic);
+    assert(route.apply(sub,2,Usb,commit) && !activePort);
+    assert(main.r[7]==0x1c && !main.resets && route.apply(main,1,Usb,nullptr));
+    assert(!main.resets && main.usb() && sub.usb());
+    resumes=0;
+    puts("PASS DIO4480 both audio ports, hotplug, pole validation, resume, I2C faults, USB recovery and AUX isolation");
+}
 struct Bus {
     unsigned r[0x3500]{};
     unsigned n=0;
@@ -120,6 +390,8 @@ struct Bus {
 };
 int main(){
     auxTest();
+    dioTest();
+    dioAudioTest();
     Route<Fsa> route;
     Fsa a,b;
     assert(!route.apply(a,0,1,commit) && !route.apply(a,2,Dp,commit) && !a.operations);

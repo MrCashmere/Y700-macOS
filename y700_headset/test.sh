@@ -8,6 +8,7 @@ trap 'rm -rf "$tmp"' EXIT
 bash build.sh "$tmp"
 llvm-nm -g "$tmp/Y700Accessory.o" > "$tmp/exports"
 grep -Eq ' [SB] _y700_audio_mask$' "$tmp/exports"
+grep -Eq ' [SB] _y700_audio_epoch$' "$tmp/exports"
 llvm-objdump -d "$tmp/Y700Accessory.o" > "$tmp/switch.s"
 grep -q 'blraa' "$tmp/switch.s"
 if grep -Eq '[[:space:]](blr|br)[[:space:]]+x[0-9]+' "$tmp/switch.s"; then
@@ -23,6 +24,9 @@ for t in test_graph.c ../y700_av/verify_mi2s.c; do
 done
 clang++ -std=c++17 -Wall -Wextra -Werror -I "$tmp" test.cpp -o "$tmp/board"
 "$tmp/board"
+clang++ -std=c++17 -O1 -Wall -Wextra -Werror -fsanitize=address,undefined \
+    -fno-sanitize-recover=all test_grant.cpp -o "$tmp/grant"
+"$tmp/grant"
 clang++ -std=c++17 -Wall -Wextra -Werror test_worker.cpp -o "$tmp/worker"
 "$tmp/worker"
 llvm-objdump -d "$tmp/AudioSequence.o" > "$tmp/seq.s"

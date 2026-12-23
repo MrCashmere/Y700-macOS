@@ -45,13 +45,17 @@ int main() {
         unsigned other=3-p;
         auto writes=chip[other-1].writes;
         y700_port_status(other,charger);
+        auto grant=y700_audio_epoch[p-1];
+        y700_port_status(p,plain);
         y700_port_status(p,plain);
         assert(activePort==p && externalMic);
         for(auto report:digital) {
             y700_port_status(other,report);
             assert(activePort==p && chip[other-1].writes==writes);
         }
+        assert(y700_audio_epoch[p-1]==grant);
         y700_port_status(p,dock);
+        assert(y700_audio_epoch[p-1]==grant+1);
         assert(!activePort && !muted && chip[p-1].r[4]==0x98);
         y700_port_status(p,0);
         y700_port_status(other,0);

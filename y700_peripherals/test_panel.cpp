@@ -4,6 +4,29 @@
 #include <cstdio>
 #include <mutex>
 #include <thread>
+#include "DockTrace.h"
+extern "C" {unsigned y700_touch_phase=0;}
+static void testTrace() {
+    y700::DockTrace trace;
+    unsigned progress,busy;
+    trace.begin();
+    assert(!trace.sample(4999,progress,busy));
+    assert(trace.sample(5000,progress,busy) && !progress && !busy);
+    {
+        y700::TouchDispatch dispatch;
+        assert(trace.sample(10000,progress,busy) && progress && busy);
+        assert(trace.sample(15000,progress,busy) && !progress && busy);
+    }
+    assert(trace.sample(20000,progress,busy) && progress && !busy);
+    assert(!trace.sample(20001,progress,busy));
+    assert(trace.sample(120000,progress,busy) && !busy);
+    assert(!trace.sample(125000,progress,busy));
+    trace.begin();
+    unsigned lines=0;
+    for (unsigned i=0;i<240000;i+=50) lines+=trace.sample(i,progress,busy);
+    assert(lines==24);
+    puts("PASS dock sampling, in-flight touch dispatch, recovery, restart and rate bound");
+}
 static std::mutex io;
 static bool lid;
 static unsigned presses;
@@ -40,6 +63,7 @@ struct Restore {Bus &b;~Restore(){b.busy=false;}};
 }
 #include "TestPanel.cpp"
 int main(){
+    testTrace();
     State s[2]{};
     auto &r=bus.master.regs[0x76];
     auto light=[&](){return unsigned(r[4])*256+r[5];};

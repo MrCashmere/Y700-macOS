@@ -11,8 +11,10 @@ extern "C" int y700_accessory_switch(unsigned,unsigned);
 extern "C" int y700_accessory_poll(unsigned,unsigned);
 #ifndef PORT_MODEL
 extern "C" unsigned y700_audio_mask;
+extern "C" unsigned y700_audio_epoch[2];
 #else
 unsigned y700_audio_mask;
+unsigned y700_audio_epoch[2];
 #endif
 namespace {
 void *mutex;
@@ -110,7 +112,12 @@ extern "C" void y700_port_status(unsigned port,unsigned flags) {
         if(blocked)__atomic_add_fetch(&epoch,1u,__ATOMIC_RELEASE);
     }
     if(analog)__atomic_fetch_or(&wanted,1u<<port,__ATOMIC_RELEASE);
-    else __atomic_fetch_and(&wanted,~(1u<<port),__ATOMIC_RELEASE);
+    else {
+        // Invalidate a detection spanning unplug and replug, even if the
+        // next UCSI grant arrives before the sleeping worker checks the mask.
+        __atomic_fetch_and(&wanted,~(1u<<port),__ATOMIC_RELEASE);
+        __atomic_add_fetch(&y700_audio_epoch[port-1],1u,__ATOMIC_RELEASE);
+    }
     queue();
 }
 extern "C" int y700_dp_acquire(unsigned orientation,unsigned lanes) {

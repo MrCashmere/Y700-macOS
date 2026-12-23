@@ -1,12 +1,14 @@
 # Y700 Gen4 外接 DisplayPort
 
-实现目标是 TB322FC 主 USB-C 口的单台外接显示器，1920×1080、标称 60 Hz、RGB 8 bpc，优先 CTA-861 VIC 16。附带内核驱动和主机测试。尚无本板冷启动、实际出图、热插拔或待机功耗的实测结果。
+实现目标是 TB322FC 主 USB-C 口的单台外接显示器，1920×1080、标称 60 Hz、RGB 8 bpc，优先 CTA-861 VIC 16。附带内核驱动和主机测试。R3 已在本板启动，直连显示器无画面。R3.1 的出图、热插拔和功耗待验。
 
 ## TB322FC 直连记录
 
 R2 的 USB-C 直连日志显示主口 UCSI 1、Alt Mode 端口 0、SVID 0xff01、反向插头、四通道 DP。主开关 FSA4480 进入模式 3 返回失败，随后记录 `AUX switch unavailable`。早期日志被 USB 交接重试覆盖，无法据此判断总线应答、芯片版本或后续训练结果。
 
 R3 依照原厂开关时序，先断开、选择方向，等待 50 微秒后再使能，读取控制寄存器并限时检查对应的 SBU 通路。USB 数据线和 AUX 的状态分开判断。依据 [FSA4480 数据手册第 14–17 页](https://www.onsemi.com/pdf/datasheet/fsa4480-d.pdf) 解码开关状态。检查 `Y700 FSA4480 addr` 日志中的 SE5 错误、器件 ID、配置和状态值，`seen` 的第 n 位说明是否读到寄存器 n。未知型号保持禁写。切换成功后还需验证 EDID、物理链路和实际画面。
+
+R3 已在长边主口收到四通道和 HPD 通知。连续五次报 `SE5=ok seen=01 id=f1`，只读了 ID，随后的 `ff` 是未采样的占位值。R3.1 依据 [DIO4480 手册第 13–18 页](https://www.dioo.com/admin/api/upload/img/1702018540920.pdf#page=13) 和本机原厂主口的切换流程，增加 `0xf1` 分支。对两种插头方向设置 `05h=0x18/0x78` 和 `04h=0xf8`，回读配置并核对 `07h` 低六位为 `0x23/0x1c`。拔出时恢复 USB 并分别核实 USB 和 SBU。AUX 切换成功后仍需验证 EDID、训练、第二显示实例及真实画面。
 
 ## 构建和集成
 
@@ -20,7 +22,7 @@ R3 依照原厂开关时序，先断开、选择方向，等待 50 微秒后再�
 
 ## 板级限制与保护
 
-- 按本机 SKU2 V8 的 DTBO fragment@50 选择主 FSA4480 的 DP AUX。仅接受 GLINK 端口 0 的 DP SVID、有效方向、HPD 和匹配的 mux 与 pin。C/E 对应 4 通道，D/F 对应 2 通道。当前按主口 UCSI 1 仲裁，仍要用实机端口日志核对映射。副口不申请 DP。回调只记录状态，训练、断开和 FSA 释放在独立线程执行。
+- 按本机 SKU2 V8 的 DTBO fragment@50 选择主口开关的 DP AUX。仅接受 GLINK 端口 0 的 DP SVID、有效方向、HPD 和匹配的 mux 与 pin。C/E 对应 4 通道，D/F 对应 2 通道。本机长边对应 UCSI 1、GLINK 端口 0。副口不申请 DP。回调只记录状态，训练、断开和 FSA 释放在独立线程执行。
 - [Y700PhyPower.h](Y700PhyPower.h) 只复用 [UsbSleep.h](../y700-macos/drivers/soc/usb/Sm8750Dwc3/UsbSleep.h) 的 USB3 参考时钟和 PHY GDSC 唤醒步骤，限时等 CFG_GDSCR。DP 作为 DWC3 电源子设备，关机前先停流并异步确认。共享参考时钟和保留域交 DWC3 在休眠时回收。DP 不操作 USB30、PIPE、QSCRATCH 或 PMIC 电压。依赖已运行的 MDSS、USB 的 L2D 和 UFS 共用的 L3G 供电，未单独添加 RPMh 投票。DWC3 唤醒是异步的，需验证恢复时序。
 - 混合 2 通道保留 USB3 reset 位，4 通道必须独占组合 PHY。独立 USB 3 原型未随本功能启用。若未来并入 Superspeed 路径，必须先完成同一连接代际的 PHY 互斥。
 - [DpExt.h](DpExt.h) 核对 E 的 ADT 和控制台，要求 0xfc800000 起的 0x02b00000 字节 splash 保留区，1904×3040、stride 7616、32 bpp。内屏结束地址为 0xfde14800。外屏仅使用 [0xfe328000, 0xfeb11000) 与 [0xfeb14000, 0xff2fd000)，均按 16 KiB 对齐。禁止沿用上游其他机型的物理地址。还需核实实际 DPU SMMU 恒等映射及固件未占用尾部。相机使用托管页和不同 SMMU 窗口，SDHC 走 PIO 和 SDCC2 专用时钟。

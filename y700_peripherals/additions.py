@@ -73,9 +73,13 @@ extern "C" unsigned y700_power_epoch(){return __atomic_load_n(&presses,__ATOMIC_
     assert len(expected)==5 and check_calls(client)==expected
     cc(here/'panel.cpp',k/'ErhaiBacklight/Y700BL.o',opts)
     touch=derived(src/'y700_native/driver.cpp',w/'Touch.cpp',[
-        ('using namespace y7;', 'using namespace y7;\nextern "C" void y700_controls(),y700_feedback();\nextern "C" int y700_covered();'),
+        ('using namespace y7;', '''using namespace y7;
+#include "DockTrace.h"
+extern "C" {unsigned y700_touch_phase=0;}
+extern "C" void y700_controls(),y700_feedback();
+extern "C" int y700_covered();'''),
         ('    constexpr unsigned original=115;','    y700_controls();\n    constexpr unsigned original=115;'),
-        ('    uint64_t ts=','    if(y700_covered())n=0;\n    uint64_t ts='),
+        ('    uint64_t ts=','    y700::TouchDispatch dispatch;\n    if(y700_covered())n=0;\n    uint64_t ts='),
         ('        currentMode=','        y700_feedback();\n        currentMode=')])
     cc(touch,k/'ErhaiTouch/Y700Native.o',opts+['-DY700_BUILTIN','-I',src/'y700_builtin','-I',src/'y700_native'])
     dual=derived(src/'y700_dual/dual.c',w/'Dual.c',[
