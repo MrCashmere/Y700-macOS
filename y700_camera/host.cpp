@@ -20,6 +20,10 @@ static void streamCase(bool rear, bool padded, int fault) {
     if (fault == 2) r.b.csidResetStuck = true;
     if (fault == 3) r.b.sensorMute = true;
     if (fault == 4) r.b.memPa = 0;
+    if (fault == 5) r.b.blankFirst = true;
+    if (fault == 6) r.b.rearSlave.noLens = true;
+    if (fault == 7) (rear ? r.b.rearSlave : r.b.frontSlave).wrongMode = true;
+    if (fault == 8) r.ops.denyGcc = true;
     Survey survey = r.survey();
     PowerOptions po;
     Session<TestOps> session(r.ops,po);
@@ -28,12 +32,13 @@ static void streamCase(bool rear, bool padded, int fault) {
     opt.pollUs = 2000;
     opt.antiBandingHz = 50;
     opt.firstFrameMs = 150;
-    r.ops.liveLimit = rear && padded ? 22 : 3;
+    r.ops.liveLimit = rear && padded && (fault == 0 || fault == 6) ? 22 : 3;
     Stream<TestOps> stream(r.ops,session,opt);
     const auto &res=stream.run(rear ? Sensor::rear : Sensor::front,r.loader,r.pmic,r.so,survey);
-    if (!fault && !res.ok) for (auto &s : r.ops.notes) puts(s.c_str());
-    if (fault) {
+    if (fault && fault != 5 && fault != 6) {
         CHECK(!res.ok && res.failedStep);
+        if (fault == 7) CHECK(res.failure == StreamFailure::table && !res.streamed && !r.b.allocs);
+        if (fault == 8) CHECK(!r.ops.gccUnlocks && !r.b.allocs);
         if (fault == 3) {
             CHECK(res.failure == StreamFailure::noFrame && !res.bufferFreed && !res.cleanOff);
             CHECK(r.ops.logIndex("dma quarantine") >= 0 && r.b.frees == 0 && !r.b.smmuHeld);
@@ -53,7 +58,9 @@ static void streamCase(bool rear, bool padded, int fault) {
         CHECK(slave.reg.count(0x0100) && slave.reg.at(0x0100)==0);
         CHECK(slave.reg.count(0x0104) && slave.reg.at(0x0104)==0);
         CHECK(slave.writes >= (rear ? 650u : 438u));
-        if (rear) {
+        if (fault == 6) {
+            CHECK(!slave.vcmRegs[2] && r.ops.logIndex("Y700 GT9764 absent") >= 0);
+        } else if (rear) {
             CHECK(slave.vcmRegs[2]==2 && slave.vcmRegs[6]==0x40 && slave.vcmRegs[7]==0x7c);
             CHECK(slave.vcmRegs[3]==2 && slave.vcmRegs[4]==0);
         }
@@ -73,11 +80,16 @@ static void sensorCase(bool rear, int fault) {
     if (fault == 7) pmicRegs[14] = 0x81;
     if (fault == 8) r.b.titanStuck = true;
     if (fault == 9) r.b.noCmdDb[rear ? kRailL1f : kRailL3i] = true;
+    if (fault == 10) {
+        r.b.r[kGcc+kGccCameraAhb] = kCbcrClkOff;
+        r.ops.denyGcc = true;
+    }
     auto res = r.run(which,PowerOptions{});
     if (!fault && !res.idOk) for (auto &s : r.ops.notes) puts(s.c_str());
     CHECK(res.idOk == !fault);
     if (!fault) CHECK(res.cleanOff && res.id==(rear ? 0x38ee : 0x08a8) && res.mclkHz==19200000);
     if (fault == 2) CHECK(res.failure==Failure::idMismatch);
+    if (fault == 10) CHECK(!r.ops.gccUnlocks && res.failure==Failure::gcc && !res.writes);
     if (fault == 7) { CHECK(pmicRegs[14]==0x81); pmicRegs[14]=0; }
     refusePmic = false;
     pmicRegs[0] = 0x82;
@@ -101,9 +113,15 @@ static void testFocus() {
 
 int main() {
     for (bool rear : {false,true}) {
-        for (int f=0; f<10; ++f) sensorCase(rear,f);
+        for (int f=0; f<=10; ++f) sensorCase(rear,f);
         for (int f=0; f<5; ++f) streamCase(rear,true,f);
-        if (rear) streamCase(rear,false,0);
+        for (int f=7; f<=8; ++f) streamCase(rear,true,f);
+        if (rear) {
+            streamCase(true,false,0);
+            streamCase(true,false,5);
+            streamCase(true,true,5);
+            streamCase(true,true,6);
+        }
     }
     testFocus();
     if (failures) { printf("%d camera test failures\n", failures); return 1; }

@@ -53,6 +53,6 @@ manager=(usb/'host/tests/host_session.cpp').read_text().split('// A UFP plugged 
 path=WORK/'port_cycles.cpp'
 path.write_text(s+'\nextern "C" unsigned model_mux(void);\n'+manager+'\n}\n'+(HERE/'session_cases.inc').read_text())
 run('g++','-std=c++17','-fsanitize=address,undefined','-fno-sanitize-recover=all',
-    '-I',WORK,'-I',SRC,'-I',common,'-I',host,'-I',usb/'Sm8750Dwc3','-I',REPO/'drivers/common/smmu',
+    '-I',WORK,'-I',HERE,'-I',SRC,'-I',common,'-I',host,'-I',usb/'Sm8750Dwc3','-I',REPO/'drivers/common/smmu',
     path,WORK/'model.o','-o',WORK/'port_cycles')
 run(WORK/'port_cycles')

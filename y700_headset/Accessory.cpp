@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 #include "Route.h"
 #include "../y700_av/bus.hpp"
+// Owned by the UCSI producer in ErhaiPower. Keep storage in the earlier
+// ErhaiAdsp module so reading the grant never requires a reverse dependency.
+extern "C" { unsigned y700_audio_mask=0; }
 namespace {
 struct Link {
     y700::Bus bus{};
     uint8_t address;
     volatile uint32_t *se5;
+    bool allowed(unsigned port) const {
+        return (__atomic_load_n(&y700_audio_mask,__ATOMIC_ACQUIRE)&(1u<<port))!=0;
+    }
     bool ready() {
         if (!se5) se5=reinterpret_cast<volatile uint32_t *>(ml_io_map(0xa94000,0x4000));
         // GENI_STATUS: don't touch active master or secondary sequencers.

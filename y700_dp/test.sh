@@ -8,11 +8,11 @@ trap 'rm -rf "$out"' EXIT
 dp="$out/drivers/soc/dp"
 gop="$out/drivers/soc/display/NativeGopDisplay"
 xcrun clang++ -std=c++20 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all \
-    -I../y700-macos/drivers/soc/usb/Sm8750Dwc3 -I"$dp" -I"$gop" -O1 test.cpp -o "$out/test"
+    -I../y700-macos/drivers/common/include -I../y700-macos/drivers/soc/usb/Sm8750Dwc3 -I"$dp" -I"$gop" -O1 test.cpp -o "$out/test"
 "$out/test"
 bash build.sh "$out/objects"
 ../../bin/llvm-nm -u "$out/objects/"*.o > "$out/imports"
-for sym in y700_dp_acquire y700_dp_current y700_dp_release sm8750_port_events; do
+for sym in y700_dp_snapshot y700_dp_acquire y700_dp_current y700_dp_release sm8750_port_events; do
     grep -qx "_${sym}$" "$out/imports"
 done
 if grep -E '___chkstk_darwin|erhai_usbss|___cxa_atexit|___dso_handle' "$out/imports"; then exit 1; fi

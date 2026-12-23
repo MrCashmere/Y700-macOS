@@ -14,32 +14,33 @@
 class Sm8750Dp : public IOService {
     OSDeclareDefaultStructors(Sm8750Dp)
     IOLock *lock = nullptr;
-    sm8750dp::PortState port{};
+    y700dp::Reports reports;
+    y700dp::Retry retry;
+    uint32_t epoch = 0;
     sm8750dpbridge::DpBridge bridge;
     y700dp::Lease lease;
-    bool ready = false, awake = false, pending = false, irq = false;
+    bool ready = false, awake = false, pending = false;
     bool online = false;
-    bool disconnect = false, sleepAck = false, running = false;
+    bool sleepAck = false, running = false;
 
     void signal() {
         pending = true;
         IOLockWakeup(lock, &pending, false);
     }
+    void invalidate() {
+        reports.reset = true;
+        reports.irq = false;
+        retry.clear();
+        __atomic_add_fetch(&epoch, 1u, __ATOMIC_RELEASE);
+    }
     static void event(void *ctx, const Sm8750PortEvent *raw) {
-        if (!raw || raw->length != sm8750dp::kNotifyBytes) return;
-        const auto e = sm8750dp::decodePortEvent(raw->data, raw->length);
-        if (!e.valid || e.port != 0) return;
         auto *s = static_cast<Sm8750Dp *>(ctx);
         IOLockLock(s->lock);
-        const auto step = sm8750dp::portStep(s->port, e);
-        // Preserve an unplug even if the worker coalesces subsequent events.
-        if (!y700dp::route(s->port) || (step.changes & (sm8750dp::kChOrientation |
-            sm8750dp::kChPin | sm8750dp::kChMux))) {
-            s->disconnect = true;
-            s->irq = false;
+        if (s->reports.accept(raw)) {
+            if (s->reports.reset) __atomic_add_fetch(&s->epoch, 1u, __ATOMIC_RELEASE);
+            s->retry.clear();
+            s->signal();
         }
-        s->irq |= e.dp && e.irq;
-        s->signal();
         IOLockUnlock(s->lock);
     }
     void drop() {
@@ -53,46 +54,79 @@ class Sm8750Dp : public IOService {
         setProperty("DPTimingModeId", 0ULL, 32);
         setProperty("HPD", kOSBooleanFalse);
     }
-    void process(const sm8750dp::PortState &p, bool enable, bool forceDrop, bool interrupt) {
-        // Do not reacquire from a stale DSP notification after a UCSI
-        // disconnect. A fresh DSP event can trigger a new acquisition.
-        if (!forceDrop && lease.lanes && !lease.current(p)) { drop(); return; }
-        if (forceDrop || !enable) drop();
+    // The worker alone touches the bridge. Return true only for a
+    // potentially transient failure on a still-current connection.
+    bool process(const sm8750dp::PortState &p, bool enable, bool reset, bool interrupt,
+                 uint32_t generation, unsigned attempt) {
+        setProperty("DPEventCount", uint64_t(p.events), 32);
+        setProperty("DPHotplugHigh", p.hpd ? kOSBooleanTrue : kOSBooleanFalse);
         setProperty("AltMode", p.dp ? kOSBooleanTrue : kOSBooleanFalse);
         setProperty("Orientation", uint64_t(p.orientation), 32);
         setProperty("LaneCount", uint64_t(sm8750dp::plugPlan(p).lanes), 32);
-        if (!enable || !y700dp::route(p)) return;
+        setProperty("DPPin", uint64_t(p.pin), 32);
+        setProperty("DPMux", uint64_t(p.mux), 32);
+        setProperty("DPRetry", uint64_t(attempt), 32);
+        if (reset || !enable || !y700dp::route(p)) drop();
+        if (!enable || !y700dp::route(p)) {
+            setProperty("DPStatus", !enable ? "waiting-for-framebuffer-or-power" :
+                        !p.seen ? "waiting-for-port0" : !p.dp ? "not-dp" :
+                        !p.hpd ? "hpd-low" : "invalid-pin-or-orientation");
+            return false;
+        }
+        bridge.bindEpoch(&epoch, generation);
+        if (!bridge.sameConnection()) return false;
         if (!lease.lanes && !lease.acquire(p)) {
             setProperty("DPStatus", "route-unavailable");
-            return;
+            IOLog("Y700 DP: AUX switch unavailable (try %u)\n", attempt);
+            return true;
         }
-        if (!lease.current(p)) { drop(); return; }
+        if (!lease.current(p) || !bridge.sameConnection()) {
+            drop();
+            setProperty("DPStatus", "route-revoked");
+            return false;
+        }
         bridge.reconcile(p, true, interrupt);
-        char status[192]{};
+        char status[256]{};
         bridge.formatStatus(status, sizeof status);
         setProperty("DPStatus", status);
-        if (!bridge.linkUp() || bridge.activeMode() != 3 || !lease.current(p)) {
+        IOLog("Y700 DP: port0 cc=%u mux=%u pin=%u irq=%u try=%u %s\n",
+              p.orientation, p.mux, p.pin, interrupt, attempt, status);
+        const bool valid = lease.current(p) && bridge.sameConnection();
+        if (!valid || !bridge.linkUp() || bridge.activeMode() != 3) {
+            const bool again = valid && bridge.retryable();
             drop();
-            return;
+            return again;
         }
         setProperty("DPTimingModeId", uint64_t(bridge.timingId()), 32);
         setProperty("DPActiveMode", 3ULL, 32);
         setProperty("HPD", kOSBooleanTrue);
         __atomic_store_n(&online, true, __ATOMIC_RELEASE);
         setProperty("DPLink", kOSBooleanTrue);
+        return false;
     }
     static void worker(void *ctx, wait_result_t) {
         auto *s = static_cast<Sm8750Dp *>(ctx);
         for (;;) {
             IOLockLock(s->lock);
             while (!s->pending) IOLockSleep(s->lock, &s->pending, THREAD_UNINT);
-            const auto p = s->port;
+            const auto state = s->reports;
             const bool ack = s->sleepAck;
-            const bool enable = s->ready && s->awake && !ack;
-            const bool reset = s->disconnect, interrupt = s->irq;
-            s->irq = s->pending = s->disconnect = s->sleepAck = false;
+            const bool awake = s->awake && !ack, ready = s->ready;
+            const uint32_t generation = __atomic_load_n(&s->epoch, __ATOMIC_ACQUIRE);
+            const unsigned attempt = s->retry.attempts;
+            s->reports.irq = s->reports.reset = s->pending = s->sleepAck = false;
             IOLockUnlock(s->lock);
-            s->process(p, enable, reset, interrupt);
+            s->setProperty("DPSequence", uint64_t(state.sequence), 32);
+            s->setProperty("DPAwake", awake ? kOSBooleanTrue : kOSBooleanFalse);
+            s->setProperty("DPFramebufferReady", ready ? kOSBooleanTrue : kOSBooleanFalse);
+            const bool again = s->process(state.port, ready && awake, state.reset,
+                                          state.irq, generation, attempt);
+            IOLockLock(s->lock);
+            if (!s->pending) {
+                if (again) s->retry.arm();
+                else s->retry.clear();
+            }
+            IOLockUnlock(s->lock);
             if (ack) s->acknowledgeSetPowerState();
         }
     }
@@ -103,7 +137,7 @@ public:
         if (state == sm8750power::kOff) {
             ack = running && awake;
             awake = false;
-            disconnect = true;
+            invalidate();
             sleepAck |= ack;
         } else {
             awake = true;
@@ -122,7 +156,9 @@ public:
             const bool now = a != nullptr;
             if (ready != now || revoked) {
                 ready = now;
-                if (!now) disconnect = true;
+                if (!now) invalidate();
+                signal();
+            } else if (ready && awake && retry.tick()) {
                 signal();
             }
             IOLockUnlock(lock);
@@ -147,8 +183,12 @@ public:
         // DWC3 gates shared USB3 clocks in sleepPowerDown. The PM child
         // must drain the link and acknowledge before the parent can do so.
         PMinit();
-        if (provider->addPowerChild(this) != kIOReturnSuccess ||
+        const bool joined = y700dp::joinParent(
+            [this, provider] { return provider->addPowerChild(this) == kIOReturnSuccess; },
+            [](unsigned ms) { IOSleep(ms); });
+        if (!joined ||
             registerPowerDriver(this, sm8750power::powerStates(), sm8750power::kStateCount) != kIOReturnSuccess) {
+            IOLog("Y700 DP: PM registration failed (DWC3 child=%u)\n", joined);
             PMstop();
             IOLockFree(lock);
             lock = nullptr;
@@ -159,12 +199,18 @@ public:
         bridge.setEnableMode(3);
         setProperty("DPEnableMode", 3ULL, 32);
         static const Sm8750PortClient client = {event};
-        if (sm8750_port_events(&client, this) < 0) {
+        const int slot = sm8750_port_events(&client, this);
+        if (slot < 0) {
+            IOLog("Y700 DP: GLINK registration failed (%d)\n", slot);
             PMstop();
             IOLockFree(lock);
             lock = nullptr;
             return false;
         }
+        Sm8750PortEvent saved{};
+        const int replay = y700_dp_snapshot(&saved);
+        if (replay == 1) event(this, &saved);
+        IOLog("Y700 DP: registered slot=%d snapshot=%d seq=%u\n", slot, replay, saved.sequence);
         // No unregister exists. Keep the callback target resident even if the
         // kernel cannot start its thread. No route was acquired in that case.
         retain();

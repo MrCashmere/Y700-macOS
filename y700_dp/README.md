@@ -1,6 +1,6 @@
 # Y700 Gen4 外接 DisplayPort
 
-实现目标是 TB322FC 主 USB-C 口的单台外接显示器，固定 CTA-861 VIC 16，1920×1080、60 Hz、RGB 8 bpc。附带内核驱动和主机测试。尚无本板冷启动、实际出图、热插拔或待机功耗的实测结果。
+实现目标是 TB322FC 主 USB-C 口的单台外接显示器，1920×1080、标称 60 Hz、RGB 8 bpc，优先 CTA-861 VIC 16。附带内核驱动和主机测试。尚无本板冷启动、实际出图、热插拔或待机功耗的实测结果。
 
 ## 构建和集成
 
@@ -18,10 +18,10 @@
 - [Y700PhyPower.h](Y700PhyPower.h) 只复用 [UsbSleep.h](../y700-macos/drivers/soc/usb/Sm8750Dwc3/UsbSleep.h) 的 USB3 参考时钟和 PHY GDSC 唤醒步骤，限时等 CFG_GDSCR。DP 作为 DWC3 电源子设备，关机前先停流并异步确认。共享参考时钟和保留域交 DWC3 在休眠时回收。DP 不操作 USB30、PIPE、QSCRATCH 或 PMIC 电压。依赖已运行的 MDSS、USB 的 L2D 和 UFS 共用的 L3G 供电，未单独添加 RPMh 投票。DWC3 唤醒是异步的，需验证恢复时序。
 - 混合 2 通道保留 USB3 reset 位，4 通道必须独占组合 PHY。现有 [y700_usb3](../y700_usb3/README.md) 是独立原型，不随本功能启用。若未来并入 Superspeed 路径，必须先完成同一连接代际的 PHY 互斥。
 - [DpExt.h](DpExt.h) 核对 E 的 ADT 和控制台，要求 0xfc800000 起的 0x02b00000 字节 splash 保留区，1904×3040、stride 7616、32 bpp。内屏结束地址为 0xfde14800。外屏仅使用 [0xfe328000, 0xfeb11000) 与 [0xfeb14000, 0xff2fd000)，均按 16 KiB 对齐。禁止沿用上游其他机型的物理地址。还需核实实际 DPU SMMU 恒等映射及固件未占用尾部。相机使用托管页和不同 SMMU 窗口，SDHC 走 PIO 和 SDCC2 专用时钟。
-- 外屏使用 CTL1、LM4、DMA0、INTF0，启动前检查其他 CTL 占用。仅在 EDID 1.3 或 1.4 宣告精确 1080p60 时序、链路训练和 DPU 启流成功后上报热插入。未支持高分辨率、高刷、MST、DSC 或 DP 数字音频。
+- 外屏使用 CTL1、LM4、DMA0、INTF0，启动前检查其他 CTL 占用。仅在 EDID 1.3 或 1.4 宣告驱动支持的 1080p 60/59.94 Hz 时序（含部分缩短消隐时序）、链路训练和 DPU 启流成功后上报热插入。未支持高分辨率、高刷、MST、DSC 或 DP 数字音频。
 
 ## 上板验收
 
 1. 先无外屏核对内屏、触控、亮度和相机预览，检查没有虚假第二显示器。插主口前启动日志采集，核对 Sm8750Dp 的 AltMode、Orientation、LaneCount、DPStatus、DPLink 和 Y700ExternalDisplay 的 DPPlugged、ext-flips、ext-flip-failures。
 2. 两方向直连 DP 和经扩展坞转 HDMI，分别验证 4 通道与 2 通道，确认扩展与镜像、颜色、动态画面、音频配件互斥、短边口使用和 USB 数据。只有 1440p 且无 VIC 16 或等效 DTD 的显示器应拒绝出图。
-3. 连续拔插、HPD IRQ、睡眠和合盖时换线，复核屏幕恢复、SD 卡读写、相机并发和功耗。GLINK 注册之前的事件不重放，需分别测试带线冷启动与系统启动后插线。上报状态不能替代显示器实际出图。
+3. 连续拔插、HPD IRQ、睡眠和合盖时换线，复核屏幕恢复、SD 卡读写、相机并发和功耗。电源驱动会保存端口 0 的最近一次通知，外显驱动注册后按序号补读。启动电源驱动前就接好的设备仍依赖固件报告，需分别测试带线冷启动与启动后插线。上报状态不能替代显示器实际出图。

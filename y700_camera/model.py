@@ -33,9 +33,9 @@ extern "C" bool y700_camera_pmic(uint8_t r, uint8_t *v, bool write) {
   return true;
 }
 struct Slave {
-  bool lens = false;
+  bool lens = false, noLens = false, wrongMode = false;
   uint8_t vcmRegs[256] = {};""")
-replace("if ((shift >> 1) == address && present", """lens = address == 0x56 && (shift >> 1) == 0x0c && (pmicRegs[14] & 16);
+replace("if ((shift >> 1) == address && present", """lens = !noLens && address == 0x56 && (shift >> 1) == 0x0c && (pmicRegs[14] & 16);
         if (((shift >> 1) == address || lens) && present""")
 replace("if (wbytes == 0) pointer", """if (lens) {
           if (!wbytes) pointer = shift;
@@ -82,4 +82,9 @@ region("  bool rearReset(bool high)", "  explicit TestOps(", "")
 replace("f.bayer==kSm8750CameraBGGR", "f.bayer==(result.which==Sensor::rear ? kSm8750CameraGRBG : kSm8750CameraRGGB)")
 replace("raw+result.frameBytes", "raw+result.liveBytes")
 replace("result.height,result.frameBytes,result.exposure", "result.height,result.liveBytes,result.exposure")
+replace("    ++pointer;", "    if (wrongMode && pointer == 0x034d) byte ^= 4;\n    ++pointer;")
+replace("bool pll0NoLock = false,", "bool blankFirst = false, pll0NoLock = false,")
+replace("k, g[k]);", "k, blankFirst && frame == 1 && y + 4 >= height ? 0 : g[k]);")
+replace("unsigned gccLocks = 0,", "bool denyGcc = false;\n  unsigned gccLocks = 0,")
+replace("    (take ? gccLocks", "    if (take && denyGcc) return false;\n    (take ? gccLocks")
 Path(sys.argv[2]).write_text(t)

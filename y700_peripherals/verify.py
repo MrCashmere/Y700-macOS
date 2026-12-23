@@ -3,7 +3,7 @@
 """Read final files from disk and compare the two candidates to the pinned E image."""
 from pathlib import Path
 import os, struct, tempfile, subprocess as sp
-from project import root, original, digest, sha, gate, packed, unpack, extract, identity, replacements
+from project import root, original, digest, sha, gate, packed, unpack, extract, identity, replacements, artifacts
 
 def inspect(base,kind,baseline,seed,layers,d):
     full=kind=='combined'
@@ -34,6 +34,8 @@ def inspect(base,kind,baseline,seed,layers,d):
                   'ADC1/ADC2 and DEC0/DEC1 active','Y700RefreshDPU:','Y700Native: auxiliary','Y700 UCSI: sibling'):
         assert token.encode() in kc,token
     for token in ('Y700 Hall:', 'y700_haptic_result','Y700 AW86937','Y700 FSA4480','Y700ExternalDisplay',
+                  'Y700 handoff: quiesced=', 'Y700 supply: input=', 'Y700 PAN: port=',
+                  'Y700 DP: registered', 'Y700 Hall: subscribe', 'ShortPortVoltageUV',
                   'org.erhai.driver.Sm8750Camera','org.erhai.driver.Sm8750Dp\x00','USB-C Headphones'):
         assert (token.encode() in kc)==full,token
     assert gate.modules(tc)[1:]==layers
@@ -90,4 +92,4 @@ if __name__=='__main__':
         img.write_bytes(unpack(old))
         baseline=extract(img,d/'E')
         for k in ('upstream','combined'):
-            inspect(root/'peripheral-build',k,baseline,seed,gate.modules(tc)[1:],d)
+            inspect(artifacts,k,baseline,seed,gate.modules(tc)[1:],d)

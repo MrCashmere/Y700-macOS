@@ -7,9 +7,9 @@ from tempfile import TemporaryDirectory
 from hashlib import sha256
 import os, sys, subprocess
 here=Path(__file__).resolve().parent
-base=here.parents[1]/'peripheral-build'
+from project import artifacts as base
 out=base/'combined'
-archive=base/'Y700-Gen4-E-Combined.zip'
+archive=base/'Y700-Gen4-E-Combined-R2.zip'
 os.umask(0o077)
 if not __debug__:raise RuntimeError('assertions required')
 subprocess.run([sys.executable,'-B',here/'verify.py'],check=True)

@@ -7,6 +7,12 @@
 #include <Y700Dp.h>
 #include <Y700PhyPower.h>
 
+static Sm8750PortEvent snapshot{};
+extern "C" int y700_dp_snapshot(Sm8750PortEvent *out) {
+    if (!out || !snapshot.length) return 0;
+    *out = snapshot;
+    return 1;
+}
 static unsigned takes, drops, dir, lanes;
 static bool allow, current;
 extern "C" int y700_dp_acquire(unsigned d, unsigned n) {
@@ -18,6 +24,57 @@ extern "C" int y700_dp_acquire(unsigned d, unsigned n) {
 extern "C" int y700_dp_current() { return current; }
 extern "C" void y700_dp_release() { ++drops; current = false; }
 
+static void registration() {
+    unsigned joins = 0, slept = 0;
+    auto delay = [&](unsigned ms) { slept += ms; };
+    CHECK(y700dp::joinParent([&] { return ++joins == 3; }, delay));
+    CHECK(slept == 40 && joins == 3);
+    joins = slept = 0;
+    CHECK(!y700dp::joinParent([&] { ++joins; return false; }, delay));
+    CHECK(joins == 10 && slept == 180);
+
+    Sm8750PortEvent raw{};
+    y700dp::Reports e{};
+    CHECK(y700_dp_snapshot(&raw) == 0 && !e.accept(&raw));
+    snapshot = {0xfffffffeu, kNotifyBytes,
+                {12,128,0,0,2,0,0,0,0x16,0,1,0xff,0,1,2,0,0,0,1,0xff,0x43}};
+    CHECK(y700_dp_snapshot(&raw) == 1 && e.accept(&raw));
+    CHECK(y700dp::route(e.port) && e.port.hpd && e.port.orientation == 1);
+    CHECK(!e.accept(&raw) && e.port.events == 1);
+    raw.sequence++;
+    raw.data[12] = 1;
+    raw.data[14] = raw.data[20] = 0;
+    CHECK(!e.accept(&raw) && e.port.hpd);
+    raw.data[12] = 0;
+    CHECK(e.accept(&raw) && !e.port.hpd && e.reset);
+    // A live unplug won the registration race. Do not replay an old attach.
+    CHECK(y700_dp_snapshot(&raw) == 1 && !e.accept(&raw) && !e.port.attached);
+    raw.sequence = 0;
+    CHECK(e.accept(&raw) && y700dp::route(e.port) && e.reset);
+    e.reset = false;
+    raw.sequence = 1;
+    raw.data[20] |= 0x80;
+    CHECK(e.accept(&raw) && e.irq && !e.reset);
+    raw.sequence = 2;
+    raw.data[13] = 0;
+    raw.data[20] = 0x43;
+    CHECK(e.accept(&raw) && !e.irq && e.reset && y700dp::route(e.port));
+    raw.sequence = 3;
+    raw.length--;
+    CHECK(!e.accept(&raw) && e.sequence == 2);
+    y700dp::Retry retry;
+    for (unsigned ms : {500, 1000, 2000, 4000}) {
+        retry.arm();
+        for (unsigned elapsed=500; elapsed<ms; elapsed+=500) CHECK(!retry.tick());
+        CHECK(retry.tick() && !retry.tick());
+    }
+    retry.arm();
+    CHECK(!retry.tick() && !retry.ticks && retry.attempts == 4);
+    retry.clear();
+    retry.arm();
+    retry.clear();
+    CHECK(!retry.tick() && !retry.attempts);
+}
 static void routes() {
     uint8_t msg[kNotifyBytes]{12,128,0,0,2,0,0,0,0x16,0,1,0xff};
     for (unsigned orientation = 0; orientation < 3; ++orientation) {
@@ -109,7 +166,62 @@ static void display() {
         CHECK(sink.teardowns == 4);
     }
 }
+static void monitors() {
+    auto direct = [](std::vector<uint8_t> bytes, uint32_t clock) {
+        DpHotplug h;
+        HotplugSink sink{{{kDpHbr2Khz, 4}}};
+        sink.edid = bytes;
+        CHECK(h.hpd(sink, true, false, 4) == (clock ? Hotplug::Active : Hotplug::NoMode));
+        CHECK(sink.runningMode.pixelHz == clock);
+        h.hpd(sink, false, false, 4);
+        checkParked(h, sink);
+    };
+    DpTiming t = k1080p60;
+    t.pixelKhz = 148350; // nominal 59.94
+    direct(wireEdid({baseBlock(t)}), 148350000);
+    t.pixelKhz = 148500;
+    t.vBlank = 270; // 50 Hz
+    direct(wireEdid({baseBlock(t)}), 0);
+    const DpTiming rb{138500,1920,160,48,32,1080,31,3,5,true,false};
+    direct(wireEdid({baseBlock(rb)}), 138500000);
+    auto legacy = baseBlock(k1440p60, 1);
+    legacy[19] = 3;
+    legacy[24] = 0;
+    std::fill_n(legacy.begin()+54,18,0);
+    legacy[57] = 0xfc;
+    seal(legacy.data());
+    Block cta{2,3,6,0,0x41,16};
+    seal(cta.data());
+    direct(wireEdid({legacy,cta}),148500000);
+
+    DpHotplug h;
+    HotplugSink sink{{{kDpHbr2Khz, 2}}};
+    sink.caps[5] = 0x15;
+    sink.sinkCount = 0;
+    sink.edid = wireEdid({baseBlock(k1080p60)});
+    CHECK(h.hpd(sink,true,false,2) == Hotplug::NoSink);
+    checkParked(h, sink);
+    h.hpd(sink,false,false,0); // worker releases route on failure
+    y700dp::Retry retry;
+    retry.arm();
+    sink.sinkCount = 1;
+    CHECK(retry.tick() && h.hpd(sink,true,false,2) == Hotplug::Active);
+    CHECK(sink.starts == 1 && h.hpd(sink,false,false,0) == Hotplug::Disconnected);
+    checkParked(h, sink);
+
+    EdidInfo edid{};
+    edid.modeCount = 20;
+    for (unsigned i=0;i<19;++i) edid.modes[i].timing = k1440p60;
+    edid.modes[19].timing = k1080p60;
+    y700dp::filterModes(edid);
+    CHECK(edid.modeCount == 1 && sameTiming(edid.modes[0].timing,k1080p60));
+}
 static void phyPower() {
+    CHECK(y700dp::clockAccessible(0x88000003u));
+    CHECK(!y700dp::clockAccessible(0x88000001u) && !y700dp::clockAccessible(~0u));
+    CHECK(y700dp::displayAvailable(0x80000000u,0x88000003u,0x08000001u));
+    CHECK(!y700dp::displayAvailable(0x80000000u,0x88000003u,0x88000001u));
+    CHECK(!y700dp::displayAvailable(~0u,0x08000001u,0x08000001u));
     using namespace sm8750hw;
     struct Power {
         uint32_t ref = 0x40, g = 0x400000 | kGdscSwCollapse, cfg = 0;
@@ -145,6 +257,8 @@ static void phyPower() {
     CHECK(h.elapsed == sm8750usb::kSleepGdscPollUs);
 }
 int main() {
+    registration();
+    monitors();
     phyPower();
     routes();
     buffers();
@@ -163,6 +277,6 @@ int main() {
     testExternalModes();
     testHpdIrq();
     testQmpTables();
-    printf("Y700 DP PHY, routes, leases, buffers, EDID, AUX, training, IRQ and rollback: %s\n", failures ? "FAIL" : "PASS");
+    printf("Y700 DP snapshot, PM join, retry, direct USB-C, PHY, routes, leases, buffers, EDID, AUX, training, IRQ and rollback: %s\n", failures ? "FAIL" : "PASS");
     return failures != 0;
 }

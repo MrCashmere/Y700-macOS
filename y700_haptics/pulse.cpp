@@ -3,6 +3,7 @@
 #include "bus.hpp"
 #include "Aw86937.h"
 
+extern "C" int y700_covered(void);
 namespace {
 using namespace y700;
 static constexpr uint8_t firmware[] = {
@@ -13,6 +14,7 @@ static constexpr unsigned resetPins[2] = {127,119};
 
 struct Transport {
     Bus bus;
+    bool allowed() const { return !y700_covered(); }
     volatile uint32_t *rst[2];
     unsigned saved[2], savedIO[2], released;
     void sleep(unsigned ms) { IOSleep(ms); }
@@ -49,14 +51,14 @@ struct Transport {
         sleep(2);
     }
     bool read(unsigned i, uint8_t reg, uint8_t *dst, unsigned n) {
-        return bus.master.writeRead(0x5a+i, &reg, 1, dst, n) == I2c::ok;
+        return bus.master.writeRead(uint8_t(0x5a+i), &reg, 1, dst, n) == I2c::ok;
     }
     bool write(unsigned i, uint8_t reg, const uint8_t *data, unsigned n) {
         uint8_t bytes[17];
         if (n > 16) return false;
         bytes[0] = reg;
         for (unsigned j=0; j<n; ++j) bytes[1+j] = data[j];
-        return bus.master.write(0x5a+i, bytes, n+1) == I2c::ok;
+        return bus.master.write(uint8_t(0x5a+i), bytes, n+1) == I2c::ok;
     }
 };
 
@@ -65,7 +67,7 @@ static y700aw::Pair<Transport> pair{transport};
 static unsigned active;
 
 static bool run(unsigned mask) {
-    if (!transport.bus.open(56)) return false;
+    if (!transport.allowed() || !transport.bus.open(56)) return false;
     Restore close{transport.bus};
     transport.released = 0;
     bool ok = true;
@@ -83,10 +85,10 @@ static bool run(unsigned mask) {
 
 extern "C" int y700_pulse(unsigned mask) {
     if (!mask || mask > 3 || __atomic_exchange_n(&active,1u,__ATOMIC_ACQUIRE)) return 0;
-    pair.fault = 0;
+    pair.observed = pair.fault = 0;
     bool ok = run(mask);
-    IOLog("Y700 AW86937 mask=%u %s wave=%u faults=%04x\n",
-          mask, ok ? "ok" : "failed", y700aw::oneShot, pair.fault);
+    IOLog("Y700 AW86937 mask=%u %s wave=%u observed=%u faults=%04x\n",
+          mask, ok ? "ok" : "failed", y700aw::oneShot, pair.observed, pair.fault);
     __atomic_store_n(&active,0u,__ATOMIC_RELEASE);
     return ok ? 1 : 0;
 }

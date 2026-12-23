@@ -9,9 +9,15 @@
 #endif
 extern "C" int y700_accessory_switch(unsigned,unsigned);
 extern "C" int y700_accessory_poll(unsigned,unsigned);
+#ifndef PORT_MODEL
+extern "C" unsigned y700_audio_mask;
+#else
+unsigned y700_audio_mask;
+#endif
 namespace {
 void *mutex;
-unsigned wanted, epoch, leaseEpoch, audio, dirty;
+unsigned &wanted=y700_audio_mask;
+unsigned epoch, leaseEpoch, audio, dirty, disconnected;
 bool dp;
 unsigned load(unsigned &p){ return __atomic_load_n(&p,__ATOMIC_ACQUIRE); }
 bool restore(unsigned port) {
@@ -95,8 +101,14 @@ void queue(){reconcile();}
 extern "C" void y700_port_status(unsigned port,unsigned flags) {
     if(port!=1 && port!=2)return;
     bool attached=flags&(1u<<19);
-    bool analog=attached && (flags>>29)==6;
-    if(port==1 && (!attached || analog))__atomic_add_fetch(&epoch,1u,__ATOMIC_RELEASE);
+    unsigned op=(flags>>16)&7;
+    bool accessory=attached && (flags>>29)==6;
+    bool analog=accessory && !(flags&(3u<<21)) && op!=3 && (!op || (flags&(1u<<20)));
+    if(port==1){
+        bool blocked=!attached || accessory;
+        __atomic_store_n(&disconnected,unsigned(blocked),__ATOMIC_RELEASE);
+        if(blocked)__atomic_add_fetch(&epoch,1u,__ATOMIC_RELEASE);
+    }
     if(analog)__atomic_fetch_or(&wanted,1u<<port,__ATOMIC_RELEASE);
     else __atomic_fetch_and(&wanted,~(1u<<port),__ATOMIC_RELEASE);
     queue();
@@ -104,10 +116,10 @@ extern "C" void y700_port_status(unsigned port,unsigned flags) {
 extern "C" int y700_dp_acquire(unsigned orientation,unsigned lanes) {
     if(orientation>1 || (lanes!=2 && lanes!=4))return 0;
     Guard g(mutex);
-    if(!g.lock || dp || (load(wanted)&2) || audio==1)return 0;
+    if(!g.lock || dp || load(disconnected) || (load(wanted)&2) || audio==1)return 0;
     if((dirty&2) && !restore(1))return 0;
     leaseEpoch=load(epoch);
-    if(!y700_accessory_switch(1,2+orientation) || load(epoch)!=leaseEpoch || (load(wanted)&2)){
+    if(!y700_accessory_switch(1,2+orientation) || load(disconnected) || load(epoch)!=leaseEpoch || (load(wanted)&2)){
         restore(1);
         return 0;
     }
@@ -116,7 +128,7 @@ extern "C" int y700_dp_acquire(unsigned orientation,unsigned lanes) {
 }
 extern "C" int y700_dp_current(void) {
     Guard g(mutex);
-    return g.lock && dp && !(load(wanted)&2) && leaseEpoch==load(epoch);
+    return g.lock && dp && !load(disconnected) && !(load(wanted)&2) && leaseEpoch==load(epoch);
 }
 extern "C" void y700_dp_release(void) {
     {

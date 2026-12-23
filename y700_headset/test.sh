@@ -5,6 +5,14 @@ export PATH="$PWD/../../bin:$PATH"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 bash build.sh "$tmp"
+llvm-nm -g "$tmp/Y700Accessory.o" > "$tmp/exports"
+grep -Eq ' [SB] _y700_audio_mask$' "$tmp/exports"
+llvm-objdump -d "$tmp/Y700Accessory.o" > "$tmp/switch.s"
+grep -q 'blraa' "$tmp/switch.s"
+if grep -Eq '[[:space:]](blr|br)[[:space:]]+x[0-9]+' "$tmp/switch.s"; then
+    echo "Unauthenticated callback in Y700Accessory" >&2
+    exit 1
+fi
 python3 -B -c 'from overlay import *; build(Path(sys.argv[1]))' "$tmp"
 audio=../y700-macos/drivers/soc/audio/Sm8750Audio
 for t in test_graph.c ../y700_av/verify_mi2s.c; do

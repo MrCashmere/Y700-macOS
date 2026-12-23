@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 // Fake AW86937 pair. No MMIO or native transport linked.
 #include <cassert>
+#include <initializer_list>
 #include <cstdio>
 #include <cstring>
 #include "Aw86937.h"
@@ -21,6 +22,8 @@ struct Sim {
     unsigned transactions = 0, fail = 0, corrupt = 0, trip = 0;
     unsigned mask = 3, elapsed = 0, firstGo = 0;
     bool stuck = false;
+    unsigned noStart=0, fastDone=0, dropReg=0, closeAt=0;
+    bool allowed() const { return !closeAt || transactions < closeAt; }
     void sleep(unsigned ms) { elapsed += ms; }
     void reset(unsigned i) {
         Chip &c = chip[i];
@@ -42,6 +45,7 @@ struct Sim {
             return true;
         }
         assert(n == 1);
+        if (dropReg==r) return true;
         c.reg[r] = *data;
         if (r == 0x41) c.ptr = word(c.reg+0x40);
         if (r == 9) {
@@ -61,7 +65,8 @@ struct Sim {
                 if (i && mask == 3) assert(firstGo+1 == transactions);
                 if (!i) firstGo = transactions;
                 ++c.starts;
-                c.moving = true;
+                if (fastDone & (1u<<i)) c.reg[2]|=1;
+                else c.moving = !(noStart & (1u<<i));
             }
         }
         return true;
@@ -80,7 +85,8 @@ struct Sim {
         }
         memcpy(data, c.reg+r, n);
         if (r == 2 && i+1 == trip && c.moving) *data |= 0x04;
-        if (r == 0x3f && stuck) *data = 5;
+        if (r == 2) c.reg[r]=0;
+        if (r == 0x3f && (stuck || c.moving)) *data = 5;
         return true;
     }
     void idle() const {
@@ -128,7 +134,7 @@ int main() {
         Sim wrong;
         wrong.chip[k].reg[0x58] = 0x80;
         assert(!Pair<Sim>{wrong}.play(3,image,size));
-        assert(!wrong.chip[k].writes && !wrong.chip[0].starts && !wrong.chip[1].starts);
+        assert(!wrong.chip[0].writes && !wrong.chip[1].writes && !wrong.chip[0].starts && !wrong.chip[1].starts);
         Sim corrupt;
         corrupt.corrupt = k+1;
         assert(!Pair<Sim>{corrupt}.play(3,image,size));
@@ -140,6 +146,41 @@ int main() {
         assert(!p.play(3,image,size) && p.fault == 4u << (k*8));
         fault.idle();
     }
+    for (unsigned side=1;side<=3;++side) {
+        Sim silent;
+        silent.noStart=side;
+        silent.chip[0].reg[2]=silent.chip[1].reg[2]=1; // old DONE must be consumed
+        Pair<Sim> p{silent};
+        assert(!p.play(3,image,size) && p.observed==(3u^side));
+        silent.idle();
+        silent.noStart=0; silent.fastDone=side;
+        assert(p.play(3,image,size) && p.observed==3);
+        silent.idle();
+        memset(silent.chip[1].ram,0,sizeof silent.chip[1].ram);
+        const auto loaded=silent.chip[1].loaded;
+        assert(p.play(3,image,size) && silent.chip[1].loaded==loaded+payload);
+        silent.idle();
+    }
+    for(unsigned reg : {0x4au, 0x4bu, 0x46u, 0x2du}) {
+        Sim ignored; ignored.dropReg=reg;
+        assert(!Pair<Sim>{ignored}.play(3,image,size));
+        assert(!ignored.chip[0].starts && !ignored.chip[1].starts);
+        ignored.idle();
+    }
+    Sim lid;
+    lid.closeAt=initial.transactions+40;
+    assert(!Pair<Sim>{lid}.play(3,image,size));
+    assert(!lid.chip[0].starts && !lid.chip[1].starts);
+    lid.idle();
+    Sim closing;
+    Pair<Sim> c{closing};
+    assert(c.play(3,image,size));
+    Sim second;
+    second.closeAt=closing.firstGo;
+    assert(!Pair<Sim>{second}.play(3,image,size));
+    assert(second.chip[0].starts==1 && !second.chip[1].starts);
+    second.idle();
+    puts("PASS AW86937 ignored GO, short DONE, wake SRAM reload, readback and lid cancellation");
     Sim stuck;
     stuck.stuck = true;
     assert(!Pair<Sim>{stuck}.play(3,image,size) && stuck.chip[0].resets);

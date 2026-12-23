@@ -10,20 +10,26 @@ static bool externalMic;
 extern "C" bool y700_external_mic(){return externalMic;}
 static unsigned activePort;
 static bool muted, refuse, streamingTest;
-static unsigned resumes;
+static unsigned resumes, granted=6, revokeOnDrain;
+static unsigned externalCommits;
 int commit(unsigned pause,unsigned port,unsigned jack) {
     if(pause==2 && streamingTest) return 2;
     if(pause==3) ++resumes;
+    if(pause && revokeOnDrain) granted&=~(1u<<revokeOnDrain);
+    if(!pause && port) ++externalCommits;
     if(pause) { assert(!muted); if(refuse) return 0; muted=true; }
     else { assert(muted); muted=false; activePort=port; externalMic=hasMic(jack); }
     return 1;
 }
 struct Fsa {
     uint8_t r[32]={9};
-    int fail=-1;
+    int fail=-1, pinOverride=-1;
     unsigned operations=0,writes=0;
     uint8_t jack=4;
     bool timeout=false;
+    unsigned *grant=&granted;
+    unsigned revokeDuringSleep=0;
+    bool allowed(unsigned port) const {return (*grant&(1u<<port))!=0;}
     bool read(int reg,uint8_t &v) {
         if((int)operations++==fail) return false;
         v=r[reg]; return true;
@@ -36,12 +42,12 @@ struct Fsa {
             r[7]=(v&96)?(r[5]==0x78?0x1c:0x23):0;
         }
         if(reg==0x12 && !timeout) {
-            r[reg]=0; r[0x17]=jack; r[7]=jack==4?0x11:0xa;
+            r[reg]=0; r[0x17]=jack; r[7]=pinOverride>=0?pinOverride:jack==2?0x02:jack==4?0x11:0xa;
         }
         return true;
     }
     void delay(unsigned){}
-    void sleep(unsigned){}
+    void sleep(unsigned){if(revokeDuringSleep)*grant&=~(1u<<revokeDuringSleep);}
 };
 struct Bus {
     unsigned r[0x3500]{};
@@ -97,6 +103,43 @@ int main(){
         Fsa y; y.fail=i;
         assert(!route.apply(y,1,Analog,commit) && !muted && !activePort);
     }
+    Fsa stereo;
+    stereo.jack=2;
+    for(int pins=0; pins<64; ++pins) {
+        stereo.pinOverride=pins;
+        const bool grounded=pins==2 || pins==16;
+        assert(route.apply(stereo,1,Analog,commit)==grounded);
+        assert(!externalMic && activePort==unsigned(grounded));
+        assert(route.apply(stereo,1,Usb,commit));
+    }
+    puts("PASS three-pole ground and disconnected mic verified for all 64 SBU states");
+    Fsa stale;
+    auto previous=externalCommits;
+    granted=0;
+    assert(!route.apply(stale,1,Analog,commit) && !stale.operations);
+    granted=6;
+    stale.r[4]=0xf8; stale.r[5]=0x78;
+    assert(!route.apply(stale,1,Analog,commit) && !stale.writes);
+    stale.r[4]=0x98; stale.r[5]=0x18;
+    stale.revokeDuringSleep=1;
+    assert(!route.apply(stale,1,Analog,commit) && stale.r[4]==0x98 && !activePort);
+    stale.revokeDuringSleep=0;
+    granted=6; revokeOnDrain=1;
+    assert(!route.apply(stale,1,Analog,commit) && !muted && stale.r[4]==0x98);
+    assert(externalCommits==previous);
+    granted=6; revokeOnDrain=0;
+    assert(route.apply(stale,1,Analog,commit));
+    revokeOnDrain=1;
+    auto beforeWrites=stale.writes;
+    assert(!route.poll(stale,1,true,commit) && !muted && !activePort);
+    assert(stale.writes==beforeWrites && route.apply(stale,1,Usb,commit));
+    granted=6; revokeOnDrain=resumes=0;
+    assert(route.apply(stale,1,Analog,commit));
+    stale.r[4]=0xf8; stale.r[5]=0x78;
+    beforeWrites=stale.writes;
+    assert(!route.poll(stale,1,false,commit) && route.apply(stale,1,Usb,commit));
+    assert(!activePort && !muted && stale.writes==beforeWrites);
+    puts("PASS stale accessory cancellation during detect, DSP drain and wake, inherited AUX preserved");
     Fsa adapter;
     adapter.jack=1;
     adapter.r[0x1d]=255; adapter.r[0x12]=12;

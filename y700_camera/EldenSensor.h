@@ -64,7 +64,20 @@ template<class Ops> class EldenSensor {
         io.delay(10000);
         constexpr uint8_t sequence[][2] = {{2,2},{3,2},{4,0},{6,0x40},{7,0x7c}};
         for (const auto &pair : sequence) {
-            if (!io.vcm(pair[0], pair[1], false)) return false;
+            if (!io.vcm(pair[0], pair[1], false)) {
+                // Only a missing address on the very first transaction
+                // permits fixed-focus capture. Never ignore a data NACK,
+                // a bus error, partial setup or a failed LDO readback.
+                if (&pair != sequence || !io.lensAbsent()) return false;
+                const Change &supply = changes[count-1];
+                enabled &= uint8_t(~(1u << 4));
+                if (supply.ldo != 5 || !checked(0x0e, uint8_t(0x80 | enabled))) return false;
+                io.delay(1000);
+                if (!checked(7, supply.old)) return false;
+                --count;
+                io.delay(100000);
+                return true;
+            }
             io.delay(100);
         }
         io.delay(7000);
@@ -110,6 +123,7 @@ public:
         // Live focus sampling skips the next completed frame for settling.
         return true;
     }
+    bool hasLens() const { return lens; }
     bool controls(unsigned exposure, unsigned gain) {
         if (!powered || exposure < (rear ? 2u : 4u) || exposure > (rear ? 3174u : 2532u) ||
             gain < 1024 || gain > 16384) return false;

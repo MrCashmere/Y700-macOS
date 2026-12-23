@@ -4,6 +4,7 @@ from pathlib import Path
 import os, sys, struct, hashlib, re, tempfile, subprocess as sp
 here=Path(__file__).resolve().parent
 root=here.parents[1]
+artifacts=Path(os.environ.get('Y700_BUILD_OUT',root/'peripheral-build')).resolve()
 sys.path.insert(0,str(here.parent/'y700-macos/image'))
 import trust_gate as gate, packed_ramdisk as packed
 original=Path(os.getenv('Y700_E_BOOT',root/'settings/candidate/E-dual-settings.BOOT.BIN')).resolve()

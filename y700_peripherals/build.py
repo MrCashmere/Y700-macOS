@@ -3,7 +3,7 @@
 """Rebuild a verified E baseline and emit self-contained local DARWIN file sets."""
 from pathlib import Path
 import os, runpy, shutil, struct, sys, tempfile, importlib.util
-from project import original, digest, gate, packed, sha, here, root, run
+from project import original, digest, gate, packed, sha, here, root, run, artifacts
 
 src=here.parent
 sys.path[:0]=[str(src/'y700_dual'),str(src/'y700_sdhc')]
@@ -86,7 +86,7 @@ def publish(out,kind,kc,dt,rd,tc,head,newargs):
 def main(kind):
     assert kind in ('combined','upstream')
     os.umask(0o077)
-    out=root/'peripheral-build'/kind
+    out=artifacts/kind
     out.mkdir(exist_ok=True,parents=True)
     e=original.read_bytes()
     assert sha(e)==digest

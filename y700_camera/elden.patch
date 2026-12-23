@@ -258,7 +258,7 @@
      ++r_.sensorWrites;
      if (!ok) ++r_.sensorWriteFailures;
      return ok;
-@@ -173,16 +163,15 @@
+@@ -173,16 +163,16 @@
    bool sensorRead(uint16_t reg, uint8_t *out, unsigned n)
    {
      if (!n || n > 4 || !r_.idOk) return false;
@@ -272,11 +272,12 @@
 -    if (rear_) exposure &= ~1u;
      return sensorConstructed_ && device().controls(exposure, gain);
    }
++  bool hasLens() { return rear_ && sensorConstructed_ && device().hasLens(); }
 +  bool focus(unsigned position) { return rear_ && sensorConstructed_ && device().focus(position); }
    bool startSensor() { return sensorConstructed_ && device().start(); }
    bool stopSensor() { return !sensorConstructed_ || device().stop(); }
    // ------------------------------------------------------------------------------------------------------ the allowlist
-@@ -191,24 +180,19 @@
+@@ -191,24 +181,19 @@
      const uint64_t gcc[3] = {kGccCameraAhb, kGccCameraXo, kGccMclkAhb};
      for (uint64_t o : gcc)
        if (pa == kGcc + o) return true;
@@ -304,7 +305,38 @@
    }
  
   private:
-@@ -399,47 +383,6 @@
+@@ -281,9 +266,15 @@
+   // show CLK_OFF clear within 500 us.
+   bool gccBranchOn(unsigned i, uint32_t off, const char *what)
+   {
++    const uint32_t orig = ops.rd(kGcc + off);
++    if (branchEnabled(orig) && gccClockOn(orig)) return true;
++    if (!ops.gccLock(true)) return false;
++    // Another owner may have enabled this branch while we waited.
+     const uint32_t v = ops.rd(kGcc + off);
+-    if (branchEnabled(v) && gccClockOn(v)) return true;
+-    ops.gccLock(true);
++    if (branchEnabled(v) && gccClockOn(v)) {
++      ops.gccLock(false);
++      return true;
++    }
+     const bool ok = put(kGcc + off, v | kCbcrEnable, what);
+     ops.gccLock(false);
+     if (!ok) return false;
+@@ -294,9 +285,10 @@
+   void gccBranchOff(unsigned i, uint32_t off, const char *what)
+   {
+     if (!u_.gcc[i]) return;
+-    ops.gccLock(true);
+-    put(kGcc + off, ops.rd(kGcc + off) & ~kCbcrEnable, what);
++    if (!ops.gccLock(true)) { ++r_.offWarnings; return; }
++    const bool cleared = put(kGcc + off, ops.rd(kGcc + off) & ~kCbcrEnable, what);
+     ops.gccLock(false);
++    if (!cleared) { ++r_.offWarnings; return; }
+     u_.gcc[i] = false;
+   }
+
+@@ -399,47 +391,6 @@
    }
  
    // ------------------------------------------------------------------------------------------------------------- MCLK
@@ -352,7 +384,7 @@
    bool mclkOn(int step)
    {
      const unsigned n = f_->mclk;
-@@ -449,13 +392,10 @@
+@@ -449,13 +400,10 @@
      u_.mclkWords[1] = ops.rd(rcg + kRcgM);
      u_.mclkWords[2] = ops.rd(rcg + kRcgN);
      u_.mclkWords[3] = ops.rd(rcg + kRcgD);
@@ -369,7 +401,7 @@
      u_.mclkBranch = true;
      if (!branchOn(kMclkCc + mclkBranch(n), "MCLK branch on")) {
        mclkReport(n, "its branch did not run");
-@@ -482,7 +422,6 @@
+@@ -482,7 +430,6 @@
          ++r_.offWarnings;
        u_.mclkRcg = false;
      }
@@ -377,7 +409,7 @@
    }
  
    // ------------------------------------------------------------------------------------------------------------- CAMCC
-@@ -525,57 +464,24 @@
+@@ -525,57 +472,24 @@
          u_.ccCritical[i] = false;
        }
    }
@@ -447,7 +479,7 @@
    unsigned sdaPin() const { return rear_ ? kPinCciSda : kPinFrontSda; }
    unsigned sclPin() const { return rear_ ? kPinCciScl : kPinFrontScl; }
    void line(unsigned pin, bool release)
-@@ -600,20 +506,7 @@
+@@ -600,20 +514,7 @@
  
    bool busUp(int step)
    {
@@ -469,7 +501,7 @@
      if (!pinOpenDrain(sdaPin(), "I2C SDA: GPIO, open drain (released)") || !pinOpenDrain(sclPin(), "I2C SCL: GPIO, open drain (released)"))
        return fail(step, Failure::allowlist);
      bit_.configure(LineIo{this, sdaLine, sclLine, sdaRead, sclRead, lineDelay}, opt.bitHalfUs, 20000);
-@@ -621,20 +514,19 @@
+@@ -621,20 +522,19 @@
    }
    void busDown()
    {
@@ -495,7 +527,7 @@
      ops.step(kStepGcc, camcc ? (opt.votes ? "CAMCC's domains (MXC, MMCX: shared votes); GCC: camera AHB, camera XO, MCLK controller AHB (on where off)"
                                            : "GCC: camera AHB, camera XO, MCLK controller AHB (on where off)")
                               : "GCC: camera XO, MCLK controller AHB (on where off)");
-@@ -656,7 +548,6 @@
+@@ -656,7 +556,6 @@
      checkpoint(kStepResurvey);
      ops.step(kStepRefusals, "level 2's checks");
      BusChoice bus;
@@ -503,7 +535,7 @@
      bus.blind = opt.blind;
      if (const char *why = sensorRefusal(s, r_.which, bus)) {
        r_.why = why;
-@@ -664,14 +555,13 @@
+@@ -664,17 +563,20 @@
      }
      if (stopHere(kStepRefusals)) return false;
      // The bus first, as in Linux (the controller and its pins are up from its probe, before any sensor is powered).
@@ -519,8 +551,16 @@
 +    new (sensorStorage_) erhaicamera::EldenSensor<Adapter>(adapter_, kSensorBoards[rear_ ? 0 : 1],
          rear_ ? erhaicamera::Sensor::rear : erhaicamera::Sensor::front);
      sensorConstructed_ = true;
-     if (!device().powerOn()) return fail(kStepId, r_.id && r_.id != f_->idValue ? Failure::idMismatch : Failure::idRead);
-@@ -685,12 +575,13 @@
+-    if (!device().powerOn()) return fail(kStepId, r_.id && r_.id != f_->idValue ? Failure::idMismatch : Failure::idRead);
++    if (!device().powerOn()) {
++      ops.note("Y700 sensor=%u power/ID failed id=%04x attempted=%u bus=%s", rear_ ? 1 : 2,
++               r_.id, r_.tries, sm8750i2c::i2cName(r_.i2c));
++      return fail(kStepId, r_.tries && r_.i2c == I2c::ok && r_.id != f_->idValue ? Failure::idMismatch : Failure::idRead);
++    }
+     r_.idOk = true;
+     if (opt.holdMs) ops.msleep(opt.holdMs);
+     return !stopHere(kStepId);
+@@ -685,12 +587,13 @@
      ops.step(kStepDown, "power down (reverse order, only what this level changed)");
      if (sensorConstructed_) {
        if (!device().powerOff()) ++r_.offWarnings;
@@ -536,7 +576,7 @@
      gccBranchOff(2, kGccMclkAhb, "GCC MCLK controller AHB off (as found)");
      gccBranchOff(1, kGccCameraXo, "GCC camera XO off (as found)");
      gccBranchOff(0, kGccCameraAhb, "GCC camera AHB off (as found)");
-@@ -707,59 +598,56 @@
+@@ -707,59 +610,61 @@
  
    struct Adapter {
      Session *session;
@@ -577,12 +617,17 @@
 +                    !s.u_.pin[kPinPmicEnable] || s.pinLevel(kPinPmicEnable, false, "camera LDO disable");
 +    }
 +    bool pmic(uint8_t reg, uint8_t &val, bool write) {
-+      return y700_camera_pmic(reg, &val, write);
++      const bool ok = y700_camera_pmic(reg, &val, write);
++      if (!ok) session->ops.note("Y700 WL2868C transfer failed reg=%02x write=%u", reg, write);
++      return ok;
 +    }
 +    bool vcm(uint8_t reg, unsigned value, bool wide) {
 +      if (!session->rear_ || !session->r_.idOk || value > (wide ? 1023u : 255u)) return false;
 +      const uint8_t data[] = {reg, uint8_t(wide ? value >> 8 : value), uint8_t(value)};
-+      return session->bit_.write(0x0c, data, wide ? 3 : 2) == I2c::ok;
++      return (session->r_.i2c = session->bit_.write(0x0c, data, wide ? 3 : 2)) == I2c::ok;
++    }
++    bool lensAbsent() {
++      return session->r_.i2c == I2c::nackAddress;
 +    }
 +    bool reset(bool high) {
 +      auto &s = *session;
@@ -680,6 +725,15 @@
    static bool managedPage(uint64_t pa) { return pmap_valid_address(pa) != 0; }
    uint32_t rd(uint64_t pa) { return load(pa); }
    void wr(uint64_t pa, uint32_t v, const char *what)
+@@ -608,7 +586,7 @@
+     uint32_t waits = 0;
+     gccHeld = lockAcquire(&sm8750_gcc_vote_owner, &waits, 5000);
+     if (!gccHeld)
+-      note("GCC vote lock held by %#x for 50 ms: the camera branch is written anyway (no other driver writes it)",
++      note("GCC vote lock held by %#x for 50 ms: camera clock write refused",
+            __atomic_load_n(&sm8750_gcc_vote_owner, __ATOMIC_ACQUIRE));
+     return gccHeld;
+   }
 @@ -807,7 +785,7 @@
    }
    void liveFrame(const uint8_t *buf, const StreamResult &r, uint64_t sequence, uint64_t sof, uint64_t missing)
@@ -707,6 +761,15 @@
    bool readBack = false;
    uint32_t readExposure = 0, readGain = 0;
    SensorResult sensor;
+@@ -476,7 +478,7 @@
+     rup_ = 0;
+     wmEver_ = false;
+     mode_ = nullptr;
+-    aeStride_ = 0;
++    aeStride_ = strideProbe_ = 0;
+     sofTicks_ = sequence_ = completedSequence_ = 0;
+     liveGuardIntact_ = true;
+     targetPending_ = quarantined_ = false;
 @@ -501,11 +503,11 @@
      r_.width = mode.width;
      r_.height = mode.height;
@@ -721,30 +784,109 @@
      if (!mode_) {
        fail(kStepL3Sensor2, StreamFailure::table, "the mode's parameters are missing");
        r_.cleanOff = true;
-@@ -922,7 +924,7 @@
+@@ -696,7 +698,7 @@
+   // --------------------------------------------------------------------------------------------------------------- up
+   bool up(Sensor which, const Loader &loader, const Pmic &pmic, const SurveyOptions &so, Survey &survey)
+   {
+-    ops.step(kStepL3Sensor, "the sensor: level 2's power-up and chip ID (TITAN_TOP, CAMCC's domains, the rear's MCLK at 24 MHz)");
++    ops.step(kStepL3Sensor, "the sensor: level 2's power-up and chip ID (TITAN_TOP, CAMCC's domains, MCLK at 19.2 MHz)");
+     if (!s.begin(which, loader, pmic, so, survey)) return fail(kStepL3Sensor, StreamFailure::sensor, failureName(s.result().failure));
+     {   // the chip ID now (level 2's line comes after the power-down: c3rp/c3r never printed it)
+       const SensorResult &id = s.result();
+@@ -711,14 +713,12 @@
+     u_.mm1 = true;
+     checkpoint(kStepL3Bus);
+     ops.step(kStepL3Axi, "GCC camera HF AXI on (where off; halt check skipped, as Linux)");
++    if (!ops.gccLock(true)) return fail(kStepL3Axi, StreamFailure::branch, "GCC vote lock busy");
+     const uint32_t axi = ops.rd(kGcc + kGccCameraHfAxi);
+-    if (!branchEnabled(axi)) {
+-      ops.gccLock(true);
+-      const bool ok = put(kGcc + kGccCameraHfAxi, axi | kCbcrEnable, "GCC camera HF AXI: CLK_ENABLE");
+-      ops.gccLock(false);
+-      if (!ok) return fail(kStepL3Axi, StreamFailure::allowlist);
+-      u_.hfAxi = true;
+-    }
++    if (!branchEnabled(axi))
++      u_.hfAxi = put(kGcc + kGccCameraHfAxi, axi | kCbcrEnable, "GCC camera HF AXI: CLK_ENABLE");
++    ops.gccLock(false);
++    if (!branchEnabled(axi) && !u_.hfAxi) return fail(kStepL3Axi, StreamFailure::allowlist);
+     if (stopHere(kStepL3Axi)) return false;
+
+     ops.step(kStepL3Pll, "CAMCC PLL0 1200 MHz (Linux's configuration when not running), RUN, LOCK_DET, outputs, OUTCTRL");
+@@ -750,6 +750,12 @@
+     r_.tfeVersion = ops.rd(kTfeLite0);
+     ops.note("csid-lite0 HW_VERSION %08x, tfe-lite0 HW_VERSION %08x", r_.csidVersion, r_.tfeVersion);
+     if (stopHere(kStepL3Versions)) return false;
++
++    // Program the inactive sensor and verify the RAW dimensions before
++    // acquiring a DMA window or submitting the first write address.
++    if (opt.live && ops.liveCancelled()) return fail(kStepL3Sensor2, StreamFailure::stopped, "cancel before mode");
++    if (!prepareMode()) return false;
++    if (opt.live && ops.liveCancelled()) return fail(kStepL3Sensor2, StreamFailure::stopped, "cancel before DMA");
+
+     ops.step(kStepL3Smmu, "the SMMU route of stream 0x1c00 on apps_smmu 0x15000000 (as the boot chain left it, else our window)");
+     {
+@@ -807,6 +813,14 @@
+     } else {
+       memset(d_.cpu, 0, r_.frameBytes);
+       memset(d_.cpu + r_.frameBytes, 0xa5, size_t(r_.bytes - r_.frameBytes));
++    }
++    // Probe only the final active 64 bytes in the padded layout, all
++    // beyond the packed image. A dark last row must still select 5104.
++    if (opt.live && layout.stride > layout.packed &&
++        uint64_t(layout.stride - layout.packed) * r_.height >= 64 + layout.stride - layout.packed) {
++      strideProbe_ = layout.payload - (layout.stride - layout.packed) - 64;
++      for (unsigned i = 0; i < targets_; ++i)
++        for (unsigned j = 0; j < 64; ++j) target_[i].cpu[strideProbe_ + j] = uint8_t(0x5b + j*73);
+     }
+     ops.cacheClean(d_.cpu, r_.bytes);
+     {
+@@ -922,7 +936,7 @@
               f_->csiphy, r_.phyVersion, r_.phyWritten, r_.settle, f_->linkHz, r_.phySkipped);
      if (stopHere(kStepL3Phy)) return false;
  
 -    ops.step(kStepL3Sensor2, "SmartSens mode, exposure, gain and stream on");
-+    ops.step(kStepL3Sensor2, "Y700 mode, exposure, gain and stream on");
++    ops.step(kStepL3Sensor2, "Y700 verified sensor stream on");
      if (!sensorTables()) return false;
      return true;
    }
-@@ -987,10 +989,11 @@
+@@ -985,12 +999,31 @@
+     ++r_.controlWrites;
+     return true;
    }
-   bool sensorTables()
-   {
+-  bool sensorTables()
+-  {
 -    if (!s.configureSensor(!opt.full)) return fail(kStepL3Sensor2, StreamFailure::table, "SmartSens configuration");
++  bool prepareMode()
++  {
 +    if (!s.configureSensor(!opt.full)) return fail(kStepL3Sensor2, StreamFailure::table, "Y700 configuration");
++    if (rear_ && !s.hasLens()) ops.note("Y700 GT9764 absent, LDO5 off, fixed-focus capture");
      r_.exposure = 1000;
      r_.gain = 1024;
 -    r_.readBack = true;
 +    r_.tableWrites = s.result().sensorWrites;
-+    r_.readBack = false;
++    uint8_t size[4] = {};
++    if (!s.sensorRead(0x034c, size, sizeof size) ||
++        (uint32_t(size[0]) << 8 | size[1]) != r_.width ||
++        (uint32_t(size[2]) << 8 | size[3]) != r_.height) {
++      ops.note("Y700 RAW10 mode mismatch sensor=%u got=%02x%02xx%02x%02x expected=%ux%u",
++               rear_ ? 1 : 2, size[0], size[1], size[2], size[3], r_.width, r_.height);
++      return fail(kStepL3Sensor2, StreamFailure::table, "sensor mode readback");
++    }
++    uint8_t controls[4] = {};
++    r_.readBack = s.sensorRead(0x0202, controls, sizeof controls);
++    if (r_.readBack) {
++      r_.readExposure = uint32_t(controls[0]) << 8 | controls[1];
++      r_.readGain = (uint32_t(controls[2]) << 8 | controls[3]) * (rear_ ? 32u : 1u);
++    }
++    return true;
++  }
++  bool sensorTables()
++  {
      if (stopHere(kStepL3Sensor2)) {
        ops.note("stopped before stream-on (step %d): the tables and controls written, the stream-on table not", opt.stopAt);
        return false;
-@@ -1138,6 +1141,7 @@
+@@ -1138,6 +1171,7 @@
  
    void streamLive()
    {
@@ -752,20 +894,20 @@
      AeStep current, previous;
      bool havePrevious = false;
      unsigned nextAe = 1;
-@@ -1161,6 +1165,12 @@
+@@ -1161,6 +1195,12 @@
        } else if (sofTicks_ && sequence_ > completedSequence_) {
          const uint64_t missing = sequence_ - completedSequence_ - 1;
          ops.cacheInvalidate(frameCpu(), r_.frameBytes);
 +        const unsigned liveStride = aeStride();
 +        r_.liveBytes = liveStride * r_.height;
-+        if (rear_ && !focus.sample(s, frameCpu(), liveStride, r_.width, r_.height)) {
++        if (rear_ && s.hasLens() && !focus.sample(s, frameCpu(), liveStride, r_.width, r_.height)) {
 +          fail(kStepL3Stream, StreamFailure::table, "GT9764 focus");
 +          return;
 +        }
          ops.liveFrame(frameCpu(), r_, sequence_, sofTicks_, missing);
          completedSequence_ = sequence_;
        } else {
-@@ -1173,7 +1183,7 @@
+@@ -1173,7 +1213,7 @@
          current.gain = r_.gain;
          aeSample(current);
          const auto &f = xf();
@@ -774,7 +916,7 @@
          if (opt.antiBandingHz && firstBufUs && r_.bufDone > 1 && last_ > firstBufUs) {
            const uint64_t spanFrames = (sequence_ > firstSeq) ? (sequence_ - firstSeq) : uint64_t(r_.bufDone - 1);
            const unsigned wantStage = spanFrames >= 30 ? 2u : spanFrames >= 6 ? 1u : 0u;
-@@ -1346,10 +1356,10 @@
+@@ -1346,10 +1386,10 @@
    // ------------------------------------------------------------------------------------------------------- exposure loop
    bool aeOn() const { return opt.ae && (!rear_ || !opt.pattern); }
    const ExposureFacts &xf() const { return rear_ ? kRearExposure : kFrontExposure; }
@@ -787,6 +929,42 @@
      if (!s.controlSensor(e, g)) return false;
      r_.aeWrites += 2;
      r_.exposure = e;
+@@ -1358,11 +1398,19 @@
+   }
+   // The line stride the write master uses, from where the first frame ends (the buffer was zeroed; the statistics' rule): the
+   // packed line, or rounded up to 16 bytes when the frame runs past packed lines (the tablet's rear: 5104).
++  uint32_t strideProbe_ = 0;
+   uint32_t aeStride()
+   {
+     const uint32_t bpl = raw10Bytes(r_.width), padded = (bpl + 15u) & ~15u;
+     if (padded == bpl || !aeStride_) {
+       if (padded == bpl) return aeStride_ = bpl;
++      if (strideProbe_) {
++        const auto *tail = frameCpu() + strideProbe_;
++        ops.cacheInvalidate(tail, 64);
++        for (unsigned j = 0; j < 64; ++j)
++          if (tail[j] != uint8_t(0x5b + j*73)) return aeStride_ = padded;
++        return aeStride_ = bpl;
++      }
+       const uint64_t from = r_.frameBytes > 65536 ? r_.frameBytes - 65536 : 0;
+       const uint8_t *frame = frameCpu();
+       ops.cacheInvalidate(frame + from, r_.frameBytes - from);
+@@ -1604,10 +1652,11 @@
+     }
+     pll0Off();
+     if (u_.hfAxi) {
+-      ops.gccLock(true);
+-      put(kGcc + kGccCameraHfAxi, ops.rd(kGcc + kGccCameraHfAxi) & ~kCbcrEnable, "GCC camera HF AXI: off (as found)");
+-      ops.gccLock(false);
+-      u_.hfAxi = false;
++      if (ops.gccLock(true)) {
++        u_.hfAxi = !put(kGcc + kGccCameraHfAxi, ops.rd(kGcc + kGccCameraHfAxi) & ~kCbcrEnable, "GCC camera HF AXI: off (as found)");
++        ops.gccLock(false);
++      }
++      if (u_.hfAxi) ++r_.offWarnings;
+     }
+     if (u_.mm1) {
+       if (ops.mmBus(false)) ++r_.offWarnings;
 --- a/drivers/soc/camera/CameraPreview.h
 +++ b/drivers/soc/camera/CameraPreview.h
 @@ -4,7 +4,7 @@
@@ -809,7 +987,32 @@
      return 0;
 --- a/userland/camera/CameraClient.m
 +++ b/userland/camera/CameraClient.m
-@@ -43,7 +43,7 @@
+@@ -8,6 +8,7 @@
+     mach_vm_address_t _ring;
+     mach_vm_size_t _length;
+     BOOL _started;
++    uint32_t _sensor;
+     kern_return_t _lastError;
+ }
+ @synthesize lastError = _lastError;
+@@ -22,6 +23,7 @@
+     Sm8750CameraLiveStartArgs args = {kSm8750CameraLiveVersion, sensor};
+     _lastError = IOConnectCallStructMethod(_connection, kSm8750CameraLiveStart, &args, sizeof args, NULL, NULL);
+     if (_lastError) return NO;
++    _sensor = sensor;
+     _started = YES;
+     _lastError = IOConnectMapMemory64(_connection, kSm8750CameraMemoryRing, mach_task_self(), &_ring, &_length,
+                                     kIOMapAnywhere | kIOMapReadOnly);
+@@ -33,7 +35,7 @@
+     if (_lastError) return nil;
+     NSBitmapImageRep *image = nil;
+     const uint64_t offset = (uint64_t)f.slot * kSm8750CameraSlotBytes;
+-    if (size == sizeof f && f.version == kSm8750CameraLiveVersion && f.slot < kSm8750CameraSlots &&
++    if (size == sizeof f && f.version == kSm8750CameraLiveVersion && f.sensor == _sensor && f.slot < kSm8750CameraSlots &&
+         f.width && f.height && !(f.width % 4) && !(f.height % 2) && f.bayer < 4 && f.black < 1023 &&
+         f.stride >= (uint64_t)f.width / 4 * 5 && (uint64_t)f.stride * f.height <= f.bytes &&
+         f.bytes <= kSm8750CameraSlotBytes && offset <= _length && f.bytes <= _length - offset) {
+@@ -43,14 +45,16 @@
          uint8_t *rgb = malloc(pixels * 3), *bgra = malloc(pixels * 4);
          Sm8750IspStats stats = {0};
          if (work && rgb && bgra && !erhaiPreview((const uint8_t *)(uintptr_t)(_ring + offset), f.width, f.height,
@@ -818,6 +1021,46 @@
              image = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:w pixelsHigh:h
                    bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace
                    bitmapFormat:NSBitmapFormatAlphaNonpremultiplied bytesPerRow:w*4 bitsPerPixel:32];
+             // AppKit's bitmap is RGBA. The preview conversion remains BGRA for
+             // consumers such as Metal textures and display buffers.
+-            for (size_t i = 0; image && i < pixels; ++i) {
+-                uint8_t *d = image.bitmapData + i*4;
++            uint8_t *bitmap = image.bitmapData;
++            if (!bitmap) image = nil;
++            for (size_t i = 0; bitmap && i < pixels; ++i) {
++                uint8_t *d = bitmap + i*4;
+                 d[0]=bgra[i*4+2]; d[1]=bgra[i*4+1]; d[2]=bgra[i*4]; d[3]=255;
+             }
+         }
+@@ -62,12 +66,23 @@
+     if (rc) { _lastError = rc; return nil; }
+     return image;
+ }
++- (BOOL)finish:(Sm8750CameraLiveStatus *)status {
++    *status = (Sm8750CameraLiveStatus){0};
++    if (!_started) return YES;
++    size_t size = sizeof *status;
++    kern_return_t rc = IOConnectCallStructMethod(_connection, kSm8750CameraLiveStop, NULL, 0, status, &size);
++    _started = NO;
++    if (rc || size != sizeof *status || status->version != kSm8750CameraLiveVersion ||
++        status->sensor != _sensor || !status->cleanOff || status->guardFault || status->smmuFault ||
++        (status->state != kSm8750CameraFailed && status->state != kSm8750CameraStopped)) {
++        _lastError = rc ?: kIOReturnIOError;
++        return NO;
++    }
++    return YES;
++}
+ - (void)close {
+-    if (_started) {
+-        Sm8750CameraLiveStatus status = {0}; size_t size = sizeof status;
+-        IOConnectCallStructMethod(_connection, kSm8750CameraLiveStop, NULL, 0, &status, &size);
+-        _started = NO;
+-    }
++    Sm8750CameraLiveStatus status;
++    if (_started) [self finish:&status];
+     if (_ring) { IOConnectUnmapMemory64(_connection, kSm8750CameraMemoryRing, mach_task_self(), _ring); _ring = 0; }
+     if (_connection) { IOServiceClose(_connection); _connection = 0; }
+ }
 --- a/userland/camera-extension/ErhaiCameraExtension.m
 +++ b/userland/camera-extension/ErhaiCameraExtension.m
 @@ -28,7 +28,7 @@
@@ -838,7 +1081,30 @@
  @implementation ErhaiCameraStreamSource {
    uint32_t _sensor;
    NSArray<CMIOExtensionStreamFormat *> *_formats;
-@@ -454,7 +456,7 @@
+@@ -432,6 +434,7 @@
+     uint64_t sessionSent = 0;
+     uint64_t prevSeq = 0;
+     BOOL haveSeq = NO;
++    unsigned timeouts = 0;
+     BOOL needReconnect = NO;
+     BOOL hadDrop = NO;
+     NSDictionary *poolAux = @{(__bridge NSString *)kCVPixelBufferPoolAllocationThresholdKey : @(kErhaiPoolBuffers)};
+@@ -441,7 +444,13 @@
+         Sm8750CameraLiveFrame f = {0};
+         size_t fSize = sizeof(f);
+         kr = IOConnectCallStructMethod(conn, kSm8750CameraLiveWait, NULL, 0, &f, &fSize);
+-        if (kr == kIOReturnTimeout) continue;
++        if (kr == kIOReturnTimeout) {
++          if (++timeouts < 40) continue; // LiveWait is bounded at 250 ms.
++          os_log_error(gLog, "No deliverable RAW frame in 10 seconds, sensor=%u", _sensor);
++          needReconnect = YES;
++          break;
++        }
++        timeouts = 0;
+         if (kr != KERN_SUCCESS) {
+           if ((kr == kIOReturnNotOpen || kr == kIOReturnAborted) && [self isActiveGeneration:gen]) {
+             os_log(gLog, "kSm8750CameraLiveWait interrupted (0x%x); checking stop status before reconnect", kr);
+@@ -454,7 +463,7 @@
  
          const uint64_t offset = (uint64_t)f.slot * kSm8750CameraSlotBytes;
          const BOOL valid = (fSize == sizeof(f) && f.version == kSm8750CameraLiveVersion &&
@@ -847,7 +1113,7 @@
                              (f.width & 3u) == 0 && (f.height & 1u) == 0 && f.bayer < 4u && f.black < 1023u &&
                              f.stride >= (uint64_t)(f.width / 4u) * 5u &&
                              (uint64_t)f.stride * f.height <= f.bytes &&
-@@ -505,7 +507,7 @@
+@@ -505,7 +514,7 @@
                const uint8_t *rawPtr = (const uint8_t *)(uintptr_t)(ringAddr + offset);
                const float sensorGain = (float)f.gain / (float)(f.gainUnit ? f.gainUnit : 1024u);
                int ispRc = erhaiIspRenderEx(rawPtr, f.bytes, f.width, f.height, f.stride, f.bayer, f.black,
@@ -856,7 +1122,17 @@
                                             spec->is420v, p0, s0, p1, s1, spec->width, spec->height);
                CVPixelBufferUnlockBaseAddress(pb, 0);
  
-@@ -607,11 +609,17 @@
+@@ -584,7 +593,8 @@
+            (unsigned long long)st.produced, (unsigned long long)st.dropped);
+
+     // Fail closed: stop immediately on unconfirmed teardown, hardware/SMMU/guard fault, or failed sensor stream.
+-    const BOOL stopOk = (kr == KERN_SUCCESS && stSize == sizeof(st));
++    const BOOL stopOk = (kr == KERN_SUCCESS && stSize == sizeof(st) &&
++        st.version == kSm8750CameraLiveVersion && st.sensor == _sensor && st.state == kSm8750CameraStopped);
+     const BOOL hwUnsafe = (!stopOk || !st.cleanOff || st.guardFault || st.smmuFault);
+     const BOOL streamFailed = (stopOk && (st.state == kSm8750CameraFailed || st.failedStep != 0));
+     if (needReconnect && !hwUnsafe && !streamFailed &&
+@@ -607,11 +617,17 @@
    (void)outError;
    @synchronized(_lifecycleLock) {
      if (atomic_load(&_activeGen) != 0) return YES;
@@ -874,7 +1150,7 @@
      });
    }
    return YES;
-@@ -688,7 +696,7 @@
+@@ -688,7 +704,7 @@
  {
    (void)outError;
    CMIOExtensionDeviceProperties *p = [CMIOExtensionDeviceProperties devicePropertiesWithDictionary:@{}];
@@ -883,7 +1159,7 @@
    if ([properties containsObject:CMIOExtensionPropertyDeviceTransportType])
      p.transportType = @((uint32_t)kErhaiTransportBuiltIn);
    if ([properties containsObject:CMIOExtensionPropertyDeviceIsSuspended]) p.suspended = @NO;
-@@ -709,6 +717,7 @@
+@@ -709,6 +725,7 @@
  @interface ErhaiCameraProviderSource : NSObject <CMIOExtensionProviderSource>
  @property(nonatomic, strong) CMIOExtensionProvider *provider;
  @property(nonatomic, strong) ErhaiCameraDeviceSource *frontDevice;
@@ -891,7 +1167,7 @@
  - (instancetype)initWithClientQueue:(dispatch_queue_t)clientQueue;
  @end
  
-@@ -726,13 +735,23 @@
+@@ -726,13 +743,23 @@
                                                                 deviceID:frontDevId
                                                                 streamID:frontStrId
                                                                   sensor:kSm8750CameraFront];
@@ -916,7 +1192,7 @@
    return self;
  }
  
-@@ -762,7 +781,7 @@
+@@ -762,7 +789,7 @@
    (void)outError;
    CMIOExtensionProviderProperties *p = [CMIOExtensionProviderProperties providerPropertiesWithDictionary:@{}];
    if ([properties containsObject:CMIOExtensionPropertyProviderName]) p.name = @"Erhai Camera";
@@ -936,3 +1212,95 @@
          'CMIOExtension': {
              'CMIOExtensionMachServiceName': BUNDLE_ID,
          },
+--- a/userland/camera/CameraClient.h
++++ b/userland/camera/CameraClient.h
+@@ -7,5 +7,7 @@
+ - (BOOL)open;
+ - (BOOL)start:(unsigned)sensor;
+ - (NSBitmapImageRep *)frame;
++// Returns YES only if inactive or if teardown has been verified safe.
++- (BOOL)finish:(Sm8750CameraLiveStatus *)status;
+ - (void)close;
+ @end
+--- a/userland/camera/main.m
++++ b/userland/camera/main.m
+@@ -18,19 +18,32 @@
+         } else { fprintf(stderr, "Usage: erhai-camera --probe | --rear PNG | --front PNG [--frames N]\n"); return 2; }
+     }
+     if (!probe && !sensor) return 2;
+-    CameraClient *client = [CameraClient new];
+-    if (![client open]) { fprintf(stderr,"Camera open: 0x%x\n",client.lastError); return 1; }
+-    // ABI 2 probe takes a real frame on each sensor and reports failure. It does
+-    // not claim to be a read-only survey or a chip-ID-only diagnostic.
++    int result = 0;
++    // ABI 2 probe takes a real frame on each sensor. Attempt the second
++    // sensor on an ordinary first failure, never after unsafe teardown.
+     for (unsigned s = probe ? 1 : sensor; s <= (probe ? 2 : sensor); ++s) {
++        CameraClient *client = [CameraClient new];
++        BOOL ready = [client open] && [client start:s];
++        NSBitmapImageRep *image = nil;
++        for (unsigned n=0; ready && n<(probe ? 1 : frames); ++n) {
++            @autoreleasepool {
++                NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:10];
++                do { image = [client frame]; }
++                while (!image && client.lastError == kIOReturnTimeout && [deadline timeIntervalSinceNow] > 0);
++                if (!image) break;
++            }
++        }
++        Sm8750CameraLiveStatus status;
++        BOOL safe = [client finish:&status];
++        kern_return_t errorCode = client.lastError;
+         [client close];
+-        if (![client open] || ![client start:s]) { fprintf(stderr,"Camera start: 0x%x\n",client.lastError); return 1; }
+-        NSBitmapImageRep *image = nil;
+-        for (unsigned n=0; n<(probe ? 1 : frames); ++n) {
+-            NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:10];
+-            do { image = [client frame]; }
+-            while (!image && client.lastError == kIOReturnTimeout && [deadline timeIntervalSinceNow] > 0);
+-            if (!image) { fprintf(stderr,"Camera frame: 0x%x\n",client.lastError); return 1; }
++        if (!safe || !image || status.failedStep || status.state == kSm8750CameraFailed) {
++            fprintf(stderr,"sensor=%u error=0x%x state=%u step=%d clean=%u guard=%u smmu=0x%x\n",
++                    s, errorCode, status.state, (int32_t)status.failedStep, status.cleanOff,
++                    status.guardFault, status.smmuFault);
++            result = 1;
++            if (!safe) return result;
++            continue;
+         }
+         if (probe) printf("sensor=%u frame=%ldx%ld\n",s,(long)image.pixelsWide,(long)image.pixelsHigh);
+         else {
+@@ -41,5 +54,5 @@
+             }
+         }
+     }
+-    [client close]; return 0;
++    return result;
+ } }
+--- a/userland/camera/App.m
++++ b/userland/camera/App.m
+@@ -41,6 +41,7 @@
+     _latest=nil; _view.image=nil; _status.stringValue=@"Starting camera…";
+     dispatch_async(_queue, ^{
+         @autoreleasepool {
++            if (generation!=atomic_load(&self->_generation)) return;
+             CameraClient *client=[CameraClient new];
+             BOOL ready=[client open] && [client start:sensor];
+             NSDate *deadline=[NSDate dateWithTimeIntervalSinceNow:10];
+@@ -63,10 +64,16 @@
+                     });
+                 }
+             }
++            Sm8750CameraLiveStatus status;
++            BOOL safe=[client finish:&status];
+             unsigned error=client.lastError; [client close];
+             dispatch_async(dispatch_get_main_queue(), ^{
+-                if (generation==atomic_load(&self->_generation))
+-                    self->_status.stringValue=[NSString stringWithFormat:@"Camera unavailable (0x%x)",error];
++                if (generation==atomic_load(&self->_generation)) {
++                    self->_latest=nil;
++                    self->_view.image=nil;
++                    self->_status.stringValue=[NSString stringWithFormat:@"Camera unavailable (0x%x, step %d%@)",
++                        error,(int32_t)status.failedStep,safe ? @"" : @", shutdown unconfirmed"];
++                }
+             });
+         }
+     });

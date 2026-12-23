@@ -16,12 +16,16 @@ def derived(path,out,changes):
 
 def hall(w):
     return derived(sns/'SensorsClient.c',w/'HallClient.c',[
-        ('static void trace(', '#include "Hall.h"\nstatic void trace('),
-        ('static void reset(ScClient *c)\n{','static void reset(ScClient *c)\n{\n    hall_reset();'),
-        ('const uint64_t t = now(c);','const uint64_t t = now(c);\n    hall_tick(t);'),
+        ('static void changed(', '#include "Hall.h"\nstatic void changed('),
+        ('static void reset(ScClient *c)\n{','static void reset(ScClient *c)\n{\n    hall_reset(c);'),
+        ('    if (!c->up) return;\n    const uint64_t t = now(c);',
+         '    const uint64_t t = now(c);\n    hall_tick(c,t);\n    if (!c->up) return;'),
+        ('    if (type < 0 || type >= SC_TYPES) return;',
+         '    if (type == -1) { hall_failed(c); return; }\n    if (type < 0 || type >= SC_TYPES) return;'),
         ('if (type < 0) return;','if (type < 0) { hall_next(c,t); return; }'),
-        ('const int type = type_of(se.data_type);','if(hall_lookup(&se))return;\n    const int type = type_of(se.data_type);'),
-        ('    int type = -1;\n','    if(hall_event(c,suid,ev))return;\n    int type = -1;\n')
+        ('const int type = type_of(se.data_type);','if(hall_lookup(c,&se))return;\n    const int type = type_of(se.data_type);'),
+        ('type = (int)i;\n    if (type < 0) {c->unexpected++; return;}',
+         'type = (int)i;\n    if (type < 0) {if(!hall_event(c,suid,ev))c->unexpected++; return;}')
     ])
 
 def sdk(source,obj):
@@ -79,6 +83,9 @@ extern "C" unsigned y700_power_epoch(){return __atomic_load_n(&presses,__ATOMIC_
         ('    if (!ports.draining || c->stage', '    if(c->stage==Sm8750ContractStatus)y700_port_status(c->connector,flags);\n    if (!ports.draining || c->stage'),
         ('        ports = (typeof(ports)){0};','        { ports = (typeof(ports)){0}; y700_port_status(1,0); y700_port_status(2,0); }')])
     cc(dual,k/'ErhaiPower/Y700Dual.o',opts)
+    import board as dual_board
+    dual_board.dwc(w,k)
+    dual_board.supply(w,k,cc,opts)
     for mod,unit in [('ErhaiPower','ports'),('ErhaiTouch','feedback')]:
         sdk(unit+'.cpp',k/mod/(unit+'.o'))
         add(k,mod,unit)

@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+"""Stage a read-only Y700 battery codec and IOPMPowerSource in a temporary tree."""
+from pathlib import Path
+
+here=Path(__file__).resolve().parent
+power=here.parent/'y700-macos/drivers/soc/power'
+
+def once(text,old,new):
+    if text.count(old)!=1:
+        raise ValueError(f'unexpected power baseline for {old!r}')
+    return text.replace(old,new)
+
+def span(text,start,end,replacement):
+    left=text.index(start)
+    right=text.index(end,left)
+    return text[:left]+replacement+text[right:]
+
+def prepare(w:Path):
+    w=Path(w)
+    w.mkdir(parents=True,exist_ok=True)
+    proto=power/'protocol'
+    h=(proto/'BatteryBattmgr.h').read_text()
+    h=once(h,'#define PBM_OP_USB_SET 0x33u','#define PBM_OP_USB_SET 0x33u\n#define PBM_OP_WLS_GET 0x34u')
+    h=once(h,'    PbmFields\n','    PbmWlsOnline, PbmWlsVoltage, PbmWlsCurrent, PbmWlsCurrentMax,\n    PbmFields\n')
+    c=(proto/'BatteryBattmgr.c').read_text()
+    c=once(c,'    [PbmUsbPpsMax] = {PBM_OP_USB_GET, 36, NA, F_LAYOUT},','''    [PbmUsbPpsMax] = {PBM_OP_USB_GET, 36, NA, F_LAYOUT},
+    [PbmWlsOnline] = {PBM_OP_WLS_GET, 0, 0, 0},
+    [PbmWlsVoltage] = {PBM_OP_WLS_GET, 1, 1, 0},
+    [PbmWlsCurrent] = {PBM_OP_WLS_GET, 3, 3, 0},
+    [PbmWlsCurrentMax] = {PBM_OP_WLS_GET, 4, 4, 0},''')
+    # Keep the original temperature probes. Vendor property numbers are not
+    # valid commands on this firmware even if the gauge layout resembles OPLUS.
+    c=once(c,'    const unsigned flags = kFields[field].flags;', '''    if (kFields[field].qti == NA || field == PbmUsbRealType) return 0;
+    const unsigned flags = kFields[field].flags;''')
+    c=span(c,'static int set_allowed(', 'int pagani_bm_busy(','''int pagani_bm_set(PbmState *b, uint32_t opcode, uint32_t property, uint32_t value, uint32_t tag)
+{
+    (void)opcode; (void)property; (void)value; (void)tag;
+    b->sets_dropped++;
+    return -2;
+}
+
+''')
+    c=span(c,'    if (b->queued) {','    if (b->cursor == NO_CYCLE', '''    /* No firmware property writes, including a leftover queue. */
+    b->queued = 0;
+''')
+    c=span(c,'static void set_finished(', 'void pagani_bm_timeout(', '')
+    c=span(c,'    if (b->set_in_flight) {','    if (b->cursor == NO_CYCLE','')
+    c=span(c,'    if (opcode == PBM_OP_BATTERY_SET','    const uint32_t property =', '''    if (b->cursor >= PbmFields || !b->in_flight || length != PBM_REQUEST_BYTES ||
+        pbat_le32(data+4) != PBM_TYPE_REQUEST) {b->ignored++; return PbmIgnored;}
+''')
+    # WLS is the last (optional) group. A missing service consumes at most
+    # one pending-request deadline. Drop readings from a previous attachment
+    # before using this group's online bit, including on a failed response.
+    c=once(c,'    b->cursor++;','''    if (b->cursor == PbmWlsOnline)
+        b->valid &= ~(pagani_bm_bit(PbmWlsVoltage) | pagani_bm_bit(PbmWlsCurrent) |
+                      pagani_bm_bit(PbmWlsCurrentMax));
+    if (b->cursor >= PbmWlsOnline && (!pagani_bm_has(b,b->cursor) ||
+        b->value[PbmWlsOnline] != 1)) {
+        b->cursor = PbmFields;
+        return;
+    }
+    b->cursor++;''')
+    wire=(power/'BatteryWire.h').read_text()
+    wire=once(wire,'    state->layout = PbmLayoutOplus;\n','')
+    wire=span(wire,'            if (op == PBM_OP_BATTERY_GET','        }\n    }\n    ++state->ignored;', '''            if (op == PBM_OP_BATTERY_GET || op == PBM_OP_USB_GET || op == PBM_OP_WLS_GET)
+                return pagani_bm_receive(state, data, length);
+''')
+    m=(power/'PowerSourceMap.h').read_text()
+    m=once(m,'#include "PowerValues.h"', '#include "Y700Supply.h"')
+    m=span(m,'inline AdapterKind classifyAdapter(', 'inline const char *adapterDescription(', '')
+    m=span(m,'    p.online = view.modelKnown','    p.toEmpty =', '''    p.valid = p.valid && v[PbmCapacity]>=0 && v[PbmCapacity]<=10000 &&
+              v[PbmCurrent]!=INT32_MIN && v[PbmChargeCounter]>=0;
+    const auto input=y700Input(b,c,now);
+    y700MapInput(p,input,b,c);
+    p.amperageMa = int(-int64_t(v[PbmCurrent]) / 1000);
+    p.full = p.online && (v[PbmStatus]==4 || p.percent>=100);
+    p.charging = p.online && !p.full && view.enabled && !view.limitHeld &&
+                 v[PbmStatus]==1 && p.amperageMa>0;
+''')
+    m=span(m,'    p.contractKnown = p.online','    p.batteryPowerMw =','''    if(p.online) p.description=adapterDescription(p.adapterKind);
+''')
+    impl=(power/'PowerSource.cpp').read_text()
+    impl=span(impl,'        setExternalChargeCapable(', '        setIsCharging(charging);','''        setExternalChargeCapable(online && (p.systemCurrentInMa || p.ma || charging));
+        number("Y700InputPort",erhaipower::y700Input(b,c,now).port);
+''')
+    impl=once(impl,'"oplus-battmgr"','"Y700-battmgr"')
+    impl=once(impl,'"OnePlus"','"Lenovo"')
+    impl=once(impl,'        property("TelemetryValid", kOSBooleanFalse);','''        property("TelemetryValid", kOSBooleanFalse);
+        setExternalConnected(false);
+        setExternalChargeCapable(false);
+        setIsCharging(false);
+        property("AppleRawExternalConnected", kOSBooleanFalse);
+        property("FullyCharged", kOSBooleanFalse);
+        number("Y700InputPort",0);
+        reserveState={};''')
+    impl=once(impl,'PbmChargeCounter, PbmDesign, PbmFull, PbmUsbOnline};','PbmChargeCounter, PbmDesign, PbmFull};')
+    impl=once(impl,'if (!pagani_bm_has(&b, field)) return false;', 'if (!pagani_bm_has(&b, field)) { invalidate(); return false; }')
+    impl=once(impl,'if (!mapPower(b, c, view, now).valid) return false;', 'if (!mapPower(b, c, view, now).valid) { invalidate(); return false; }')
+    files={'BatteryBattmgr.c':c,'BatteryBattmgr.h':h,'BatteryWire.h':wire,'PowerSource.cpp':impl,
+           'PowerSource.h':(power/'PowerSource.h').read_text(),'PowerSourceMap.h':m,
+           'Y700Supply.h':(here/'Y700Supply.h').read_text()}
+    for name,value in files.items():
+        with (w/name).open('x') as stream:
+            stream.write(value)
