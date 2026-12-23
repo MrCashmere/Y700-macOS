@@ -120,9 +120,18 @@ def inspect(base,kind,baseline,seed,layers,d):
         assert release.LICENSE.read_bytes() in notice
         assert notice.endswith((release.ROOT/'y700-macos/NOTICE').read_bytes())
         _,base_tree,_,_=gate.payload(original)
-        from build import args
-        _,board_tree,_=args(original.read_bytes(),base_tree)
-        assert tree==release.stamp_tree(board_tree,revision)
+        # The boot-args property was checked above. Verify the rest of the
+        # tree without importing the linker or sharing its boot-args code.
+        def without_args(data):
+            key=b'erhai-boot-args'.ljust(32,b'\0')
+            assert data.count(key)==1
+            start=data.index(key)+32
+            size,=struct.unpack_from('<I',data,start)
+            end=start+4+((size+3)&~3)
+            assert 0<size and end<=len(data)
+            return data[:start]+data[end:]
+        assert len(tree)==len(base_tree)
+        assert without_args(tree)==without_args(release.stamp_tree(base_tree,revision))
         print('PASS project, firmware, About, license and revision',release.firmware(revision)[:-1].decode())
         job=plistlib.loads((folder/perf_job).read_bytes())
         assert job['ProgramArguments'][0]=='/'+perf and job['Label']=='local.y700.perf'
