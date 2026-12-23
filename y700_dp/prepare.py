@@ -49,6 +49,24 @@ def edit(path, fn):
 # e.g. a 4K sink with VIC 16 must pick the actual backing store's raster.
 def hotplug(s):
     s = once(s, '#include "DpExternalModes.h"', '#include "Y700Dp.h"')
+    # Log the actual parse and training outcomes, without the monitor identity.
+    s = once(s, '  DpHotplug() = default;', '''  DpHotplug() = default;
+  struct Probe {
+    unsigned blocks = 0, edid = 255, vic16 = 0, training = 255, attempts = 0;
+  };
+  const Probe &probe() const { return probe_; }''')
+    s = once(s, '  unsigned pinLanes_ = 0;', '  Probe probe_{};\n  unsigned pinLanes_ = 0;')
+    s = once(s, '    pinLanes_ = 0;', '    probe_ = {};\n    pinLanes_ = 0;')
+    s = once(s, '    if (parseEdid(bytes, length, edid) != EdidStatus::Ok) return DpHotplugStatus::BadEdid;',
+             '''    probe_.blocks = unsigned(length / kEdidBlockBytes);
+    const auto parsed = parseEdid(bytes, length, edid);
+    probe_.edid = unsigned(parsed);
+    if (parsed != EdidStatus::Ok) return DpHotplugStatus::BadEdid;
+    probe_.vic16 = edid.hasVic(16);''')
+    s = once(s, '    if (training.status != DpTrainStatus::Trained)',
+             '''    probe_.training = unsigned(training.status);
+    probe_.attempts = training.attempts;
+    if (training.status != DpTrainStatus::Trained)''')
     s = once(s, '    const DpExternalModes modes = buildDpExternalModes',
              '    y700dp::filterModes(edid);\n    const DpExternalModes modes = buildDpExternalModes')
     return once(s, 'if (!io.startStream(training.link, modes.modes[0]))', '''const auto *selected = y700dp::select(modes);
@@ -57,9 +75,22 @@ def hotplug(s):
 edit(dp/'DpHotplug.h', hotplug)
 # EDID 1.3 does not require a preferred DTD if feature byte 24 bit 1 is clear.
 # A direct monitor may then advertise 1080p only via its CTA video block.
-edit(dp/'DpEdid.h', lambda s: once(s,
-    '    if (i && isDisplayDescriptor(descriptor)) continue;',
-    '    if ((i || (bytes[19] == 3 && !(bytes[24] & 2))) && isDisplayDescriptor(descriptor)) continue;'))
+def edid_parser(s):
+    s = once(s, '    if (i && isDisplayDescriptor(descriptor)) continue;',
+             '    if ((i || (bytes[19] == 3 && !(bytes[24] & 2))) && isDisplayDescriptor(descriptor)) continue;')
+    # Some QHD monitors embed one product-type-zero DisplayID 1.2 section
+    # with a Type I timing block. The EDID base already identifies the sink.
+    s = once(s, '        if (!block[1] || !block[3]) return EdidStatus::BadExtension;',
+             '''        const bool embeddedTimings = block[1] == 0x12 && block[4] == 0 &&
+                                     block[2] >= 23 && block[5] == 0x03;
+        if (!block[1] || (!block[3] && !embeddedTimings)) return EdidStatus::BadExtension;''')
+    # This sink includes zero fill in the checksummed payload length. Only
+    # stop at a sub-block boundary when the entire remaining tail is zero.
+    return once(s, '    if (end - offset < 3) return EdidStatus::BadExtension;',
+                '''    if (block[1] == 0x12 && offset > 5 && block[offset] == 0 &&
+        allZero(block + offset, end - offset)) break;
+    if (end - offset < 3) return EdidStatus::BadExtension;''')
+edit(dp/'DpEdid.h', edid_parser)
 
 def bridge_header(s):
     s = span(s, '    // Debug-only:', '    // Called from')
@@ -254,6 +285,9 @@ void DpBridge::reconcile(const PortState &port, bool havePort, bool irq)
         if (fIo.auxWrite(0x00600, &d0, 1) == DpAuxStatus::Ack) IOSleep(2);
     }
     const auto status = fHotplug.hpd(fIo, true, irq, plan.lanes);
+    const auto &probe = fHotplug.probe();
+    IOLog("Y700 DP: blocks=%u edid=%u vic16=%u train=%u attempts=%u\\n",
+          probe.blocks, probe.edid, probe.vic16, probe.training, probe.attempts);
     fStatus = uint32_t(status);
     if (status == DpHotplugStatus::Active && fStreamOn && sameConnection() && y700_dp_current()) {
         fTimingId = erhaidpext::kDefaultTimingId;

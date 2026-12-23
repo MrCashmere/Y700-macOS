@@ -14,6 +14,7 @@ def verify_usb(kc, flags):
     for tag in (b'Y700 host: refused', b'Y700 handoff: quiesced', b'Y700 PTN3222: host=',
                 b'Y700 FSA4480 addr=', b'Y700 DIO4480 port ', b'Y700 dock: ms=',
                 b'Y700 DP: event=', b'Y700 DP: cold-com idle=', b'cold-com-readback',
+                b'Y700 DP: blocks=%u edid=%u vic16=%u train=%u attempts=%u',
                 b'USB host confirmed port='):
         if tag not in kc:raise ValueError(f'missing {tag!r}')
 

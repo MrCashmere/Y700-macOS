@@ -216,6 +216,74 @@ static void monitors() {
     y700dp::filterModes(edid);
     CHECK(edid.modeCount == 1 && sameTiming(edid.modes[0].timing,k1080p60));
 }
+static void paddedDisplayId() {
+    // Synthetic 1440p sink. Only CTA VIC 16 advertises the scanout we can drive.
+    Block cta{2, 3, 6, 0, 0x41, 16};
+    seal(cta.data());
+    const auto timing = displayIdTimingBlock(false);
+    Block id{0x70, 0x12, 121, 0, 0, 0x03, 0, 80};
+    for (unsigned i = 0; i < 4; ++i)
+        std::copy_n(timing.begin() + 8, 20, id.begin() + 8 + i * 20);
+    // The 83-byte Type I block leaves 38 zero bytes before the inner checksum.
+    sealDisplayId(id);
+    const auto wire = [&](const Block &section) {
+        return wireEdid({baseBlock(k1440p60, 2), cta, section});
+    };
+    DpHotplug port;
+    HotplugSink sink{{{kDpHbr2Khz, 4}}};
+    sink.edid = wire(id);
+    EdidInfo info{};
+    CHECK(sink.edid.size() == 384);
+    CHECK(parseEdid(sink.edid.data(), sink.edid.size(), info) == EdidStatus::Ok);
+    CHECK(info.modeCount == 6 && info.hasVic(16));
+    for (unsigned i = 2; i < 6; ++i) CHECK(sameTiming(info.modes[i].timing, k1440p60));
+    CHECK(port.hpd(sink, true, false, 4) == Hotplug::Active);
+    CHECK(sink.edidReads == 24 && sink.starts == 1 && y700dp::supports(sink.runningMode));
+    CHECK(port.probe().blocks == 3 && port.probe().edid == unsigned(EdidStatus::Ok) &&
+          port.probe().vic16 == 1 && port.probe().training == unsigned(DpTrainStatus::Trained));
+    CHECK(sink.runningMode.horizontal.active == 1920 && sink.runningMode.vertical.active == 1080);
+    CHECK(sink.runningMode.pixelHz == 148500000 && sink.runningMode.horizontal.total == 2200 &&
+          sink.runningMode.vertical.total == 1125);
+    CHECK(port.hpd(sink, false, false, 0) == Hotplug::Disconnected);
+    CHECK(port.probe().blocks == 0 && port.probe().training == 255);
+    checkParked(port, sink);
+
+    auto reject = [&](const std::vector<uint8_t> &bytes, EdidStatus expected) {
+        CHECK(parseEdid(bytes.data(), bytes.size(), info) == expected && !info.modeCount);
+        DpHotplug h;
+        HotplugSink badSink{{{kDpHbr2Khz, 4}}};
+        badSink.edid = bytes;
+        CHECK(h.hpd(badSink, true, false, 4) == Hotplug::BadEdid);
+        CHECK(h.probe().edid == unsigned(expected) && h.probe().training == 255);
+        CHECK(!badSink.starts && !badSink.attempt && badSink.teardowns == 1);
+        checkParked(h, badSink);
+    };
+    auto bad = id;
+    bad[127] ^= 1;
+    reject(wire(bad), EdidStatus::BadChecksum);
+    bad = id;
+    bad[126] ^= 1;
+    seal(bad.data()); // Only the inner checksum fails.
+    reject(wire(bad), EdidStatus::BadChecksum);
+    bad = id;
+    bad[4] = 1; // Product type zero cannot head a chain, even with a valid continuation.
+    sealDisplayId(bad);
+    reject(wireEdid({baseBlock(k1440p60, 3), cta, bad, id}), EdidStatus::BadExtension);
+    bad = id;
+    bad[125] = 1;
+    sealDisplayId(bad);
+    reject(wire(bad), EdidStatus::BadExtension);
+    bad = id;
+    bad[2] = 82; // The last Type I timing runs one byte past the payload.
+    bad[126] = 0;
+    sealDisplayId(bad);
+    reject(wire(bad), EdidStatus::BadExtension);
+    sink.edid.pop_back();
+    CHECK(parseEdid(sink.edid.data(), sink.edid.size(), info) == EdidStatus::InvalidSize);
+    CHECK(port.hpd(sink, true, false, 4) == Hotplug::EdidAuxError);
+    CHECK(sink.starts == 1 && sink.teardowns == 2);
+    checkParked(port, sink);
+}
 static void comboColdReset() {
     using y700dp::ComboState;
     // R3.1 reads byte-wide QMP registers replicated across a 32-bit word.
@@ -335,6 +403,7 @@ static void phyPower() {
 int main() {
     registration();
     monitors();
+    paddedDisplayId();
     comboColdReset();
     phyPower();
     routes();
