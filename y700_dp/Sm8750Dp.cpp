@@ -14,6 +14,9 @@
 class Sm8750Dp : public IOService {
     OSDeclareDefaultStructors(Sm8750Dp)
     IOLock *lock = nullptr;
+    IOLock *scanLock = nullptr;
+    y700dp::Menu menu;
+    erhaidpext::Catalog next;
     y700dp::Reports reports;
     y700dp::Retry retry;
     uint32_t epoch = 0;
@@ -57,7 +60,7 @@ class Sm8750Dp : public IOService {
     // The worker alone touches the bridge. Return true only for a
     // potentially transient failure on a still-current connection.
     bool process(const sm8750dp::PortState &p, bool enable, bool reset, bool interrupt,
-                 uint32_t generation, unsigned attempt) {
+                 uint32_t generation, unsigned attempt, erhaidpext::Timing choice) {
         setProperty("DPEventCount", uint64_t(p.events), 32);
         setProperty("DPHotplugHigh", p.hpd ? kOSBooleanTrue : kOSBooleanFalse);
         setProperty("AltMode", p.dp ? kOSBooleanTrue : kOSBooleanFalse);
@@ -89,6 +92,7 @@ class Sm8750Dp : public IOService {
             setProperty("DPStatus", "route-revoked");
             return false;
         }
+        bridge.choose(choice, choice.id!=0);
         bridge.reconcile(p, true, interrupt);
         char status[256]{};
         bridge.formatStatus(status, sizeof status);
@@ -96,8 +100,9 @@ class Sm8750Dp : public IOService {
         IOLog("Y700 DP: port0 cc=%u mux=%u pin=%u irq=%u try=%u %s\n",
               p.orientation, p.mux, p.pin, interrupt, attempt, status);
         const bool valid = lease.current(p) && bridge.sameConnection();
-        if (!valid || !bridge.linkUp() || bridge.activeMode() != 3) {
+        if (!valid || !bridge.linkUp() || bridge.activeMode() != 3 || !bridge.catalog(next)) {
             const bool again = valid && bridge.retryable();
+            next.count=next.activeId=0;
             drop();
             return again;
         }
@@ -118,19 +123,52 @@ class Sm8750Dp : public IOService {
             const bool awake = s->awake && !ack, ready = s->ready;
             const uint32_t generation = __atomic_load_n(&s->epoch, __ATOMIC_ACQUIRE);
             const unsigned attempt = s->retry.attempts;
+            const auto choice=s->menu.begin(state.reset || !ready || !awake);
             s->reports.irq = s->reports.reset = s->pending = s->sleepAck = false;
             IOLockUnlock(s->lock);
+            // Let an old flip finish before touching link clocks. Never
+            // hold the GLINK/service lock across MMIO or link training.
+            IOLockLock(s->scanLock);
+            const auto before=s->bridge.activations();
+            s->next={};
             s->setProperty("DPSequence", uint64_t(state.sequence), 32);
             s->setProperty("DPAwake", awake ? kOSBooleanTrue : kOSBooleanFalse);
             s->setProperty("DPFramebufferReady", ready ? kOSBooleanTrue : kOSBooleanFalse);
-            const bool again = s->process(state.port, ready && awake, state.reset,
-                                          state.irq, generation, attempt);
+            bool again = s->process(state.port, ready && awake, state.reset,
+                                    state.irq, generation, attempt, choice);
+            const bool fallback = choice.id && !s->next.count &&
+                generation==__atomic_load_n(&s->epoch,__ATOMIC_ACQUIRE);
+            if (fallback) {
+                // process() already tore down the failed stream. Re-read
+                // EDID and train once more without the failed request.
+                IOLog("Y700 DP: timing %u failed, retrying default\n",choice.id);
+                again=s->process(state.port,ready && awake,true,false,generation,attempt,{});
+            }
             IOLockLock(s->lock);
+            if (generation!=__atomic_load_n(&s->epoch,__ATOMIC_ACQUIRE)) s->next={};
+            const auto old=s->menu.live.activeId;
+            // A link-status IRQ may have rebuilt the very same mode on
+            // front A while IOMFB still considers B the current front.
+            const bool replug=!choice.id && s->bridge.activations()!=before;
+            s->menu.finish(s->next,state.reset || replug, fallback ? choice : erhaidpext::Timing{});
+            const auto serial=s->menu.live.generation;
+            const bool changed=old!=s->next.activeId || state.reset || fallback || replug;
             if (!s->pending) {
                 if (again) s->retry.arm();
                 else s->retry.clear();
             }
             IOLockUnlock(s->lock);
+            IOLockUnlock(s->scanLock);
+            if (changed && s->next.count) {
+                IOLog("Y700 DP: menu=%u modes=%u active=%u fallback=%u\n",
+                      serial,s->next.count,s->next.activeId,unsigned(fallback));
+                for (uint32_t i=0;i<s->next.count;i++) {
+                    const auto &t=s->next.items[i];
+                    IOLog("Y700 DP: timing=%u %ux%u@%u pixel=%u buffers=%u\n",
+                          t.id,t.width,t.height,t.refreshHz,t.pixelHz,
+                          erhaidpext::doubleBuffered(t.width,t.height)?2u:1u);
+                }
+            }
             if (ack) s->acknowledgeSetPowerState();
         }
     }
@@ -154,7 +192,7 @@ public:
     using IOService::callPlatformFunction;
     IOReturn callPlatformFunction(const OSSymbol *name, bool wait, void *a, void *b, void *c, void *d) override {
         if (name && name->isEqualTo("Y700DpFramebuffer")) {
-            // The external IOMFB sends this after both safe buffers were mapped.
+            // Poll and copy a coherent table after mapping the shared span.
             const bool revoked = __atomic_load_n(&online, __ATOMIC_ACQUIRE) && !y700_dp_current();
             IOLockLock(lock);
             const bool now = a != nullptr;
@@ -165,18 +203,46 @@ public:
             } else if (ready && awake && retry.tick()) {
                 signal();
             }
+            const bool updating=menu.changing();
+            if (b && !updating) {
+                auto *result=static_cast<erhaidpext::Catalog *>(b);
+                if (ready && awake && !revoked && !reports.reset && __atomic_load_n(&online,__ATOMIC_ACQUIRE))
+                    *result=menu.live;
+                else *result={};
+            }
             IOLockUnlock(lock);
-            return kIOReturnSuccess;
+            return updating?kIOReturnBusy:kIOReturnSuccess;
         }
-        if (name && name->isEqualTo("Sm8750DpTiming"))
-            return reinterpret_cast<uintptr_t>(a) == erhaidpext::kDefaultTimingId ?
-                   kIOReturnSuccess : kIOReturnBadArgument;
-        if (name && name->isEqualTo("Sm8750DpExtFlip")) {
+        if (name && name->isEqualTo("Sm8750DpTiming")) {
+            const auto id=reinterpret_cast<uintptr_t>(a), serial=reinterpret_cast<uintptr_t>(b);
+            if (id>UINT32_MAX || serial>UINT32_MAX) return kIOReturnBadArgument;
+            IOLockLock(lock);
+            const bool accepted=ready && awake && !reports.reset && __atomic_load_n(&online,__ATOMIC_ACQUIRE) &&
+                                menu.queue(uint32_t(serial),uint32_t(id));
+            if (accepted && menu.requested.id) signal();
+            IOLockUnlock(lock);
+            return accepted?kIOReturnSuccess:kIOReturnNotReady;
+        }
+        const bool flip=name && name->isEqualTo("Sm8750DpExtFlip");
+        if (flip || (name && name->isEqualTo("Sm8750DpExtVblank"))) {
             const auto address = reinterpret_cast<uintptr_t>(a);
-            if (!erhaidpext::frame(address)) return kIOReturnBadArgument;
-            if (!__atomic_load_n(&online, __ATOMIC_ACQUIRE) || !y700_dp_current()) return kIOReturnNotReady;
-            return sm8750dpout::flipTo(uint32_t(address), static_cast<uint32_t *>(b)) ?
-                   kIOReturnSuccess : kIOReturnTimeout;
+            const auto serial=reinterpret_cast<uintptr_t>(c), id=reinterpret_cast<uintptr_t>(d);
+            if ((flip ? !erhaidpext::frame(address) : !address || address>2000) ||
+                serial>UINT32_MAX || id>UINT32_MAX) return kIOReturnBadArgument;
+            if (!IOLockTryLock(scanLock)) return kIOReturnNotReady;
+            IOLockLock(lock);
+            const bool ok=ready && awake && !reports.reset && __atomic_load_n(&online,__ATOMIC_ACQUIRE) &&
+                          menu.permit(uint32_t(serial),uint32_t(id),flip);
+            IOLockUnlock(lock);
+            IOReturn result=kIOReturnNotReady;
+            if (ok && y700_dp_current()) {
+                auto *us=static_cast<uint32_t *>(b);
+                const bool done=flip ? sm8750dpout::flipTo(uint32_t(address),us)
+                                     : sm8750dpout::waitFrameLead(uint32_t(address),us);
+                result=done?kIOReturnSuccess:kIOReturnTimeout;
+            }
+            IOLockUnlock(scanLock);
+            return result;
         }
         return IOService::callPlatformFunction(name, wait, a, b, c, d);
     }
@@ -184,6 +250,8 @@ public:
         if (!IOService::start(provider)) return false;
         lock = IOLockAlloc();
         if (!lock) return false;
+        scanLock=IOLockAlloc();
+        if (!scanLock) { IOLockFree(lock); lock=nullptr; return false; }
         // DWC3 gates shared USB3 clocks in sleepPowerDown. The PM child
         // must drain the link and acknowledge before the parent can do so.
         PMinit();
@@ -194,6 +262,7 @@ public:
             registerPowerDriver(this, sm8750power::powerStates(), sm8750power::kStateCount) != kIOReturnSuccess) {
             IOLog("Y700 DP: PM registration failed (DWC3 child=%u)\n", joined);
             PMstop();
+            IOLockFree(scanLock);
             IOLockFree(lock);
             lock = nullptr;
             return false;
@@ -207,6 +276,7 @@ public:
         if (slot < 0) {
             IOLog("Y700 DP: GLINK registration failed (%d)\n", slot);
             PMstop();
+            IOLockFree(scanLock);
             IOLockFree(lock);
             lock = nullptr;
             return false;

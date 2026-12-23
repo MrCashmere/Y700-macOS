@@ -6,32 +6,34 @@
 
 **特别感谢 GitHub 项目 [yzddmr6/onepluspad-2pro-macos](https://github.com/yzddmr6/onepluspad-2pro-macos) 及所有贡献者。** 本项目基于其原生 macOS 移植工作，沿用启动链、驱动框架、构建工具与测试方法。[上游源码版本](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/190aa67ffd3069f0e4b33e0123f2e9b8c246e615) · [版权与来源](NOTICE) · [上游许可证](LICENSE)
 
-> **仅发布源码。** 仓库不含 macOS 镜像、原厂固件、私钥、设备校准、分区备份或安装包。下方「既有实机记录」来自原 TB322FU 项目，国行 TB322FC 的 R3.3 实测和 R3.4 待验内容见下表。请勿把其他机型的安装器、分区地址或刷机 XML 用在 Y700 上。
+> **仅发布源码。** 仓库不含 macOS 镜像、原厂固件、私钥、设备校准、分区备份或安装包。下方「既有实机记录」来自原 TB322FU 项目，国行 TB322FC 的 R3.3 实测和 F 版待验内容见下表。请勿把其他机型的安装器、分区地址或刷机 XML 用在 Y700 上。
 
-## E 合并版 R3.4
+## F 版 · Native Metal G7 与多档外接显示
 
 [合并构建与测试指南](y700_peripherals/README.md) · [实机验收顺序](y700_peripherals/PACKAGE.md) · [上游构建说明](BUILD.md)
 
-**[R3.3](https://github.com/MrCashmere/Y700-macOS/commit/86415b0e1988d35cedb36c88a0090e66b38a97db) 已实测直连外屏出图，R3.4 的触控修正待实机验证。** 锁定的 TB322FC 更新 R3.3 后完整回读 1 GiB 启动分区，结果与预期一致。第 42 秒启动 WindowServer，第 71 秒确认 Finder、Dock 和 SystemUIServer 运行。
+**F 版是本机离线测试包。** 在 E 版的基础上，用 arm64e Native Adreno Metal G7 替换原图形插件，合入多档外屏输出和 R3.4 的镜像触摸、四向屏幕键盘修正。G7 已通过 Mac 端插件加载和 5 个 A830 着色器编译测试。整机启动、实际 GPU 绘制、高刷与功耗仍待验证。请保留能正常启动的旧版文件组合。
 
-| 场景 | 实机记录 | R3.4 进度与待验项 |
+**[R3.3](https://github.com/MrCashmere/Y700-macOS/commit/86415b0e1988d35cedb36c88a0090e66b38a97db) 已实测直连外屏出图。** 锁定的 TB322FC 更新 R3.3 后完整回读 1 GiB 启动分区，结果与预期一致。第 42 秒启动 WindowServer，第 71 秒确认 Finder、Dock 和 SystemUIServer 运行。
+
+| 场景 | 实机记录 | F 版 进度与待验项 |
 | --- | --- | --- |
 | 充电 | R2 单插、双插均已恢复。R3 拔坞后电脑重新识别平板 | 继续由固件管理充电和 OTG。系统端无法设置充电上限或暂停输入。双口净充电功率待测 |
 | 长边扩展坞 | R3 和 R3.1 同时接电脑与坞时触摸和键鼠停顿约 2 分钟，恢复时积压的触摸集中执行。R3.2 单独接坞也复现，2.1 秒已枚举 6 台设备 | **停顿尚未解决。** 期间 USB 中断和触摸报告处理仍有进展。不同轮次的键盘初始化间隔差异较大，尚无固定超时证据。[诊断记录](y700_peripherals/README.md#排查接坞后输入停顿) |
-| 长边 USB-C 直连显示器 | R3.3 直连 2560×1440 260 Hz 显示器，正反插均完成 HBR3 四通道训练，镜像实际输出 1920×1080 60 Hz | 维持已出图的时序。[QHD 预算与验证顺序](y700_dp/README.md#提升分辨率和刷新率的实施顺序)覆盖 60 至 260 Hz，尚未开放高刷 |
-| 内屏触摸和系统屏幕键盘 | R3.3 镜像时内屏上下出现黑边，触摸偏移，拔线恢复。原键盘区域仅支持 270° 单屏固定缩放 | R3.4 按镜像桌面比例补偿内屏黑边，按 0°、90°、180°、270° 换算键盘位置。已通过[离线测试](y700_native/TestTouchMap.h)，待验证实际落点 |
+| 长边 USB-C 直连显示器 | R3.3 直连 2560×1440 260 Hz 显示器，正反插均完成 HBR3 四通道训练，镜像实际输出 1920×1080 60 Hz | 优先 1080p60，按 EDID 和实际链路速率筛选。[离线模式测试](y700_dp/README.md#支持范围与离线核验)覆盖 1440p 60/120/144 Hz 和 1080p 240 Hz。未启用 4K 或 1440p 200–260 Hz |
+| 内屏触摸和系统屏幕键盘 | R3.3 镜像时内屏上下出现黑边，触摸偏移，拔线恢复。原键盘区域仅支持 270° 单屏固定缩放 | 沿用 R3.4 的修正，按镜像桌面比例补偿内屏黑边，按 0°、90°、180°、270° 换算键盘位置。已通过[离线测试](y700_native/TestTouchMap.h)，待验证实际落点 |
 | USB-C 模拟音频 | 长边开关的 ID 与 DIO4480 一致，短边型号待实测 | 两口按实际器件选择检测流程，支持空转接头、三段耳机与两种四段耳麦极性。实际录放待验 |
 
 - **显示器与耳机**　外屏驱动注册时补读端口事件，切换失败后限次重试。模拟耳机切换时再次核对插入状态，避免插拔过程中误占用扩展坞或 DP 通道。
 - **摄像头、合盖和马达**　前后摄独立探测，后摄对焦器首次未应答时可退回固定焦。霍尔订阅失败后退避重试。两侧马达分别检查启动或完成状态，合盖中止反馈。
 
-E 合并版已合入 [917f843](https://github.com/miaoyu114514-coder/Y700-macOS/commit/917f84359349d8ea928efa47267408c0a13eea2c) 和 [b938cc8](https://github.com/miaoyu114514-coder/Y700-macOS/commit/b938cc858f78b403bd1de1c015c6cd34acc03eb3) 的 11 项功能。以下五项驱动已完成主机模拟、arm64e 编译和内核集合链接。实机验收进度见表。
+F 版保留 [917f843](https://github.com/miaoyu114514-coder/Y700-macOS/commit/917f84359349d8ea928efa47267408c0a13eea2c) 和 [b938cc8](https://github.com/miaoyu114514-coder/Y700-macOS/commit/b938cc858f78b403bd1de1c015c6cd34acc03eb3) 的 11 项功能。以下五项驱动已完成主机模拟、arm64e 编译和内核集合链接。实机验收进度见表。
 
 | 功能 | 当前实现 | 待验或限制 |
 | --- | --- | --- |
 | [前后置摄像头](y700_camera/README.md) | 后置 S5KJNS、前置 GC08A8，RAW10 取帧路径、预览、CoreMediaIO 双设备和后摄单次对焦 | 内核摄像头服务已就绪。一次使用一路，前后摄实际取帧、方向、色彩及帧率待验 |
 | [磁吸合盖息屏](y700_peripherals/Hall.h) | SSC 霍尔事件、内屏背光与触控联动、电源键兜底。外接屏幕时只关内屏背光 | 首次查询失败后重试成功，已收到 `near=0`。合盖、开盖及唤醒待验，深度休眠保留电源键唤醒 |
-| [USB-C 视频输出](y700_dp/README.md) | 长边主口 DP Alt Mode、EDID、链路训练、第二显示实例与热插拔 | R3.3 已确认一台外屏镜像出图。仅支持部分 1080p 60/59.94 Hz 时序。待验睡醒重连，未支持 DP 音频 |
+| [USB-C 视频输出](y700_dp/README.md) | 长边主口 DP Alt Mode、EDID、链路训练、第二显示实例与热插拔 | R3.3 已确认一台外屏镜像出图。F 版待验模式切换、单缓冲撕裂和睡醒重连，未支持 DP 音频 |
 | [双 X 轴线性马达](y700_haptics/README.md) | AW86937 两侧独立或成对单次振动，校验波形并检查停机 | 键盘反馈默认关闭。强度和同步待验 |
 | [USB-C 模拟音频](y700_headset/README.md) | 双口 DIO4480 / FSA4480 仲裁、耳机输出、耳麦输入、拔出恢复内置双麦和扬声器 | 待验无 DAC 转接头及并发录放。未实现线控按键 |
 
@@ -88,13 +90,15 @@ E 合并版已合入 [917f843](https://github.com/miaoyu114514-coder/Y700-macOS/
 ## 限制与调试环境
 
 - 当前为开发版本。调试构建可开启 USB Shell 和 HID 输入，连接的电脑可控制设备。只连接可信电脑，勿在这类测试配置上处理敏感数据。
-- 原生键盘触控适配面向已登录用户的内屏和会话锁屏。R3.4 读取当前桌面和键盘区域，支持四向换算。键盘及系统可能误判为键盘的投影区域使用单指指针，其他区域保留多点触控。启用手写笔、切换控制或检测到旧版独立 LockKeyboard 启动配置时暂停转换。镜像补偿独立于键盘，按居中等比画面计算。[适用范围与测试](y700_peripherals/README.md#镜像触控与四向键盘)
+- 原生键盘触控适配面向已登录用户的内屏和会话锁屏。从 R3.4 起读取当前桌面和键盘区域，支持四向换算。键盘及系统可能误判为键盘的投影区域使用单指指针，其他区域保留多点触控。启用手写笔、切换控制或检测到旧版独立 LockKeyboard 启动配置时暂停转换。镜像补偿独立于键盘，按居中等比画面计算。[适用范围与测试](y700_peripherals/README.md#镜像触控与四向键盘)
 - TF 卡热插拔及休眠恢复仍需更多实体卡验证，请先备份并在拔卡前使用系统弹出功能。
 - 不同版本、容量和分区布局可能不兼容。测试结果只覆盖上表项目。刷写前请单独备份自己的设备，并确认有可用的恢复路径。
 
 ## 致谢与许可
 
 上游仓库的实际地址是 [yzddmr6/onepluspad-2pro-macos](https://github.com/yzddmr6/onepluspad-2pro-macos)。感谢 yzddmr6、上游贡献者及 [NOTICE](NOTICE) 中列出的相关项目。Y700 适配由本仓库独立维护。
+
+F 版使用的 G7 插件源自 [Xran66/Y700-macOS 的 Native Metal](https://github.com/Xran66/Y700-macOS/tree/294c140a861aa4d09e6a4e0fb2c5a7c3ba032fef/native-metal)。[集成与验证](y700_peripherals/README.md#native-metal-g7)仅使用本地构建产物，插件和 Mesa 各自的许可随本地包附带。
 
 从 R3 的许可更新起，MrCashmere 独立新增的板级适配、构建工具和测试中，文件头标有 `SPDX-License-Identifier: LicenseRef-MITNC-1.0` 的代码按 [MITNC 1.0](LICENSES/LicenseRef-MITNC-1.0.txt) 提供。该许可含针对 Anthropic 等特定主体的限制，属于[源码可见许可](https://github.com/the-shop/mitnc#readme)。可运行 `git grep -l 'SPDX-License-Identifier: LicenseRef-MITNC-1.0' -- 'y700_*'` 查看文件范围。
 

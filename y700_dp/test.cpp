@@ -7,6 +7,8 @@
 #include <Y700Dp.h>
 #include <Y700PhyPower.h>
 #include "ModeBudgetTest.h"
+#include "SplitPlanTest.h"
+#include "ModeMenuTest.h"
 
 static Sm8750PortEvent snapshot{};
 extern "C" int y700_dp_snapshot(Sm8750PortEvent *out) {
@@ -157,8 +159,8 @@ static void display() {
         CHECK(port.hpd(sink,false,false,0) == Hotplug::Disconnected);
         checkParked(port, sink);
         sink.edid = wireEdid({baseBlock(k1440p60)});
-        CHECK(port.hpd(sink,true,false,n) == Hotplug::NoMode);
-        checkParked(port, sink);
+        CHECK(port.hpd(sink,true,false,n) == Hotplug::Active);
+        CHECK(sink.runningMode.horizontal.active==2560 && sink.runningMode.pixelHz==241500000);
         port.hpd(sink,false,false,0);
         sink.edid = wireEdid({baseBlock(k1080p60)});
         sink.failStream = true;
@@ -182,7 +184,7 @@ static void monitors() {
     direct(wireEdid({baseBlock(t)}), 148350000);
     t.pixelKhz = 148500;
     t.vBlank = 270; // 50 Hz
-    direct(wireEdid({baseBlock(t)}), 0);
+    direct(wireEdid({baseBlock(t)}), 148500000);
     const DpTiming rb{138500,1920,160,48,32,1080,31,3,5,true,false};
     direct(wireEdid({baseBlock(rb)}), 138500000);
     auto legacy = baseBlock(k1440p60, 1);
@@ -212,13 +214,13 @@ static void monitors() {
 
     EdidInfo edid{};
     edid.modeCount = 20;
-    for (unsigned i=0;i<19;++i) edid.modes[i].timing = k1440p60;
+    for (unsigned i=0;i<19;++i) edid.modes[i].timing = k4k60Rb;
     edid.modes[19].timing = k1080p60;
     y700dp::filterModes(edid);
     CHECK(edid.modeCount == 1 && sameTiming(edid.modes[0].timing,k1080p60));
 }
 static void paddedDisplayId() {
-    // Synthetic 1440p sink. Only CTA VIC 16 advertises the scanout we can drive.
+    // Synthetic 1440p sink. Prefer the tested CTA VIC 16 on initial plug.
     Block cta{2, 3, 6, 0, 0x41, 16};
     seal(cta.data());
     const auto timing = displayIdTimingBlock(false);
@@ -406,6 +408,9 @@ int main() {
     monitors();
     paddedDisplayId();
     testModeBudgetY700();
+    testSplitPlanY700();
+    testMenuY700();
+    testCopyY700();
     comboColdReset();
     phyPower();
     routes();

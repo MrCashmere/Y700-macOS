@@ -39,8 +39,9 @@ static void testModeBudgetY700() {
         EdidInfo info{};
         info.modeCount = 1;
         info.modes[0] = {t,0,true};
-        // Passing the link check must not publish an unsupported scanout.
-        CHECK(!y700dp::select(buildDpExternalModes(info,link,DpPixelFormat::Rgb8)));
+        // Link fit alone is insufficient for the current single-pixel path.
+        const auto supported=buildDpExternalModes(info,link,DpPixelFormat::Rgb8);
+        CHECK(bool(y700dp::select(supported))==(m.hz<=144));
         printf("QHD %uHz %u kHz RGB8 %u kbit/s TU %u/64 MVID %u model-fit %d\n",
                m.hz,m.pixelKhz,unsigned(rgbKbps),m.valid,m.mvid,int(fit));
     }

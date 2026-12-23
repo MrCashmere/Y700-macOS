@@ -5,8 +5,10 @@ cd "$(dirname "$0")"
 out=$(mktemp -d /private/tmp/y700-display-test.XXXXXX)
 trap 'rm -rf "$out"' EXIT
 ../../bin/python3 -B prepare.py "$out"
+../../bin/python3 -B output_test.py "$out"
 dp="$out/drivers/soc/dp"
 gop="$out/drivers/soc/display/NativeGopDisplay"
+../../bin/python3 -B test_external.py "$gop/NativeGopDisplay.cpp"
 xcrun clang++ -std=c++20 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all \
     -I../y700-macos/drivers/common/include -I../y700-macos/drivers/soc/usb/Sm8750Dwc3 -I"$dp" -I"$gop" -O1 test.cpp -o "$out/test"
 "$out/test"

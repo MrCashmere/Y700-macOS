@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Read final files from disk and compare the two candidates to the pinned E image."""
 from pathlib import Path
+import native_metal as metal
 import os, struct, tempfile, subprocess as sp
 from project import root, original, digest, sha, gate, packed, unpack, extract, identity, replacements, artifacts
 
@@ -15,6 +16,7 @@ def verify_usb(kc, flags):
                 b'Y700 FSA4480 addr=', b'Y700 DIO4480 port ', b'Y700 dock: ms=',
                 b'Y700 DP: event=', b'Y700 DP: cold-com idle=', b'cold-com-readback',
                 b'Y700 DP: blocks=%u edid=%u vic16=%u train=%u attempts=%u',
+                b'Y700 DP: menu=',b'Y700 DP applied generation',b'DPCatalogGeneration',
                 b'USB host confirmed port='):
         if tag not in kc:raise ValueError(f'missing {tag!r}')
 
@@ -62,6 +64,8 @@ def inspect(base,kind,baseline,seed,layers,d):
     actual=extract(image,folder)
     expected=dict(baseline)
     files=replacements(base/('apps-exp' if full else 'apps'),base/'camera/install' if full else None)
+    if full:
+        expected.pop(metal.legacy)
     for name,p in files.items():
         expected[name]=sha(p.read_bytes())
         stream=name+':com.apple.provenance'
@@ -89,6 +93,12 @@ def inspect(base,kind,baseline,seed,layers,d):
     assert b'Y700 panel conversion' in rotation and b'_CFRunLoopTimerCreateWithHandler' in rotation
     assert (b'machdep.y700_lid' in rotation)==full
     if full:
+        metal.check_pair(folder/metal.extensions)
+        for old in (metal.legacy, metal.extensions+metal.plugin):
+            assert identity(d/'E'/old) not in trusted
+        assert identity(folder/metal.extensions/metal.plugin) in trusted
+        assert b'NativeAdrenoMetalDevice' in kc
+        print('PASS G7 arm64e bundle, publication marker and trust change')
         for symbol in (b'_CGDisplayIsInMirrorSet',b'_CGDisplayMirrorsDisplay',b'_CGDisplayBounds'):
             assert symbol in rotation,symbol
         assert b'four rotations and mirror viewport' in kc and b'Y700Native: mirror=' in kc
@@ -104,7 +114,7 @@ if __name__=='__main__':
     _,_,rd,tc=gate.payload(original)
     seed,old=packed.split(rd)
     with tempfile.TemporaryDirectory() as t:
-        d=Path(t)
+        d=Path(t).resolve()
         img=d/'E.img'
         img.write_bytes(unpack(old))
         baseline=extract(img,d/'E')

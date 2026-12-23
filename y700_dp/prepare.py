@@ -7,6 +7,8 @@ import json
 import shutil
 import subprocess
 import sys
+from output_patch import dynamic_output
+from external_patch import dynamic_external
 
 here = Path(__file__).resolve().parent
 root = here.parent / 'y700-macos'
@@ -21,6 +23,7 @@ for part in ('display', 'dp'):
     shutil.copytree(root / 'drivers/soc' / part, src / part)
 subprocess.run(['git', 'apply', '--include=drivers/soc/*', patch], cwd=work, check=True)
 shutil.copyfile(here/'DpExt.h', gop/'DpExt.h')
+shutil.copyfile(here/'DisplayCopy.h', gop/'DisplayCopy.h')
 shutil.copyfile(here/'Sm8750Dp.cpp', dp/'Sm8750Dp.cpp')
 shutil.copyfile(here/'Y700Dp.h', dp/'Y700Dp.h')
 shutil.copyfile(here/'Y700PhyPower.h', dp/'Y700PhyPower.h')
@@ -45,6 +48,9 @@ def span(s, a, b, new=''):
 def edit(path, fn):
     path.write_text(fn(path.read_text()))
 
+edit(gop/'GopRefresh.h', lambda s: once(s, 'fastHz < 30 || fastHz > 240 || slowHz < 30',
+                                       'fastHz < 24 || fastHz > 240 || slowHz < 24'))
+
 # Keep the host model in use. Never arm the EDID's first timing unconditionally:
 # e.g. a 4K sink with VIC 16 must pick the actual backing store's raster.
 def hotplug(s):
@@ -53,7 +59,10 @@ def hotplug(s):
     s = once(s, '  DpHotplug() = default;', '''  DpHotplug() = default;
   struct Probe {
     unsigned blocks = 0, edid = 255, vic16 = 0, training = 255, attempts = 0;
+    uint32_t active = 0;
   };
+  erhaidpext::Timing requested{};
+  uint32_t activations = 0;
   const Probe &probe() const { return probe_; }''')
     s = once(s, '  unsigned pinLanes_ = 0;', '  Probe probe_{};\n  unsigned pinLanes_ = 0;')
     s = once(s, '    pinLanes_ = 0;', '    probe_ = {};\n    pinLanes_ = 0;')
@@ -69,9 +78,11 @@ def hotplug(s):
     if (training.status != DpTrainStatus::Trained)''')
     s = once(s, '    const DpExternalModes modes = buildDpExternalModes',
              '    y700dp::filterModes(edid);\n    const DpExternalModes modes = buildDpExternalModes')
-    return once(s, 'if (!io.startStream(training.link, modes.modes[0]))', '''const auto *selected = y700dp::select(modes);
+    return once(s, 'if (!io.startStream(training.link, modes.modes[0]))', '''const auto *selected = y700dp::select(modes, requested);
     if (!selected) return DpHotplugStatus::NoMode;
-    if (!io.startStream(training.link, *selected))''')
+    probe_.active = modes.timingId(size_t(selected-modes.modes));
+    if (!io.startStream(training.link, *selected))''').replace(
+        '    modes_ = modes;', '    ++activations;\n    modes_ = modes;')
 edit(dp/'DpHotplug.h', hotplug)
 # EDID 1.3 does not require a preferred DTD if feature byte 24 bit 1 is clear.
 # A direct monitor may then advertise 1080p only via its CTA video block.
@@ -103,6 +114,14 @@ def bridge_header(s):
     }
     bool sameConnection() const {
         return fEpoch && __atomic_load_n(fEpoch, __ATOMIC_ACQUIRE) == fTicket;
+    }
+    void choose(erhaidpext::Timing mode, bool restart) {
+        if (restart) (void)fHotplug.hpd(fIo, false, false, 0);
+        if (restart || !fLinkUp) fHotplug.requested = mode;
+    }
+    uint32_t activations() const { return fHotplug.activations; }
+    bool catalog(erhaidpext::Catalog &out) const {
+        return fLinkUp && y700dp::catalog(out, fHotplug.modes(), fTimingId);
     }
     bool retryable() const {
         using Status = sm8750dp::DpHotplugStatus;
@@ -262,7 +281,12 @@ def bridge(s):
 ''')
     s = span(s, '    fRetrainDirty = false;', '    fActiveMode = 0;')
     s = span(s, '    if (fSkipTpg)', '    live("stream-start");',
-             '    if (!y700_dp_current() || !y700dp::supports(timing)) return false;\n')
+             '    if (sm8750dpout::active() || !y700_dp_current() || !y700dp::supports(timing)) return false;\n')
+    s = once(s, '    const Mnd mnd = solvePixelMnd(timed.pixelKhz, fQmpVcoDivKhz);', '''
+    if (!fQmpVcoDivKhz || timed.pixelKhz >= fQmpVcoDivKhz) return false;
+    const Mnd mnd = solvePixelMnd(timed.pixelKhz, fQmpVcoDivKhz);''')
+    s = once(s, '    return readyLink || readyVideo;',
+             '    return y700dp::baseline(timing) ? (readyLink || readyVideo) : (readyLink && readyVideo);')
     s = once(s, 'if (!sm8750dpout::start(timing))', 'if (!y700_dp_current() || !sm8750dpout::start(timing))')
     s = s.replace('!y700_dp_current()', '!sameConnection() || !y700_dp_current()')
     s = s[:s.index('// The EDID mode behind a timing element ID:')]
@@ -290,7 +314,7 @@ void DpBridge::reconcile(const PortState &port, bool havePort, bool irq)
           probe.blocks, probe.edid, probe.vic16, probe.training, probe.attempts);
     fStatus = uint32_t(status);
     if (status == DpHotplugStatus::Active && fStreamOn && sameConnection() && y700_dp_current()) {
-        fTimingId = erhaidpext::kDefaultTimingId;
+        fTimingId = probe.active;
         fActiveMode = 3;
         fLinkUp = true;
     } else {
@@ -302,7 +326,7 @@ void DpBridge::reconcile(const PortState &port, bool havePort, bool irq)
                 case DpHotplugStatus::EdidAuxError: reason = "edid-aux"; break;
                 case DpHotplugStatus::BadEdid: reason = "edid-parse"; break;
                 case DpHotplugStatus::TrainFailed: reason = "dpcd-or-training"; break;
-                case DpHotplugStatus::NoMode: reason = "no-1080p60"; break;
+                case DpHotplugStatus::NoMode: reason = "no-matching-timing"; break;
                 case DpHotplugStatus::StreamFailed: reason = "stream-failed"; break;
                 default: break;
             }
@@ -338,7 +362,7 @@ constexpr uint32_t kActiveW = erhaidpext::kWidth, kActiveH = erhaidpext::kHeight
     gTouched = true;''')
     s = once(s, '(fbPhys & 3u) == 0u', 'erhaidpext::frame(fbPhys) && y700_dp_current()')
     s = s.replace('not a 2560x1440 DTD', 'not a 1920x1080 timing')
-    return s
+    return dynamic_output(s)
 edit(dp/'Sm8750DpOut.cpp', out)
 
 # An independent subclass leaves the original panel's Y700 refresh hooks,
@@ -400,6 +424,24 @@ def external(s):
     bzero(works, 16 * sizeof(BandWork));''')
     s = once(s, '        aborted |= result.aborted;\n    }',
              '        aborted |= result.aborted;\n    }\n    IOFree(works, 16 * sizeof(BandWork));')
+    s=dynamic_external(s)
+    s=once(s,'#include "DpExt.h"', '#include "DisplayCopy.h"')
+    s=once(s,'    fThumbPeriod = 30;', '    fThumbPeriod = 0;')
+    s=once(s,'    const bool sample = full && (!refresh || thumb);',
+           '    const bool sample = y700copy::sampleFrame(full, refresh, thumb, fCopies);')
+    s=once(s,'    if (refresh)\n        return false;\n    const uint64_t samples',
+           '    if (refresh || !sample)\n        return false;\n    const uint64_t samples')
+    s=once(s,'        uint32_t count = 0;\n        if (scaled)', '''        if (haveBase && y700copy::linearRow(base, scaled, uint32_t(fVideo.v_width), uint32_t(fVideo.v_height),
+                scanout, fVideo.v_rowBytes, r, y, haveCursor, onPanel)) {
+            const uint64_t now = mach_absolute_time();
+            uint64_t elapsed = 0;
+            absolutetime_to_nanoseconds(now - mark, &elapsed);
+            result->writeNs += elapsed;
+            mark = now;
+            continue;
+        }
+        uint32_t count = 0;
+        if (scaled)''')
     return s
 edit(gop/'NativeGopDisplay.cpp', external)
 spec = json.loads((src/'display/gop/NativeGopDisplay.json').read_text())

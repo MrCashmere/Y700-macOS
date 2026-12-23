@@ -2,6 +2,7 @@
 """Replace only project-owned files in a fresh copy of E, never mount a physical disk."""
 from pathlib import Path
 import os, sys, struct, hashlib, re, tempfile, subprocess as sp
+import native_metal as metal
 here=Path(__file__).resolve().parent
 root=here.parents[1]
 artifacts=Path(os.environ.get('Y700_BUILD_OUT',root/'peripheral-build')).resolve()
@@ -38,7 +39,10 @@ def replacements(apps,camera):
             assert f.startswith(('Applications/','usr/local/libexec/','usr/local/bin/'))
             table[f.removeprefix('usr/local/')]=p
     assert all(p.is_file() and not p.is_symlink() for p in table.values())
-    return {'opt/erhai/'+name:p for name,p in table.items()}
+    files={'opt/erhai/'+name:p for name,p in table.items()}
+    if camera:
+        files.update(metal.files())
+    return files
 def inventory(base):
     return {str(p.relative_to(base)):sha(p.read_bytes()) for p in base.rglob('*') if p.is_file()}
 def extract(img,d):
@@ -58,9 +62,14 @@ def build(out,apps,camera=None):
         d=Path(tmp).resolve(); img=d/'Project.img'; mount=d/'mnt'; mount.mkdir()
         img.write_bytes(unpack(packed.split(rd)[1]))
         expected=extract(img,d/'original')
+        if camera:
+            assert metal.extensions+metal.marker not in expected
+            expected.pop(metal.legacy)
+            own.remove(identity(d/'original'/metal.legacy))
         for name,p in files.items():
             if name not in expected:
-                assert name.endswith('.app/Contents/_CodeSignature/CodeResources')
+                assert (name.endswith('.app/Contents/_CodeSignature/CodeResources') or
+                        name==metal.extensions+metal.marker)
                 expected[name]=sha(p.read_bytes())
                 continue
             old=d/'original'/name
@@ -76,19 +85,31 @@ def build(out,apps,camera=None):
             '-noautoopen','-mountpoint',mount,img)
         try:
             assert os.path.ismount(mount) and not mount.is_symlink()
+            if camera:
+                old=mount/metal.legacy
+                assert old.resolve()==old and old.read_bytes()==(d/'original'/metal.legacy).read_bytes()
+                old.unlink()
             for name,p in files.items():
                 target=mount/name
                 assert target.resolve()==target
                 if not (d/'original'/name).exists():
-                    assert not target.exists() and name.endswith('.app/Contents/_CodeSignature/CodeResources')
-                    target.parent.mkdir(mode=0o755)
-                    target.parent.chmod(0o755)
+                    assert not target.exists()
+                    if name==metal.extensions+metal.marker:
+                        assert camera and target.parent.is_dir()
+                    else:
+                        assert name.endswith('.app/Contents/_CodeSignature/CodeResources')
+                        target.parent.mkdir(mode=0o755)
+                        target.parent.chmod(0o755)
                     target.write_bytes(p.read_bytes())
                     target.chmod(0o644)
                     continue
                 assert target.read_bytes()==(d/'original'/name).read_bytes(),name
                 # Preserve inode, ownership and mode, never copy macOS host xattrs.
                 target.write_bytes(p.read_bytes())
+            if camera:
+                metal.check_pair(mount/metal.extensions)
+                assert os.access(mount/metal.extensions/metal.plugin,os.X_OK)
+                assert (mount/metal.extensions/metal.marker).stat().st_mode & 0o777 == 0o644
         finally:
             run('/usr/bin/hdiutil','detach',mount)
         run('/sbin/fsck_apfs','-n',img)
@@ -101,6 +122,8 @@ def build(out,apps,camera=None):
                 (d/'verified'/stream).unlink()
         diffs=[k for k in sorted(set(expected)|set(actual)) if expected.get(k)!=actual.get(k)]
         assert not diffs,diffs
+        if camera:
+            metal.check_pair(d/'verified'/metal.extensions)
         for name in files:
             p=d/'verified'/name
             if p.read_bytes()[:4]==bytes.fromhex('cffaedfe'):
