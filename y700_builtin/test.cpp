@@ -23,7 +23,7 @@ int main(){
     Finger formerlyOverKey{1,0,600,1120},formerlyOverShadow{2,0,800,2100};
     const Y7Rect open=y7unpack(panelRequest(saved,1,0));
     const Y7Rect closed=y7unpack(panelRequest(saved,0,0));
-    assert(intercept(open,formerlyOverKey) && !intercept(open,formerlyOverShadow));
+    assert(intercept(open,formerlyOverKey) && intercept(open,formerlyOverShadow));
     assert(inside(open,raw(formerlyOverShadow)));
     assert(!inside(open,landscape(raw(formerlyOverShadow))));
     auto down=router.route(&formerlyOverKey,1,open);
@@ -34,14 +34,13 @@ int main(){
     assert(direct.size==2 && !direct.start && !direct.hold);
     router.route(nullptr,0,closed);
     auto reopened=router.route(both,2,open);
-    assert(reopened.start && reopened.size==1 && reopened.direct[0].id==formerlyOverShadow.id);
+    assert(reopened.start && !reopened.size && router.owner==formerlyOverKey.id);
     puts("PASS native keyboard close with stale preferences, hidden, launching, off, two direct contacts and reopen");
     assert(currentMode==legacy && !integrated(Y7_TAG) && !integrated(Y7_PEN_TAG));
     for(unsigned i=0;i<65536;i++)assert(integrated(uint64_t(i)<<48)==(i>=0x5940&&i<0x5960));
-    for(unsigned t=0;t<4;t++)for(int m=0;m<8;m++){
-        auto value=panelRequestForAngle(saved,1,m,int(90*t));
-        assert(integrated(value) && panelTurns(value)==t && ((value>>48)&7)==unsigned(m));
-        if(t==3)assert(value==panelRequest(saved,1,m));
+    for(int m=0;m<8;m++){
+        auto value=panelRequest(saved,1,m);
+        assert(integrated(value) && panelTurns(value)==3 && (value>>48)==0x5940u+unsigned(m));
     }
     for(unsigned x=0;x<32768;x++) {
         Pos p{uint16_t(x),uint16_t((x*911u)%32768)};

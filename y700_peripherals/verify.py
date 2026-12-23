@@ -3,6 +3,7 @@
 """Read final files from disk and compare the two candidates to the pinned E image."""
 from pathlib import Path
 import native_metal as metal
+import y700_release as release
 from project import perf, perf_job
 import os, struct, tempfile, subprocess as sp
 from project import root, original, digest, sha, gate, packed, unpack, extract, identity, replacements, artifacts
@@ -92,8 +93,11 @@ def inspect(base,kind,baseline,seed,layers,d):
         for item in 'orient.0 orient.90 orient.180 orient.270 orient.lock torch.off torch.low torch.med torch.high'.split():
             assert f'"panel.{item}"' in body
         if full:
-            for item in ('touch.report','touch.start','touch.stop','touch.keyboard','touch.cursor','touch.counts'):
+            for item in ('touch.report','touch.prefer','admin.keyboardPointer','touch.cursor','touch.counts'):
                 assert f'"{item}"' in body,item
+            assert '"touch.keyboard"' not in body
+            for key in ('MrCashmere','MITNC 1.0','MIT No Claude','Fish_Neko','yzddmr6','TB322FC','BSD-2-Clause-Patent'):
+                assert key in body,key
     rotation=(home/'libexec/sm8750-rotated').read_bytes()
     assert b'Y700 panel conversion' in rotation and b'_CFRunLoopTimerCreateWithHandler' in rotation
     assert (b'machdep.y700_lid' in rotation)==full
@@ -105,13 +109,28 @@ def inspect(base,kind,baseline,seed,layers,d):
         assert identity(folder/metal.isolated/metal.plugin) in trusted
         assert identity(folder/perf) in trusted
         import plistlib
+        release.check_collection(kc)
+        meta=folder/release.IDENTITY
+        revision=release.read_version(meta/'VERSION')
+        info=plistlib.loads((app/'Info.plist').read_bytes())
+        assert info['CFBundleVersion']==info['CFBundleShortVersionString']==release.VERSION
+        assert info['Y700Release']==release.SERIES
+        assert info['Y700ProjectURL']=='https://github.com/'+release.REPO
+        notice=(meta/'NOTICE').read_bytes()
+        assert release.LICENSE.read_bytes() in notice
+        assert notice.endswith((release.ROOT/'y700-macos/NOTICE').read_bytes())
+        _,base_tree,_,_=gate.payload(original)
+        from build import args
+        _,board_tree,_=args(original.read_bytes(),base_tree)
+        assert tree==release.stamp_tree(board_tree,revision)
+        print('PASS project, firmware, About, license and revision',release.firmware(revision)[:-1].decode())
         job=plistlib.loads((folder/perf_job).read_bytes())
         assert job['ProgramArguments'][0]=='/'+perf and job['Label']=='local.y700.perf'
         assert b'NativeAdrenoMetalDevice' in kc and b'sm8750_dpu_idle_counts' in kc
         print('PASS original desktop Metal and Turnip, isolated G7, perf job and signatures')
         for symbol in (b'_CGDisplayIsInMirrorSet',b'_CGDisplayMirrorsDisplay',b'_CGDisplayBounds'):
             assert symbol in rotation,symbol
-        assert b'four rotations and mirror viewport' in kc and b'Y700Native: mirror=' in kc
+        assert b'R3.3 keyboard and mirror viewport' in kc and b'Y700Native: mirror=' in kc
         assert b'Y700Native: starts direct=' in kc and b'Y700Native: keyboard-route=' in kc
         menu=(app/'MacOS/ErhaiStatus').read_bytes()
         for mark in (b'Y700DPOutput', b'wide-tu-budget', b'wide-rcg-readback',
@@ -119,21 +138,30 @@ def inspect(base,kind,baseline,seed,layers,d):
                      b'2ppc/LM4+5', b'FB 565', b'FB 8888'):
             assert mark in kc,mark
         assert b'Y700DPOutput' in menu
-        print('PASS F1.3 DP dual-pixel clock checks, split DPU, RGB565 scanout and local active-mode display')
+        assert release.LABEL.encode() in menu and release.REPO.encode() in menu
+        assert b'miaoyu114514-coder/Y700-macOS' not in menu and b'api.github.com/repos/yzddmr6/' not in menu
+        print('PASS DP dual-pixel clock checks, split DPU, RGB565 scanout and local active-mode display')
         for key in (b'Y700MirrorAxes%d',b'Y700MirrorCrop%d',b'Y700KeyboardPointerDisabled',
-                    b'Y700PanelAxes%d',b'Y700PanelCrop%d',b'Y700KeyboardDesktop%d'):
+                    b'Y700PanelAxes%d',b'Y700PanelCrop%d'):
             assert key in rotation and key in menu,key
-        assert b'_CGWindowListCopyWindowInfo' in rotation
+        # R3.3 reads the accessibility keyboard's saved PanelFrame on a
+        # single active display. The mirror viewport has its own channel.
+        for marker in (b'PanelFrame',b'virtualKeyboardOnOff',b'_CGGetActiveDisplayList'):
+            assert marker in rotation,marker
+        assert b'_CGWindowListCopyWindowInfo' not in rotation
+        assert b'Y700KeyboardDesktop' not in rotation and b'Y700KeyboardDesktop' not in menu
         for name in (b'y700_cursor_path',b'y700_touch_path'):
             assert name+b'\0' in kc and b'machdep.'+name+b'\0' in menu,name
-        for marker in (b'--y700-panel-source',b'_CGConfigureDisplayMirrorOfDisplay',
+        for marker in (b'--y700-panel-source',b'Y700DisablePanelSource',
+                       b'_CGDisplayRegisterReconfigurationCallback',b'_CGDisplayRemoveReconfigurationCallback',
+                       b'_CGConfigureDisplayMirrorOfDisplay',
                        b'_CGCancelDisplayConfiguration',b'_CGCompleteDisplayConfiguration',
                        b'_CGDisplayIsAlwaysInMirrorSet',b'_CGDisplayMirrorsDisplay'):
             assert marker in menu,marker
         for symbol in (b'_CGDisplayHideCursor',b'_CGDisplayShowCursor',b'_CGWarpMouseCursorPosition',
                        b'_CGEventPost',b'_CGConfigureDisplayWithDisplayMode'):
             assert symbol not in menu,symbol
-        print('PASS F1.3 source-specific mirror profiles, keyboard axes, local trial and read-only diagnostics')
+        print('PASS source-specific mirror profiles, legacy keyboard controls, automatic panel source and read-only diagnostics')
         plist=(folder/'System/Library/LaunchDaemons/org.erhai.camera.extension.plist').read_bytes()
         assert b'/opt/erhai/libexec/ErhaiCameraExtension.systemextension/Contents/MacOS/ErhaiCameraExtension' in plist
     print('PASS',kind,'project files',len(actual),'Mach-O identities',signable,'updated files',len(files),

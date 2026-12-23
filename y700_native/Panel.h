@@ -14,11 +14,6 @@ static inline int y7valid(Y7Rect r) {
     return r.left < r.right && r.top < r.bottom && r.right <= Y7_W && r.bottom <= Y7_H
         && r.right-r.left >= 24 && r.bottom-r.top >= 16;
 }
-// A stale accessibility frame can cover almost the whole desktop after
-// a display change. Prefer native touch for unusually large overlays.
-static inline int y7keyboard(Y7Rect r) {
-    return y7valid(r) && (r.right-r.left)*(r.bottom-r.top)*4 < 3u*Y7_W*Y7_H;
-}
 static inline uint64_t y7pack(Y7Rect r) {
     return Y7_TAG | (uint64_t)r.left<<36 | (uint64_t)r.top<<24 | (uint64_t)r.right<<12 | r.bottom;
 }

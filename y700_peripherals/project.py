@@ -3,6 +3,7 @@
 from pathlib import Path
 import os, sys, struct, hashlib, re, tempfile, subprocess as sp
 import native_metal as metal
+import y700_release as release
 here=Path(__file__).resolve().parent
 root=here.parents[1]
 artifacts=Path(os.environ.get('Y700_BUILD_OUT',root/'peripheral-build')).resolve()
@@ -45,6 +46,10 @@ def replacements(apps,camera):
     assert all(p.is_file() and not p.is_symlink() for p in table.values())
     files={'opt/erhai/'+name:p for name,p in table.items()}
     if camera:
+        files['opt/erhai/Applications/ErhaiStatus.app/Contents/Info.plist']=apps/'ErhaiStatus.app/Contents/Info.plist'
+        for name in ('VERSION','NOTICE','README','README.en'):
+            files[release.IDENTITY+'/'+name]=apps/name
+        release.read_version(apps/'VERSION')
         files.update(metal.files())
         for f in (perf,perf_job):
             path=artifacts/'perf'/Path(f).name
@@ -72,6 +77,7 @@ def build(out,apps,camera=None):
         img.write_bytes(unpack(packed.split(rd)[1]))
         expected=extract(img,d/'original')
         if camera:
+            assert (d/'original'/release.IDENTITY/'NOTICE').read_bytes()==(here.parent/'y700-macos/NOTICE').read_bytes()
             assert metal.extensions+metal.marker not in expected
             assert metal.legacy in expected and extra.isdisjoint(expected)
             assert not any(name.startswith(metal.extensions) for name in files)

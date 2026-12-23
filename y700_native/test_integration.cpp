@@ -5,10 +5,10 @@
 #include <cassert>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 #if defined(Y700_BUILTIN)
 #include "PanelState.h"
 #include "DisplayGeometry.h"
-#include <initializer_list>
 #endif
 static uint8_t instance[0x240], data[256];
 static Finger direct[10];
@@ -109,22 +109,26 @@ static void testTouchStatus() {
     check("direct 0 keyboard 0 filtered 0 enabled 0 mirror 0 rotation 0 axes 0");
     const Y7Layout layout={0,0,1920,1080,1080,90,1};
     const auto keys=y7pack({380,476,1140,714});
+    assert(!y7_configure(instance,panelRequest(keys,1,0)));
+    check("direct 0 keyboard 0 filtered 0 enabled 1 mirror 0 rotation 0 axes 0");
+    const auto key=fingerAt(270,1520,1100,3040,1904);
+    y7_contacts(instance,&key,1);
+    y7_contacts(instance,nullptr,0);
     assert(!y7_configure(instance,y7calibratedView(layout,1,0)));
-    assert(!y7_configure(instance,panelRequestForAngle(keys,1,0,270)));
-    check("direct 0 keyboard 0 filtered 0 enabled 0 mirror 1 rotation 90 axes 1");
-    assert(!y7_configure(instance,panelRequestForAngle(keys,1,0,90)));
+    assert(!y7_configure(instance,panelRequest(keys,1,0)));
+    check("direct 0 keyboard 1 filtered 0 enabled 0 mirror 1 rotation 90 axes 1");
     Finger points[]={fingerAt(90,120,200,3040,1710,1),fingerAt(90,1520,1100,3040,1710,2),
                      fingerAt(90,1500,-1,3040,1710,3)};
     y7_contacts(instance,points,3);
     y7_contacts(instance,points,3);
     y7_contacts(instance,nullptr,0);
     assert(y7_configure(instance,UINT64_C(0x5969000000000000))!=0);
-    check("direct 1 keyboard 1 filtered 1 enabled 1 mirror 1 rotation 90 axes 1");
+    check("direct 2 keyboard 1 filtered 1 enabled 0 mirror 1 rotation 90 axes 1");
     tick+=Y7_TTL_NS;
-    check("direct 1 keyboard 1 filtered 1 enabled 0 mirror 0 rotation 90 axes 1");
+    check("direct 2 keyboard 1 filtered 1 enabled 0 mirror 0 rotation 90 axes 1");
     assert(!y7_configure(instance,Y7_VIEW_CLEAR));
     assert(!y7_configure(instance,Y7_TAG));
-    check("direct 1 keyboard 1 filtered 1 enabled 0 mirror 0 rotation 0 axes 0");
+    check("direct 2 keyboard 1 filtered 1 enabled 0 mirror 0 rotation 0 axes 0");
     routeCounts.direct=routeCounts.keys=routeCounts.ignored=UINT32_MAX;
     check("direct 4294967295 keyboard 4294967295 filtered 4294967295 enabled 0 mirror 0 rotation 0 axes 0");
     puts("PASS machdep.y700_touch_path read-only registration, size, counts, lease and clear");
@@ -145,8 +149,10 @@ int main(){
     auto frame=[&](unsigned n){y7_contacts(instance,f,n);assert(!liveBuffers);};
     const auto r=y7pack({461,315,1059,595});
     assert(!y7_configure(instance,r));
-    assert(y7_configure(instance,y7pack({1,1,Y7_W-1,Y7_H-1}))!=0 && !geometry);
-    assert(y7_configure(instance,y7pack({0,0,Y7_W,Y7_H}))!=0 && !geometry);
+    // R3.3 accepted any y7valid rectangle, including the full grid.
+    for(auto word:{y7pack({1,1,Y7_W-1,Y7_H-1}),y7pack({0,0,Y7_W,Y7_H})})
+        assert(!y7_configure(instance,word) && geometry==word);
+    assert(y7_configure(instance,y7pack({0,0,Y7_W+1,Y7_H}))!=0 && !geometry);
     frame(2);assert(rawCount==2 && !reports);
     assert(routeCounts.direct==2 && !routeCounts.keys && !routeCounts.ignored);
     frame(2);assert(routeCounts.direct==2);

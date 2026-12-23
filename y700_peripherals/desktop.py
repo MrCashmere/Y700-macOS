@@ -7,6 +7,7 @@ src=here.parent
 root=src.parent
 sys.path.insert(0,str(src/'y700_builtin'))
 import service
+import y700_release as release
 from additions import derived
 
 def run(*args):
@@ -21,20 +22,36 @@ def build(out,experimental):
         shutil.move(out/'opt/erhai/Applications/ErhaiStatus.app',app)
     sources=sorted(menu.glob('*.m'))
     if experimental:
+        release.stage(out)
+        # This branch ships source only and does not use the upstream updater.
+        sources.remove(menu/'UpdateChecker.m')
+        sources.remove(menu/'StatusPopoverView.m')
+        sources.append(derived(menu/'StatusPopoverView.m',out/'StatusPopoverView.m',[
+            ('_titleLabel.stringValue = @"Y700";',f'_titleLabel.stringValue = @"Y700 {release.SERIES}";'),
+            ('_authorPill.text = @"Fish_Neko";','_authorPill.text = @"MrCashmere";')
+        ]))
         # Keep app-only display configuration in a cancellable process. Use
         # the same signed executable, before NSApplication or its timer starts.
         entry='    @autoreleasepool {\n        for (int i = 1; i < argc; ++i) {'
         sources.remove(menu/'main.m')
         sources.append(derived(menu/'main.m',out/'StatusMain.m',[
+            ('https://github.com/miaoyu114514-coder/Y700-macOS','https://github.com/'+release.REPO),
+            ('@"miaoyu114514-coder/Y700-macOS\\n"',f'@"{release.REPO}\\n"'),
+            ('initWithString:kIdentityNoticePath','initWithString:L(@"about.notices")'),
+            ('    [credits appendAttributedString:[[NSAttributedString alloc] initWithString:L(@"about.notices") attributes:base]];',''),
+            ('opts[NSAboutPanelOptionApplicationName] = @"Y700-macOS";',
+             f'opts[NSAboutPanelOptionApplicationName] = @"{release.LABEL}";'),
             ('static int currentDisplayOrientation(void) {',
              '#include "TouchTools.h"\nstatic int currentDisplayOrientation(void) {'),
+            ('    [self buildAdminMenu];','    [self buildAdminMenu];\n    y7StartMonitoring();'),
+            ('- (void)applicationWillTerminate:(NSNotification *)notification {',
+             '- (void)applicationWillTerminate:(NSNotification *)notification {\n    y7StopMonitoring();'),
+            ('- (void)resumeAfterWake {', '- (void)resumeAfterWake {\n    y7ScheduleMirror();'),
+            ('- (void)onScreenParametersChange:(NSNotification *)notification {',
+             '- (void)onScreenParametersChange:(NSNotification *)notification {\n    y7ScheduleMirror();'),
             ('- (void)refreshTouchMenu {','#include "TouchMenu.inc"\n- (void)refreshTouchMenu {'),
-            ('    NSMenuItem *_keyboardPointerMenuItem;',
-             '    NSMenuItem *_keyboardPointerMenuItem, *_y7KeyboardAxes;'),
             ('    [self.adminMenu addItem:_keyboardPointerMenuItem];',
              '    [self.adminMenu addItem:_keyboardPointerMenuItem];\n    [self y7AddStatus];'),
-            ('    _mirrorTouchMenuItem.hidden = YES;',
-             '    _mirrorTouchMenuItem.hidden = YES;\n    _y7KeyboardAxes.hidden = YES;'),
             ('    menu.autoenablesItems = NO;\n    if (angle != 0) {',
              '    menu.autoenablesItems = NO;\n'
              '    BOOL panelSource=CGDisplayIsInMirrorSet(d) && !CGDisplayMirrorsDisplay(d);\n'
@@ -44,9 +61,9 @@ def build(out,experimental):
             ('stringWithFormat:@"Y700MirrorCrop%d", angle] defaultValue:0',
              'stringWithFormat:panelSource?@"Y700PanelCrop%d":@"Y700MirrorCrop%d", angle] defaultValue:(panelSource?1:0)'),
             ('    _mirrorTouchMenuItem.title = title;',
-             '    [self y7AddTools:menu display:d angle:angle];\n    _mirrorTouchMenuItem.title = title;'),
+             '    [self y7AddTools:menu];\n    _mirrorTouchMenuItem.title = title;'),
             (entry,entry.replace('        for (','        if(argc==2 && !strcmp(argv[1],"--y700-panel-source"))'
-                                'return y7TrialMain();\n        for ('))
+                                'return y7MirrorMain();\n        for ('))
         ]))
         keys=set(re.findall(r'L\(@"(touch\.\w+)"\)',(here/'TouchTools.h').read_text()+
                              (here/'TouchMenu.inc').read_text()))
@@ -55,6 +72,16 @@ def build(out,experimental):
         p=Path(lang+'.lproj/Localizable.strings')
         shutil.copyfile(menu/p,app/'Contents/Resources'/p)
         if experimental:
+            strings=app/'Contents/Resources'/p
+            body=strings.read_text()
+            for key,value in (('desc','联想拯救者 Y700 第四代 · TB322FC' if lang=='zh-Hans' else 'Lenovo Legion Y700 Gen 4 · TB322FC'),
+                              ('author','MrCashmere · '+('国行适配' if lang=='zh-Hans' else 'TB322FC port')+'  /  Fish_Neko · Y700  /  yzddmr6 · '+('上游' if lang=='zh-Hans' else 'upstream')),
+                              ('license',('MrCashmere 标记的独立新增代码适用 MITNC 1.0（MIT No Claude）。上游保留 BSD-2-Clause-Patent 等原许可。'
+                                          if lang=='zh-Hans' else 'MITNC 1.0 (MIT No Claude) covers marked, independent MrCashmere additions. Upstream retains BSD-2-Clause-Patent and other original licenses.')),
+                              ('project',''),('notices','查看 MITNC 全文与上游声明' if lang=='zh-Hans' else 'Read MITNC and upstream notices')):
+                body,n=re.subn(r'^"about\.'+key+r'" = ".*";$',f'"about.{key}" = "{value}";',body,flags=re.M)
+                assert n==1,key
+            strings.write_text(body)
             extra=(here/f'Touch-{lang}.strings').read_text()
             values=re.findall(r'^"(touch\.\w+)" = "(.*)";$',extra,re.M)
             assert len(values)==len(keys) and {k for k,_ in values}==keys
@@ -74,7 +101,7 @@ def build(out,experimental):
         cc.append('-DY700_MIRROR_TOUCH')
     run(*cc,'-I',menu,'-I',here,*sources,*libs,'-o',binary)
     for marker in (b'panel.orient.title',b'panel.orient.lock',b'panel.torch.title',b'sm8750-torch-set',
-                   b'miaoyu114514-coder/Y700-macOS',b'panel.power.netCell'):
+                   release.REPO.encode() if experimental else b'miaoyu114514-coder/Y700-macOS',b'panel.power.netCell'):
         assert marker in binary.read_bytes(),marker
     run(sys.executable,'-B',service.source/'board-header.py',service.repo/'boards/erhai/board.toml',out/'ErhaiSensorsBoard.h')
     text=service.rotation_source()

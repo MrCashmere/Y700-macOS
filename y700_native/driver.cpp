@@ -30,6 +30,11 @@ static uint64_t now() {
     absolutetime_to_nanoseconds(mach_absolute_time(),&ns);
     return ns;
 }
+static void keyboardGeometry(uint64_t next) {
+    const uint64_t prior=__atomic_exchange_n(&geometry,next,__ATOMIC_ACQ_REL);
+    __atomic_store_n(&updated,now(),__ATOMIC_RELEASE);
+    if(bool(prior)!=bool(next))IOLog("Y700Native: keyboard-route=%u\n",unsigned(next!=0));
+}
 // Only reached after the stock OSNumber, single-key and caller checks.
 // Existing degree values retain their original meaning. The tagged value
 // represents only a rectangle, never an event or a pointer to memory.
@@ -39,6 +44,8 @@ extern "C" int y7_configure(void *self,uint64_t value) {
         const uint64_t next=value==Y7_VIEW_CLEAR?0:value;
         const uint64_t prior=__atomic_exchange_n(&viewport,next,__ATOMIC_ACQ_REL);
         __atomic_store_n(&viewUpdated,now(),__ATOMIC_RELEASE);
+        // A later clear or lease expiry must not revive pre-mirror keys.
+        if(next || prior)keyboardGeometry(0);
         if(prior!=next) {
             const auto area=y7unpack(next);
             IOLog("Y700Native: mirror=%u rotation=%u inset=%u/%u axes=%u\n",
@@ -51,11 +58,12 @@ extern "C" int y7_configure(void *self,uint64_t value) {
         && !integrated(value)
 #endif
        )return rotation(self,value);
-    const bool bad=value!=Y7_TAG && !y7keyboard(y7unpack(value));
-    const uint64_t next=bad || value==Y7_TAG ? 0 : value;
-    const uint64_t prior=__atomic_exchange_n(&geometry,next,__ATOMIC_ACQ_REL);
-    __atomic_store_n(&updated,now(),__ATOMIC_RELEASE);
-    if(bool(prior)!=bool(next))IOLog("Y700Native: keyboard-route=%u\n",unsigned(next!=0));
+    // R3.3 used 0x5940..47 for the 270-degree panel, in addition to
+    // Y7_TAG and Y7_PEN_TAG. Retire later orientation tags locally.
+    const bool bad=value!=Y7_TAG && ((value>>48)>0x5947 || !y7valid(y7unpack(value)));
+    const uint64_t stamp=__atomic_load_n(&viewUpdated,__ATOMIC_ACQUIRE);
+    const bool mirror=__atomic_load_n(&viewport,__ATOMIC_ACQUIRE) && fresh(now(),stamp);
+    keyboardGeometry(bad || mirror || value==Y7_TAG ? 0 : value);
     return bad?int(0xe00002c2):0;
 }
 extern "C" void *y7_descriptor(const uint8_t *pen,unsigned long length,unsigned direction,void *spiPen) {
@@ -66,7 +74,7 @@ extern "C" void *y7_descriptor(const uint8_t *pen,unsigned long length,unsigned 
     uint8_t desc[original+sizeof(mouse)];
     __builtin_memcpy(desc,pen,original);
     __builtin_memcpy(desc+original,mouse,sizeof(mouse));
-    IOLog("Y700Native: auxiliary digitizer puck, id 2; four rotations and mirror viewport\n");
+    IOLog("Y700Native: auxiliary digitizer puck, id 2; R3.3 keyboard and mirror viewport\n");
     return copyBuffer(desc,sizeof(desc),direction,false);
 }
 static inline void *device(void *self) {
@@ -146,7 +154,7 @@ extern "C" void y700_touch_sample(unsigned *out) {
     const uint64_t time=now();
     const bool active=view && fresh(time,viewStamp);
     const unsigned turns=unsigned(view>>48)&3u;
-    out[3]=value && fresh(time,stamp) && (!active || panelTurns(value)==turns);
+    out[3]=value && fresh(time,stamp) && !active;
     out[4]=active;
     out[5]=turns*90;
     out[6]=directMode(view);
@@ -159,24 +167,18 @@ extern "C" void y7_contacts(void *self,const Finger *f,unsigned n) {
     uint64_t view=__atomic_load_n(&viewport,__ATOMIC_ACQUIRE);
     const uint64_t time=now();
     if(!fresh(time,vts))view=0;
-    unsigned turns=3;
-#if defined(Y700_BUILTIN)
-    turns=panelTurns(value);
-    // The two properties are renewed independently during rotation.
-    if(view && turns!=((view>>48)&3))value=0;
-#endif
     auto *bytes=static_cast<uint8_t *>(self);
     void *pen=device(self);
     Y7Rect rect{};
     // Real pen in range takes precedence. No panel or stale announcement
     // means no new conversions. Existing gestures keep their initial route.
-    if(pen && !bytes[0x20f] && value && fresh(time,ts))rect=y7unpack(value);
+    if(!view && pen && !bytes[0x20f] && value && fresh(time,ts))rect=y7unpack(value);
     if(!rect.right && !router.seen && !pointer.pressed && !n) {
         contacts(self,f,n);
         return;
     }
     const unsigned previous=router.seen;
-    Batch b=router.route(f,n,rect,turns,view);
+    Batch b=router.route(f,n,rect,view);
     routeCounts.observe(previous,router,b,time);
     if(b.cancelDirect) {
         // Nt36536's palm path sends Untouch before lift. Omitting active
@@ -199,7 +201,7 @@ extern "C" void y7_contacts(void *self,const Finger *f,unsigned n) {
             return;
         }
         currentMode=integrated(value)?unsigned((value>>48)&7):legacy;
-        currentTurns=turns;
+        currentTurns=3; // R3.3 panelRequest always uses the 270-degree orientation
         penFormat=(value>>48)==(Y7_PEN_TAG>>48) || (currentMode!=legacy && currentMode>=4);
     }
     pointer.apply(b,NativeOutput{Output{pen,penFormat},currentMode,currentTurns});

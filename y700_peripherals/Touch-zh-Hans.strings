@@ -1,16 +1,10 @@
 /* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 "touch.report" = "触控与光标状态…";
-"touch.keyboard" = "键盘使用桌面坐标（%d°）";
-"touch.start" = "试用内屏镜像源（65 秒）";
-"touch.stop" = "结束内屏镜像试验";
-"touch.idle" = "尚未启动镜像试验";
-"touch.running" = "正在等待双屏镜像或试用内屏镜像源";
-"touch.finished" = "65 秒试验已结束";
-"touch.ended" = "试验已停止";
-"touch.timeout" = "90 秒内未检测到稳定的双屏镜像";
-"touch.already" = "当前已由内屏输出镜像，无需切换";
-"touch.denied" = "系统未接受切换或屏幕配置有变化";
-"touch.invalid" = "未能确认切换后的镜像方向与来源，已退出";
+"touch.prefer" = "优先以内屏为镜像源";
+"touch.idle" = "等待双屏镜像";
+"touch.running" = "正在确认镜像源";
+"touch.already" = "内屏正在提供镜像画面";
+"touch.denied" = "未能切换，可关闭再开启内屏优先重试";
 "touch.unknown" = "未知";
 "touch.none" = "未镜像";
 "touch.external" = "镜像源为外屏";

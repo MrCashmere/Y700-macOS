@@ -10,16 +10,14 @@ inline Pos raw(Finger p) {
 inline Pos landscape(Pos p) {return rotated(p,3);}
 inline bool inside(Y7Rect r,Pos p) {
     unsigned x=p.x*Y7_W, y=p.y*Y7_H;
-    // The last panel pixel reaches the inclusive HID maximum. Only the
-    // outermost desktop edges can include it in a half-open rectangle.
-    return x>=r.left*axis && (x<r.right*axis || r.right==Y7_W) &&
-           y>=r.top*axis && (y<r.bottom*axis || r.bottom==Y7_H);
+    return x>=r.left*axis && x<r.right*axis && y>=r.top*axis && y<r.bottom*axis;
 }
-inline bool intercept(Y7Rect r,Finger f,unsigned turns=3) {
+inline bool intercept(Y7Rect r,Finger f) {
     if(!y7valid(r) || f.palm || unsigned(f.x)>maxX || unsigned(f.y)>maxY)return false;
-    // PanelFrame is in visible desktop coordinates. Testing the raw SPI
-    // projection too would capture a second region outside the keyboard.
-    return inside(r,rotated(raw(f),turns));
+    const Pos p=raw(f);
+    // R3.3 suppresses both the visible panel and the pre-rotation
+    // Assistive Control region. Both send the same landscape coordinates.
+    return inside(r,landscape(p)) || inside(r,p);
 }
 inline bool fresh(uint64_t now, uint64_t updated) {
     return updated && now>=updated && now-updated<Y7_TTL_NS;
@@ -33,13 +31,13 @@ struct Batch {
 struct Router {
     unsigned seen, converted, blocked;
     uint64_t lastView;
-    unsigned lastTurns;
     uint8_t owner;
     Pos last;
     // Track by hardware contact ID, not by report order. Never fabricate
     // a fresh direct-touch down in the middle of a converted gesture.
-    Batch route(const Finger *p,unsigned n,Y7Rect r,unsigned turns=3,uint64_t view=0) {
+    Batch route(const Finger *p,unsigned n,Y7Rect r,uint64_t view=0) {
         Batch b{};
+        if(view)r={}; // mirror contacts always use the direct path
         const auto margins=Insets::decode(view);
         const bool desktopAxes=directMode(view)!=0;
         const unsigned spin=directTurns(view);
@@ -48,9 +46,7 @@ struct Router {
             b.cancelDirect=seen & ~(converted|blocked);
             blocked|=seen;
         }
-        if(lastTurns!=turns)blocked|=converted;
         lastView=view;
-        lastTurns=turns;
         unsigned present=0;
         for(unsigned i=0;i<n && i<10;i++)
             if(p[i].id && p[i].id<=10)present|=1u<<p[i].id;
@@ -71,7 +67,7 @@ struct Router {
                 blocked|=bit;
                 continue;
             }
-            if(!(seen&bit) && intercept(r,f,turns)){
+            if(!(seen&bit) && intercept(r,f)){
                 converted|=bit;
                 if(!first && !owner)first=f.id;
             }
@@ -88,7 +84,7 @@ struct Router {
             }
             if(!f.palm && (f.id==first || f.id==owner) && y7valid(r)
                 && unsigned(f.x)<=maxX && unsigned(f.y)<=maxY) {
-                b.at=rotated(raw(f),turns);
+                b.at=landscape(raw(f));
                 b.hold=true;
             }
         }

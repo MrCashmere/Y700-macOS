@@ -9,8 +9,9 @@ import os, sys, subprocess
 here=Path(__file__).resolve().parent
 from project import artifacts as base
 import native_metal as metal
+import y700_release as release
 out=base/'combined'
-archive=base/'Y700-Gen4-F1.3-DP.zip'
+archive=base/f'Y700-Gen4-{release.SERIES}-v{release.VERSION}.zip'
 os.umask(0o077)
 if not __debug__:raise RuntimeError('assertions required')
 subprocess.run([sys.executable,'-B',here/'verify.py'],check=True)

@@ -4,6 +4,7 @@
 #ifdef Y700_CROSS
 typedef struct {double x,y,w,h;} Y7Bounds;
 extern Y7Bounds CGDisplayBounds(unsigned);
+extern int CGGetActiveDisplayList(unsigned,unsigned*,unsigned*);
 extern unsigned CGMainDisplayID(void),CGDisplayMirrorsDisplay(unsigned);
 extern unsigned CGDisplayIsBuiltin(unsigned),CGDisplayIsAsleep(unsigned);
 extern unsigned CGDisplayIsActive(unsigned),CGDisplayIsInMirrorSet(unsigned);
@@ -51,7 +52,12 @@ static inline Y7Layout y7layout(unsigned d,int angle) {
     return y7layoutSource(d,angle,0);
 }
 static uint64_t y7read(Y7Layout layout) {
-    if(!y7layoutValid(layout))return Y7_TAG;
+    // R3.3 keyboard ABI. Never treat the sole active display of a mirror
+    // pair as the keyboard panel, even when its logical size matches.
+    unsigned n=0;
+    if(!y7layoutValid(layout) || layout.angle!=270 || layout.mirrored ||
+       layout.left || layout.top || layout.width!=Y7_W || layout.height!=Y7_H ||
+       CGGetActiveDisplayList(0,0,&n) || n!=1)return Y7_TAG;
     const CFTypeRef ua=CFSTR("com.apple.universalaccess");
     unsigned char valid=0;
     if(!CFPreferencesAppSynchronize(ua) ||
@@ -64,7 +70,7 @@ static uint64_t y7read(Y7Layout layout) {
     char buf[160];
     uint64_t result=Y7_TAG;
     if(CFGetTypeID(value)==CFStringGetTypeID() && CFStringGetCString(value,buf,sizeof(buf),0x08000100))
-        result=y7desktopFrame(layout,buf);
+        result=y7frame(buf);
     CFRelease(value);
     return result;
 }

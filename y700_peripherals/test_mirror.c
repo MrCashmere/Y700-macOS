@@ -21,7 +21,7 @@ static struct {
     Display screen[4];
     CGDirectDisplayID ids[3];
     uint32_t count;
-    int listError, tick, readyCalls, quitAt, cancelBeforeBegin, commitAt, delay;
+    int listError, noSignal, tick, readyCalls, quitAt, cancelBeforeBegin, commitAt, delay;
     int begins, changes, commits, cancels;
     struct Transaction tx;
     enum Fault fault;
@@ -44,7 +44,7 @@ static void reset(void) {
     sim.screen[PANEL].angle=90;
     for(unsigned id=PANEL;id<=EXTRA;id++)
         sim.screen[id].mirror=sim.screen[id].online=1;
-    sim.quitAt=-1;
+    sim.quitAt=600;
     sim.delay=1;
     setSource(DP);
 }
@@ -110,6 +110,7 @@ static int ready(void) {
     if(sim.cancelBeforeBegin && sim.readyCalls==10)return 0;
     return sim.tick!=sim.quitAt;
 }
+static int signalPresent(void){return !sim.noSignal;}
 static void tick(void) {
     assert(!sim.tx.open);
     ++sim.tick;
@@ -117,13 +118,13 @@ static void tick(void) {
     if(sim.onTick)sim.onTick();
 }
 static void trial(int result,int begins,int changes,int commits,int cancels) {
-    assert(y7RunTrial(ready,tick)==result);
+    assert(y7HoldPanel(ready,signalPresent,tick,tick)==result);
     assert(!sim.tx.open && sim.begins==begins && sim.changes==changes &&
            sim.commits==commits && sim.cancels==cancels);
 }
 static void reject(void) {
     assert(!y7MirrorPair().panel);
-    assert(!y7MirrorOnce((Y7Pair){PANEL,DP,90,0}));
+    assert(y7MirrorOnce((Y7Pair){PANEL,DP,90,0})<=0);
     assert(!sim.begins);
 }
 static void topology(void) {
@@ -138,8 +139,8 @@ static void topology(void) {
         // Software mirrors may still have two drawable displays.
         sim.screen[PANEL].active=1;
         assert(y7SamePair(expected,y7MirrorPair()));
-        trial(0,1,2,1,0);
-        assert(sim.commitAt==8 && sim.tick==8+1+260);
+        trial(1,1,2,1,0);
+        assert(sim.commitAt==8 && sim.tick==600);
         expected.panelSource=1;
         assert(y7SamePair(expected,y7MirrorPair()));
         assert(!y7MirrorOnce(expected));
@@ -160,25 +161,27 @@ static void topology(void) {
     reset();sim.screen[PANEL].source=EXTRA;reject();
     reset();sim.screen[DP].source=PANEL;reject();
     reset();sim.screen[PANEL].source=0;reject();
-    reset();sim.screen[PANEL].angle=89.99;reject();
+    reset();sim.screen[PANEL].angle=89.99;assert(y7MirrorPair().angle==90);
+    reset();sim.screen[PANEL].angle=88.0;reject();
     reset();sim.screen[PANEL].angle=NAN;reject();
     reset();sim.screen[PANEL].angle=360;reject();
     reset();setSource(PANEL);trial(3,0,0,0,0);
     reset();setSource(0);sim.screen[PANEL].mirror=sim.screen[DP].mirror=0;
     trial(2,0,0,0,0);
-    assert(sim.tick==360);
+    assert(sim.tick==32);
 }
 static void faults(void) {
+    reset();sim.noSignal=1;trial(2,0,0,0,0);
     reset();sim.fault=BEGIN_ERROR;trial(4,1,0,0,0);
     reset();sim.fault=BEGIN_NULL;trial(4,1,0,0,0);
-    reset();sim.fault=UNPLUG_AT_BEGIN;trial(4,1,0,0,1);
-    reset();sim.fault=ROTATE_AT_BEGIN;trial(4,1,0,0,1);
+    reset();sim.fault=UNPLUG_AT_BEGIN;trial(2,1,0,0,1);
+    reset();sim.fault=ROTATE_AT_BEGIN;trial(2,1,0,0,1);
     reset();sim.fault=UNMIRROR_ERROR;trial(4,1,1,0,1);
     reset();sim.fault=MIRROR_ERROR;trial(4,1,2,0,1);
     reset();sim.fault=COMMIT_ERROR;trial(4,1,2,1,0);
     reset();sim.delay=9;trial(5,1,2,1,0);
     assert(sim.tick==sim.commitAt+8);
-    reset();sim.delay=8;trial(0,1,2,1,0);
+    reset();sim.delay=8;trial(1,1,2,1,0);
 }
 static void rotateBefore(void){if(sim.tick==5)sim.screen[PANEL].angle=270;}
 static void plugIn(void){if(sim.tick==12)sim.count=2;}
@@ -195,25 +198,55 @@ static void transitions(void) {
     reset();sim.quitAt=6;trial(1,0,0,0,0);
     reset();sim.cancelBeforeBegin=1;
     trial(1,0,0,0,0);
-    reset();sim.count=1;sim.onTick=plugIn;trial(0,1,2,1,0);
+    reset();sim.count=1;sim.onTick=plugIn;trial(1,1,2,1,0);
     assert(sim.commitAt==20);
     reset();sim.onTick=unstable;trial(2,0,0,0,0);
-    reset();sim.onTick=rotateBefore;trial(0,1,2,1,0);
+    reset();sim.onTick=rotateBefore;trial(1,1,2,1,0);
     assert(sim.commitAt==13);
-    reset();sim.onTick=rotateAfter;trial(5,1,2,1,0);
+    reset();sim.onTick=rotateAfter;trial(1,1,2,1,0);
     reset();sim.onTick=replaceAfter;trial(5,1,2,1,0);
     reset();sim.onTick=detachAfter;trial(5,1,2,1,0);
     reset();sim.onTick=readFailure;trial(5,1,2,1,0);
     reset();sim.quitAt=9;trial(1,1,2,1,0);
     reset();sim.quitAt=30;trial(1,1,2,1,0);
-    reset();sim.onTick=userRestore;trial(1,1,2,1,0);
-    reset();sim.onTick=disconnect;trial(1,1,2,1,0);
-    reset();sim.onTick=userRotate;trial(1,1,2,1,0);
+    reset();sim.onTick=userRestore;trial(5,1,2,1,0);assert(sim.tick==32);
+    reset();sim.onTick=disconnect;trial(0,1,2,1,0);assert(sim.tick==32);
+    reset();sim.onTick=userRotate;trial(1,1,2,1,0);assert(sim.tick==600);
+}
+static void changeMode(void) {
+    sim.listError=sim.tick==44 || sim.tick==45;
+    if(sim.tick==46)sim.screen[PANEL].angle=270;
+    if(sim.tick==100)setSource(DP);
+    if(sim.tick==101)setSource(PANEL);
+}
+static void policy(void){
+    reset();
+    Y7Pair pair=y7MirrorPair();
+    Y7Attempt a={0,0};
+    assert(!y7ShouldStart(&a,pair,0,0));
+    assert(!y7ShouldStart(&a,pair,1,1));
+    assert(y7ShouldStart(&a,pair,1,0));
+    assert(!y7ShouldStart(&a,pair,1,0));
+    sim.screen[PANEL].angle=270;
+    assert(!y7ShouldStart(&a,y7MirrorPair(),1,0));
+    setSource(PANEL);
+    assert(!y7ShouldStart(&a,y7MirrorPair(),1,1));
+    sim.screen[DP].online=0;
+    assert(!y7ShouldStart(&a,y7MirrorPair(),1,1) && a.external==DP);
+    assert(!y7ShouldStart(&a,y7MirrorPair(),1,0));
+    sim.screen[DP].online=1;
+    assert(!y7ShouldStart(&a,y7MirrorPair(),1,0));
+    setSource(DP);
+    assert(y7ShouldStart(&a,y7MirrorPair(),1,0));
+    assert(!y7ShouldStart(&a,pair,0,1));
+    assert(y7ShouldStart(&a,pair,1,0));
+    reset();sim.onTick=changeMode;trial(1,1,2,1,0);assert(sim.tick==600);
 }
 int main(void) {
+    policy();
     topology();
     faults();
     transitions();
-    puts("PASS panel mirror: topology, rotation, one app-only transaction, rollback, readback, cancellation and timeouts");
+    puts("PASS panel mirror: topology, rotation, one app-only transaction, rollback, readback, cancellation and sustained mirror across rotation/mode changes");
     return 0;
 }

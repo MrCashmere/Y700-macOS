@@ -71,21 +71,18 @@ static void testDirectAxes() {
             lift();
         }
         const Y7Rect keys={380,476,1140,714};
-        set(panelRequestForAngle(y7pack(keys),1,0,angle));
-        if(angle) {
-            // In the old pre-rotation shadow but outside the actual keyboard.
-            send(point(width*(angle==90?3:angle==270?5:4)/8,height/3));
-            assert(rawCount==1 && !down && inside(keys,raw(fingerAt(angle,
-                   w*(angle==90?3:angle==270?5:4)/8,h/3,w,h))));
+        // Even a fresh 270-degree request cannot convert a mirror tap.
+        set(panelRequest(y7pack(keys),1,0));
+        assert(!geometry);
+        for(int y:{height/3,5*height/8}) {
+            auto key=point(width/2,y);
+            send(key);
+            assert(rawCount==1 && !down && !router.converted);
+            set(Y7_VIEW_CLEAR);
+            send(key);assert(!rawCount && !down);
             lift();
+            set(view);
         }
-        auto key=point(width/2,5*height/8);
-        send(key);
-        assert(!rawCount && down && length==6 && currentTurns==unsigned(angle/90));
-        assert(router.last.x>16200 && router.last.x<16600 &&
-               router.last.y>20300 && router.last.y<20700);
-        set(Y7_VIEW_CLEAR);send(key);assert(!rawCount && !down);
-        lift();
         set(Y7_TAG);set(view);
         auto old=point(width/3,height/3);
         send(old);assert(rawCount==1);
@@ -104,63 +101,84 @@ static void testDirectAxes() {
     puts("PASS mirror direct HID axes: both directions, four angles, full and cropped, keyboard, switch and expiry");
 }
 static void testKeyboardReports() {
-    const auto frame=y7pack({380,476,1140,714});
-    // Verify the final puck and stylus report bytes rather than just the
-    // intermediate pointer coordinates. Use off-center keys to expose flips.
-    for(int angle:{0,90,180,270})for(int mirror:{0,1}) {
-        const int w=angle%180?3040:1904,h=angle%180?1904:3040;
-        const int height=mirror?(angle%180?1710:1070):h;
-        Y7Layout layout={0,0,mirror?1920.:w/2.,mirror?1080.:h/2.,mirror?1080.:h/2.,angle,mirror};
-        assert(!y7_configure(instance,y7calibratedView(layout,mirror,0)));
-        for(int requested=-1;requested<=8;requested++) {
-            int mode=y7pointerMode(layout,requested>=0,requested);
-            const bool nativeOnly=requested==8 || (requested<0 && !angle && !mirror);
-            assert((mode==8)==nativeOnly);
-            auto word=panelRequestForAngle(frame,1,mode,angle);
-            assert(!y7_configure(instance,word));
-            for(int x:{w*5/16,w*11/16})for(int y:{height*9/16,height*11/16}) {
-                const auto before=routeCounts;
-                const auto count=reports;
-                Finger point=fingerAt(angle,x,y,w,height);
-                y7_contacts(instance,&point,1);
-                assert(routeCounts.ignored==before.ignored);
-                if(nativeOnly) {
-                    assert(!down && rawCount==1 && reports==count);
-                    assert(routeCounts.keys==before.keys && routeCounts.direct==before.direct+1);
-                    y7_contacts(instance,nullptr,0);
-                    continue;
-                }
-                assert(rawCount==0 && down && reports==count+2);
-                assert(routeCounts.keys==before.keys+1 && routeCounts.direct==before.direct);
-                assert(currentMode==unsigned(mode) && currentTurns==unsigned(angle/90));
-                const int u=x*32767/(w-1),v=y*32767/(height-1);
-                int ex=u,ey=v;
-                // Mode 0 uses physical panel axes. 1 uses the desktop;
-                // 2 and 3 are fixed turns from desktop coordinates.
-                if(mode%4==0) {
-                    if(angle==90){ex=v;ey=32767-u;}
-                    if(angle==180){ex=32767-u;ey=32767-v;}
-                    if(angle==270){ex=32767-v;ey=u;}
-                } else if(mode%4==2){ex=v;ey=32767-u;}
-                else if(mode%4==3){ex=32767-u;ey=32767-v;}
-                if(mode>=4) {
-                    assert(length==10 && data[0]==1 && data[1]==0x11 && data[7]==0x20);
-                    ex=ex*33919/32767;
-                    ey=ey*23999/32767;
-                } else assert(length==6 && data[0]==2 && data[1]==3);
-                const int dx=data[2]+256*data[3]-ex,dy=data[4]+256*data[5]-ey;
-                const int tolerance=mirror?12:2;
-                assert(dx>=-tolerance && dx<=tolerance && dy>=-tolerance && dy<=tolerance);
-                const auto x0=data[2],x1=data[3],y0=data[4],y1=data[5];
+    const auto frame=y7frame("{{380,238},{760,238}}");
+    assert(frame==y7pack({380,476,1140,714}));
+    // R3.3 words are fixed at 270 degrees. The second point lies only
+    // within the pre-rotation projection. Both send landscape coordinates.
+    const auto visible=fingerAt(270,1040,1170,3040,1904);
+    const auto shadow=fingerAt(270,1880,635,3040,1904);
+    assert(inside(y7unpack(frame),landscape(raw(visible))));
+    assert(!inside(y7unpack(frame),landscape(raw(shadow))) && inside(y7unpack(frame),raw(shadow)));
+    assert(!y7_configure(instance,Y7_VIEW_CLEAR));
+    for(int mode=0;mode<=8;mode++) {
+        const auto word=panelRequest(frame,1,mode);
+        assert(!y7_configure(instance,word));
+        for(auto point:{visible,shadow}) {
+            const auto before=routeCounts;
+            const auto count=reports;
+            y7_contacts(instance,&point,1);
+            assert(routeCounts.ignored==before.ignored);
+            if(mode==8) {
+                assert(!down && rawCount==1 && reports==count);
+                assert(routeCounts.keys==before.keys && routeCounts.direct==before.direct+1);
                 y7_contacts(instance,nullptr,0);
-                assert(!down && !liveBuffers && reports==count+4 && !data[1]);
-                assert(data[2]==x0 && data[3]==x1 && data[4]==y0 && data[5]==y1);
+                continue;
             }
+            assert(rawCount==0 && down && reports==count+2);
+            assert(routeCounts.keys==before.keys+1 && routeCounts.direct==before.direct);
+            assert(currentMode==unsigned(mode) && currentTurns==3);
+            // Independent formulas from 86415b0 NativeOutput::axes. No
+            // coordinate tolerance, including the tablet mode conversion.
+            const int u=point.y*32767/3039,v=32767-point.x*32767/1903;
+            int ex=u,ey=v;
+            if(mode%4==0){ex=32767-v;ey=u;}
+            else if(mode%4==2){ex=v;ey=32767-u;}
+            else if(mode%4==3){ex=32767-u;ey=32767-v;}
+            if(mode>=4) {
+                assert(length==10 && data[0]==1 && data[1]==0x11 && data[7]==0x20);
+                ex=ex*33919/32767;
+                ey=ey*23999/32767;
+            } else assert(length==6 && data[0]==2 && data[1]==3);
+            assert(data[2]+256*data[3]==ex && data[4]+256*data[5]==ey);
+            y7_contacts(instance,nullptr,0);
+            assert(!down && !liveBuffers && reports==count+4 && !data[1]);
+            assert(data[2]+256*data[3]==ex && data[4]+256*data[5]==ey);
         }
-        assert(!y7_configure(instance,Y7_TAG));
-        assert(!y7_configure(instance,Y7_VIEW_CLEAR));
     }
-    puts("PASS keyboard HID reports: defaults and overrides 0..8, four rotations, single panel and DP");
+    // Stale rotated tags must disable the previous route. A fresh request
+    // cannot convert an existing direct contact or restore a held drag.
+    for(unsigned t=0x5948;t<=0x595f;t++){
+        assert(!y7_configure(instance,panelRequest(frame,1,0)));
+        assert(y7_configure(instance,(uint64_t(t)<<48)|(frame-Y7_TAG))!=0 && !geometry);
+    }
+    auto set=[](uint64_t word){assert(!y7_configure(instance,word));};
+    auto send=[](Finger f){y7_contacts(instance,&f,1);assert(!liveBuffers);};
+    auto lift=[](){y7_contacts(instance,nullptr,0);assert(!down && !liveBuffers && !rawCount);};
+    const auto word=panelRequest(frame,1,0);
+    set(word);
+    send(visible);assert(down);
+    auto before=reports;
+    Finger next=shadow;next.id=2;
+    set(panelRequest(frame,1,4));
+    send(next);assert(down && length==10 && reports==before+4);
+    instance[0x20f]=16;send(next);assert(!down && !rawCount);
+    instance[0x20f]=0;send(next);assert(!down && !rawCount);
+    lift();
+    set(word);send(visible);assert(down);
+    set(Y7_TAG);send(visible);assert(!down && !rawCount);
+    set(word);send(visible);assert(!down && !rawCount);
+    lift();
+    send(visible);assert(down);
+    const auto view=y7calibratedView({0,0,1920,1080,1080,270,1},1,0);
+    set(view);send(visible);assert(!rawCount && !down && !geometry);
+    set(Y7_VIEW_CLEAR);send(visible);assert(!rawCount && !down);
+    lift();
+    send(visible);assert(rawCount==1 && !down);
+    set(word);send(visible);assert(rawCount==1 && !down);
+    lift();
+    send(visible);assert(down);lift();
+    set(Y7_TAG);
+    puts("PASS R3.3 keyboard HID modes 0..8, both regions, exact bytes, tip-up, pen and mirror handoff");
 }
 
 static void testTouchMap() {
@@ -204,62 +222,20 @@ static void testTouchMap() {
                 lift();
             }
         }
-        // AppKit lower-left frame spanning x 25..75%, y 50..75% from top.
-        char buf[100];
-        snprintf(buf,sizeof buf,"{{%g,%g},{%g,%g}}",layout.width/4,layout.height/4,
-                 layout.width/2,layout.height/4);
-        auto panel=y7desktopFrame(layout,buf);
-        auto word=panelRequestForAngle(panel,1,0,angle);
-        set(word);
-        for(int x:{width/4+3,width/2,3*width/4-3})
-            for(int y:{height/2+3,5*height/8,3*height/4-3}) {
-                send(point(x,y));
-                assert(!rawCount && down && length==6 && currentTurns==unsigned(angle/90));
-                const auto at=router.last;
-                int dx=int(at.x)-x*32767/(width-1),dy=int(at.y)-y*32767/(height-1);
-                assert(dx>=-11 && dx<=11 && dy>=-11 && dy<=11);
-                auto physical=raw(fingerAt(angle,x,y,width,height));
-                if(!mirror)assert(data[2]+256*data[3]==physical.x && data[4]+256*data[5]==physical.y);
-                lift();
-            }
-        send(point(width/10,height/10));assert(rawCount==1 && !down);
-        lift();
-        if(angle) {
-            // The raw SPI projection used to capture this unrelated touch
-            // in both the single-screen and the original mirrored route.
-            Finger outside=point(width*(angle==90?3:angle==270?5:4)/8,height/3);
-            for(int mode=0;mode<8;mode++) {
-                set(panelRequestForAngle(panel,1,mode,angle));
-                unsigned count=reports;
-                send(outside);
-                assert(rawCount==1 && !down && inside(y7unpack(panel),raw(direct[0])));
-                send(point(width/2,5*height/8)); // crossing a key must stay direct
-                assert(rawCount==1 && !down && reports==count);
-                lift();
-            }
-        }
-        set(panelRequestForAngle(y7pack({380,700,Y7_W,Y7_H}),1,0,angle));
-        send(point(width-1,height-1));assert(down && !rawCount);
-        lift();
-        set(word);
-        auto key=point(width/2,5*height/8);
-        send(key);assert(down);
-        auto before=reports;
-        key.id=2;
-        set(panelRequestForAngle(panel,1,4,angle));
-        send(key);assert(down && length==10 && reports==before+4);
-        instance[0x20f]=16;send(key);assert(!down && !rawCount);
-        instance[0x20f]=0;send(key);assert(!down && !rawCount);
-        lift();
-        set(word);send(key);assert(down);
-        set(panelRequestForAngle(panel,1,0,(angle+90)%360));
-        send(key);assert(!down && !rawCount);
-        set(word);send(key);assert(!down && !rawCount);
-        lift();
         if(mirror) {
-            send(key);assert(down);
-            set(Y7_VIEW_CLEAR);send(key);assert(!down && !rawCount);
-            lift();
+            // Both the pointer ABI and the pen comparison mode must remain
+            // suppressed in all four mirror orientations, including mode 0.
+            const auto frame=y7frame("{{380,238},{760,238}}");
+            for(int mode=0;mode<8;mode++) {
+                set(panelRequest(frame,1,mode));
+                const auto count=reports;
+                for(int x:{width/4+3,width/2,3*width/4-3})
+                    for(int y:{height/2+3,5*height/8,3*height/4-3}) {
+                        send(point(x,y));
+                        assert(rawCount==1 && !down && reports==count);
+                        lift();
+                    }
+            }
             set(view);tick+=100;
             set(Y7_TAG);send(point(100,-1));assert(!rawCount);
             lift();
@@ -285,7 +261,7 @@ static void testTouchMap() {
         }
         set(Y7_TAG);set(Y7_VIEW_CLEAR);
     }
-    puts("PASS four directions with and without mirror, nine targets per layout, bar exclusion, drag, HID handoff, rotation and expiry");
+    puts("PASS four directions with and without mirror, nine targets per layout, bar exclusion, direct cancellation and expiry");
     testDirectAxes();
     testKeyboardReports();
 }

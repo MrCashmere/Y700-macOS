@@ -79,65 +79,25 @@ static void boardMirror(unsigned d,Y7Layout layout,unsigned source) {
     y7sendcalibrated(layout,axes,crop);
 }
 
-// Prefer a matching on-screen keyboard window. On a single rotated panel
-// allow the previous small PanelFrame route only if the window query itself
-// is unavailable. An explicit hidden, missing or conflicting window wins.
-static uint64_t boardVisibleKeyboard(Y7Layout layout,uint64_t saved) {
-    if(CFPreferencesGetAppBooleanValue(CFSTR("Y700KeyboardPointerDisabled"),CFSTR(APP),NULL))return Y7_TAG;
-    uint32_t online=0;
-    CGDirectDisplayID display=CGMainDisplayID();
-    int onlineOK=CGGetOnlineDisplayList(0,NULL,&online)==kCGErrorSuccess;
-    int single=display && y7singlePanel(layout,saved,CGDisplayIsBuiltin(display),
-        CGDisplayIsActive(display),CGDisplayIsInMirrorSet(display),onlineOK,online,degreesShown(display));
-    NSArray *apps=[NSRunningApplication runningApplicationsWithBundleIdentifier:
-        @"com.apple.inputmethod.AssistiveControl"];
-    for(NSRunningApplication *app in apps) {
-        if(!panelRunning(app.isFinishedLaunching,app.isHidden,app.isTerminated))continue;
-        NSArray *windows=CFBridgingRelease(CGWindowListCopyWindowInfo(
-            kCGWindowListOptionOnScreenOnly|kCGWindowListExcludeDesktopElements,kCGNullWindowID));
-        if(!windows)return single?saved:Y7_TAG;
-        for(NSDictionary *item in windows){
-            if([item[(__bridge NSString *)kCGWindowOwnerPID] intValue]!=app.processIdentifier)continue;
-            NSNumber *alpha=item[(__bridge NSString *)kCGWindowAlpha];
-            if((alpha && ![alpha isKindOfClass:[NSNumber class]]) ||
-               !y7windowAlpha(alpha!=nil,alpha.doubleValue,single))continue;
-            NSDictionary *bounds=item[(__bridge NSString *)kCGWindowBounds];
-            CGRect rect;
-            if(![bounds isKindOfClass:[NSDictionary class]] ||
-               !CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)bounds,&rect))continue;
-            uint64_t word=y7visiblePanelOnScreen(layout,saved,rect.origin.x,rect.origin.y,rect.size.width,rect.size.height,single);
-            if(word!=Y7_TAG)return word;
-        }
-    }
-    return Y7_TAG;
-}
 #endif
 
 static int boardUpdate(Y7Layout layout,enum Session state) {
     uint64_t word=Y7_TAG;
-    if((state==DESKTOP || state==LOCKED) && y7layoutValid(layout) && gTouch.service){
+    if((state==DESKTOP || state==LOCKED) && layout.angle==270 && gTouch.service){
         long pen=-1;
         if(readNumber(gTouch.service,"ErhaiPenType",&pen) && pen==0)
             word=y7read(layout);
     }
     if(word!=Y7_TAG){
-        // A board engineering override for comparison on different system
-        // builds. No preference or manual configuration needed by default.
         Boolean valid=false;
         CFPreferencesAppSynchronize(CFSTR(APP));
-        CFIndex mode=CFPreferencesGetAppIntegerValue(CFSTR("Y700PointerMode"),CFSTR(APP),&valid);
 #ifdef Y700_MIRROR_TOUCH
-        // At 0 degrees native input already agrees with the visible keys.
-        // Preserve explicit engineering settings and the separate DP route.
-        NSString *key=[NSString stringWithFormat:@"Y700KeyboardDesktop%d",layout.angle];
-        mode=y7keyboardMode(layout,valid,mode,
-            CFPreferencesGetAppBooleanValue((__bridge CFStringRef)key,CFSTR(APP),NULL));
-        word=mode==8 ? Y7_TAG : boardVisibleKeyboard(layout,word);
-        word=panelRequestForAngle(word,word!=Y7_TAG,(int)mode,layout.angle);
-#else
-        if(!valid || mode<0 || mode>8)mode=0;
-        word=panelRequestForAngle(word,nativePanelRunning(),(int)mode,layout.angle);
+        if(CFPreferencesGetAppBooleanValue(CFSTR("Y700KeyboardPointerDisabled"),CFSTR(APP),NULL))
+            return y7sendbounds(Y7_TAG);
 #endif
+        CFIndex mode=CFPreferencesGetAppIntegerValue(CFSTR("Y700PointerMode"),CFSTR(APP),&valid);
+        if(!valid || mode<0 || mode>8)mode=0;
+        word=panelRequest(word,nativePanelRunning(),(int)mode);
     }
     return y7sendbounds(word);
 }
@@ -160,16 +120,8 @@ static int boardTick(void){
     Y7Layout layout=y7layoutSource(d,angle,&source);
 #ifdef Y700_MIRROR_TOUCH
     if(layout.mirrored && degreesShown(d)!=angle)layout.angle=-1;
-#endif
-#ifdef Y700_E_NATIVE
-    // The upstream-only build keeps E's 270 degree, single-screen ABI.
-    unsigned active=0;
-    if(angle!=270 || layout.mirrored || layout.left || layout.top ||
-       layout.width!=Y7_W || layout.height!=Y7_H ||
-       CGGetActiveDisplayList(0,NULL,&active) || active!=1)layout.angle=-1;
-#elif defined(Y700_MIRROR_TOUCH)
     boardMirror(d,layout,source);
-#else
+#elif !defined(Y700_E_NATIVE)
     y7sendview(layout);
 #endif
     if(prior){session=UNKNOWN;angle=-1;}

@@ -1,16 +1,10 @@
 /* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 "touch.report" = "Touch and cursor status…";
-"touch.keyboard" = "Desktop coordinates for keyboard (%d°)";
-"touch.start" = "Try mirroring from panel (65 s)";
-"touch.stop" = "Stop panel mirror trial";
-"touch.idle" = "Mirror trial not started";
-"touch.running" = "Waiting for mirroring or testing the panel as source";
-"touch.finished" = "65-second trial completed";
-"touch.ended" = "Trial stopped";
-"touch.timeout" = "No stable two-display mirror within 90 s";
-"touch.already" = "Panel already supplies mirror output";
-"touch.denied" = "Change declined or display configuration changed";
-"touch.invalid" = "Could not confirm orientation and source after switching. Trial stopped.";
+"touch.prefer" = "Prefer built-in display as mirror source";
+"touch.idle" = "Waiting for a mirrored display";
+"touch.running" = "Checking mirror source";
+"touch.already" = "Mirroring from the built-in display";
+"touch.denied" = "Could not switch. Turn the preference off and on to retry.";
 "touch.unknown" = "Unknown";
 "touch.none" = "No mirroring";
 "touch.external" = "External source";

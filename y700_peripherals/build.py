@@ -3,6 +3,7 @@
 """Rebuild a verified E baseline and emit self-contained local DARWIN file sets."""
 from pathlib import Path
 import os, runpy, shutil, struct, sys, tempfile, importlib.util, subprocess
+import y700_release as release
 from project import original, digest, gate, packed, sha, here, root, run, artifacts
 
 src=here.parent
@@ -15,7 +16,17 @@ os.environ['PATH']=str(root/'bin')+os.pathsep+os.environ['PATH']
 if not __debug__:raise RuntimeError('enable assertions')
 
 def link(w,log,kind):
-    p=src/'y700-macos/tools/build-support/collection.py'
+    root=src/'y700-macos'
+    if kind=='combined':
+        # Both the descriptor builder and the prelink subprocess read VERSION
+        # relative to their tools directory. Keep E and its reference intact.
+        board_root=w/'y700-release'
+        shutil.copytree(root/'tools',board_root/'tools')
+        for path in ('drivers','kernel','pins'):
+            (board_root/path).symlink_to(root/path,target_is_directory=True)
+        (board_root/'VERSION').write_text(release.VERSION+'\n')
+        root=board_root
+    p=root/'tools/build-support/collection.py'
     f=runpy.run_path(str(p))['main']
     modules=list(f.__globals__['MODULES'])
     idx=modules.index('ErhaiAdsp')+1
@@ -92,6 +103,9 @@ def main(kind):
     assert sha(e)==digest
     base,dt,rd,tc=gate.payload(original)
     head,dt,newargs=args(e,dt)
+    if kind=='combined':
+        revision=release.read_version(artifacts/'apps-exp/VERSION')
+        dt=release.stamp_tree(dt,revision)
     with tempfile.TemporaryDirectory(prefix='y700-kc-') as tmp:
         w=Path(tmp).resolve()
         for folder in ('builder','native-kexts','persistent-kexts','driver-inputs'):
@@ -133,6 +147,7 @@ def main(kind):
                     'Y700 UCSI: sibling','Y700RefreshDPU:'):
             assert tag.encode() in kc,tag
         if kind=='combined':
+            release.check_collection(kc)
             assert b'sm8750_dpu_idle_counts' in kc
             for tag in ('Y700 FSA4480','Y700ExternalDisplay','Sm8750Camera','Y700 Hall','Y700 AW86937','Sm8750Dp'):
                 assert tag.encode() in kc,tag
