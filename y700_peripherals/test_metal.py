@@ -24,7 +24,7 @@ def test():
         img = d/'Project.img'
         img.write_bytes(unpack(packed.split(rd)[1]))
         extract(img, d/'Project')
-        directory = d/'Project'/metal.extensions
+        directory = d/'Project'/metal.isolated
         # 7zz represents extended attributes as named streams on the host.
         for name in metal.required:
             (directory/(name+':com.apple.provenance')).unlink(missing_ok=True)

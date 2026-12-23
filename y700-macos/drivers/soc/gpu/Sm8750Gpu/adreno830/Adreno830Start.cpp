@@ -2605,6 +2605,7 @@ void bindPower(Adreno830Device *d)
     if(gIdle.mode>=2 && gIdle.slumber && !(d->board->flags&(1u<<Adreno830KnobSlumber))) {
         power.slumber=A830SlumberFull;
         power.idleMs=gIdle.idleMs;
+        power.sparseIdle=knobs.dcvs!=0 && gIdle.idleMs==4000 && gIdle.ddrLevel==8;
     }
 #endif
     d->power_state.init(power,d->power_win,d->power_env,d->power_ops);
@@ -2715,7 +2716,7 @@ uint64_t dcvsIdleTick(void *,uint64_t now,bool quiet,uint64_t lastSubmit)
     while(r.seenEntries<ps.entries) {
         ++r.seenEntries;++r.slumbers;
         if(A830IdleLogged(r.seenEntries)) {
-            A830IdleEvent e{};e.kind=A830IdleEventSlumber;e.count=r.seenEntries;e.us=ps.lastEntryUs;e.ms=gIdle.idleMs;
+            A830IdleEvent e{};e.kind=A830IdleEventSlumber;e.count=r.seenEntries;e.us=ps.lastEntryUs;e.ms=now>=lastSubmit?(now-lastSubmit)/1000000u:0;
             idleEvent(e);
         }
     }
@@ -2730,7 +2731,9 @@ uint64_t dcvsIdleTick(void *,uint64_t now,bool quiet,uint64_t lastSubmit)
     }
     r.seenSleptNs=ps.sleptNs;
     uint64_t next=0;
-    const A830IdleAction action=gIdleVotes.step(now,quiet,lastSubmit,gIdle.idleMs,&next);
+    /* Advance rails only after confirmed full slumber, never change the DDR floor. */
+    const bool asleep=g830.power_state.config().sparseIdle && g830.power_state.phase()==A830PowerSlumber;
+    const A830IdleAction action=gIdleVotes.step(now,quiet,lastSubmit,asleep?1500u:gIdle.idleMs,&next);
     if(action==A830IdleDown) {
         const int rc=idleVotesDown();
         gIdleVotes.done(action,rc==Sm8750RpmhOk,now,lastSubmit);
@@ -2826,9 +2829,9 @@ IOReturn stageDcvs(Adreno830Device *d,Adreno830Failure *f)
     config.hostFloorKbps=adreno830_ddr_kbps(b->knobs.ddr_floor);
     const A830DcvsTable table={d->votes.level,d->votes.levels,b->ddr_kbps,b->ddr_levels};
 #ifdef ADRENO830_MACOS
-    /* SM8750 bin-2 OPPs (ErhaiGpuInputs.h): wake boost 660 MHz for Android KGSL 80 ms burst window, touch boost 734 MHz. */
+    /* SM8750 bin-2 OPPs (ErhaiGpuInputs.h): wake boost 660 MHz for one governor window in idle modes (80 ms otherwise), touch boost 734 MHz. */
     config.wakeBoostKhz=660000;
-    config.wakeBoostMs=80;
+    config.wakeBoostMs=gIdle.mode>=1 && config.governor?config.windowMs:80;
     config.touchBoostKhz=734000;
     if(gIdle.mode>=1)config.idleWindowMs=gIdle.windowMs;
     gIdleVotes=A830IdleVotes{};gIdleReport=IdleReport{};

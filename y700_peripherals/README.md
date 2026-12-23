@@ -1,27 +1,36 @@
-# Y700 F 版离线合并构建
+# Y700 F1.1 离线合并构建
 
-本目录在 `917f843` 的源码基础上，重新组合本机 E 镜像缺少的上游功能，并提供一套附加外设驱动。实测目标为国行 TB322FC，沿用项目的 elden 板级命名。原项目使用的 TB322FU 名称不能证明两种硬件的全部批次兼容。这里的测试仅覆盖主机模拟、编译、链接、签名和文件回读。
+本目录在 `917f843` 的源码基础上，重新组合本机 E 镜像缺少的上游功能，并提供一套附加外设驱动。实测目标为国行 TB322FC，沿用项目的 elden 板级命名。原项目使用的 TB322FU 名称不能证明两种硬件的全部批次兼容。构建脚本覆盖主机模拟、编译、链接、签名和文件回读。实机记录单独列出。
 
 ## 版本与边界
 
 | 构建 | 内容 |
 | --- | --- |
 | upstream | 保留 E 的原生键盘、背光、双口数据、刷新率和图形库。启用 917f843 的内置双麦、传感器与自动旋转、手电四档、旋转中的键盘区域跟踪、方向锁和关于信息。启用 b938cc8 的 TF 读写热插拔、s2idle、GPU 和 UFS 挂起、四向手动旋转和空密码账户小组件修复。沿用原账户策略。 |
-| combined | 保留以上板级功能，将 E 图形栈替换为 Native Metal G7，合入多档 DP、镜像触控、四向键盘及五项外设适配。仅此版本生成 F 版 ZIP。 |
+| combined | 保留 E 的系统图形栈。单独放置 G7 实验插件，加入待机与调度优化、多档 DP、镜像触控、四向屏幕键盘及五项外设适配。仅此版本生成 F1.1 ZIP。 |
 
 - [相机](../y700_camera/README.md) 按顺序使用 S5KJNS 或 GC08A8。PMIC 与背光共用互斥锁。图像方向、对焦、实测帧率、颜色和休眠恢复需要真机确认。
 - [霍尔](Hall.h) 使用 SSC 的 hall SUID、按变化上报的 514 请求和 770 事件，检查两个必需字段、顺序和去抖。内核先遮断背光和触控，登录后的旋转服务仅在内屏单独在线时请求显示器睡眠。开盖只对先前由服务发起的显示器睡眠声明用户活动，不会解锁。检查 `sysctl machdep.y700_lid`、合盖极性和电源键兜底。未启用猜测的 AP 霍尔 GPIO。
-- [DP](../y700_dp/README.md) 使用长边主口。R3.3 在一台 QHD 260 Hz 屏上实测 HBR3 四通道、1080p60 镜像。F 版按 EDID 和链路过滤档位，优先使用 1080p60，离线覆盖 QHD 60/120/144 Hz 和 1080p 240 Hz。尚未开放 4K 或 DP 声音。独立 USB3 原型不在本构建中。
+- [DP](../y700_dp/README.md) 使用长边主口。R3.3 在一台 QHD 260 Hz 屏上实测 HBR3 四通道、1080p60 镜像。F1.1 按 EDID 和链路过滤档位，优先使用 1080p60，离线覆盖 QHD 60/120/144 Hz 和 1080p 240 Hz。尚未开放 4K 或 DP 声音。独立 USB3 原型不在本构建中。
 - [双马达](../y700_haptics/README.md) 使用 AW86937 的单次 RAM 波形，键盘反馈默认关闭。验证命令见[包内说明](PACKAGE.md)。
 - [被动模拟音频](../y700_headset/README.md) 支持两口分别申请，单次只给一路使用耳机编解码器。长边 DP 与短边耳机可分别申请。3.5 mm 端热插拔受芯片状态更新影响，未实现线控按键。
 
 ## Native Metal G7
 
-F 版的 [G7 集成](native_metal.py) 使用 [Native Metal v2](https://github.com/Xran66/Y700-macOS/tree/294c140a861aa4d09e6a4e0fb2c5a7c3ba032fef/native-metal) 的本地 arm64e 构建。该插件将 AIR 转换为 A830 的指令与命令流。G7 减少空命令批次的准备和清理请求，支持将有明确局部写入标记的 Managed NoCopy 缓冲区分两段清理缓存。外屏仍由显示驱动独立复制，性能、功耗和接坞停顿需分别实测。
+F1.1 隔离保留的 [G7 集成](native_metal.py) 使用 [Native Metal v2](https://github.com/Xran66/Y700-macOS/tree/294c140a861aa4d09e6a4e0fb2c5a7c3ba032fef/native-metal) 的本地 arm64e 构建。该插件将 AIR 转换为 A830 的指令与命令流。G7 减少空命令批次的准备和清理请求，支持将有明确局部写入标记的 Managed NoCopy 缓冲区分两段清理缓存。外屏仍由显示驱动独立复制，性能、功耗和接坞停顿需分别实测。
 
-- 构建从 E 的临时 Project 镜像开始，核对本机 G7 离线包的清单、签名、架构和主类。替换 `System/Library/Extensions/NativeAdrenoMetal.bundle` 的四个文件，同级安装 `NativeAdrenoMetal.publish`，去除该包内的旧 Turnip 库。标记内容是签名后程序的 SHA-256 加一个换行。项目签名清单移除旧前端、旧库的两项记录，加入 G7，不改 Apple 的信任层。
+- 在 TB322FC 上，F 版完整写回并读回了启动分区，第 42 秒执行 WindowServer，随后记录 SkyLight 的 `__WSSystemCanCompositeWithMetal_block_invoke` 触发 SIGABRT，206 秒仍没有 Dock 和 Finder。请勿再次刷入 F。具体是哪项插件初始化或能力检查失败仍待单独验证。
+- F1.1 保留 E 的 `System/Library/Extensions/NativeAdrenoMetal.bundle` 及 Turnip 和原信任项。G7 与同级 `NativeAdrenoMetal.publish` 位于 `/opt/erhai/libexec/y700-g7/`，不会被系统当作默认图形栈。发布标记记录签名后程序的 SHA-256。请勿直接复制到系统插件目录。
 - [离线验证](test_metal.py) 从最终 BOOT.BIN 解出插件与标记，配合已固定的本机验证器加载插件，把五个 AIR 程序的 A830 IR3 编译结果逐项比对，并测试缺失或过期的标记及新旧库混装。验证器、测试着色器和源码均不装进启动包。本机另核对了内核与 Rust 的 16 个方法号、21 组大小与对齐及 65 个字段偏移。
-- 以上验证没有向真实 GPU 提交命令。需先测试 WindowServer 启动、内屏渲染与睡醒，再接长边外屏。若图形初始化失败，请整体恢复此前能启动的 BOOT.BIN 和对应的传感器包。仅删除标记会阻止 G7 初始化，无法恢复 E 的旧插件。
+- 上述离线验证没有向真实 GPU 提交命令。另在一台 TB322FC 上刷入 F1.1 后，完整回读 1 GiB 启动分区，校验通过。第 42 秒启动 WindowServer，第 71 秒确认 loginwindow、Dock、Finder 和 SystemUIServer 同时运行。已实测进入桌面。登录后看到的崩溃报告早于 F1.1 启动，报告中 NativeAdrenoMetal 的构建标识与 G7 一致，调用栈命中 F 版的 SkyLight 故障位置。此结果仅覆盖默认系统图形栈。保留 R3.3 启动文件和传感器包用于恢复。
+
+## 待机与调度
+
+- [I3](../y700_refresh/f11.py) 在参考内核比对后替换亮屏活动策略，保留模式切换等情况的 96 帧保护。默认隐式 VSync 请求改成约 250 ms，连续满足稀疏条件后改为约 125 ms。显式请求、持续订阅、背光亮度和四档刷新率保持原策略。`sysctl machdep.sm8750_dpu_idle_counts` 给出内屏 VSync 及显示、存储、USB 累计中断数，不能直接换算功耗。
+- [GPU 和 UFS](energy.py) 重新编译 I1 的稀疏休眠和存储 QoS 策略。默认配置、无近期输入且已有多次有效长休眠时，GPU 可以从 4 秒提前至 1.5 秒进入休眠。慢唤醒和失败保留保护。Power V2 将自动调频空闲模式的唤醒提频缩至一个调频窗口，保留触摸提频。UFS 两次连续空闲至少 30 ms 时将完成后的保护从 10 ms 缩短至 3 ms，保留在途请求的限制。构建使用 XNU [调度接口声明](https://github.com/apple-oss-distributions/xnu/blob/main/osfmk/kern/sched_prim.h)并核对 arm64e 对象、导出及认证重定位。
+- [新调度服务](../y700_perf/daemon.cpp) 合并 V2 和 P1，预检登录、热状态、设备和旧服务。登录稳定 30 秒后仅在确认既有控制器的身份、锁和上限时接手。查系统日志中的 `Y700 perf: acquired controller` 才能确认接管。服务退出时检查限频状态并按条件恢复。不会修改 Data 中的旧服务文件。
+- [I3 的 XNU 统计补丁](../y700_idle/prepare.py) 已通过独立函数测试。若未提供匹配的全内核构建，保留 E 的 XNU，不提供 irq8、ddr1、core3。可通过 `Y700_I3_BUILD` 和 `Y700_I3_SHA256` 同时指定按派生补丁序列重建的输出目录及核验过的内核摘要。本地 F1.1 未带这三项附加统计。
+- 接坞仍需分步复现。R3.2 中两个初始化请求相隔 84 ms，首次请求约 92 秒后还有第三次请求，约 100 秒后才出现新键盘上下文。此前已有桌面超时记录。复合鼠标可单独触发键盘识别，先试空坞，再分开试原鼠标和键盘。
 
 ## 私有输入
 
@@ -32,7 +41,8 @@ F 版的 [G7 集成](native_metal.py) 使用 [Native Metal v2](https://github.co
 - `../bin` 放置 python3、7zz、clang、clang++ 和 llvm-* 包装器。原 E 使用的编译器需一致，新增跨对象回调使用 Apple Clang。
 - `../project.img` 为匹配 E 的项目镜像，用于取得状态栏应用的资源和元数据。通过环境变量 `Y700_E_BOOT` 指定 E 的 BOOT.BIN，通过 `Y700_E_SHA256` 指定已确认的 SHA-256。也可使用 `../settings/candidate/E-dual-settings.BOOT.BIN` 和 `../peripheral-build/private/E.sha256`。
 - 需要本机的 persist 备份、匹配的 vendor 目录及其中的固件。传感器和波形仅在本地生成，不能混用别的设备的注册表。
-- F 版使用 `../integration/native-metal/g3-g5/g7/G7` 或 `Y700_G7_DIR` 指定的同版离线目录，需保留 SHA256SUMS、原签名、发布标记、离线测试和许可文件。校验清单固定在 [native_metal.py](native_metal.py)。请在可加载 arm64e 插件的 Apple Silicon Mac 上运行。
+- F1.1 使用 `../integration/native-metal/g3-g5/g7/G7` 或 `Y700_G7_DIR` 指定的同版离线目录，需保留 SHA256SUMS、原签名、发布标记、离线测试和许可文件。校验清单固定在 [native_metal.py](native_metal.py)。请在可加载 arm64e 插件的 Apple Silicon Mac 上运行。
+- `../integration/native-metal/g3-g5` 下还需提供与 [prepare.py](../y700_perf/prepare.py) 中的摘要相符的 `power-v2` 与 `soc-performance` 源文件。可用 `Y700_G3_G5` 指向本地副本。
 
 ## 构建和检查
 
@@ -40,8 +50,13 @@ F 版的 [G7 集成](native_metal.py) 使用 [Native Metal v2](https://github.co
 
 ```sh
 export PATH="$PWD/../bin:$PATH"
-out="$(cd .. && pwd)/peripheral-build"
+out="$(cd .. && pwd)/peripheral-build/f1.1"
+export Y700_BUILD_OUT="$out"
+bash y700_perf/build.sh
+bash y700_idle/test.sh
+python3 -B y700_refresh/test_f11.py --objects
 python3 -B y700_peripherals/inputs.py --vendor /path/to/vendor --persist /path/to/persist.bin
+ln -s ../private "$out/private"
 bash check.sh
 python3 -B y700_dual/test_handoff.py
 bash y700_dual/test_loan.sh
@@ -63,7 +78,7 @@ python3 -B y700_peripherals/build.py combined
 python3 -B y700_peripherals/bundle.py
 ```
 
-[project.py](project.py) 仅挂载提取到临时目录的 APFS 普通文件，更新应用、图形插件和本地签名清单，卸载后运行只读文件系统检查。[verify.py](verify.py) 重新打开输出文件，核对启动参数、内核模块、菜单语言资源、程序签名标识、原 Data 和系统信任层。[bundle.py](bundle.py) 仅收录两个 EFI 文件、校验值和附有 MITNC、G7 和 Mesa 许可文本的[实机验证说明](PACKAGE.md)，输出到 `../peripheral-build/Y700-Gen4-F.zip`。包内含单机数据，请勿上传。脚本不会连接平板或写入 ESP。
+[project.py](project.py) 仅挂载提取到临时目录的 APFS 普通文件，更新应用、独立图形插件、调度组件和本地签名清单。卸载后仅在全新副本上[校正新增组件属主](project_owner.py)，核验其余项的元数据与文件内容，执行只读文件系统检查。[verify.py](verify.py) 重新打开输出文件，核对启动参数、内核模块、菜单语言资源、程序签名标识、原 Data 和系统信任层。[bundle.py](bundle.py) 仅收录两个 EFI 文件、校验值和附有 MITNC、G7 和 Mesa 许可文本的[实机验证说明](PACKAGE.md)，输出到 `../peripheral-build/f1.1/Y700-Gen4-F1.1.zip`。包内含单机数据，请勿上传。脚本不会连接平板或写入 ESP。
 
 ## 镜像触控与四向键盘
 
@@ -94,7 +109,7 @@ R3.1 实机复测时，第 1 秒枚举 3 台设备，第 2 秒已有 6 台。第
 
 R3.2 在未连接电脑、仅插长边扩展坞时也会停顿。第 2.1 秒枚举 6 台设备，打开 5 个 HID 接口。13 个采样间隔内有 8 次触摸处理进展，均未观察到处理函数一直未返回。系统还记录到 WindowServer 单线程在 180 秒窗口内 CPU 使用率高于 50%，该窗口也包含接坞前后的时间，不能单独确定原因。R3.3 仅修正外屏解析和诊断，保留原有键盘类型、设置助理和全部 HID 接口。下一轮可先单插空坞再分别接入鼠标和键盘，记录每一步到首次正常响应的时间，分开核对主机切换和 HID 设备加入的影响。
 
-R3.2 的两次键盘初始化请求仅相隔约 84 毫秒。各轮间隔不一致，不能由此推断存在固定的 95 秒超时。F 版保留 R3.4 的镜像坐标和屏幕键盘触控修正，接坞停顿仍需单独排查。
+R3.2 的两次键盘初始化请求仅相隔约 84 毫秒。各轮间隔不一致，不能由此推断存在固定的 95 秒超时。F1.1保留 R3.4 的镜像坐标和屏幕键盘触控修正，接坞停顿仍需单独排查。
 
 ## 代码来源
 

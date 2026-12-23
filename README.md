@@ -6,17 +6,30 @@
 
 **特别感谢 GitHub 项目 [yzddmr6/onepluspad-2pro-macos](https://github.com/yzddmr6/onepluspad-2pro-macos) 及所有贡献者。** 本项目基于其原生 macOS 移植工作，沿用启动链、驱动框架、构建工具与测试方法。[上游源码版本](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/190aa67ffd3069f0e4b33e0123f2e9b8c246e615) · [版权与来源](NOTICE) · [上游许可证](LICENSE)
 
-> **仅发布源码。** 仓库不含 macOS 镜像、原厂固件、私钥、设备校准、分区备份或安装包。下方「既有实机记录」来自原 TB322FU 项目，国行 TB322FC 的 R3.3 实测和 F 版待验内容见下表。请勿把其他机型的安装器、分区地址或刷机 XML 用在 Y700 上。
+> **仅发布源码。** 仓库不含 macOS 镜像、原厂固件、私钥、设备校准、分区备份或安装包。下方「既有实机记录」来自原 TB322FU 项目，国行 TB322FC 的 R3.3、F 和 F1.1 实机记录见下文。请勿把其他机型的安装器、分区地址或刷机 XML 用在 Y700 上。
 
-## F 版 · Native Metal G7 与多档外接显示
+## F1.1 · 恢复桌面图形栈与亮屏待机优化
 
 [合并构建与测试指南](y700_peripherals/README.md) · [实机验收顺序](y700_peripherals/PACKAGE.md) · [上游构建说明](BUILD.md)
 
-**F 版是本机离线测试包。** 在 E 版的基础上，用 arm64e Native Adreno Metal G7 替换原图形插件，合入多档外屏输出和 R3.4 的镜像触摸、四向屏幕键盘修正。G7 已通过 Mac 端插件加载和 5 个 A830 着色器编译测试。整机启动、实际 GPU 绘制、高刷与功耗仍待验证。请保留能正常启动的旧版文件组合。
+**请勿刷入 F 版。** TB322FC 的 F 版整卷回读正确，但开机卡在进度条。WindowServer 在 SkyLight 的 `__WSSystemCanCompositeWithMetal_block_invoke` 中收到 SIGABRT。206 秒时仍无 Finder 和 Dock。单独加载插件和编译着色器不能覆盖系统合成器初始化。
+
+**F1.1 已在一台 TB322FC 上实测进入桌面。** 完整回读 1 GiB 启动分区，内容与预期一致。第 42 秒启动 WindowServer，第 71 秒检测到 Finder、Dock 和 SystemUIServer。登录后弹出的 WindowServer 报告来自上一次 F 版启动，已核对崩溃时间、插件版本和调用栈。
+
+默认桌面恢复 R3.3 使用的 Metal 插件和 Turnip。G7 和发布标记保留在独立测试目录，系统不会自动加载它。F 版的多档 DP 和 R3.4 的镜像触摸、四向键盘继续保留。
+
+| 优化 | F1.1 的实现与限制 |
+| --- | --- |
+| [I3 亮屏待机](y700_refresh/f11.py) | 保留四档刷新率。隐式 VSync 请求保活约 250 ms，满足稀疏活动条件后缩短到约 125 ms。持续订阅和校准保护保留。加入内屏与中断计数。 |
+| [I1 及 Power V2](y700_peripherals/energy.py) | GPU 只在已确认多次有效长休眠且近期无输入时提前休眠。自动调频下缩短唤醒提频窗口。UFS 仅缩短连续稀疏 I/O 完成后的延迟保护时间。 |
+| [V2 和 P1 调度](y700_perf/daemon.cpp) | 等待登录和采样稳定，核对旧服务后由单一控制器调度。温控和低电量限制优先。交接条件不满足时不接管。 |
+| [XNU 统计](y700_idle/prepare.py) | I3 的 DDR 和单核计数补丁已适配并做函数级测试。本包使用原 XNU，未启用这些统计。 |
+
+仍需验证调度服务接管、存储读写与唤醒、接坞响应，以及同亮度同刷新率下的功耗。
 
 **[R3.3](https://github.com/MrCashmere/Y700-macOS/commit/86415b0e1988d35cedb36c88a0090e66b38a97db) 已实测直连外屏出图。** 锁定的 TB322FC 更新 R3.3 后完整回读 1 GiB 启动分区，结果与预期一致。第 42 秒启动 WindowServer，第 71 秒确认 Finder、Dock 和 SystemUIServer 运行。
 
-| 场景 | 实机记录 | F 版 进度与待验项 |
+| 场景 | 实机记录 | F1.1 进度与待验项 |
 | --- | --- | --- |
 | 充电 | R2 单插、双插均已恢复。R3 拔坞后电脑重新识别平板 | 继续由固件管理充电和 OTG。系统端无法设置充电上限或暂停输入。双口净充电功率待测 |
 | 长边扩展坞 | R3 和 R3.1 同时接电脑与坞时触摸和键鼠停顿约 2 分钟，恢复时积压的触摸集中执行。R3.2 单独接坞也复现，2.1 秒已枚举 6 台设备 | **停顿尚未解决。** 期间 USB 中断和触摸报告处理仍有进展。不同轮次的键盘初始化间隔差异较大，尚无固定超时证据。[诊断记录](y700_peripherals/README.md#排查接坞后输入停顿) |
@@ -27,13 +40,13 @@
 - **显示器与耳机**　外屏驱动注册时补读端口事件，切换失败后限次重试。模拟耳机切换时再次核对插入状态，避免插拔过程中误占用扩展坞或 DP 通道。
 - **摄像头、合盖和马达**　前后摄独立探测，后摄对焦器首次未应答时可退回固定焦。霍尔订阅失败后退避重试。两侧马达分别检查启动或完成状态，合盖中止反馈。
 
-F 版保留 [917f843](https://github.com/miaoyu114514-coder/Y700-macOS/commit/917f84359349d8ea928efa47267408c0a13eea2c) 和 [b938cc8](https://github.com/miaoyu114514-coder/Y700-macOS/commit/b938cc858f78b403bd1de1c015c6cd34acc03eb3) 的 11 项功能。以下五项驱动已完成主机模拟、arm64e 编译和内核集合链接。实机验收进度见表。
+F1.1 保留 [917f843](https://github.com/miaoyu114514-coder/Y700-macOS/commit/917f84359349d8ea928efa47267408c0a13eea2c) 和 [b938cc8](https://github.com/miaoyu114514-coder/Y700-macOS/commit/b938cc858f78b403bd1de1c015c6cd34acc03eb3) 的 11 项功能。以下五项驱动已完成主机模拟、arm64e 编译和内核集合链接。实机验收进度见表。
 
 | 功能 | 当前实现 | 待验或限制 |
 | --- | --- | --- |
 | [前后置摄像头](y700_camera/README.md) | 后置 S5KJNS、前置 GC08A8，RAW10 取帧路径、预览、CoreMediaIO 双设备和后摄单次对焦 | 内核摄像头服务已就绪。一次使用一路，前后摄实际取帧、方向、色彩及帧率待验 |
 | [磁吸合盖息屏](y700_peripherals/Hall.h) | SSC 霍尔事件、内屏背光与触控联动、电源键兜底。外接屏幕时只关内屏背光 | 首次查询失败后重试成功，已收到 `near=0`。合盖、开盖及唤醒待验，深度休眠保留电源键唤醒 |
-| [USB-C 视频输出](y700_dp/README.md) | 长边主口 DP Alt Mode、EDID、链路训练、第二显示实例与热插拔 | R3.3 已确认一台外屏镜像出图。F 版待验模式切换、单缓冲撕裂和睡醒重连，未支持 DP 音频 |
+| [USB-C 视频输出](y700_dp/README.md) | 长边主口 DP Alt Mode、EDID、链路训练、第二显示实例与热插拔 | R3.3 已确认一台外屏镜像出图。F1.1 待验模式切换、单缓冲撕裂和睡醒重连，未支持 DP 音频 |
 | [双 X 轴线性马达](y700_haptics/README.md) | AW86937 两侧独立或成对单次振动，校验波形并检查停机 | 键盘反馈默认关闭。强度和同步待验 |
 | [USB-C 模拟音频](y700_headset/README.md) | 双口 DIO4480 / FSA4480 仲裁、耳机输出、耳麦输入、拔出恢复内置双麦和扬声器 | 待验无 DAC 转接头及并发录放。未实现线控按键 |
 
@@ -98,7 +111,7 @@ F 版保留 [917f843](https://github.com/miaoyu114514-coder/Y700-macOS/commit/91
 
 上游仓库的实际地址是 [yzddmr6/onepluspad-2pro-macos](https://github.com/yzddmr6/onepluspad-2pro-macos)。感谢 yzddmr6、上游贡献者及 [NOTICE](NOTICE) 中列出的相关项目。Y700 适配由本仓库独立维护。
 
-F 版使用的 G7 插件源自 [Xran66/Y700-macOS 的 Native Metal](https://github.com/Xran66/Y700-macOS/tree/294c140a861aa4d09e6a4e0fb2c5a7c3ba032fef/native-metal)。[集成与验证](y700_peripherals/README.md#native-metal-g7)仅使用本地构建产物，插件和 Mesa 各自的许可随本地包附带。
+F1.1 独立目录中的 G7 插件源自 [Xran66/Y700-macOS 的 Native Metal](https://github.com/Xran66/Y700-macOS/tree/294c140a861aa4d09e6a4e0fb2c5a7c3ba032fef/native-metal)。[集成与验证](y700_peripherals/README.md#native-metal-g7)仅使用本地构建产物，插件和 Mesa 各自的许可随本地包附带。
 
 从 R3 的许可更新起，MrCashmere 独立新增的板级适配、构建工具和测试中，文件头标有 `SPDX-License-Identifier: LicenseRef-MITNC-1.0` 的代码按 [MITNC 1.0](LICENSES/LicenseRef-MITNC-1.0.txt) 提供。该许可含针对 Anthropic 等特定主体的限制，属于[源码可见许可](https://github.com/the-shop/mitnc#readme)。可运行 `git grep -l 'SPDX-License-Identifier: LicenseRef-MITNC-1.0' -- 'y700_*'` 查看文件范围。
 

@@ -1,0 +1,96 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Y700 downstream integration <y700@localhost.invalid>
+Date: Thu, 24 Dec 2026 02:00:00 +0800
+Subject: [PATCH] arm64: append stable DDR and per-core counts to the SM8750 idle report
+
+Origin: native-metal/g3-g5/display-i3/02-xnu-ddr-core.patch
+Origin-SHA256: adfacd447fba8ff760052d6069ce2188392e06dd4a728895331c9952a7a098c6
+SPDX-License-Identifier: APSL-2.0
+
+Read counters on request. Keep existing output when there is no room
+for another complete record. Leave the idle and interrupt paths alone.
+Cast the checked positive snprintf result to size_t before subtraction
+to avoid a kernel Clang sign-conversion diagnostic.
+
+diff --git a/osfmk/arm64/sm8750_pm.c b/osfmk/arm64/sm8750_pm.c
+--- a/osfmk/arm64/sm8750_pm.c
++++ b/osfmk/arm64/sm8750_pm.c
+@@ -1364,6 +1364,69 @@
+ 	thread_call_enter_delayed(sm8750_cpuidle_call, deadline);
+ }
+ 
++/* Read only when userspace requests the existing cpuidle report. No new mapping,
++ * polling or vote. Discard unstable snapshots instead of mixing mode updates. */
++static size_t
++y700_idle_append(char *buf, size_t len)
++{
++    size_t pos = 0;
++    if (len < 192u || ml_get_max_cpu_number() != 7) return 0;
++    uint64_t total = 0;
++    for (unsigned cpu = 0; cpu < 8; ++cpu) {
++        cpu_data_t *cdp = cpu_datap(cpu);
++        if (cdp == NULL) return 0;
++        total += (uint64_t)os_atomic_load(&cdp->cpu_stat.irq_ex_cnt, relaxed);
++    }
++    pos = (size_t)snprintf(buf, len, "irq8 %llu\n", (unsigned long long)total);
++    struct sm8750_ddr_stats_snap a, b;
++    sm8750_ddr_stats_capture(sm8750_rpmh_stats, &a);
++    if (!a.valid || !a.count || len < pos + 32u + 48u * a.count) return pos;
++    sm8750_ddr_stats_capture(sm8750_rpmh_stats, &b);
++    if (!b.valid || b.count != a.count) return pos;
++    for (unsigned i = 0; i < a.count; ++i) {
++        if (a.entries[i].name != b.entries[i].name || a.entries[i].duration != b.entries[i].duration ||
++            a.entries[i].count != b.entries[i].count) return pos;
++    }
++    pos += (size_t)snprintf(buf + pos, len - pos, "ddr1 %u", a.count);
++    for (unsigned i = 0; i < a.count; ++i) {
++        const struct sm8750_ddr_stats_entry *e = &a.entries[i];
++        pos += (size_t)snprintf(buf + pos, len - pos, " %u/%u/%llu", e->name, e->count,
++            (unsigned long long)e->duration);
++    }
++    pos += (size_t)snprintf(buf + pos, len - pos, " end\n");
++    return pos;
++}
++
++/* Raw accounting at report time, never in the interrupt or idle path. A
++ * partial optional record must not replace the existing terminating NUL. */
++static size_t
++y700_core_append(char *buf, size_t len)
++{
++    if (len < 160u || ml_get_max_cpu_number() != 7) return 0;
++    const uint64_t at = sm8750_counter();
++    int n = snprintf(buf, len, "core3 %llu", (unsigned long long)at);
++    if (n <= 0 || (size_t)n >= len) goto omit;
++    for (unsigned i = 0; i < 8; ++i) {
++        cpu_data_t *cpu = cpu_datap(i);
++        struct sm8750_idle_cpu *pc = &sm8750_idle[i];
++        if (!cpu || !pc->ready) goto omit;
++        const int added = snprintf(buf + n, len - (size_t)n, " %llu/%llu/%llu/%llu/%llu/%llu",
++            (unsigned long long)os_atomic_load(&cpu->cpu_stat.irq_ex_cnt, relaxed),
++            (unsigned long long)os_atomic_load(&pc->ticks[0], relaxed),
++            (unsigned long long)os_atomic_load(&pc->ticks[1], relaxed),
++            (unsigned long long)os_atomic_load(&pc->ticks[2], relaxed),
++            (unsigned long long)os_atomic_load(&pc->denied[2], relaxed),
++            (unsigned long long)os_atomic_load(&pc->rejected[2], relaxed));
++        if (added <= 0 || (size_t)added >= len - (size_t)n) goto omit;
++        n += added;
++    }
++    if ((size_t)n + 6 > len) goto omit;
++    memcpy(buf + n, " end\n", 6);
++    return (size_t)n + 5;
++omit:
++    buf[0] = 0;
++    return 0;
++}
+ size_t
+ sm8750_cpuidle_format(char *buf, size_t len)
+ {
+@@ -1385,6 +1448,8 @@
+ 		n += sm8750_llcc_line(buf + n, len - n);
+ 		n += (size_t)snprintf(buf + n, len > n ? len - n : 0, "\n");
+ 	}
++	if (n < len) n += y700_idle_append(buf + n, len - n);
++	if (n < len) n += y700_core_append(buf + n, len - n);
+ 	return n < len ? n : len - 1;
+ }
+ 

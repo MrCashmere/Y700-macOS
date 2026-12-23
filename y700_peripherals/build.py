@@ -112,6 +112,8 @@ def main(kind):
         overlay.prepare(w/'dual.c')
         board.refresh_build.apply_refresh_overlay()
         assert link(w,out/'reference.log','reference')==base
+        if kind=='combined':
+            runpy.run_path(str(src/'y700_idle/prepare.py'))['stage_after_reference'](w,base)
         board.apply_sleep_overlay()
         board.apply_mic_overlay()
         board.apply_torch_overlay()
@@ -120,6 +122,9 @@ def main(kind):
         if kind=='combined':
             from additions import apply
             apply(w,k,out.parent)
+            runpy.run_path(str(src/'y700_refresh/f11.py'))['apply'](w,k)
+            from energy import apply as energy
+            energy(w,k)
         kc=link(w,out/'collection.log',kind)
         for tag in ('Y700Sdhc:', 'Y700Sdhc: suspend','Y700Sdhc: resume ok','Legion Y700 TF ','SM8750 SDCC2 TF',
                     'Y700Aks: empty-password','ADC1/ADC2 and DEC0/DEC1 active','org.erhai.driver.Sm8750Torch',
@@ -127,6 +132,7 @@ def main(kind):
                     'Y700 UCSI: sibling','Y700RefreshDPU:'):
             assert tag.encode() in kc,tag
         if kind=='combined':
+            assert b'sm8750_dpu_idle_counts' in kc
             for tag in ('Y700 FSA4480','Y700ExternalDisplay','Sm8750Camera','Y700 Hall','Y700 AW86937','Sm8750Dp'):
                 assert tag.encode() in kc,tag
         publish(out,kind,kc,dt,rd,tc,head,newargs)

@@ -3,6 +3,7 @@
 """Read final files from disk and compare the two candidates to the pinned E image."""
 from pathlib import Path
 import native_metal as metal
+from project import perf, perf_job
 import os, struct, tempfile, subprocess as sp
 from project import root, original, digest, sha, gate, packed, unpack, extract, identity, replacements, artifacts
 
@@ -60,12 +61,13 @@ def inspect(base,kind,baseline,seed,layers,d):
     assert tc==(out/'project.trustcache').read_bytes()
     image=d/f'{kind}.img'
     image.write_bytes(unpack(parts[1]))
+    if full:
+        import project_owner
+        project_owner.verify(image)
     folder=d/kind
     actual=extract(image,folder)
     expected=dict(baseline)
     files=replacements(base/('apps-exp' if full else 'apps'),base/'camera/install' if full else None)
-    if full:
-        expected.pop(metal.legacy)
     for name,p in files.items():
         expected[name]=sha(p.read_bytes())
         stream=name+':com.apple.provenance'
@@ -93,12 +95,17 @@ def inspect(base,kind,baseline,seed,layers,d):
     assert b'Y700 panel conversion' in rotation and b'_CFRunLoopTimerCreateWithHandler' in rotation
     assert (b'machdep.y700_lid' in rotation)==full
     if full:
-        metal.check_pair(folder/metal.extensions)
+        metal.check_pair(folder/metal.isolated)
         for old in (metal.legacy, metal.extensions+metal.plugin):
-            assert identity(d/'E'/old) not in trusted
-        assert identity(folder/metal.extensions/metal.plugin) in trusted
-        assert b'NativeAdrenoMetalDevice' in kc
-        print('PASS G7 arm64e bundle, publication marker and trust change')
+            assert identity(d/'E'/old) in trusted and actual[old]==baseline[old]
+        assert not (folder/metal.extensions/metal.marker).exists()
+        assert identity(folder/metal.isolated/metal.plugin) in trusted
+        assert identity(folder/perf) in trusted
+        import plistlib
+        job=plistlib.loads((folder/perf_job).read_bytes())
+        assert job['ProgramArguments'][0]=='/'+perf and job['Label']=='local.y700.perf'
+        assert b'NativeAdrenoMetalDevice' in kc and b'sm8750_dpu_idle_counts' in kc
+        print('PASS original desktop Metal and Turnip, isolated G7, perf job and signatures')
         for symbol in (b'_CGDisplayIsInMirrorSet',b'_CGDisplayMirrorsDisplay',b'_CGDisplayBounds'):
             assert symbol in rotation,symbol
         assert b'four rotations and mirror viewport' in kc and b'Y700Native: mirror=' in kc

@@ -1,0 +1,3 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# Unified diff context requires a leading space, including on blank and tab-indented lines.
+arm64-y700-cpuidle.patch whitespace=-blank-at-eol,-blank-at-eof,-space-before-tab

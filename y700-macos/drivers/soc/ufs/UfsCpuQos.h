@@ -25,6 +25,7 @@ struct UfsCpuQos {
   uint32_t lingerUs = kUfsCpuQosLingerUs;
   uint32_t inflight = 0;
   uint64_t lastIdle = 0;
+  uint32_t sparseGaps = 0;
   int handle = -1;
   bool armed = false;
   bool quiesced = false;
@@ -61,11 +62,31 @@ static inline void ufsCpuQosGiveLocked (Port &port, UfsCpuQos &q)
 template <class Port>
 static inline void ufsCpuQosBegin (Port &port, UfsCpuQos &q)
 {
-  __atomic_add_fetch (&q.inflight, 1U, __ATOMIC_SEQ_CST);
+  const uint32_t depth = __atomic_add_fetch (&q.inflight, 1U, __ATOMIC_SEQ_CST);
+  // Train on gaps between the last completion and a new command, not on slow I/O.
+  if (depth > 1 || __atomic_load_n (&q.handle, __ATOMIC_SEQ_CST) >= 0) {
+    if (__atomic_load_n (&q.sparseGaps, __ATOMIC_RELAXED))
+      __atomic_store_n (&q.sparseGaps, 0U, __ATOMIC_SEQ_CST);
+  } else {
+    const uint64_t now = port.now (), last = __atomic_load_n (&q.lastIdle, __ATOMIC_SEQ_CST);
+    const bool sparse = last && now > last && now - last >= port.ticks (30000);
+    const uint32_t gaps = __atomic_load_n (&q.sparseGaps, __ATOMIC_SEQ_CST);
+    __atomic_store_n (&q.sparseGaps, sparse ? (gaps ? 2U : 1U) : 0U, __ATOMIC_SEQ_CST);
+    if (__atomic_load_n (&q.inflight, __ATOMIC_SEQ_CST) != 1U)
+      __atomic_store_n (&q.sparseGaps, 0U, __ATOMIC_SEQ_CST);
+  }
   if (__atomic_load_n (&q.handle, __ATOMIC_SEQ_CST) >= 0 || !__atomic_load_n (&q.limitUs, __ATOMIC_RELAXED)) return;
   port.lock ();
   if (__atomic_load_n (&q.inflight, __ATOMIC_SEQ_CST) > 0) ufsCpuQosTakeLocked (port, q);
   port.unlock ();
+}
+
+// Shorten only the tail of repeated isolated completions. The first two drains,
+// short intervals and non-default profiles keep their full linger.
+static inline uint32_t ufsCpuQosTail (UfsCpuQos &q)
+{
+  return q.lingerUs == kUfsCpuQosLingerUs &&
+         __atomic_load_n (&q.sparseGaps, __ATOMIC_SEQ_CST) >= 2 ? 3000U : q.lingerUs;
 }
 
 // Command left flight (thread context). Last one arms the one-shot linger timer.
@@ -75,7 +96,7 @@ static inline void ufsCpuQosEnd (Port &port, UfsCpuQos &q)
   if (__atomic_sub_fetch (&q.inflight, 1U, __ATOMIC_SEQ_CST)) return;
   __atomic_store_n (&q.lastIdle, port.now (), __ATOMIC_SEQ_CST);
   if (__atomic_load_n (&q.handle, __ATOMIC_SEQ_CST) < 0) return;
-  if (!__atomic_exchange_n (&q.armed, true, __ATOMIC_SEQ_CST)) port.arm (port.ticks (q.lingerUs));
+  if (!__atomic_exchange_n (&q.armed, true, __ATOMIC_SEQ_CST)) port.arm (port.ticks (ufsCpuQosTail (q)));
 }
 
 // One-shot linger timer: release once idle for lingerUs, else re-arm for remaining window.
@@ -85,7 +106,7 @@ static inline void ufsCpuQosTimer (Port &port, UfsCpuQos &q)
   uint64_t rearmDelay = 0;
   port.lock ();
   __atomic_store_n (&q.armed, false, __ATOMIC_SEQ_CST);
-  const uint64_t now = port.now (), linger = port.ticks (q.lingerUs);
+  const uint64_t now = port.now (), linger = port.ticks (ufsCpuQosTail (q));
   if (__atomic_load_n (&q.handle, __ATOMIC_SEQ_CST) >= 0 && !__atomic_load_n (&q.inflight, __ATOMIC_SEQ_CST)) {
     const uint64_t idle = __atomic_load_n (&q.lastIdle, __ATOMIC_SEQ_CST);
     if (now >= idle && now - idle >= linger) {
@@ -106,6 +127,8 @@ static inline void ufsCpuQosQuiesce (Port &port, UfsCpuQos &q)
 {
   port.lock ();
   q.quiesced = true;
+  __atomic_store_n (&q.sparseGaps, 0U, __ATOMIC_SEQ_CST);
+  __atomic_store_n (&q.lastIdle, 0ULL, __ATOMIC_SEQ_CST);
   __atomic_store_n (&q.armed, false, __ATOMIC_SEQ_CST);
   ufsCpuQosGiveLocked (port, q);
   port.unlock ();

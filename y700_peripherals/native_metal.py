@@ -12,6 +12,8 @@ source = Path(os.environ.get('Y700_G7_DIR', default)).resolve()
 # Pin the offline distribution manifest, not a device image or trust cache.
 manifest_sha = '7288c43e8670ab9746cba9c3328cc837d44303ba70d7dab484736dd9d5509a1d'
 extensions = 'System/Library/Extensions/'
+# F failed WindowServer's Metal compositor probe. Keep G7 out of discovery paths.
+isolated = 'opt/erhai/libexec/y700-g7/'
 bundle = 'NativeAdrenoMetal.bundle'
 marker = 'NativeAdrenoMetal.publish'
 contents = bundle + '/Contents/'
@@ -54,7 +56,7 @@ def check_pair(directory):
 
 def files():
     check_pair(source)
-    return {extensions+name: source/name for name in sorted(required)}
+    return {isolated+name: source/name for name in sorted(required)}
 
 def notices():
     result = bytearray()

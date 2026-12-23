@@ -26,6 +26,10 @@ def unpack(project):
     data=bytearray(n)
     for pos,chunk in ext:data[pos:pos+len(chunk)]=chunk
     return data
+perf='opt/erhai/libexec/y700-perf'
+perf_job='System/Library/LaunchDaemons/local.y700.perf.plist'
+extra={metal.isolated+name for name in metal.required} | {perf,perf_job}
+executables={metal.isolated+metal.plugin,perf}
 def replacements(apps,camera):
     table={'libexec/sm8750-rotated':apps/'sm8750-rotated'}
     for item in ['_CodeSignature/CodeResources','MacOS/ErhaiStatus','Resources/en.lproj/Localizable.strings','Resources/zh-Hans.lproj/Localizable.strings']:
@@ -42,6 +46,11 @@ def replacements(apps,camera):
     files={'opt/erhai/'+name:p for name,p in table.items()}
     if camera:
         files.update(metal.files())
+        for f in (perf,perf_job):
+            path=artifacts/'perf'/Path(f).name
+            assert path.is_file() and not path.is_symlink()
+            files[f]=path
+        run('plutil','-lint',files[perf_job])
     return files
 def inventory(base):
     return {str(p.relative_to(base)):sha(p.read_bytes()) for p in base.rglob('*') if p.is_file()}
@@ -64,12 +73,14 @@ def build(out,apps,camera=None):
         expected=extract(img,d/'original')
         if camera:
             assert metal.extensions+metal.marker not in expected
-            expected.pop(metal.legacy)
-            own.remove(identity(d/'original'/metal.legacy))
+            assert metal.legacy in expected and extra.isdisjoint(expected)
+            assert not any(name.startswith(metal.extensions) for name in files)
         for name,p in files.items():
             if name not in expected:
-                assert (name.endswith('.app/Contents/_CodeSignature/CodeResources') or
-                        name==metal.extensions+metal.marker)
+                assert name.endswith('.app/Contents/_CodeSignature/CodeResources') or name in extra
+                if name in executables:
+                    run('codesign','--verify','--strict',p)
+                    own.add(identity(p))
                 expected[name]=sha(p.read_bytes())
                 continue
             old=d/'original'/name
@@ -86,32 +97,39 @@ def build(out,apps,camera=None):
         try:
             assert os.path.ismount(mount) and not mount.is_symlink()
             if camera:
-                old=mount/metal.legacy
-                assert old.resolve()==old and old.read_bytes()==(d/'original'/metal.legacy).read_bytes()
-                old.unlink()
+                assert not (mount/metal.isolated).exists()
+                directories={a for f in metal.required for a in Path(f).parents}
+                for directory in sorted(directories,key=lambda d:len(d.parts)):
+                    new=mount/metal.isolated/directory
+                    assert new.resolve()==new
+                    new.mkdir(mode=0o755)
+                    new.chmod(0o755)
             for name,p in files.items():
                 target=mount/name
                 assert target.resolve()==target
                 if not (d/'original'/name).exists():
                     assert not target.exists()
-                    if name==metal.extensions+metal.marker:
+                    if name in extra:
                         assert camera and target.parent.is_dir()
                     else:
                         assert name.endswith('.app/Contents/_CodeSignature/CodeResources')
                         target.parent.mkdir(mode=0o755)
                         target.parent.chmod(0o755)
                     target.write_bytes(p.read_bytes())
-                    target.chmod(0o644)
+                    target.chmod(0o755 if name in executables else 0o644)
                     continue
                 assert target.read_bytes()==(d/'original'/name).read_bytes(),name
                 # Preserve inode, ownership and mode, never copy macOS host xattrs.
                 target.write_bytes(p.read_bytes())
             if camera:
-                metal.check_pair(mount/metal.extensions)
-                assert os.access(mount/metal.extensions/metal.plugin,os.X_OK)
-                assert (mount/metal.extensions/metal.marker).stat().st_mode & 0o777 == 0o644
+                metal.check_pair(mount/metal.isolated)
+                for name in extra:
+                    assert (mount/name).stat().st_mode & 0o777 == (0o755 if name in executables else 0o644)
         finally:
             run('/usr/bin/hdiutil','detach',mount)
+        if camera:
+            import project_owner
+            img=project_owner.normalize(img,d/'Project-owned.img')
         run('/sbin/fsck_apfs','-n',img)
         actual=extract(img,d/'verified')
         # APFS can record com.apple.provenance on in-place writes. 7zz lists xattrs as streams.
@@ -123,7 +141,7 @@ def build(out,apps,camera=None):
         diffs=[k for k in sorted(set(expected)|set(actual)) if expected.get(k)!=actual.get(k)]
         assert not diffs,diffs
         if camera:
-            metal.check_pair(d/'verified'/metal.extensions)
+            metal.check_pair(d/'verified'/metal.isolated)
         for name in files:
             p=d/'verified'/name
             if p.read_bytes()[:4]==bytes.fromhex('cffaedfe'):

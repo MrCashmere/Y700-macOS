@@ -180,6 +180,7 @@ struct A830PowerConfig {
     /* UniXNU-piano (A830Suspend.h): a submission that finds the system suspend's gate shut waits this long (awake time: the
      * suspend itself does not count) for the resume, then fails as a transition in progress does (the submit path retries). */
     uint32_t suspendWaitMs=5000;
+    bool sparseIdle=false;   /* board opt-in for the 4 s full-slumber profile only */
 #endif
 };
 
@@ -337,6 +338,8 @@ private:
     bool screenOff_=false,screenSlept_=false,screenEntering_=false;
     uint64_t screenOffAt_=0;
 #ifdef ADRENO830_MACOS
+    uint64_t lastInputNs_=0;   /* service thread only */
+    uint8_t sparseHistory_=0;   /* published by wakeLocked, consumed by tick */
     bool suspended_=false;   /* UniXNU-piano: the system suspend's gate (A830Suspend.h) */
 #endif
 };

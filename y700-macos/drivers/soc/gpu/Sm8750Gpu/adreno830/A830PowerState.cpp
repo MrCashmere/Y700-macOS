@@ -57,6 +57,8 @@ IOReturn A830PowerState::init(const A830PowerConfig &config,const A830PowerIo &i
     screenOff_=screenSlept_=screenEntering_=false;screenOffAt_=0;
 #ifdef ADRENO830_MACOS
     suspended_=false;
+    lastInputNs_=0;
+    sparseHistory_=0;
 #endif
     targetLevel_=votedLevel_=config.defaultLevel;targetBus_=votedBus_=config.defaultBus;
     submitLevel_=submitBus_=touchLevel_=touchBus_=0;
@@ -187,6 +189,10 @@ void A830PowerState::noteTouch()
     /* The screen rule: a touch on the dark display (a pocket, a sleeve) is no activity and no reason to wake the GPU. */
     if(config_.screenSlumber!=A830SlumberOff && screenOff())return;
     __atomic_store_n(&lastActivity_,now(),__ATOMIC_RELEASE);
+#ifdef ADRENO830_MACOS
+    lastInputNs_=lastActivityNs();
+    __atomic_store_n(&sparseHistory_,0,__ATOMIC_RELEASE);
+#endif
     touchPending_=true;
 }
 
@@ -253,6 +259,14 @@ uint64_t A830PowerState::tick(uint64_t now)
         if(screenOffAt_>from)from=screenOffAt_;
     }
     if(mode==A830SlumberOff)return now+NsPerS;
+#ifdef ADRENO830_MACOS
+    /* No fast entry on cold start, touch, system sleep, recovery or custom profiles.
+     * A recent touch retains the entire original 4 s guard, including inter-tap gaps. */
+    if(config_.sparseIdle && config_.idleMs==4000 && !screen && !screenOff() &&
+       mode==A830SlumberFull && __atomic_load_n(&sparseHistory_,__ATOMIC_ACQUIRE)>=2 &&
+       (!lastInputNs_ || (now>=lastInputNs_ && now-lastInputNs_>=idleNs)))
+        wait=1500*NsPerMs;
+#endif
     /* `now` is the service thread's reading from before this tick: a holder that released (or a wake that ended) since then
      * stamped its activity later. The quiet time counts from that stamp; an unsigned now - from would wrap and slumber at once. */
     if(from>now || now-from<wait)return from+wait;
@@ -530,6 +544,18 @@ IOReturn A830PowerState::wakeLocked(A830WakeReason reason)
     stats_.lastWakeUs=uint32_t((end-begin)/NsPerUs);
     if(stats_.lastWakeUs>stats_.maxWakeUs)stats_.maxWakeUs=stats_.lastWakeUs;
     stats_.sleptNs+=begin>sleptAt_?begin-sleptAt_:0;
+#ifdef ADRENO830_MACOS
+    /* Learn from completed transitions only. A short sleep cannot re-arm this path.
+     * The next interval must again earn a normal slumber. Slow wake disables for this boot. */
+    const bool useful=reason==A830WakeSubmit && slumberMode_==A830SlumberFull &&
+        begin>=sleptAt_ && begin-sleptAt_>=2500*NsPerMs &&
+        stats_.maxWakeUs<=2000 && !stats_.failures;
+    uint8_t old=__atomic_load_n(&sparseHistory_,__ATOMIC_ACQUIRE);
+    /* Two useful sleeps before advancing entry. A concurrent input reset wins. */
+    if(!useful)__atomic_store_n(&sparseHistory_,0,__ATOMIC_RELEASE);
+    else if(old<2)(void)__atomic_compare_exchange_n(&sparseHistory_,&old,uint8_t(old+1),false,
+                                                  __ATOMIC_ACQ_REL,__ATOMIC_ACQUIRE);
+#endif
     __atomic_store_n(&lastActivity_,end,__ATOMIC_RELEASE);
     idleSince_=0;
     setPhase(A830PowerActive);
@@ -657,6 +683,9 @@ void A830PowerState::endRecovery(bool ok,uint8_t level,uint8_t bus)
     __atomic_store_n(&screenSlept_,false,__ATOMIC_RELEASE);   /* recovered or lost, the GPU no longer sleeps */
     if(!ok) {markLost();return;}
     noteVoted(level,bus);
+#ifdef ADRENO830_MACOS
+    __atomic_store_n(&sparseHistory_,0,__ATOMIC_RELEASE);
+#endif
     __atomic_store_n(&lastActivity_,now(),__ATOMIC_RELEASE);
     idleSince_=0;
     __atomic_store_n(&cxOn_,true,__ATOMIC_RELEASE);

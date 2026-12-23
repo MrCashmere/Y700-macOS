@@ -1,0 +1,99 @@
+--- a/y700_refresh/dpu_refresh.cpp
++++ b/y700_refresh/dpu_refresh.cpp
+@@ -3,6 +3,7 @@
+ // Compiled freestanding for arm64e with zero C++ virtual calls (all IOKit calls are direct symbols).
+ #include <stdint.h>
+ #include "refresh_table.h"
++#include "../y700-macos/drivers/soc/display/Sm8750Dpu/Sm8750DpuFlipClient.h"
+
+ namespace {
+
+@@ -125,6 +126,36 @@
+
+ Regs gRegs = {0, 0, {0, 0}, {0, 0}, false, y700refresh::kDefaultRefreshHz};
+
++// SPDX-License-Identifier: BSD-2-Clause-Patent
++// One atomic snapshot: microsecond burst start and a saturating run of
++// isolated intervals. No polling, new timers, MMIO or dependencies.
++uint64_t sparseHistory = 0;
++void clearHistory() {
++    __atomic_store_n(&sparseHistory, 0ull, __ATOMIC_RELEASE);
++}
++bool sparseActivity(uint64_t us) {
++    if (!us || us > (UINT64_MAX >> 2)) return false;
++    uint64_t old = __atomic_load_n(&sparseHistory, __ATOMIC_ACQUIRE);
++    const uint64_t start = old >> 2;
++    if (us < start) return false;
++    // Queuing a flip and completing it can issue more than one Activity.
++    if (start && us - start < 50000u) return (old & 3u) == 2u;
++    const unsigned run = start && us - start >= 500000u && us - start <= 10000000u
++        ? ((old & 3u) ? 2u : 1u) : 0u;
++    const uint64_t next = (us << 2) | run;
++    // A racing publish or a second producer only costs a longer window.
++    return __atomic_compare_exchange_n(&sparseHistory, &old, next, false,
++                                      __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE) && run == 2u;
++}
++// NativeGopDisplay calibrates over 64 consecutive frame periods. Allow
++// 96 edges once after attachment and a successful mode transaction.
++uint32_t firstWindow = 1;
++void publishRate(uint32_t hz) {
++    clearHistory();
++    __atomic_store_n(&gRegs.currentHz, hz, __ATOMIC_RELEASE);
++    __atomic_store_n(&firstWindow, 1u, __ATOMIC_RELEASE);
++}
++
+ bool ensureMapped() {
+     if (gRegs.mapped) return true;
+     gRegs.gdsc = mapPage(kDispCcGdscPage);
+@@ -190,7 +221,7 @@
+                rd32(gRegs.dsi[i] + kDsiTotal) == m->dsiTotal();
+     };
+     if (matches(0) && matches(1)) {
+-        gRegs.currentHz = hz;
++        publishRate(hz);
+         IOLockUnlock(lock);
+         return kIOReturnSuccess;
+     }
+@@ -284,7 +315,7 @@
+     const uint32_t rbDsiTot = rd32(gRegs.dsi[0] + kDsiTotal);
+     const uint32_t elapsedUs = static_cast<uint32_t>(nowUs() - t0);
+     const bool confirmed = latched && frameAfter != frameBefore && matches(0) && matches(1);
+-    if (confirmed) gRegs.currentHz = hz;
++    if (confirmed) publishRate(hz);
+
+     IOLockUnlock(lock);
+
+@@ -302,5 +333,33 @@
+         *result = applyRefreshHz(hz);
+         return true;
+     }
++    // Only adjust Y700's implicit Activity keepalive. The DPU still owns the IRQ,
++    // pending-flip guard, query, disable, and active client renewals.
++    if (name && p1 && result && osSymbolIsEqualTo(name, kSm8750DpuVsyncFunction)) {
++        auto *req = static_cast<Sm8750DpuVsyncRequest *>(p1);
++        const bool current = req->size == sizeof(*req) && req->version == kSm8750DpuVsyncVersion;
++        if (current && (req->op == kSm8750DpuVsyncRegister || req->op == kSm8750DpuVsyncDisable ||
++                        (req->op == kSm8750DpuVsyncActivity && req->idleFrames)))
++            clearHistory();
++        if (current && req->op == kSm8750DpuVsyncRegister && req->callback)
++            __atomic_store_n(&firstWindow, 1u, __ATOMIC_RELEASE);
++        if (current && req->op == kSm8750DpuVsyncActivity && !req->idleFrames) {
++            const uint32_t hz = __atomic_load_n(&gRegs.currentHz, __ATOMIC_ACQUIRE);
++            if (y700refresh::findByHz(hz)) {
++                // Use 125 ms only after two sparse gaps, otherwise retain 250 ms.
++                const bool initial = __atomic_load_n(&firstWindow, __ATOMIC_ACQUIRE) &&
++                                     __atomic_exchange_n(&firstWindow, 0u, __ATOMIC_ACQ_REL);
++                const bool sparse = sparseActivity(nowUs());
++                req->idleFrames = initial ? 96u : sparse ? (hz + 7u) / 8u : (hz + 3u) / 4u;
++                const bool handled = dpuVsyncFunction(name, p1, result);
++                req->idleFrames = 0;
++                if (!handled || *result != kIOReturnSuccess || !req->irqLive) {
++                    clearHistory();
++                    __atomic_store_n(&firstWindow, 1u, __ATOMIC_RELEASE);
++                }
++                return handled;
++            }
++        }
++    }
+     return dpuVsyncFunction(name, p1, result);
+ }
