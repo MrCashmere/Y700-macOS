@@ -13,7 +13,8 @@ def verify_usb(kc, flags):
             raise ValueError(f'USB host/device interface mismatch for {key!r}')
     for tag in (b'Y700 host: refused', b'Y700 handoff: quiesced', b'Y700 PTN3222: host=',
                 b'Y700 FSA4480 addr=', b'Y700 DIO4480 port ', b'Y700 dock: ms=',
-                b'Y700 DP: event=', b'USB host confirmed port='):
+                b'Y700 DP: event=', b'Y700 DP: cold-com idle=', b'cold-com-readback',
+                b'USB host confirmed port='):
         if tag not in kc:raise ValueError(f'missing {tag!r}')
 
 def inspect(base,kind,baseline,seed,layers,d):

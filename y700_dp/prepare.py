@@ -85,7 +85,7 @@ def bridge_header(s):
     s = span(s, '    volatile uint32_t fForce', '    bool fPowered', '''
     uint32_t fSavedMode = 0, fSavedTypec = 0, fSavedOverride = 0, fSavedPower = 0;
     uint32_t fSavedAux = 0, fSavedComAux = 0, fSavedDispAux = 0, fSavedAuxCfg = 0;
-    bool fGatesOwned = false;
+    bool fGatesOwned = false, fColdCombo = false;
     const uint32_t *fEpoch = nullptr;
     uint32_t fTicket = 0;
 ''')
@@ -162,11 +162,40 @@ def bridge(s):
     fSavedTypec = rd(fQmp, kHwComTypec);
     fSavedOverride = rd(fQmp, kHwComResetOvrd);
     fSavedPower = rd(fQmp, kHwComPowerDown);
-    if ((fSavedMode & kHwQmpModeDp) || (rd(fQmp, kHwComSwReset) & 1u) ||
-        (plan.lanes == 4 && (rd(fQmp, kHwComSwi) & 3u))) {
+    const uint32_t reset = rd(fQmp, kHwComSwReset), swi = rd(fQmp, kHwComSwi);
+    if ((reset & 1u) && plan.lanes == 4 && !plan.usb3 && plan.qmpMode == kHwQmpModeDp) {
+        // SM8750 QMP v8: the USB PCS sits at +0x1e00 in this same window.
+        // Read only once AUX and COM_AUX have been clocked by qmpPowerUp.
+        const y700dp::ComboState seen{fSavedMode,reset,swi,fSavedOverride,
+            rd(fGcc,kHwGccUsb3PhyPipe),rd(fQmp,0x1e00),rd(fQmp,0x1e14),
+            rd(fQmp,0x1e44),y700_dp_usb_config()};
+        const bool idle = seen.allowCold(plan.lanes,plan.usb3) &&
+            y700dp::qmpByte(fSavedTypec) && y700dp::qmpByte(fSavedPower);
+        IOLog("Y700 DP: cold-com idle=%u pipe=%#x pcs=%#x/%#x/%#x usb=%#x\\n",
+              unsigned(idle),seen.pipe,seen.pcsReset,seen.pcsStatus,seen.pcsStart,seen.usb);
+        if (idle && rd(fQmp,kHwComTypec)==fSavedTypec && rd(fQmp,kHwComPowerDown)==fSavedPower &&
+            rd(fQmp,kHwComSwReset)==reset && rd(fQmp,kHwComPhyMode)==fSavedMode &&
+            rd(fQmp,kHwComResetOvrd)==fSavedOverride && rd(fQmp,kHwComSwi)==swi &&
+            rd(fQmp,0x1e00)==seen.pcsReset && rd(fQmp,0x1e14)==seen.pcsStatus &&
+            rd(fQmp,0x1e44)==seen.pcsStart && rd(fGcc,kHwGccUsb3PhyPipe)==seen.pipe &&
+            y700_dp_usb_config()==seen.usb && y700_dp_current() && sameConnection()) {
+            fColdCombo = true;
+            const bool ok = y700dp::startCold(
+                [this](uint32_t r,uint32_t v){ wr(fQmp,r,v); },
+                [this](uint32_t r){ return rd(fQmp,r); },typec);
+            if (!ok || !y700_dp_current()) {
+                strlcpy(fLastError, "cold-com-readback", sizeof fLastError);
+                return false;
+            }
+            fQmpComConfigured = true;
+            return true;
+        }
+    }
+    if ((fSavedMode & kHwQmpModeDp) || reset ||
+        (plan.lanes == 4 && (swi || fSavedOverride))) {
         strlcpy(fLastError, "combo-phy-busy", sizeof fLastError);
         note("DP COM busy mode=%#x reset=%#x swi=%#x override=%#x", fSavedMode,
-             rd(fQmp, kHwComSwReset), rd(fQmp, kHwComSwi), fSavedOverride);
+             reset, swi, fSavedOverride);
         return false;
     }
     wr(fQmp, kHwComPowerDown, kHwComPowerOn);''')
@@ -174,6 +203,11 @@ def bridge(s):
     s = s.replace('    fProbed = false;\n', '')
     s = once(s, '    DpQmpPhySettings settings;', '    if (!y700_dp_current()) return false;\n    DpQmpPhySettings settings;')
     s = once(s, '        if (fQmpPowered) {', '        if (fQmpComConfigured && fQmpPowered) {')
+    s = once(s, '        if (fQmpComConfigured && fQmp) {', '''        if (fColdCombo && fQmp) {
+            y700dp::restoreCold([this](uint32_t r,uint32_t v){ wr(fQmp,r,v); },
+                                fSavedTypec, fSavedPower);
+            fColdCombo = false;
+        } else if (fQmpComConfigured && fQmp) {''')
     s = span(s, '            wr(fQmp, kHwComTypec, kHwTypecPortSelectMux);', '        if (fLinkClocksOn)', '''            wr(fQmp, kHwComTypec, fSavedTypec);
             wr(fQmp, kHwComPhyMode, fSavedMode);
             wr(fQmp, kHwComResetOvrd, fSavedOverride);

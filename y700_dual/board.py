@@ -70,6 +70,49 @@ extern "C" kern_return_t clear_wait(thread_t, wait_result_t);''')
     s=edit(s,'#include "Quiesce.h"','''#include "Quiesce.h"
 #include "Ptn3222.h"
 extern "C" { unsigned y700_se5_active=0; }''')
+    # A cold restart can reset the glue while UsbSleep still says awake.
+    # Fence just the snapshot, never hold gSleepLock over reset or recovery.
+    s=edit(s,'bool gResumeReady = true;', '''bool gResumeReady = true;
+bool y700DpReadable;
+void y700DpPermit(bool ready)
+{
+  IOLockLock(gSleepLock);
+  y700DpReadable = ready;
+  IOLockUnlock(gSleepLock);
+}''')
+    s=edit(s,'  } else if (ask == kAskOn) {','''  } else if (ask == kAskOn) {
+    y700DpReadable = false;''')
+    s=edit(s,'  const bool usable = gResumeReady && gSleep.coreUsable();',
+           '''  if (ask == kAskOn) y700DpReadable = gResumeReady;
+  const bool usable = gResumeReady && gSleep.coreUsable();''')
+    s=edit(s,'        const bool ok = coldRestart(sim, why);','''        y700DpPermit(false);
+        const bool ok = coldRestart(sim, why);
+        y700DpPermit(ok);''')
+    s=edit(s,'        gRunning = true;\n        handoffSet(kHoDevice);',
+           '        gRunning = true;\n        y700DpPermit(true);\n        handoffSet(kHoDevice);')
+    s=edit(s,'  if (gArgs.handoff) handoffSet(kHoDevice);\n  gRunning = true;',
+           '  if (gArgs.handoff) handoffSet(kHoDevice);\n  gRunning = true;\n  y700DpPermit(true);')
+    s+='''
+// DP worker only. Sample the shared glue without a role-specific core
+// access, a new mapping, a clock vote or a wait on the handoff lock.
+extern "C" uint32_t y700_dp_usb_config(void)
+{
+  using namespace sm8750hw;
+  if (!gSleepLock || !IOLockTryLock(gSleepLock)) return ~0u;
+  uint32_t result = ~0u;
+  const auto state = __atomic_load_n(&gHandoffState, __ATOMIC_ACQUIRE);
+  if (y700DpReadable && gSleep.state() == SleepState::awake && gSleepAsk == kAskNone &&
+      (state == kHoDevice || state == kHoReleased || state == kHoOff) &&
+      gGccUsb.va && gQs.va && !(gcc(kGccUsb30Bcr) & 1u) &&
+      !(gcc(kGccUsb30Gdsc) & kGdscSwCollapse) && glueClocked() &&
+      !((gcc(kGccUsb30Sleep) | gcc(kGccUsb30MockUtmi)) & kCbcrClkOff)) {
+    result = rd32(gQs.va + kQsGeneralCfg);
+    if (__atomic_load_n(&gHandoffState, __ATOMIC_ACQUIRE) != state) result = ~0u;
+  }
+  IOLockUnlock(gSleepLock);
+  return result;
+}
+'''
     s=span(s,"// The repeater's tuning while the controller is lent:",'bool handoffRelease()', '''
 y700::Se5Device ptnBus{};
 y700::Ptn3222 ptn{};

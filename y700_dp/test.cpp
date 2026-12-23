@@ -216,6 +216,82 @@ static void monitors() {
     y700dp::filterModes(edid);
     CHECK(edid.modeCount == 1 && sameTiming(edid.modes[0].timing,k1080p60));
 }
+static void comboColdReset() {
+    using y700dp::ComboState;
+    // R3.1 reads byte-wide QMP registers replicated across a 32-bit word.
+    const ComboState repeated{0x01010101, 0x01010101, 0, 0, 0x88000001u,
+                              0x01010101, 0x48484848, 0, 0x0d};
+    const ComboState narrow{1, 1, 0, 0, 0x88000000u, 1, 0x48, 0, 9};
+    for (auto state : {repeated, narrow}) {
+        CHECK(state.allowCold(4, false));
+        CHECK(!state.allowCold(4, true));
+        for (unsigned n : {0u, 1u, 2u, 3u, 5u, ~0u})
+            CHECK(!state.allowCold(n, false));
+        for (auto reg : {&ComboState::mode, &ComboState::reset, &ComboState::swi,
+                         &ComboState::ovrd, &ComboState::pcsReset, &ComboState::pcsStatus,
+                         &ComboState::pcsStart, &ComboState::pipe, &ComboState::usb}) {
+            auto bad = state;
+            bad.*reg = ~0u;
+            CHECK(!bad.allowCold(4, false));
+            if (reg == &ComboState::pipe || reg == &ComboState::usb) continue;
+            for (unsigned shift : {8u, 16u, 24u}) {
+                bad = state;
+                bad.*reg ^= 1u << shift;
+                CHECK(!bad.allowCold(4, false));
+            }
+        }
+    }
+    auto reject = [&](uint32_t ComboState::*reg, uint32_t value) {
+        auto bad = narrow;
+        bad.*reg = value;
+        CHECK(!bad.allowCold(4, false));
+    };
+    for (auto reg : {&ComboState::mode, &ComboState::reset, &ComboState::pcsReset}) {
+        reject(reg, 0); // Released COM reset follows the existing warm path.
+        reject(reg, 2);
+        reject(reg, 3);
+        reject(reg, 0x81);
+    }
+    for (auto reg : {&ComboState::swi, &ComboState::ovrd, &ComboState::pcsStart}) {
+        reject(reg, 1);
+        reject(reg, 0x80);
+    }
+    reject(&ComboState::pcsStatus, 0x08);
+    reject(&ComboState::pcsStatus, 0x3f);
+    reject(&ComboState::pcsStatus, 0xff);
+    reject(&ComboState::pipe, 0x08000000);
+    reject(&ComboState::pipe, 0x08000001);
+    reject(&ComboState::usb, 1);
+    reject(&ComboState::usb, 8);
+    reject(&ComboState::usb, 0x109);
+    auto idle = narrow;
+    idle.pcsStatus = 0x40;
+    CHECK(idle.allowCold(4, false));
+    // Readback failures and successful disconnects use the same rollback.
+    using namespace sm8750dp;
+    for (unsigned typec : {2u,3u}) for (int fault=-1; fault<6; ++fault) {
+        uint32_t regs[8]={1,1,0,0,0x80,0,0,0};
+        unsigned count=0, checks=0;
+        auto write=[&](uint32_t reg,uint32_t value) {
+            CHECK(reg<=0x1c && reg%4==0);
+            if (count==0) CHECK(reg==kHwComPowerDown && value==1);
+            if (count==1) CHECK(reg==kHwComResetOvrd && value==15);
+            if (count==6) CHECK(reg==kHwComSwReset && value==0);
+            if (count==7) CHECK(reg==kHwComSwReset && value==1);
+            regs[reg/4]=value;
+            ++count;
+        };
+        auto read=[&](uint32_t reg) {
+            if (int(checks++)==fault) return ~0u;
+            return regs[reg/4]*0x01010101u;
+        };
+        CHECK(y700dp::startCold(write,read,typec)==(fault<0));
+        CHECK(count==7 && regs[0]==2 && !regs[1] && regs[4]==typec && regs[7]==12);
+        y700dp::restoreCold(write,0x80808080u,0);
+        CHECK(count==13 && regs[0]==1 && regs[1]==1 && !regs[2] && !regs[3] &&
+              regs[4]==0x80 && !regs[7]);
+    }
+}
 static void phyPower() {
     CHECK(y700dp::clockAccessible(0x88000003u));
     CHECK(!y700dp::clockAccessible(0x88000001u) && !y700dp::clockAccessible(~0u));
@@ -259,6 +335,7 @@ static void phyPower() {
 int main() {
     registration();
     monitors();
+    comboColdReset();
     phyPower();
     routes();
     buffers();

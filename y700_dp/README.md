@@ -1,6 +1,6 @@
 # Y700 Gen4 外接 DisplayPort
 
-实现目标是 TB322FC 主 USB-C 口的单台外接显示器，1920×1080、标称 60 Hz、RGB 8 bpc，优先 CTA-861 VIC 16。附带内核驱动和主机测试。R3 已在本板启动，直连显示器无画面。R3.1 的出图、热插拔和功耗待验。
+实现目标是 TB322FC 主 USB-C 口的单台外接显示器，1920×1080、标称 60 Hz、RGB 8 bpc，优先 CTA-861 VIC 16。附带内核驱动和主机测试。R3.1 在本板直连显示器仍无画面。R3.2 的出图、热插拔和功耗待验。
 
 ## TB322FC 直连记录
 
@@ -9,6 +9,16 @@ R2 的 USB-C 直连日志显示主口 UCSI 1、Alt Mode 端口 0、SVID 0xff01�
 R3 依照原厂开关时序，先断开、选择方向，等待 50 微秒后再使能，读取控制寄存器并限时检查对应的 SBU 通路。USB 数据线和 AUX 的状态分开判断。依据 [FSA4480 数据手册第 14–17 页](https://www.onsemi.com/pdf/datasheet/fsa4480-d.pdf) 解码开关状态。检查 `Y700 FSA4480 addr` 日志中的 SE5 错误、器件 ID、配置和状态值，`seen` 的第 n 位说明是否读到寄存器 n。未知型号保持禁写。切换成功后还需验证 EDID、物理链路和实际画面。
 
 R3 已在长边主口收到四通道和 HPD 通知。连续五次报 `SE5=ok seen=01 id=f1`，只读了 ID，随后的 `ff` 是未采样的占位值。R3.1 依据 [DIO4480 手册第 13–18 页](https://www.dioo.com/admin/api/upload/img/1702018540920.pdf#page=13) 和本机原厂主口的切换流程，增加 `0xf1` 分支。对两种插头方向设置 `05h=0x18/0x78` 和 `04h=0xf8`，回读配置并核对 `07h` 低六位为 `0x23/0x1c`。拔出时恢复 USB 并分别核实 USB 和 SBU。AUX 切换成功后仍需验证 EDID、训练、第二显示实例及真实画面。
+
+### R3.1 实测与 R3.2 四通道冷启动
+
+R3.1 长边直连，正向插头、四通道、HPD 有效。五次读到 `id=f1 cfg=f8/18 status=ff/23`，其中 `ff` 是未采样的 USB 状态。切换至 AUX 后每次均报 `stage=qmp-up combo-phy-busy`，组合 PHY 的模式和复位寄存器均为 `0x01010101`，SWI 和 override 为零。拔线恢复 USB 读回 `05/00`。AUX 尚未发起事务，无法判断 EDID 和链路训练结果。
+
+R3.2 参考 [Linux QMP combo 控制顺序](https://github.com/torvalds/linux/blob/master/drivers/phy/qualcomm/phy-qcom-qmp-combo.c#L3850-L3925)。[板级检查](Y700PhyPower.h)兼容字节寄存器的低字节读数和四字节重复读数，拒绝全一或不一致的值。
+
+- 仅在有效的四通道 DP 独占请求中处理上述复位状态。USB3 PCS 必须仍在复位、未就绪且未启动，PIPE 时钟必须关闭，DWC3 必须使用 USB2 UTMI。DWC3 在休眠、时钟不可用、复位、交接或无法立即取锁时拒绝提供快照。
+- 复核寄存器和连接后才允许切换。保持 USB3 复位，配置方向与 DP 模式，释放 DP 与公共复位，回读六项配置。失败或拔线后恢复原有组合 PHY 设置。两通道模式不走这条路径。
+- `Y700 DP: cold-com idle=0` 说明未通过首轮检查。`idle=1` 仍需复查连接与硬件状态。`cold-com-readback` 表示切换后回读失败或连接已变。复测时继续核对 AUX 事务、EDID、训练和真实画面。
 
 ## 构建和集成
 
@@ -23,7 +33,7 @@ R3 已在长边主口收到四通道和 HPD 通知。连续五次报 `SE5=ok see
 ## 板级限制与保护
 
 - 按本机 SKU2 V8 的 DTBO fragment@50 选择主口开关的 DP AUX。仅接受 GLINK 端口 0 的 DP SVID、有效方向、HPD 和匹配的 mux 与 pin。C/E 对应 4 通道，D/F 对应 2 通道。本机长边对应 UCSI 1、GLINK 端口 0。副口不申请 DP。回调只记录状态，训练、断开和 FSA 释放在独立线程执行。
-- [Y700PhyPower.h](Y700PhyPower.h) 只复用 [UsbSleep.h](../y700-macos/drivers/soc/usb/Sm8750Dwc3/UsbSleep.h) 的 USB3 参考时钟和 PHY GDSC 唤醒步骤，限时等 CFG_GDSCR。DP 作为 DWC3 电源子设备，关机前先停流并异步确认。共享参考时钟和保留域交 DWC3 在休眠时回收。DP 不操作 USB30、PIPE、QSCRATCH 或 PMIC 电压。依赖已运行的 MDSS、USB 的 L2D 和 UFS 共用的 L3G 供电，未单独添加 RPMh 投票。DWC3 唤醒是异步的，需验证恢复时序。
+- [Y700PhyPower.h](Y700PhyPower.h) 只复用 [UsbSleep.h](../y700-macos/drivers/soc/usb/Sm8750Dwc3/UsbSleep.h) 的 USB3 参考时钟和 PHY GDSC 唤醒步骤，限时等 CFG_GDSCR。DP 作为 DWC3 电源子设备，关机前先停流并异步确认。共享参考时钟和保留域交 DWC3 在休眠时回收。DP 不写入 USB30、PIPE、QSCRATCH 或 PMIC 电压。通过 [DWC3 适配](../y700_dual/board.py) 的 `y700_dp_usb_config` 只读检查 QSCRATCH。依赖已运行的 MDSS、USB 的 L2D 和 UFS 共用的 L3G 供电，未单独添加 RPMh 投票。DWC3 唤醒是异步的，需验证恢复时序。
 - 混合 2 通道保留 USB3 reset 位，4 通道必须独占组合 PHY。独立 USB 3 原型未随本功能启用。若未来并入 Superspeed 路径，必须先完成同一连接代际的 PHY 互斥。
 - [DpExt.h](DpExt.h) 核对 E 的 ADT 和控制台，要求 0xfc800000 起的 0x02b00000 字节 splash 保留区，1904×3040、stride 7616、32 bpp。内屏结束地址为 0xfde14800。外屏仅使用 [0xfe328000, 0xfeb11000) 与 [0xfeb14000, 0xff2fd000)，均按 16 KiB 对齐。禁止沿用上游其他机型的物理地址。还需核实实际 DPU SMMU 恒等映射及固件未占用尾部。相机使用托管页和不同 SMMU 窗口，SDHC 走 PIO 和 SDCC2 专用时钟。
 - 外屏使用 CTL1、LM4、DMA0、INTF0，启动前检查其他 CTL 占用。仅在 EDID 1.3 或 1.4 宣告驱动支持的 1080p 60/59.94 Hz 时序（含部分缩短消隐时序）、链路训练和 DPU 启流成功后上报热插入。未支持高分辨率、高刷、MST、DSC 或 DP 数字音频。
