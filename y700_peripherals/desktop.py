@@ -35,6 +35,9 @@ def build(out,experimental):
         assert marker in binary.read_bytes(),marker
     run(sys.executable,'-B',service.source/'board-header.py',service.repo/'boards/erhai/board.toml',out/'ErhaiSensorsBoard.h')
     text=service.rotation_source()
+    if not experimental:
+        # The upstream-only image reuses E's original touch object.
+        cc.append('-DY700_E_NATIVE')
     if experimental:
         start='static int boardTick(void){'
         assert text.count('#include "builtin.h"')==1

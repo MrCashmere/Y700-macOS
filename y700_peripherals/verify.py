@@ -89,6 +89,9 @@ def inspect(base,kind,baseline,seed,layers,d):
     assert b'Y700 panel conversion' in rotation and b'_CFRunLoopTimerCreateWithHandler' in rotation
     assert (b'machdep.y700_lid' in rotation)==full
     if full:
+        for symbol in (b'_CGDisplayIsInMirrorSet',b'_CGDisplayMirrorsDisplay',b'_CGDisplayBounds'):
+            assert symbol in rotation,symbol
+        assert b'four rotations and mirror viewport' in kc and b'Y700Native: mirror=' in kc
         plist=(folder/'System/Library/LaunchDaemons/org.erhai.camera.extension.plist').read_bytes()
         assert b'/opt/erhai/libexec/ErhaiCameraExtension.systemextension/Contents/MacOS/ErhaiCameraExtension' in plist
     print('PASS',kind,'project files',len(actual),'Mach-O identities',signable,'updated files',len(files),

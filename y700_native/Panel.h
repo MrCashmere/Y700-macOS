@@ -2,12 +2,13 @@
 #pragma once
 #include <stdint.h>
 
-// TB322FU, internal screen, default HiDPI mode only. Bounds in desktop
-// points, upper left origin, right and bottom edges excluded.
+// The keyboard uses a fixed logical grid. The separate mirror viewport
+// is in rotated panel pixels. Both are top-left, right/bottom exclusive.
 #define Y7_TAG UINT64_C(0x5937000000000000)
 #define Y7_PEN_TAG UINT64_C(0x5938000000000000)
+#define Y7_VIEW_CLEAR UINT64_C(0x5960000000000000)
 #define Y7_TTL_NS UINT64_C(1800000000)
-enum { Y7_W = 1520, Y7_H = 952 };
+enum { Y7_W = 1520, Y7_H = 952, Y7_PANEL_W = 1904, Y7_PANEL_H = 3040 };
 typedef struct { unsigned left, top, right, bottom; } Y7Rect;
 static inline int y7valid(Y7Rect r) {
     return r.left < r.right && r.top < r.bottom && r.right <= Y7_W && r.bottom <= Y7_H

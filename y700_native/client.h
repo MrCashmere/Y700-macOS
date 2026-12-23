@@ -4,7 +4,9 @@
 #ifdef Y700_CROSS
 typedef struct {double x,y,w,h;} Y7Bounds;
 extern Y7Bounds CGDisplayBounds(unsigned);
-extern int CGGetActiveDisplayList(unsigned,unsigned*,unsigned*);
+extern unsigned CGMainDisplayID(void),CGDisplayMirrorsDisplay(unsigned);
+extern unsigned CGDisplayIsBuiltin(unsigned),CGDisplayIsAsleep(unsigned);
+extern unsigned CGDisplayIsActive(unsigned),CGDisplayIsInMirrorSet(unsigned);
 extern int usleep(unsigned), sscanf(const char*,const char*,...);
 extern unsigned long CFGetTypeID(CFTypeRef),CFStringGetTypeID(void);
 extern unsigned char CFStringGetCString(CFTypeRef,char*,long,unsigned);
@@ -18,17 +20,28 @@ extern int IORegistryEntrySetCFProperty(unsigned,CFTypeRef,CFTypeRef);
 #else
 #include <IOKit/IOKitLib.h>
 #endif
-#include "frame.h"
-static uint64_t y7read(unsigned d) {
-    unsigned n=0;
-    if(!d || CGGetActiveDisplayList(0,0,&n) || n!=1)return Y7_TAG;
+#include "DisplayGeometry.h"
+static Y7Layout y7layout(unsigned d,int angle) {
+    Y7Layout none={0,0,0,0,0,-1,0};
+    if(!d || angle<0 || !CGDisplayIsBuiltin(d) || CGDisplayIsAsleep(d))return none;
+    unsigned main=CGMainDisplayID();
+    int mirror=!!CGDisplayIsInMirrorSet(d);
+    unsigned source=CGDisplayMirrorsDisplay(d);
+    if(!main || (source && !mirror))return none;
+    if(!source)source=d;
+    if(!CGDisplayIsActive(source))return none;
 #ifdef Y700_CROSS
-    Y7Bounds r=CGDisplayBounds(d);
-    if(r.x || r.y || r.w!=Y7_W || r.h!=Y7_H)return Y7_TAG;
+    Y7Bounds r=CGDisplayBounds(source);
+    Y7Layout layout={r.x,r.y,r.w,r.h,CGDisplayBounds(main).h,angle,mirror};
 #else
-    CGRect r=CGDisplayBounds(d);
-    if(r.origin.x || r.origin.y || r.size.width!=Y7_W || r.size.height!=Y7_H)return Y7_TAG;
+    CGRect r=CGDisplayBounds(source);
+    Y7Layout layout={r.origin.x,r.origin.y,r.size.width,r.size.height,
+                     CGDisplayBounds(main).size.height,angle,mirror};
 #endif
+    return y7layoutValid(layout)?layout:none;
+}
+static uint64_t y7read(Y7Layout layout) {
+    if(!y7layoutValid(layout))return Y7_TAG;
     const CFTypeRef ua=CFSTR("com.apple.universalaccess");
     unsigned char valid=0;
     if(!CFPreferencesAppSynchronize(ua) ||
@@ -41,26 +54,33 @@ static uint64_t y7read(unsigned d) {
     char buf[160];
     uint64_t result=Y7_TAG;
     if(CFGetTypeID(value)==CFStringGetTypeID() && CFStringGetCString(value,buf,sizeof(buf),0x08000100))
-        result=y7frame(buf);
+        result=y7desktopFrame(layout,buf);
     CFRelease(value);
     return result;
+}
+static int y7write(uint64_t bounds) {
+    unsigned device=IOServiceGetMatchingService(0,IOServiceMatching("ErhaiTouchHID"));
+    if(!device)return 0;
+    CFTypeRef number=CFNumberCreate(0,4,&bounds); // kCFNumberSInt64Type
+    int ok=0;
+    if(number) {
+        ok=IORegistryEntrySetCFProperty(device,CFSTR("erhai-touch-rotation"),number)==0;
+        CFRelease(number);
+    }
+    IOObjectRelease(device);
+    return ok;
 }
 static int y7sendbounds(uint64_t bounds) {
     static int sent;
     if(bounds==Y7_TAG && !sent)return 0;
-    unsigned device=IOServiceGetMatchingService(0,IOServiceMatching("ErhaiTouchHID"));
-    if(!device)return 0;
-    CFTypeRef number=CFNumberCreate(0,4,&bounds); // kCFNumberSInt64Type
-    if(number) {
-        if(IORegistryEntrySetCFProperty(device,CFSTR("erhai-touch-rotation"),number)==0)
-            sent=bounds!=Y7_TAG;
-        CFRelease(number);
-    }
-    IOObjectRelease(device);
+    if(!y7write(bounds))return 0;
+    sent=bounds!=Y7_TAG;
     return sent;
 }
-#ifndef Y700_BRIDGE
-static int y7publish(unsigned d,int active) {
-    return y7sendbounds(active?y7read(d):Y7_TAG);
+static inline void y7sendview(Y7Layout layout) {
+    // The viewport has its own lease, even with no keyboard running.
+    static int cleared;
+    uint64_t view=y7viewport(layout);
+    if(view==Y7_VIEW_CLEAR && cleared)return;
+    cleared=y7write(view) && view==Y7_VIEW_CLEAR;
 }
-#endif

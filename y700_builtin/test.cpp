@@ -35,9 +35,18 @@ int main(){
     assert(router.route(both,2,open).start);
     puts("PASS native keyboard close with stale preferences, hidden, launching, off, two direct contacts and reopen");
     assert(currentMode==legacy && !integrated(Y7_TAG) && !integrated(Y7_PEN_TAG));
-    for(unsigned i=0;i<65536;i++)assert(integrated(uint64_t(i)<<48)==(i>=0x5940&&i<0x5948));
+    for(unsigned i=0;i<65536;i++)assert(integrated(uint64_t(i)<<48)==(i>=0x5940&&i<0x5960));
+    for(unsigned t=0;t<4;t++)for(int m=0;m<8;m++){
+        auto value=panelRequestForAngle(saved,1,m,int(90*t));
+        assert(integrated(value) && panelTurns(value)==t && ((value>>48)&7)==unsigned(m));
+        if(t==3)assert(value==panelRequest(saved,1,m));
+    }
     for(unsigned x=0;x<32768;x++) {
         Pos p{uint16_t(x),uint16_t((x*911u)%32768)};
+        for(unsigned t=0;t<4;t++){
+            auto back=axes(rotated(p,t),0,t);
+            assert(back.x==p.x && back.y==p.y);
+        }
         auto a=axes(landscape(p),0);
         assert(a.x==p.x&&a.y==p.y);
         auto c=axes(axes(p,0),2);

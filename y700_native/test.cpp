@@ -20,7 +20,7 @@ int main(){
     assert(intercept(k,at(480,500)) && intercept(k,at(760,630)));
     assert(!intercept(k,at(1150,475)) && !intercept({},at(760,476)));
     unsigned long total=0;
-    for(Y7Rect r:{k,Y7Rect{461,315,1059,638},Y7Rect{84,586,682,909}}) {
+    for(Y7Rect r:{k,Y7Rect{461,315,1059,638},Y7Rect{84,586,682,909},Y7Rect{380,700,1520,952}}) {
         auto restored=y7unpack(y7pack(r));
         assert(!memcmp(&r,&restored,sizeof r));
         for(int i=0;i<=int(maxX);i++)for(int j=0;j<=int(maxY);j++) {
@@ -32,7 +32,8 @@ int main(){
             // Independent check on normalized axes, including range endpoints.
             double u=int(i*32767./1903)/32767.,w=int(j*32767./3039)/32767.;
             auto within=[&](double a,double b) {
-                return a>=r.left&&a<r.right&&b>=r.top&&b<r.bottom;
+                return a>=r.left&&(a<r.right || (a==1520 && r.right==1520)) &&
+                       b>=r.top&&(b<r.bottom || (b==952 && r.bottom==952));
             };
             assert(intercept(r,f)==(within(1520*u,952*w)||within(1520*w,952*(1-u))));
             total++;

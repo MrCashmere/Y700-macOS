@@ -23,6 +23,8 @@ extern CGDirectDisplayID CGMainDisplayID(void);
 extern CGError CGGetOnlineDisplayList(uint32_t,CGDirectDisplayID *,uint32_t *);
 extern CGError CGGetActiveDisplayList(uint32_t,CGDirectDisplayID *,uint32_t *);
 extern uint32_t CGDisplayIsAsleep(CGDirectDisplayID),CGDisplayIsBuiltin(CGDirectDisplayID);
+extern uint32_t CGDisplayIsActive(CGDirectDisplayID),CGDisplayIsInMirrorSet(CGDirectDisplayID);
+extern CGDirectDisplayID CGDisplayMirrorsDisplay(CGDirectDisplayID);
 extern uint32_t CGDisplayVendorNumber(CGDirectDisplayID),CGDisplayModelNumber(CGDirectDisplayID);
 extern CGRect CGDisplayBounds(CGDirectDisplayID);
 extern double CGDisplayRotation(CGDirectDisplayID);

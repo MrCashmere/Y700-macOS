@@ -55,12 +55,12 @@ static void nativeOnce(unsigned d){
     int started=runOnce(launch);
     note("Y700 lock panel start %s",started?"ok":"failed");
 }
-static int boardUpdate(CGDirectDisplayID d,enum Session state,int angle) {
+static int boardUpdate(Y7Layout layout,enum Session state) {
     uint64_t word=Y7_TAG;
-    if((state==DESKTOP || state==LOCKED) && angle==270 && gTouch.service){
+    if((state==DESKTOP || state==LOCKED) && y7layoutValid(layout) && gTouch.service){
         long pen=-1;
         if(readNumber(gTouch.service,"ErhaiPenType",&pen) && pen==0)
-            word=y7read(d);
+            word=y7read(layout);
     }
     if(word!=Y7_TAG){
         // A board engineering override for comparison on different system
@@ -69,9 +69,9 @@ static int boardUpdate(CGDirectDisplayID d,enum Session state,int angle) {
         CFPreferencesAppSynchronize(CFSTR(APP));
         CFIndex mode=CFPreferencesGetAppIntegerValue(CFSTR("Y700PointerMode"),CFSTR(APP),&valid);
         if(!valid || mode<0 || mode>8)mode=0;
-        word=panelRequest(word,nativePanelRunning(),(int)mode);
+        word=panelRequestForAngle(word,nativePanelRunning(),(int)mode,layout.angle);
     }
-    return word==Y7_TAG ? y7publish(d,0) : y7sendbounds(word);
+    return y7sendbounds(word);
 }
 static Switch gBoardState={0};
 static int gBoardOld=-1,gBoardMapped=-1,gBoardTouchAngle=-1,gBoardInit=0;
@@ -86,15 +86,26 @@ static int boardTick(void){
     unsigned d=panelDisplay();
     int prior=gBoardPrevious[0] && !access(gBoardPrevious,F_OK);
     int asleep=d && CGDisplayIsAsleep(d);
-    enum Session session=prior || !d || !CGDisplayIsBuiltin(d) ? UNKNOWN : asleep ? ASLEEP : boardSession();
+    enum Session session=!d || !CGDisplayIsBuiltin(d) ? UNKNOWN : asleep ? ASLEEP : boardSession();
     int angle=session==UNKNOWN || asleep ? -1:degreesShown(d);
+    Y7Layout layout=y7layout(d,angle);
+#ifdef Y700_E_NATIVE
+    // The upstream-only build keeps E's 270 degree, single-screen ABI.
+    unsigned active=0;
+    if(angle!=270 || layout.mirrored || layout.left || layout.top ||
+       layout.width!=Y7_W || layout.height!=Y7_H ||
+       CGGetActiveDisplayList(0,NULL,&active) || active!=1)layout.angle=-1;
+#else
+    y7sendview(layout);
+#endif
+    if(prior){session=UNKNOWN;angle=-1;}
     if(!gTouch.service)gBoardTouchAngle=-1;
     else if(angle>=0 && angle!=gBoardTouchAngle && pushTouch(angle))gBoardTouchAngle=angle;
     if(prior!=gBoardOld){
         note("Y700 built-in panel policy %s",prior?"inactive (previous agent installed)":"active");
         gBoardOld=prior;
     }
-    int tracking=prior?y7sendbounds(Y7_TAG):boardUpdate(d,session,angle);
+    int tracking=prior?y7sendbounds(Y7_TAG):boardUpdate(layout,session);
     if(gBoardMapped!=tracking){
         note("Y700 panel conversion %s",tracking?"on":"off");
         gBoardMapped=tracking;

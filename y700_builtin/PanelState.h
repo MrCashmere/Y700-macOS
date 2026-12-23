@@ -16,3 +16,11 @@ static inline uint64_t panelRequest(uint64_t frame,int running,int mode) {
     if(mode<0 || mode>7)mode=0;
     return (frame-Y7_TAG) | ((uint64_t)(0x5940+mode)<<48);
 }
+// Keep the existing landscape (270 degree) encoding intact. The two
+// bits above the mode specify the additional clockwise quarter turns.
+static inline uint64_t panelRequestForAngle(uint64_t frame,int running,int mode,int angle) {
+    if(angle<0 || angle>270 || angle%90)return Y7_TAG;
+    uint64_t word=panelRequest(frame,running,mode);
+    if(word==Y7_TAG)return word;
+    return word | ((uint64_t)((angle/90+1)%4)<<51);
+}

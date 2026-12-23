@@ -47,7 +47,7 @@ def build():
           'libobjc':['_objc_autoreleaseReturnValue'], 'IOKit':['_IOServiceGetMatchingService'], 'Foundation':[],
           'AppKit':['_OBJC_CLASS_$_NSRunningApplication'],
           'CoreFoundation':['_CFPreferencesCopyAppValue','_kCFBooleanTrue'],
-          'CoreGraphics':['_CGGetActiveDisplayList']}
+          'CoreGraphics':['_CGDisplayIsActive','_CGDisplayIsInMirrorSet','_CGDisplayMirrorsDisplay']}
     for sym,lib in re.findall(r'external (\S+) \(from (\w+)\)',read('llvm-nm','-um',original)):
         libs[lib].append(sym)
     stubs=[]

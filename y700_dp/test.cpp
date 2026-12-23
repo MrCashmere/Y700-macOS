@@ -6,6 +6,7 @@
 #undef main
 #include <Y700Dp.h>
 #include <Y700PhyPower.h>
+#include "ModeBudgetTest.h"
 
 static Sm8750PortEvent snapshot{};
 extern "C" int y700_dp_snapshot(Sm8750PortEvent *out) {
@@ -404,6 +405,7 @@ int main() {
     registration();
     monitors();
     paddedDisplayId();
+    testModeBudgetY700();
     comboColdReset();
     phyPower();
     routes();

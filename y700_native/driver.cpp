@@ -22,6 +22,7 @@ extern "C" void IOLog(const char *,...);
 extern "C" bool markInternal(void *,const char *,bool)
     __asm__("__ZN15IORegistryEntry11setPropertyEPKcb");
 static uint64_t geometry, updated;
+static uint64_t viewport, viewUpdated;
 static Router router;
 static Pointer pointer;
 static uint64_t now() {
@@ -33,6 +34,18 @@ static uint64_t now() {
 // Existing degree values retain their original meaning. The tagged value
 // represents only a rectangle, never an event or a pointer to memory.
 extern "C" int y7_configure(void *self,uint64_t value) {
+    if(viewTag(value)) {
+        if(!validView(value))return int(0xe00002c2);
+        const uint64_t next=value==Y7_VIEW_CLEAR?0:value;
+        const uint64_t prior=__atomic_exchange_n(&viewport,next,__ATOMIC_ACQ_REL);
+        __atomic_store_n(&viewUpdated,now(),__ATOMIC_RELEASE);
+        if(prior!=next) {
+            const auto area=y7unpack(next);
+            IOLog("Y700Native: mirror=%u rotation=%u inset=%u/%u\n",
+                  unsigned(next!=0),unsigned((next>>48)&3)*90,area.left,area.top);
+        }
+        return 0;
+    }
     if((value>>48)!=(Y7_TAG>>48) && (value>>48)!=(Y7_PEN_TAG>>48)
 #if defined(Y700_BUILTIN)
         && !integrated(value)
@@ -51,7 +64,7 @@ extern "C" void *y7_descriptor(const uint8_t *pen,unsigned long length,unsigned 
     uint8_t desc[original+sizeof(mouse)];
     __builtin_memcpy(desc,pen,original);
     __builtin_memcpy(desc+original,mouse,sizeof(mouse));
-    IOLog("Y700Native: auxiliary digitizer puck, id 2; disabled until panel announcement\n");
+    IOLog("Y700Native: auxiliary digitizer puck, id 2; four rotations and mirror viewport\n");
     return copyBuffer(desc,sizeof(desc),direction,false);
 }
 static inline void *device(void *self) {
@@ -93,24 +106,52 @@ static bool penFormat;
 extern "C" void y7_contacts(void *self,const Finger *f,unsigned n) {
     uint64_t ts=__atomic_load_n(&updated,__ATOMIC_ACQUIRE);
     uint64_t value=__atomic_load_n(&geometry,__ATOMIC_ACQUIRE);
+    uint64_t vts=__atomic_load_n(&viewUpdated,__ATOMIC_ACQUIRE);
+    uint64_t view=__atomic_load_n(&viewport,__ATOMIC_ACQUIRE);
+    const uint64_t time=now();
+    if(!fresh(time,vts))view=0;
+    unsigned turns=3;
+#if defined(Y700_BUILTIN)
+    turns=panelTurns(value);
+    // The two properties are renewed independently during rotation.
+    if(view && turns!=((view>>48)&3))value=0;
+#endif
     auto *bytes=static_cast<uint8_t *>(self);
     void *pen=device(self);
     Y7Rect rect{};
     // Real pen in range takes precedence. No panel or stale announcement
     // means no new conversions. Existing gestures keep their initial route.
-    if(pen && !bytes[0x20f] && value && fresh(now(),ts))rect=y7unpack(value);
+    if(pen && !bytes[0x20f] && value && fresh(time,ts))rect=y7unpack(value);
     if(!rect.right && !router.seen && !pointer.pressed && !n) {
         contacts(self,f,n);
         return;
     }
-    Batch b=router.route(f,n,rect);
+    Batch b=router.route(f,n,rect,turns,view);
+    if(b.cancelDirect) {
+        // Nt36536's palm path sends Untouch before lift. Omitting active
+        // IDs would instead commit a tap when the viewport changes.
+        Finger cancel[10]{};
+        unsigned count=0;
+        for(uint8_t id=1;id<=10;id++)
+            if(b.cancelDirect&(1u<<id))cancel[count++]={id,1,0,0};
+        contacts(self,cancel,count);
+        if(b.size)contacts(self,cancel,0); // end palm suppression before new IDs
+    }
     contacts(self,b.direct,b.size);
 #if defined(Y700_BUILTIN)
-    if(b.start && !pointer.pressed) {
-        currentMode=integrated(value)?unsigned((value>>48)-0x5940):legacy;
+    if(b.start) {
+        // Old ID up and new ID down can occur in the same SPI report.
+        // Complete release with the old format and transform first.
+        pointer.release(NativeOutput{Output{pen,penFormat},currentMode,currentTurns});
+        if(pointer.pressed) {
+            router.owner=0;
+            return;
+        }
+        currentMode=integrated(value)?unsigned((value>>48)&7):legacy;
+        currentTurns=turns;
         penFormat=(value>>48)==(Y7_PEN_TAG>>48) || (currentMode!=legacy && currentMode>=4);
     }
-    pointer.apply(b,NativeOutput{Output{pen,penFormat},currentMode});
+    pointer.apply(b,NativeOutput{Output{pen,penFormat},currentMode,currentTurns});
 #else
     if(b.start && !pointer.pressed)penFormat=(value>>48)==(Y7_PEN_TAG>>48);
     pointer.apply(b,Output{pen,penFormat});
@@ -118,7 +159,7 @@ extern "C" void y7_contacts(void *self,const Finger *f,unsigned n) {
 }
 extern "C" void y7_cancel(void *self,const void *original) {
 #if defined(Y700_BUILTIN)
-    pointer.release(NativeOutput{Output{device(self),penFormat},currentMode});
+    pointer.release(NativeOutput{Output{device(self),penFormat},currentMode,currentTurns});
 #else
     pointer.release(Output{device(self),penFormat});
 #endif

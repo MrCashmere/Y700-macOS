@@ -40,8 +40,9 @@ cc -std=c11 -Wall -Wextra -Werror Y700Keyboard/test_keys.c -o "$tmp/keys"
 cpp=(c++ -std=c++17 -O2 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined)
 "${cpp[@]}" -Iy700-macos/drivers/common/policy/Sm8750Policy y700_power/test.cpp -o "$tmp/power"
 "$tmp/power"
-for test in y700_native/test.cpp y700_native/test_integration.cpp y700_builtin/test.cpp; do
-    "${cpp[@]}" -DY700_BUILTIN -Iy700_native -Iy700_builtin "$test" -o "$tmp/touch"
+python3 y700-macos/drivers/board/erhai/touch/board-header.py y700-macos/boards/erhai/board.toml "$tmp/TouchBoard.h"
+for test in y700_native/test.cpp y700_native/test_geometry.cpp y700_native/test_integration.cpp y700_builtin/test.cpp; do
+    "${cpp[@]}" -DY700_BUILTIN -I"$tmp" -Iy700_native -Iy700_builtin "$test" -o "$tmp/touch"
     "$tmp/touch"
 done
 "${cpp[@]}" y700_refresh/test_refresh.cpp -o "$tmp/refresh"

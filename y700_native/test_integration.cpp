@@ -1,10 +1,18 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 // Exercise the same freestanding entry points against in-memory devices.
 #include "driver.cpp"
+#include "../y700-macos/drivers/board/erhai/touch/TouchNative.h"
 #include <cassert>
 #include <cstdio>
 #include <cstring>
+#if defined(Y700_BUILTIN)
+#include "PanelState.h"
+#include "DisplayGeometry.h"
+#include <initializer_list>
+#endif
 static uint8_t instance[0x240], data[256];
+static Finger direct[10];
+static erhaitouch::NativeRouter native;
 static unsigned rawCount,reports,originalCalls,cancels,liveBuffers;
 static int fail;
 static unsigned long length;
@@ -20,7 +28,14 @@ extern "C" bool markInternal(void *device,const char *name,bool value) {
 }
 extern "C" void contacts(void *s,const Finger *p,unsigned n) {
     assert(s==instance && n<=10);
-    for(unsigned j=0;j<n;j++)assert(p[j].id>0 && p[j].id<=10);
+    erhaitouch::NativeContact points[10]{};
+    for(unsigned j=0;j<n;j++){
+        assert(p[j].id>0 && p[j].id<=10);
+        direct[j]=p[j];
+        points[j]={p[j].id,p[j].palm!=0,p[j].x,p[j].y};
+    }
+    erhaitouch::NativeOut out{};
+    erhaitouch::nativeUpdate(native,points,n,Y7_PANEL_W,Y7_PANEL_H,out);
     rawCount=n;
 }
 extern "C" int rotation(void *,uint64_t v){
@@ -42,6 +57,9 @@ extern "C" int handle(void *device,void *b,unsigned type,unsigned options){
     down=data[1]&1;reports++;return 0;
 }
 extern "C" void release(void *p){assert(p==data && liveBuffers==1);liveBuffers--;}
+#if defined(Y700_BUILTIN)
+#include "TestTouchMap.h"
+#endif
 int main(){
     uint8_t pen[115];
     for(unsigned i=0;i<sizeof pen;i++)pen[i]=uint8_t(i);
@@ -84,5 +102,8 @@ int main(){
     frame(1);assert(length==10 && down);
     assert(!y7_configure(instance,Y7_TAG));
     frame(0);assert(length==10 && !down);
+#if defined(Y700_BUILTIN)
+    testTouchMap();
+#endif
     puts("PASS driver integration model: original APIs, descriptor, absolute pointer, real pen, expiry and cancellation");
 }

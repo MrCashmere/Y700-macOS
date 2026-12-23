@@ -9,7 +9,7 @@ import os, sys, subprocess
 here=Path(__file__).resolve().parent
 from project import artifacts as base
 out=base/'combined'
-archive=base/'Y700-Gen4-E-Combined-R3.3.zip'
+archive=base/'Y700-Gen4-E-Combined-R3.4.zip'
 os.umask(0o077)
 if not __debug__:raise RuntimeError('assertions required')
 subprocess.run([sys.executable,'-B',here/'verify.py'],check=True)
