@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: BSD-2-Clause-Patent
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Run the real switch transaction on memory-backed registers.
 #include <cassert>
 #include <cstdio>

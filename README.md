@@ -2,7 +2,9 @@
 
 联想拯救者 Y700 第四代（**elden / Snapdragon 8 Elite**）的实验性 macOS 移植。原有 TB322FU 移植基于上游 v0.14.0。本分支增加国行 TB322FC 的板级适配与离线测试。
 
-**特别感谢 GitHub 项目 [yzddmr6/onepluspad-2-pro-macos](https://github.com/yzddmr6/onepluspad-2pro-macos) 及所有贡献者。** 本项目基于其原生 macOS 移植工作，沿用启动链、驱动框架、构建工具与测试方法。[上游源码版本](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/190aa67ffd3069f0e4b33e0123f2e9b8c246e615) · [版权与来源](NOTICE) · [许可证](LICENSE)
+**MrCashmere 在本分支独立新增、标有 `LicenseRef-MITNC-1.0` 的代码采用 [MITNC 1.0（MIT No Claude）](LICENSES/LicenseRef-MITNC-1.0.txt)。** 上游及第三方代码保留各自许可。[适用范围](#致谢与许可)
+
+**特别感谢 GitHub 项目 [yzddmr6/onepluspad-2pro-macos](https://github.com/yzddmr6/onepluspad-2pro-macos) 及所有贡献者。** 本项目基于其原生 macOS 移植工作，沿用启动链、驱动框架、构建工具与测试方法。[上游源码版本](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/190aa67ffd3069f0e4b33e0123f2e9b8c246e615) · [版权与来源](NOTICE) · [上游许可证](LICENSE)
 
 > **仅发布源码。** 仓库不含 macOS 镜像、原厂固件、私钥、设备校准、分区备份或安装包。下方「既有实机记录」来自原 TB322FU 项目，国行 TB322FC 以 R2 验证记录为准。请勿把其他机型的安装器、分区地址或刷机 XML 用在 Y700 上。
 
@@ -92,4 +94,6 @@ E 合并版已合入 [917f843](https://github.com/miaoyu114514-coder/Y700-macOS/
 
 上游仓库的实际地址是 [yzddmr6/onepluspad-2pro-macos](https://github.com/yzddmr6/onepluspad-2pro-macos)。感谢 yzddmr6、上游贡献者及 [NOTICE](NOTICE) 中列出的相关项目。Y700 适配由本仓库独立维护。
 
-保留上游版权、许可证和来源记录。各文件采用其标明的 SPDX 许可证，第三方条款见 [LICENSES](y700-macos/LICENSES/)。上游文档中提到的原厂固件未随本仓库发布。独立键盘使用 [MIT 许可证](Y700Keyboard/LICENSE)。本项目与 Apple、Lenovo、Qualcomm 和 OnePlus 无官方关联。
+从 R3 的许可更新起，MrCashmere 独立新增的板级适配、构建工具和测试中，文件头标有 `SPDX-License-Identifier: LicenseRef-MITNC-1.0` 的代码按 [MITNC 1.0](LICENSES/LicenseRef-MITNC-1.0.txt) 提供。该许可含针对 Anthropic 等特定主体的限制，属于[源码可见许可](https://github.com/the-shop/mitnc#readme)。可运行 `git grep -l 'SPDX-License-Identifier: LicenseRef-MITNC-1.0' -- 'y700_*'` 查看文件范围。
+
+本次声明不追溯变更已发布版本的许可。上游代码、补丁引用的原文、第三方实现和寄存器表沿用原版权及条款，详见 [LICENSE](LICENSE)、[NOTICE](NOTICE)、[第三方许可](y700-macos/LICENSES/) 和各文件标识。独立键盘使用 [MIT 许可证](Y700Keyboard/LICENSE)。本许可不授予分发系统镜像、固件、校准数据或合并二进制的权利。本项目与 Apple、Lenovo、Qualcomm 和 OnePlus 无官方关联。

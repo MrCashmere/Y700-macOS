@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: BSD-2-Clause-Patent
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Verify artifacts independently of source staging. Never open a camera."""
 import hashlib
 import json

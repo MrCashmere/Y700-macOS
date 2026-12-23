@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: BSD-2-Clause-Patent
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Only included by the Y700 build. PBM uses its WLS namespace for the second
 // USB-C input on this board. The namespace does not imply wireless charging.
 #pragma once

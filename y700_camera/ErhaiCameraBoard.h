@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: BSD-2-Clause-Patent
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Lenovo TB322FC elden only. Never combine with the Erhai sensor supply list.
 #pragma once
 #define ERHAI_CAMERA_REAR_ADDRESS 0x56

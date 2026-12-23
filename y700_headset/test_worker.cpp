@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: BSD-2-Clause-Patent
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Run the actual DSP route rendezvous with a synchronous lock and drain model.
 #include <cassert>
 #include <cstdint>

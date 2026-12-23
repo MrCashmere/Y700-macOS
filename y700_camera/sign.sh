@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: BSD-2-Clause-Patent
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 # Implement only the two upstream camera recipes using the local macOS signer.
 set -euo pipefail
 [[ "$1" == sign && "$2" == --config-file && "$3" == /dev/null ]]

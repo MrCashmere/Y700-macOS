@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: BSD-2-Clause-Patent
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include <sys/types.h>
 #include <sys/errno.h>
 #include <sys/sysctl.h>

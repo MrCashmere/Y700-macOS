@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: BSD-2-Clause-Patent
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
 #include <Sm8750AdspContract.h>
 #include "DpExt.h"

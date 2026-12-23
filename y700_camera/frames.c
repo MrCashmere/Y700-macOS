@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: BSD-2-Clause-Patent
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Exercise the exact board strides and both userland conversion paths.
 #include <assert.h>
 #include <stdio.h>

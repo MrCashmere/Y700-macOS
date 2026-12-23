@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: BSD-2-Clause-Patent
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Board-only additions in an isolated, already updated kernel staging tree."""
 from pathlib import Path
 import json, re, shutil, sys, subprocess as sp

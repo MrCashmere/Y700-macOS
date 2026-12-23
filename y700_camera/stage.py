@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: BSD-2-Clause-Patent
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Prepare an isolated downstream tree and a KC manifest for the Elden camera."""
 import json
 from pathlib import Path

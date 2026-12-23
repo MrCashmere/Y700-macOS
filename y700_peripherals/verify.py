@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: BSD-2-Clause-Patent
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Read final files from disk and compare the two candidates to the pinned E image."""
 from pathlib import Path
 import os, struct, tempfile, subprocess as sp

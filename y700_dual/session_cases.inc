@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: BSD-2-Clause-Patent
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Use the upstream PortSession / ControllerLoan for EVERY UCSI transport
 // step, not just the final snapshot. Both connectors share one controller.
 #include "DataView.h"

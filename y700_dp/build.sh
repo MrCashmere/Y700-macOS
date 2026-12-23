@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: BSD-2-Clause-Patent
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 set -euo pipefail
 [[ $# == 1 && "$1" == /* ]] || { echo "usage: bash build.sh /absolute/output" >&2; exit 2; }
 dest="$1"

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: BSD-2-Clause-Patent
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #define Y700_SE5_MODEL
 #include "Ptn3222.h"
 #include <array>

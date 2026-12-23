@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: BSD-2-Clause-Patent
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // One UCSI producer, one DP worker. FSA and codec operations can sleep. Never
 // run them in the GLINK receive callback or while selecting the data mux.
 #include "Lock.hpp"

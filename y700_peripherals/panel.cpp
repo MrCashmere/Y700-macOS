@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: BSD-2-Clause-Patent
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "Lock.hpp"
 #define y700_bl_probe probeBase
 #define y700_bl_boot bootBase

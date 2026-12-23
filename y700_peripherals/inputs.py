@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: BSD-2-Clause-Patent
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Prepare private inputs from a matching extracted vendor tree and a read-only persist backup."""
 from pathlib import Path
 import argparse, hashlib, sys, os

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: BSD-2-Clause-Patent
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Replace only project-owned files in a fresh copy of E, never mount a physical disk."""
 from pathlib import Path
 import os, sys, struct, hashlib, re, tempfile, subprocess as sp

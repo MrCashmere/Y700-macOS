@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: BSD-2-Clause-Patent
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build native desktop programs with the upstream board transforms and the macOS SDK."""
 from pathlib import Path
 import subprocess as sp, sys, shutil

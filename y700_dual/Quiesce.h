@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: BSD-2-Clause-Patent
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
 // Called on the gadget thread, before either ownership flag is released.
 // A Mac can still have ACM/NCM OUT transfers queued after the data mux moved.

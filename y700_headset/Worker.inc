@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: BSD-2-Clause-Patent
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Included in the private namespace of the single ErhaiAudio GPR worker.
 bool blocked, drained, wantOutput, wantInput;
 unsigned currentPort, currentJack, hpRamp;

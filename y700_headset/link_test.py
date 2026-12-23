@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: BSD-2-Clause-Patent
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Optional offline collection link against the prebuilt native objects."""
 import json, runpy, sys, shutil, subprocess, tempfile
 from pathlib import Path

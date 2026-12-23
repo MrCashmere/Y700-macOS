@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: BSD-2-Clause-Patent
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 [[ $# == 1 && "$1" == /* ]] || { echo "Usage: bash build.sh /absolute/fresh/output" >&2; exit 2; }

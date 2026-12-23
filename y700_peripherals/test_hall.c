@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: BSD-2-Clause-Patent
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Full QMI ingress through the derived client, no vendor data or device.
 #include <assert.h>
 #include <stdio.h>

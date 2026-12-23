@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 set -eu
 out="${1:?output directory required}"
 mkdir -p "$out"

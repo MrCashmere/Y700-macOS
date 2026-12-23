@@ -62,4 +62,4 @@ R3 在编译后逐个检查主机与设备对象，打包前再次核验最终�
 
 ## 代码来源
 
-沿用仓库原有许可与作者声明，参考[双摄来源](../y700_camera/NOTICE.md)、[外显补丁和许可证](../y700_dp/README.md)、[音频参考](../y700_headset/README.md)和[马达硬件参考](../y700_haptics/README.md)。外设补丁仅在临时副本内应用。
+MrCashmere 独立新增且标有 `LicenseRef-MITNC-1.0` 的代码采用 [MIT No Claude 1.0](../LICENSES/LicenseRef-MITNC-1.0.txt)。上游和第三方保留原有许可与作者声明，参考[双摄来源](../y700_camera/NOTICE.md)、[外显补丁和许可证](../y700_dp/README.md)、[音频参考](../y700_headset/README.md)和[马达硬件参考](../y700_haptics/README.md)。外设补丁仅在临时副本内应用。

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: BSD-2-Clause-Patent
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build the host and gadget against the same platform-function ABI."""
 import subprocess as sp
 import sys

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: BSD-2-Clause-Patent
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Fake AW86937 pair. No MMIO or native transport linked.
 #include <cassert>
 #include <initializer_list>

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: BSD-2-Clause-Patent
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """One private file-level update for the E baseline. No device writes."""
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED

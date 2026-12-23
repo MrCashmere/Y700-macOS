@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: BSD-2-Clause-Patent
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 set -euo pipefail
 cd "$(dirname "$0")"
 work=$(mktemp -d /private/tmp/y700-pan.XXXXXX)

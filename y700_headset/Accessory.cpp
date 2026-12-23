@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: BSD-2-Clause-Patent
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "Route.h"
 #include "../y700_dual/Se5.h"
 // Owned by the UCSI producer in ErhaiPower. Keep storage in the earlier

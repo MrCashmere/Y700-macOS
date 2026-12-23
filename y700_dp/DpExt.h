@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: BSD-2-Clause-Patent
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // TB322FC. Board facts from stock/fc-tb322fc-firmware-memory.dts:61 and
 // y700_display/board.cpp:6-24. CTA-861 VIC 16 as in DpEdid.h:164.
 #pragma once

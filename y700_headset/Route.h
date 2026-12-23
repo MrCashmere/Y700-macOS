@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: BSD-2-Clause-Patent
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
 #include <stdint.h>
 // ABI used by the UCSI worker and the DSP worker. Jack values match FSA4480 reg 17h.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: BSD-2-Clause-Patent
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Rebuild a verified E baseline and emit self-contained local DARWIN file sets."""
 from pathlib import Path
 import os, runpy, shutil, struct, sys, tempfile, importlib.util, subprocess

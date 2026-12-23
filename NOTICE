@@ -1,5 +1,13 @@
 SPDX-License-Identifier: BSD-2-Clause-Patent
 
+Y700 fork, R3 licensing update
+  Copyright (c) 2026 MrCashmere
+  Independently authored additions bearing LicenseRef-MITNC-1.0 are
+  available under the MIT + NO CLAUDE License (MITNC-1.0).
+  See LICENSES/LicenseRef-MITNC-1.0.txt. Upstream code, third-party
+  excerpts, other file licences and earlier grants remain unchanged.
+  The original upstream notice follows.
+
 onepluspad-2pro-macos: native macOS on the OnePlus Pad 2 Pro
 Copyright (c) 2026 yzddmr6 and contributors
 

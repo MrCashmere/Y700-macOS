@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: BSD-2-Clause-Patent
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "HostLoan.h"
 #include "UsbHandoff.h"
 #include <cassert>

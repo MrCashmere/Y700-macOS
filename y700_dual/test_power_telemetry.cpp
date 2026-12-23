@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: BSD-2-Clause-Patent
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Use the actual staged mapper and IOPM owner with the upstream host IOKit fixture.
 #include <PowerSource.cpp>
 #include <cassert>

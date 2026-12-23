@@ -4,6 +4,7 @@
 
 ## 文件与使用范围
 
+- MrCashmere 在 R3 源码中独立新增且标有 `LicenseRef-MITNC-1.0` 的代码遵循 [MIT No Claude 1.0](https://github.com/MrCashmere/Y700-macOS/blob/main/LICENSES/LicenseRef-MITNC-1.0.txt)。上游及第三方材料保留各自许可。本机更新包请勿转发。
 - `EFI/DARWIN/BOOT.BIN` 包含 917f843、b938cc8 的板级功能和五项外设实验驱动。它是引导程序读取的文件，不能作为分区镜像写入。
 - `EFI/DARWIN/erhai-sensors.pack` 与启动文件配套使用。缺少该文件会影响传感器、自动旋转和合盖处理。
 - 解压后在解压目录运行 `shasum -a 256 -c SHA256SUMS` 检查两个文件。一并保留原 E 的启动文件、原有传感器包或其缺失记录以及恢复办法。不要使用旧的等长差分补丁。

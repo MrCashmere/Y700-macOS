@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: BSD-2-Clause-Patent */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 /* Included in the board's derived SensorsClient.c only. One physical SSC,
  * one client thread. Keep the six-slot ScClient ABI used by the stream engine. */
 extern int y700_lid_apply(int);

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: BSD-2-Clause-Patent
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Dedicated SE6, no ErhaiKeyboard owner. Run from a sleepable worker only.
 #include "bus.hpp"
 #include "Aw86937.h"
