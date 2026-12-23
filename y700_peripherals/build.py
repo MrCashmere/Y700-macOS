@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 """Rebuild a verified E baseline and emit self-contained local DARWIN file sets."""
 from pathlib import Path
-import os, runpy, shutil, struct, sys, tempfile, importlib.util
+import os, runpy, shutil, struct, sys, tempfile, importlib.util, subprocess
 from project import original, digest, gate, packed, sha, here, root, run, artifacts
 
 src=here.parent
@@ -102,7 +102,14 @@ def main(kind):
         board.display.work=board.av.W=w
         board.display.k=board.av.K=k
         board.display.d=k/'Sm8750Dpu'
-        overlay.prepare()
+        # Recreate E with its original USB arbitrator. The combined driver
+        # is compiled from the present sources only after this comparison.
+        ref=os.environ.get('Y700_E_DUAL')
+        data=Path(ref).read_bytes() if ref else subprocess.check_output(
+            ['git','-C',src,'show','91302eaf9eb7cca902a1af8ba29ef7fc96952405:y700_dual/dual.c'])
+        assert sha(data)=='f49ea2e30f09b827788fd32ec4b380b2cc5c026b42ee79ad2cacdfe2e88d96fe'
+        (w/'dual.c').write_bytes(data)
+        overlay.prepare(w/'dual.c')
         board.refresh_build.apply_refresh_overlay()
         assert link(w,out/'reference.log','reference')==base
         board.apply_sleep_overlay()

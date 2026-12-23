@@ -66,6 +66,10 @@ class Sm8750Dp : public IOService {
         setProperty("DPPin", uint64_t(p.pin), 32);
         setProperty("DPMux", uint64_t(p.mux), 32);
         setProperty("DPRetry", uint64_t(attempt), 32);
+        if (p.seen && !attempt)
+            IOLog("Y700 DP: event=%u svid=%04x cc=%u mux=%u pin=%u hpd=%u enable=%u lanes=%u\n",
+                  unsigned(p.events), unsigned(p.svid), unsigned(p.orientation), unsigned(p.mux),
+                  unsigned(p.pin), unsigned(p.hpd), unsigned(enable), unsigned(sm8750dp::plugPlan(p).lanes));
         if (reset || !enable || !y700dp::route(p)) drop();
         if (!enable || !y700dp::route(p)) {
             setProperty("DPStatus", !enable ? "waiting-for-framebuffer-or-power" :

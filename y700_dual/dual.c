@@ -15,7 +15,8 @@ extern void IOLog(const char *, ...);
 #define LOG(...) ((void)0)
 #endif
 
-enum { NO_SCAN, CHECK_SIBLING, CHECK_BEHIND_CHARGER, CONFIRM_LONG_HOST };
+enum { NO_SCAN, CHECK_SIBLING, CHECK_BEHIND_CHARGER, RECHECK_PC,
+       CONFIRM_HOST_1, CONFIRM_HOST_2 };
 static struct {
     unsigned pending, selected, looking, last_flags, last_error, draining;
 } ports;
@@ -149,21 +150,23 @@ static int commit_selected(Sm8750ChargeContract *c, uint64_t now)
     int usb_flag = (c->stage_flags & (1u << 21)) != 0;
     int pure_pd_charger = c->stage_connected && c->stage_sink && c->stage_pd && !usb_flag;
     int data = c->stage_connected && !pure_pd_charger && (partner == 1 || partner == 2 || partner == 4);
-    // Short-edge PC (DFP, tablet sinking) and long-edge hub (UFP):
-    // prefer the hub, without a role swap or any power-policy command.
-    // Do not evict a short-edge host. Confirm on a second STATUS after
-    // the event ACK, before touching the mux or publishing a role change.
-    int short_pc = ports.selected == 2 && (ports.last_flags >> 13) == 1 &&
-                   !(ports.last_flags & (1u << 4));
-    int long_host = id == 1 && data && usb_flag && (partner == 2 || partner == 4);
-    if (short_pc && long_host) {
-        if (ports.looking != CONFIRM_LONG_HOST) {
-            ports.looking = CONFIRM_LONG_HOST;
-            query(c, 1, 0);
+    // Both connector orders occur. Only a USB peripheral may preempt
+    // a PC (DFP, tablet sinking), never another host session. A dock
+    // can itself supply power. Confirm the same connector after the ACK
+    // before changing GPIO29 or exposing any of its contract to clients.
+    int other_pc = ports.selected && ports.selected != id &&
+                   (ports.last_flags >> 13) == 1 && !(ports.last_flags & (1u << 4));
+    int usb_host = data && usb_flag && (partner == 2 || partner == 4);
+    if (other_pc && usb_host) {
+        unsigned confirm = id == 1 ? CONFIRM_HOST_1 : CONFIRM_HOST_2;
+        if (ports.looking != confirm) {
+            ports.looking = confirm;
+            query(c, id, 0);
             return 1;
         }
-        LOG("long host confirmed, short PC data released\n");
+        LOG("USB host confirmed port=%u PC=%u flags=%08x\n", id, ports.selected, c->stage_flags);
     } else if (ports.selected && id != ports.selected) {
+        LOG("keep owner=%u sibling=%u flags=%08x\n", ports.selected, id, c->stage_flags);
         ports.looking = NO_SCAN;
         query(c, ports.selected, 0);
         return 1;
@@ -185,8 +188,17 @@ static int commit_selected(Sm8750ChargeContract *c, uint64_t now)
         LOG("status port=%u flags=%08x count=%u selected=%u\n",
             id, c->stage_flags, c->cap_connectors, data ? id : 0);
     int lost_data = ports.selected && !data;
+    int probe_pc = (!ports.selected || ports.looking == RECHECK_PC) &&
+                   data && partner == 1 && c->stage_sink;
+    if (ports.looking == RECHECK_PC) ports.looking = NO_SCAN;
     ports.selected = data ? id : 0;
     ports.last_flags = c->stage_flags >> 16;
+    // A PC found first at startup, or a PC event interrupting the dock
+    // query, can hide a dock. Probe once, then reread the PC on a miss.
+    if (probe_pc && c->cap_connectors >= 2 && !ports.looking) {
+        query(c, 3 - id, 0);
+        return 1;
+    }
     // Preserve a confirmed disconnect until the worker has published the
     // presence counter. Querying the PC immediately would hide that edge,
     // turn an unplug into a role change and leave ControllerLoan latched.
@@ -202,7 +214,8 @@ static int commit_selected(Sm8750ChargeContract *c, uint64_t now)
     // A charger can also hide an already present dock at boot. Probe once
     // and re-read the charger if the sibling was empty. Never loop on two
     // chargers or rescan on every periodic PD refresh.
-    if (ports.looking == CONFIRM_LONG_HOST) ports.looking = NO_SCAN;
+    if (ports.looking == CONFIRM_HOST_1 || ports.looking == CONFIRM_HOST_2)
+        ports.looking = NO_SCAN;
     if (c->cap_connectors >= 2 && pure_pd_charger && !ports.looking &&
         (!c->seq || lost_data)) {
         ports.looking = CHECK_BEHIND_CHARGER;
@@ -236,7 +249,13 @@ int y700_receive(Sm8750ChargeContract *c, uint64_t now, const uint8_t *buf, uint
     if (r && ports.pending && c->initialized && !c->in_flight && !c->wire &&
         c->stage != Sm8750ContractAck && !c->quarantined) {
         unsigned id = ports.pending;
-        ports.pending = ports.looking = 0;
+        // A second CCI may arrive in the ACK that consumed the dock
+        // event. Service it first. If the owner is still a PC, restart
+        // the sibling probe from scratch, never reuse a partial STATUS.
+        int interrupted = id == ports.selected &&
+                          (c->connector != id || ports.looking == RECHECK_PC);
+        ports.pending = 0;
+        ports.looking = interrupted ? RECHECK_PC : NO_SCAN;
         if (id > c->cap_connectors) {
             sm8750_contract_fail(c, SM8750_CONTRACT_CCI, 0);
             return -1;

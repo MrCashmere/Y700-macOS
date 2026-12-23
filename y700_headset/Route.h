@@ -60,24 +60,47 @@ template<class IO> struct Route {
     bool select(IO &io, unsigned port, unsigned to, unsigned &jack, bool &touched) {
         uint8_t enable, status, pins;
         if (!io.read(4,enable)) return false;
-        // Preserve the live USB2 pair when entering or leaving DP.
         if (!io.read(5,pins)) return false;
         // Neither a stale audio event nor its error recovery owns live AUX.
         // 04h[6:5] enables the two SBU_H switches independently.
         if (to==Analog && ((enable&0x60) || !io.allowed(port))) return false;
         if (to==Usb && owner==port && (enable&0x60)) return true;
-        bool keepUsb = to!=Analog && (enable&0x18)==0x18 && (pins&0x18)==0x18;
+        if (to==Dp || to==Flipped || (to==Usb && (mode[port-1]>=Dp || (enable&0x60)))) {
+            // TB322FC: open the crossbar, select polarity, wait 50 us,
+            // then re-enable. An existing correct route needs no break.
+            const uint8_t control=to==Flipped ? 0x78 : 0x18;
+            const uint8_t target=to==Usb ? 0x98 : 0xf8;
+            if (enable!=target || pins!=control) {
+                touched=true;
+                if (!io.write(4,0x80) || !io.write(5,control)) return false;
+                io.delay(50);
+                if (!io.write(4,target)) return false;
+            }
+            // USB D+/D- and the SBU switch have independent settling
+            // times. AUX needs the matching SBU pair, even with USB idle.
+            io.delay(250);
+            if (!io.read(4,enable) || enable!=target ||
+                !io.read(5,pins) || pins!=control) return false;
+            const unsigned expected=to==Usb ? 0 : to==Dp ? 0x23 : 0x1c;
+            for (unsigned i=0;i<6;++i) {
+                if (i) io.sleep(1);
+                if (!io.read(6,status) || !io.read(7,pins)) return false;
+                if ((pins&63)==expected && (to!=Usb || (status&15)==5)) return true;
+            }
+            return false;
+        }
+        bool keepUsb = to==Usb && (enable&0x18)==0x18 && (pins&0x18)==0x18;
         touched=true;
         if (!io.write(4,keepUsb ? 0x98 : 0x80)) return false;
         io.delay(40);
         if (to==Analog && !io.allowed(port)) return false;
-        if (!io.write(5,to==Analog ? 0 : to==Flipped ? 0x78 : 0x18) ||
+        if (!io.write(5,to==Analog ? 0 : 0x18) ||
             (to==Analog && !io.allowed(port)) ||
-            !io.write(4,to==Analog ? 0x99 : to==Usb ? 0x98 : 0xf8)) return false;
+            !io.write(4,to==Analog ? 0x99 : 0x98)) return false;
         io.delay(250);
         if (to==Analog) return detect(io,port,jack);
         if (!io.read(6,status) || !io.read(7,pins)) return false;
-        return (status&15)==5 && (pins&63)==(to==Usb ? 0 : to==Dp ? 0x23 : 0x1c);
+        return (status&15)==5 && !(pins&63);
     }
     int publish(unsigned port, unsigned jack, Y700AudioChange change) {
         jackState=jack;
@@ -138,7 +161,7 @@ template<class IO> struct Route {
         unsigned jack=None;
         bool touched=false;
         bool ok=select(io,port,to,jack,touched);
-        if (to==Analog && !touched) return 0;
+        if (to!=Usb && !ok && !touched) return 0;
         if (to==Analog && !io.allowed(port)) ok=false;
         if (ok && to==Analog && jack!=Empty) {
             paused=change(1,0,0);

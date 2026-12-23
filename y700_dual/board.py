@@ -65,6 +65,24 @@ extern "C" kern_return_t clear_wait(thread_t, wait_result_t);''')
     s=edit(s,'  const bool halted = gGadget.halt(100);','''  const bool halted = y700Quiesce(gGadget);
   gHal.note("Y700 handoff: quiesced=%u DSTS=%08x events=%08x", halted, gHal.rd(DSTS), gHal.rd(GEVNTCOUNT));''')
     s=edit(s,'#include "Dwc3Gadget.h"','#include "Dwc3Gadget.h"\n#include "Quiesce.h"')
+    # Only the release/reclaim tuning changes. Leave the original cold
+    # start, recovery and debug-device initialization paths alone.
+    s=edit(s,'#include "Quiesce.h"','''#include "Quiesce.h"
+#include "Ptn3222.h"
+extern "C" { unsigned y700_se5_active=0; }''')
+    s=span(s,"// The repeater's tuning while the controller is lent:",'bool handoffRelease()', '''
+y700::Se5Device ptnBus{};
+y700::Ptn3222 ptn{};
+void repeaterMode(bool host)
+{
+  // Tuning is optional. On an unknown revision or a busy shared bus
+  // leave the inherited PHY untouched and continue the USB2 handoff.
+  const auto result=ptn.switchMode(ptnBus,host);
+  gHal.note("Y700 PTN3222: host=%u id=%02x result=%u failed-reg=%02x restore-mask=%x",
+            unsigned(host),unsigned(ptn.id),unsigned(result),unsigned(ptn.failedReg),ptn.dirty);
+}
+
+''')
     # Publish the parent once, after it has joined the power plane.
     s=edit(s,'      registerService();\n    }\n  }\n  // sm8750-usb-net=', '    }\n  }\n  // sm8750-usb-net=')
     s=edit(s,'      if (!gArgs.hid) registerService();   // the HID path registered it already','')

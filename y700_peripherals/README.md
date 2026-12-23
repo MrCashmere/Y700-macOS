@@ -1,4 +1,4 @@
-# Y700 E 基线的 R2 离线合并构建
+# Y700 E 基线的 R3 离线合并构建
 
 本目录在 `917f843` 的源码基础上，重新组合本机 E 镜像缺少的上游功能，并提供一套附加外设驱动。实测目标为国行 TB322FC，沿用项目的 elden 板级命名。原项目使用的 TB322FU 名称不能证明两种硬件的全部批次兼容。这里的测试仅覆盖主机模拟、编译、链接、签名和文件回读。
 
@@ -20,6 +20,7 @@
 使用 macOS、Xcode Command Line Tools、macOS 26.5 Kernel.framework 头、Python 3.11+、7zz 和项目的 LLVM 工具链。构建依赖已经复现的 E 工作目录。公开仓库不提供这些二进制文件。以下相对路径从仓库根目录开始。
 
 - `../work/{builder,native-kexts,persistent-kexts,driver-inputs}` 对应 E 的工作树。构建在一次性副本中先重建 E，内核必须与基线逐字节相同。
+- 需要 Git 历史中的 `91302ea:y700_dual/dual.c` 来复现原 E 内核。使用源码快照时可将 `Y700_E_DUAL` 指向这份旧文件，构建脚本将核对 SHA-256。完整组合包会重新编译当前的双口实现。
 - `../bin` 放置 python3、7zz、clang、clang++ 和 llvm-* 包装器。原 E 使用的编译器需一致，新增跨对象回调使用 Apple Clang。
 - `../project.img` 为匹配 E 的项目镜像，用于取得状态栏应用的资源和元数据。通过环境变量 `Y700_E_BOOT` 指定 E 的 BOOT.BIN，通过 `Y700_E_SHA256` 指定已确认的 SHA-256。也可使用 `../settings/candidate/E-dual-settings.BOOT.BIN` 和 `../peripheral-build/private/E.sha256`。
 - 需要本机的 persist 备份、匹配的 vendor 目录及其中的固件。传感器和波形仅在本地生成，不能混用别的设备的注册表。
@@ -34,6 +35,8 @@ out="$(cd .. && pwd)/peripheral-build"
 python3 -B y700_peripherals/inputs.py --vendor /path/to/vendor --persist /path/to/persist.bin
 bash check.sh
 python3 -B y700_dual/test_handoff.py
+bash y700_dual/test_loan.sh
+bash y700_dual/test_ptn.sh
 bash y700_dual/test_pan.sh
 bash y700_dual/test_power_telemetry.sh
 for part in peripherals camera dp haptics headset
@@ -51,7 +54,11 @@ python3 -B y700_peripherals/build.py combined
 python3 -B y700_peripherals/bundle.py
 ```
 
-[project.py](project.py) 仅挂载提取到临时目录的 APFS 普通文件，更新项目拥有的应用和本地签名清单，卸载后运行只读文件系统检查。[verify.py](verify.py) 重新打开输出文件，核对启动参数、内核模块、菜单语言资源、程序签名标识、原 Data 和系统信任层。[bundle.py](bundle.py) 仅收录两个 EFI 文件、校验值和[实机验证说明](PACKAGE.md)，输出到 `../peripheral-build/Y700-Gen4-E-Combined-R2.zip`。包内含单机数据，请勿上传。脚本不会连接平板或写入 ESP。
+[project.py](project.py) 仅挂载提取到临时目录的 APFS 普通文件，更新项目拥有的应用和本地签名清单，卸载后运行只读文件系统检查。[verify.py](verify.py) 重新打开输出文件，核对启动参数、内核模块、菜单语言资源、程序签名标识、原 Data 和系统信任层。[bundle.py](bundle.py) 仅收录两个 EFI 文件、校验值和[实机验证说明](PACKAGE.md)，输出到 `../peripheral-build/Y700-Gen4-E-Combined-R3.zip`。包内含单机数据，请勿上传。脚本不会连接平板或写入 ESP。
+
+## USB 交接检查
+
+R3 在编译后逐个检查主机与设备对象，打包前再次核验最终内核中的交接接口和启动参数。[交接回归](../y700_dual/test_loan.sh) 使用真实的主机决策分支，检查拒绝、拔插、角色交换和回收失败。[中继器测试](../y700_dual/test_ptn.sh) 覆盖标识不符、写入失败和原值恢复。SE5 互斥仅覆盖本机内核的 PTN3222 和 FSA4480，另检查 GENI 是否空闲。
 
 ## 代码来源
 

@@ -5,6 +5,16 @@ from pathlib import Path
 import os, struct, tempfile, subprocess as sp
 from project import root, original, digest, sha, gate, packed, unpack, extract, identity, replacements, artifacts
 
+def verify_usb(kc, flags):
+    for key in (b'yuh=1',b'yhh=6',b'yha=1'):
+        if flags.count(key)!=1:raise ValueError(f'USB boot argument {key!r}')
+    for key in (b'sm8750-usb-handoff',b'sm8750-usb-domain',b'yuh',b'yhh'):
+        if kc.count(b'\0'+key+b'\0')!=2:
+            raise ValueError(f'USB host/device interface mismatch for {key!r}')
+    for tag in (b'Y700 host: refused', b'Y700 handoff: quiesced', b'Y700 PTN3222: host=',
+                b'Y700 FSA4480 addr=', b'Y700 DP: event=', b'USB host confirmed port='):
+        if tag not in kc:raise ValueError(f'missing {tag!r}')
+
 def inspect(base,kind,baseline,seed,layers,d):
     full=kind=='combined'
     out=base/kind
@@ -28,6 +38,7 @@ def inspect(base,kind,baseline,seed,layers,d):
     assert len(head)<896 and b'sm8750-rotate=3' in head.split()
     assert head+b' '+tail[:-1]==(out/'boot-args.txt').read_bytes().strip()
     flags=(head+b' '+tail[:-1]).split()
+    if full:verify_usb(kc, flags)
     for token in b'ys=1 sm8750-sleep-state=2 sm8750-sleep=1 sm8750-sensors=4 sm8750-torch=2 native-ufs-suspend=1 sm8750-gpu-suspend=1'.split():
         assert flags.count(token)==1
     for token in ('Sm8750Sensors','Sm8750Torch','Y700Sdhc: resume','Y700Aks: empty-password',

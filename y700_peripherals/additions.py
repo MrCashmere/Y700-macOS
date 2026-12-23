@@ -99,3 +99,5 @@ extern "C" unsigned y700_power_epoch(){return __atomic_load_n(&presses,__ATOMIC_
     print('PASS sensor callback ABI and authenticated arm64e DP dispatch')
     py(src/'y700_dp/stage.py',w/'dp',k)
     shutil.copytree(base/'camera/native-kexts',k,dirs_exist_ok=True)
+    import host_build
+    host_build.build(w,k)

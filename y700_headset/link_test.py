@@ -3,12 +3,16 @@
 import json, runpy, sys, shutil, subprocess, tempfile
 from pathlib import Path
 import overlay
+sys.path.insert(0,str(overlay.here.parent/'y700_dual'))
+import board
 
 with tempfile.TemporaryDirectory() as tmp:
     w=Path(tmp).resolve()
     for folder in ('builder','driver-inputs','native-kexts','persistent-kexts'):
         shutil.copytree(overlay.work/folder,w/folder)
     k=w/'native-kexts'
+    # The SE5 arbiter is provided by the earlier DWC3 module.
+    board.dwc(w,k)
     overlay.apply(k)
     dsp=k/'ErhaiAdsp'
     subprocess.run(['bash',overlay.here/'build.sh',dsp],check=True)
@@ -26,6 +30,6 @@ with tempfile.TemporaryDirectory() as tmp:
         print((w/'collection-persistent.log').read_text()[-2000:])
         raise
     kc=(w/'kernelcollection-persistent.bin').read_bytes()
-    for tag in (b'Y700 FSA4480',b'ADC1/ADC2 and DEC0/DEC1 active',b'USB-C Headphones',b'AMIC2 ADC2 SWR_MIC5 DEC0'):
+    for tag in (b'Y700 PTN3222',b'Y700 FSA4480',b'ADC1/ADC2 and DEC0/DEC1 active',b'USB-C Headphones',b'AMIC2 ADC2 SWR_MIC5 DEC0'):
         assert tag in kc,tag
     print('PASS Y700 audio/USB kernel collection',len(kc))

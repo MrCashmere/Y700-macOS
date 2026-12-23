@@ -2,6 +2,7 @@
 #include <cassert>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 #include "Route.h"
 #include "Codec.h"
 #include "ErhaiMicBoard.h"
@@ -49,6 +50,59 @@ struct Fsa {
     void delay(unsigned){}
     void sleep(unsigned){if(revokeDuringSleep)*grant&=~(1u<<revokeDuringSleep);}
 };
+struct Aux : Fsa {
+    unsigned elapsed=0, selectedAt=0, settled=0;
+    bool wrong=false, ignore=false, usbReady=false;
+    unsigned order[24]{}, n=0;
+    Aux() { r[4]=0x98; r[5]=0x18; r[6]=5; }
+    void delay(unsigned us){ elapsed+=us; }
+    void sleep(unsigned ms){ elapsed+=ms*1000; }
+    bool write(unsigned reg,uint8_t value) {
+        assert(n<24);
+        order[n++]=(reg<<8)|value;
+        if (reg==5) selectedAt=elapsed;
+        if (reg==4 && value==0xf8) {
+            assert(r[4]==0x80 && elapsed-selectedAt>=50);
+            if (ignore) return true;
+        }
+        return Fsa::write(reg,value);
+    }
+    bool read(int reg,uint8_t &value) {
+        if (!Fsa::read(reg,value)) return false;
+        if (r[4]==0xf8) {
+            if (reg==6 && !usbReady) value=0;
+            if (reg==7 && elapsed<settled) value=0;
+            else if (reg==7 && wrong) value=0x23;
+        }
+        return true;
+    }
+};
+static void auxTest() {
+    for (auto mode:{Dp,Flipped}) {
+        Route<Aux> route;
+        Aux dev;
+        dev.settled=3000;
+        assert(route.apply(dev,1,mode,nullptr));
+        assert(dev.n==3 && dev.order[0]==0x480 && dev.order[1]==(mode==Dp?0x518:0x578) &&
+               dev.order[2]==0x4f8 && dev.elapsed>=dev.settled);
+        // Firmware already configured the requested orientation.
+        Route<Aux> inherited;
+        assert(inherited.apply(dev,1,mode,nullptr) && dev.n==3);
+        assert(route.apply(dev,1,Usb,nullptr) && dev.r[4]==0x98 && !dev.r[7]);
+    }
+    for (unsigned fault=0;fault<4;++fault) {
+        Route<Aux> route;
+        Aux dev;
+        dev.wrong=fault==0;
+        dev.ignore=fault==1;
+        if (fault==2) dev.settled=20000;
+        if (fault==3) dev.r[0]=0x77;
+        assert(!route.apply(dev,1,Flipped,nullptr));
+        assert(dev.r[4]==0x98 && !dev.r[7] && dev.elapsed<10000);
+        if (fault==3) assert(!dev.writes);
+    }
+    puts("PASS both AUX polarities, break/select/settle, independent USB, bounded timeout and rollback");
+}
 struct Bus {
     unsigned r[0x3500]{};
     unsigned n=0;
@@ -65,6 +119,7 @@ struct Bus {
     void write(unsigned reg,unsigned v) {assert(reg<0x1000);r[reg]=v;}
 };
 int main(){
+    auxTest();
     Route<Fsa> route;
     Fsa a,b;
     assert(!route.apply(a,0,1,commit) && !route.apply(a,2,Dp,commit) && !a.operations);

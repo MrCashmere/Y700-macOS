@@ -18,7 +18,7 @@ def change(s, before, after):
     assert s.count(before)==1, before
     return s.replace(before,after)
 
-def prepare():
+def prepare(source=None):
     WORK.mkdir(exist_ok=True)
     header = (SRC/'ChargeContract.h').read_text()
     key = 'static inline int sm8750_contract_receive('
@@ -34,7 +34,7 @@ def prepare():
     (WORK/'Y700Contract.h').write_text(header)
     run('clang','-target','arm64e-apple-ios26.0','-O2','-ffreestanding',
         '-mbranch-protection=pac-ret+b-key','-mno-red-zone','-ffixed-x18','-fno-jump-tables',
-        '-Wall','-Wextra','-Werror','-I',WORK,'-c',HERE/'dual.c','-o',POWER/'Y700Dual.o')
+        '-Wall','-Wextra','-Werror','-I',WORK,'-c',source or HERE/'dual.c','-o',POWER/'Y700Dual.o')
 
 def commands(b):
     p=32

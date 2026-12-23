@@ -12,8 +12,8 @@ int main() {
         p.flags[1]=pc; p.plug(1); p.finish();
         CHECK(p.c.connector==1 && p.c.valid && p.c.sink);
         p.flags[2]=mouse; p.plug(2); p.finish();
-        CHECK(p.c.connector==1 && p.c.valid && p.c.connected);
-        CHECK(model_mux()==1);
+        CHECK(p.c.connector==2 && !p.c.valid && p.c.connected);
+        CHECK(model_mux()==2 && !p.c.pdos && !p.c.rdo && !p.c.mv && !p.c.ma);
         p.flags[1]=0; p.plug(1); p.finish();
         CHECK(p.c.connector==2 && p.c.connected && !p.c.valid && !p.c.pdos && p.acks==4);
         CHECK(model_mux()==2);
@@ -80,32 +80,69 @@ int main() {
             CHECK(h.c.connector==other && h.c.valid && h.c.sink && h.acks==10);
         }
 
-        // On this board a Mac plugged into the short edge is a DFP, not a
-        // data-less charger. The long-edge host wins *only* over that device role.
+        // Cover both observed orders, with the PC or the dock attached first.
+        for (unsigned hub : {1u,2u})
         for (unsigned first : {1u,2u}) for (unsigned dock : {0x40395804u,0x403d5804u,0x80395804u,0x402b0800u}) {
             ColdPpm h; h.version=ver; h.connectors=2;
-            unsigned mac=0x202b0004u;
-            h.flags[first]=first==1?dock:mac;
+            unsigned mac=0x202b0004u, computer=3-hub;
+            h.flags[first]=first==hub?dock:mac;
             h.finish();
             CHECK(h.c.connector==first && model_mux()==first);
-            h.flags[1]=dock; h.flags[2]=mac; h.plug(3-first); h.finish();
-            CHECK(h.c.connector==1 && model_mux()==1 && h.c.connected);
+            h.flags[hub]=dock; h.flags[computer]=mac; h.plug(3-first); h.finish();
+            CHECK(h.c.connector==hub && model_mux()==hub && h.c.connected);
             CHECK((h.c.status_flags>>29)==(dock>>29));
+            if (dock&(1u<<20)) CHECK(!h.c.valid && !h.c.pdos && !h.c.rdo && !h.c.ma && !h.c.mv);
+            else CHECK(h.c.sink && h.c.valid && h.c.mv==9000 && h.c.ma==1600);
             unsigned seq=h.c.seq;
             for (unsigned i=0;i<6;++i) {
-                h.flags[2]=(i%2)?mac:0x202d0800u; h.plug(2); h.finish();
-                CHECK(h.c.connector==1 && model_mux()==1);
+                h.flags[computer]=(i%2)?mac:0x202d0800u; h.plug(computer); h.finish();
+                CHECK(h.c.connector==hub && model_mux()==hub);
                 if(dock&(1u<<20))CHECK(h.c.seq==seq);
             }
-            h.flags[1]=0; h.plug(1); h.finish();
-            CHECK(h.c.connector==2 && model_mux()==2 && h.c.sink && h.c.valid);
+            h.flags[hub]=0; h.plug(hub); h.finish();
+            CHECK(h.c.connector==computer && model_mux()==computer && h.c.sink && h.c.valid);
             CHECK((h.c.status_flags>>29)==1 && h.acks==8);
         }
-        for (unsigned other : {0x400b0000u,0x000d5004u,0x202b0004u,0u}) {
-            ColdPpm h; h.version=ver; h.connectors=2;
-            h.flags[2]=0x202b0004; h.finish();
-            h.flags[1]=other; h.plug(1); h.finish();
-            CHECK(h.c.connector==2 && model_mux()==2);
+        for (unsigned hub : {1u,2u}) {
+            unsigned computer=3-hub;
+            ColdPpm both; both.version=ver; both.connectors=2;
+            both.flags[computer]=0x202b0004; both.flags[hub]=mouse; both.finish();
+            CHECK(both.c.connector==hub && model_mux()==hub && !both.c.valid);
+            // The PC bell can ride on the ACK that clears the hub event.
+            // Both must be handled, even if the hub disappears before recheck.
+            for (bool removed : {false,true}) {
+                ColdPpm race; race.version=ver; race.connectors=2;
+                race.flags[computer]=0x202b0004; race.finish();
+                race.flags[hub]=mouse; race.nextEvent=computer; race.plug(hub);
+                for (int i=0;i<50 && !race.acks;++i) race.step();
+                CHECK(race.acks==1 && !race.c.status_valid && model_mux()==computer);
+                if (removed) race.flags[hub]=0;
+                race.finish();
+                unsigned winner=removed?computer:hub;
+                CHECK(race.c.connector==winner && model_mux()==winner && race.acks==2);
+                CHECK(race.c.valid==removed && !race.ackErrors);
+                auto before=race.commands.size();
+                sm8750_contract_refresh(&race.c); race.finish();
+                for(auto i=before;i<race.commands.size();++i)
+                    if ((race.commands[i]&255)==0x12) CHECK(((race.commands[i]>>16)&127)==winner);
+            }
+            // No USB data, an unknown partner or another PC cannot displace a PC.
+            for (unsigned other : {0x400b0000u,0x40190000u,0x000d5004u,0x202b0004u,0u}) {
+                ColdPpm h; h.version=ver; h.connectors=2;
+                h.flags[computer]=0x202b0004; h.finish();
+                h.flags[hub]=other; h.plug(hub); h.finish();
+                CHECK(h.c.connector==computer && model_mux()==computer && h.c.valid);
+            }
+            // A single transient UFP indication cannot take over the PC.
+            ColdPpm glitch; glitch.version=ver; glitch.connectors=2;
+            glitch.flags[computer]=0x202b0004; glitch.finish();
+            glitch.flags[hub]=mouse; glitch.plug(hub);
+            for(int i=0;i<50 && !glitch.acks;++i)glitch.step();
+            CHECK(glitch.acks==1 && model_mux()==computer && !glitch.c.status_valid);
+            CHECK(!glitch.c.valid && !glitch.c.rdo && !glitch.c.pdos && !glitch.c.ma);
+            CHECK(glitch.c.connector==hub && glitch.c.stage==Sm8750ContractStatus);
+            glitch.flags[hub]=0; glitch.finish();
+            CHECK(glitch.c.connector==computer && glitch.c.valid && model_mux()==computer);
         }
         // Removal while the other socket is being queried must win.
         ColdPpm late; late.connectors=2; late.flags[1]=mouse; late.finish();
@@ -113,15 +150,6 @@ int main() {
         late.step(); CHECK(!late.c.status_valid && !late.c.valid);
         late.flags[1]=0; late.nextEvent=1; late.finish();
         CHECK(late.c.connector==2 && late.c.valid && late.acks==2);
-
-        // A single transient UFP indication cannot take over the PC.
-        ColdPpm glitch; glitch.version=ver; glitch.connectors=2;
-        glitch.flags[2]=0x202b0004; glitch.finish();
-        glitch.flags[1]=mouse; glitch.plug(1);
-        for(int i=0;i<50 && !glitch.acks;++i)glitch.step();
-        CHECK(glitch.acks==1 && model_mux()==2 && !glitch.c.status_valid);
-        glitch.flags[1]=0; glitch.finish();
-        CHECK(glitch.c.connector==2 && glitch.c.valid && model_mux()==2);
 
         // A late ACK after the refresh period cannot renew stale host status.
         ColdPpm slow; slow.version=ver; slow.connectors=2;
@@ -157,7 +185,8 @@ int main() {
         for(int n=0;n<300 && !(p.c.stage==stage && p.pending);n++) p.step();
         CHECK(p.c.stage==stage && p.pending);
         p.flags[2]=mouse; p.plug(2); p.finish();
-        CHECK(p.c.seq==seq+1 && p.c.connector==1 && p.c.valid && p.acks==1);
+        CHECK(p.c.seq==seq+1 && p.c.connector==2 && !p.c.valid && p.acks==1);
+        CHECK(model_mux()==2 && !p.c.pdos && !p.c.rdo && !p.c.ma && !p.c.mv);
     }
     std::printf("Y700 dual: %u checks / %u failures\n",checks,failures);
     return failures!=0;
