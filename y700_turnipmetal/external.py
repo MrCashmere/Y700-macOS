@@ -1,0 +1,180 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+"""Add bounded, double-buffered UBWC to the generated external driver only."""
+from pathlib import Path
+import runpy
+import subprocess as sp
+import sys
+from display import GOP, HERE, ROOT, once, span
+
+
+def service(s):
+    s = once(s, '"Sm8750DpExtFlip"', '"Sm8750DpExtFrame"')
+    s = once(s, 'flip ? !erhaidpext::frame(address)', 'flip ? !b || !erhaidpext::frame(address)')
+    return once(s, 'sm8750dpout::flipTo(uint32_t(address),us)',
+                'sm8750dpout::present(uint32_t(address),*static_cast<y700frame::Present *>(b))')
+
+
+def output(s):
+    s = once(s, '#include "Transport.h"', '#include "Transport.h"\n#include "DpuUbwc.h"')
+    s = once(s, 'IODeviceMemory::withRange(kMdp, kMdpBytes)', 'IODeviceMemory::withRange(kMdp-0x1000, kMdpBytes+0x1000)')
+    s = once(s, '    gMdp = va;', '    gMdp = va+0x1000;')
+    s = once(s, '#include "Encoder.inc"', '''uint32_t mdssRead(uint32_t offset)
+{
+    const uintptr_t addr = reinterpret_cast<uintptr_t>(gMdp)-0x1000+offset;
+    uint32_t value;
+    __asm__ volatile("ldr %w0, [%1]\\n\\tdsb ld" : "=r"(value) : "r"(addr) : "memory");
+    return value;
+}
+
+// Only map after the GOP validated the board layout and sent a tiled frame.
+IOMemoryMap *gStores = nullptr;
+uint8_t *frameStores()
+{
+    using namespace erhaidpext;
+    if (gStores) return reinterpret_cast<uint8_t *>(gStores->getVirtualAddress());
+    auto *mem = IODeviceMemory::withRange(kFramebufferPhys,kMappingBytes);
+    if (!mem) return nullptr;
+    auto *map = mem->createMappingInTask(kernel_task,0,kIOMapAnywhere | kIOMapWriteCombineCache);
+    mem->release();
+    if (!map) return nullptr;
+    auto *bytes = reinterpret_cast<uint8_t *>(map->getVirtualAddress());
+    if (!bytes || map->getLength() < kMappingBytes) {
+        map->release();
+        return nullptr;
+    }
+    gStores = map;
+    return bytes;
+}
+void retireStores()
+{
+    if (!gStores) return;
+    // INTF0 stopped. A new mode must never interpret old flags as pixels.
+    bzero(frameStores(),erhaidpext::kMappingBytes);
+    __asm__ volatile("dsb sy" ::: "memory");
+    gStores->release();
+    gStores = nullptr;
+}
+
+#include "Encoder.inc"''')
+    s = once(s, 'bool disarmLocked()', '''bool runningLocked();
+#include "Dma.inc"
+
+bool disarmLocked()''')
+    s = once(s, '    const bool dual=gTiming.dual;\n    for (unsigned i=0;', '''    const bool dual=gTiming.dual;
+    if (gScan.cursor || gScan.nextCursor) {
+        const uint32_t stage = kLm4+lmStage(1);
+        mmioWr(stage+kLmFgSrcSel,kNoSource);
+        mmioWr(stage+kLmBlendOp,0);
+        mmioWr(stage+kLmConstAlpha,0);
+    }
+    for (unsigned i=0;''')
+    s = once(s, '    gTiming = {};', '    retireStores();\n    gScan = {};\n    gTiming = {};')
+    return span(s, '// fix6 double buffer: stage DMA0', '// fix6 single-buffer mitigation:', '''bool present(uint32_t addr, y700frame::Present &request)
+{
+    if (!gLock) return false;
+    IOLockLock(gLock);
+    const bool ok = presentLocked(addr,request);
+    IOLockUnlock(gLock);
+    return ok;
+}
+
+''')
+
+
+def display(s):
+    s = once(s, '#include "Frame.h"', '#include "Frame.h"\n#include "DpFrame.h"')
+    s = s.replace('Sm8750DpExtFlip', 'Sm8750DpExtFrame')
+    s = once(s, '    bool extFlipPresent();', '''    bool fExtTiled = false;
+    y700frame::Present fExtPending{};
+    bool extFlipPresent(y700frame::Present);
+    bool extCompressed(IOSurface *, IOSurface *, const gopcompose::Overlay &, Rect);''')
+    s = once(s, '    fExtBack = 1;\n    fExtFlipStreak = 0;', '''    fExtBack = 1;
+    fExtTiled = false;
+    fExtPending = {};
+    setProperty("ext-ubwc-fault", 0ULL, 32);
+    setProperty("ext-ubwc-active", 0ULL, 32);
+    fExtFlipStreak = 0;''')
+    s = span(s, "// Sm8750Dp's \"Sm8750DpExtFrame\"", '// On the work loop: a job swaps wait for')
+    s = once(s, 'void NativeGopDisplay::stopCopies()', '#include "ExtPresent.inc"\n\nvoid NativeGopDisplay::stopCopies()')
+    s = once(s, '    // Damage (§5c):', '''    if (fExtPending.poll && !extFlipPresent(fExtPending)) {
+        __atomic_store_n(&fUnfinished, true, __ATOMIC_RELEASE);
+        return;
+    }
+    if (base && y700Image(base).tiled()) {
+        const bool shown = covered && !scaled && extCompressed(base,cursor,o,onPanel);
+        fLinearContent = 0;
+        fPanel = {};  // no CPU-readable composition, even for a cursor-only update
+        __atomic_store_n(&fUnfinished, !shown, __ATOMIC_RELEASE);
+        return;
+    }
+    // Damage (§5c):''')
+    s = once(s, '        if (!extFlipPresent() && forced) {', '''        if (!extFlipPresent({width,height})) {
+            fPanel.current = false;
+            fLinearContent = 0;''')
+    s = once(s, '    if (!fScanoutTarget || !y700copy::scanoutFits', '''    if (fExtPending.poll || (fExtTiled && (!plan.full || fScanoutTarget == fScanout))) return true;
+    if (!fScanoutTarget || !y700copy::scanoutFits''')
+    s = once(s, '    if (!map) {\n        memory->complete();', '''    if (!map || map->getLength() < memory->getLength()) {
+        OSSafeReleaseNULL(map);
+        memory->complete();''')
+    return s
+
+
+def prepare(work):
+    dp = work/'drivers/soc/dp'
+    fn = dp/'Sm8750DpOut.h'
+    s = once(fn.read_text(), '#include <stdint.h>', '#include <stdint.h>\n#include "DpFrame.h"')
+    fn.write_text(span(s, '// Double buffer (fix6)', '// Single-buffer mitigation',
+                       'bool present(uint32_t addr, y700frame::Present &request);\n\n'))
+    for path, rewrite in [(dp/'Sm8750DpOut.cpp',output), (dp/'Sm8750Dp.cpp',service), (work/GOP,display)]:
+        path.write_text(rewrite(path.read_text()))
+
+
+def test(work):
+    dp = work/'drivers/soc/dp'
+    fixture = runpy.run_path(str(ROOT/'y700_dp/output_test.py'))
+    stubs = fixture['STUBS'] + '''
+#include <cstring>
+#include <vector>
+#include "DpuUbwc.h"
+#include "Transport.h"
+#include "GopCompose.h"
+'''
+    body = (dp/'Sm8750DpOut.cpp').read_text()
+    body = body[body.index('namespace sm8750dpout {'):]
+    # The normal fixture reserves DMA1 for wide modes. In this experiment
+    # only its own block can also be written in FHD. LM5 stays forbidden.
+    mmio = once(fixture['MMIO'], 'assert(gTiming.dual);',
+                'assert(gTiming.dual || (gTiming.doubleFrame() && off/4096 == kDma1/4096));')
+    mmio = once(mmio, '    ++writes;', '''    ++writes;
+    if (off == kDma0+kUbwcError && (v & (1u<<31))) v = 0;''')
+    mmio += '''
+bool layoutReady = true, mapped = false;
+std::vector<uint8_t> slots(erhaidpext::kMappingBytes+32,0xa5);
+uint8_t *frameStores() { mapped = true; return slots.data()+16; }
+void retireStores() {
+    if (mapped) memset(slots.data()+16,0,erhaidpext::kMappingBytes);
+    mapped = false;
+}
+uint32_t mdssRead(uint32_t off) {
+    for (auto w : sm8750dpu::ubwc::kMdssWords)
+        if (w.offset == off) return layoutReady ? w.value : 0;
+    assert(false);
+    return 0;
+}
+'''
+    body = span(body, '__attribute__((noinline)) uint32_t mmioRd', '#include "Encoder.inc"', mmio)
+    (work/'dp_model.inc').write_text(stubs+body)
+    common = ROOT/'y700-macos/drivers'
+    flags = ['-std=c++20', '-O1', '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
+             '-DY700_TURNIP_DP', '-I', HERE, '-I', dp, '-I', (work/GOP).parent, '-I', work,
+             '-I', common/'common/include', '-I', common/'soc/usb/Sm8750Dwc3',
+             '-I', ROOT/'y700_usb3/coexist', '-I', ROOT/'y700_usb3', '-I', ROOT/'y700_usb3/dp_audio',
+             '-I', ROOT/'y700_dp']
+    sp.run(['/usr/bin/clang++', *flags, HERE/'test_external.cpp', '-o', work/'test_dp'], check=True)
+    sp.run([work/'test_dp'], check=True)
+
+
+if __name__ == '__main__':
+    work = Path(sys.argv[1])
+    prepare(work)
+    test(work)

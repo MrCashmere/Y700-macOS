@@ -37,6 +37,9 @@ if [[ $# == 2 ]]; then
     flags+=(-I"$lab" -Wno-invalid-offsetof)
     /usr/bin/clang++ -I"$upstream/drivers/soc/display/NativeGopDisplay" -I"$upstream/drivers/soc/display" \
         "${flags[@]}" '-DSM8750_KEXT_NAME="NativeGopDisplay"' -c "$work/Internal.cpp" -o "$work/NativeGopDisplay.o"
+    cp "$2/drivers/soc/display/Sm8750Dpu/DpuUbwc.h" "$upstream/drivers/soc/display/Sm8750Dpu/DpuHw.h" "$work/"
+    flags+=(-DY700_TURNIP_DP)
+    python3 "$lab/external.py" "$work"
 fi
 for unit in Sm8750Dp Sm8750DpBridge Sm8750DpOut; do
     /usr/bin/clang++ "${flags[@]}" -c "$dp/$unit.cpp" -o "$work/$unit.o"

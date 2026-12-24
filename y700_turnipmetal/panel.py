@@ -77,7 +77,8 @@ def flip(old, new):
     const auto image = tiled ? y700frame::native(kPanelWidth, kPanelHeight) : y700frame::Image{};
     const Target t{start + uint32_t(image.flagsBytes), uint32_t(r.rowBytes), true,
                    r.sourceX, r.sourceY, sw, sh, tiled ? start : 0, image.flagsPitch};''')
-    s = once(s, '    if (baseChanged) ++st.flips;', '''    if (baseChanged && tiled) ++st.compressedFlips;
+    s = once(s, '    if (baseChanged) ++st.flips;', '''    if (baseChanged && tiled && ++st.compressedFlips == 1)
+      hw.note("Y700 UBWC first latch: %ux%u row %u flags %u",image.width,image.height,image.pitch,image.flagsPitch);
     if (baseChanged) ++st.flips;''')
     s = once(s, '    if (state == State::ready) settle();', '''    if (state == State::ready) {
       settle();
@@ -153,7 +154,9 @@ def build(out, up):
 
 
 def test(out):
-    model = (I/'tests/dpu_flip_host.cpp').read_text().split('static void testTables()')[0]
+    original = (I/'tests/dpu_flip_host.cpp').read_text()
+    model = original.split('static void testTables()')[0]
+    model += section(original, 'static Sm8750DpuCursorRequest curReq(', 'static void testCursorPlane()')
     model = once(model, 'pa < kMdp || pa > kMdp + kMdpBytes - 4', ALLOW)
     model = once(model, 'kOutSize, kOutXy, kMultirect}', '''kOutSize, kOutXy, kMultirect, kSrc2Addr, kYStride1,
                          kOpMode, kUnpack, kUbwcStatic, kFetchConfig, kCdpCntl, kCreqLut0, kCreqLut1}''')

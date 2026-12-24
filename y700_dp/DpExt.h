@@ -82,8 +82,17 @@ constexpr const Timing *timingForId(uint32_t id) {
 }
 constexpr uint64_t kBase = 0xfc800000, kBytes = 0x2b00000, kEnd = kBase + kBytes;
 constexpr uint64_t kFramebufferBytes = uint64_t(kRowBytes) * kHeight;
-constexpr uint64_t kFramebufferBPhys = (kEnd - kFramebufferBytes) & ~0x3fffULL;
-constexpr uint64_t kFramebufferPhys = (kFramebufferBPhys - kFramebufferBytes) & ~0x3fffULL;
+#ifdef Y700_TURNIP_DP
+// Offline lab only. Keep every layout of one frame within its own slot.
+constexpr uint64_t kCursorOffset = 0x804000; // 1080p flags + padded tiles, rounded to 16 KiB
+constexpr uint32_t kCursorSide = 512;
+constexpr uint64_t kSlotBytes = kCursorOffset + kCursorSide * kCursorSide * 4;
+#else
+constexpr uint64_t kSlotBytes = kFramebufferBytes;
+#endif
+constexpr uint64_t kFramebufferBPhys = (kEnd - kSlotBytes) & ~0x3fffULL;
+constexpr uint64_t kFramebufferPhys = (kFramebufferBPhys - kSlotBytes) & ~0x3fffULL;
+static_assert(kBase + 7616ull * 3040 <= kFramebufferPhys);
 constexpr uint64_t kMappingBytes = kEnd - kFramebufferPhys;
 constexpr bool fits(uint32_t w, uint32_t h) {
     return w >= 640 && h >= 480 && ((w <= 2560 && h <= 1440) || rgb565(w,h)) &&

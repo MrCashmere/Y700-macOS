@@ -47,6 +47,18 @@ int main() {
         CHECK(r.smmu.translate(meta+i,&pa) && pa == a.pages[(off+i)/4096] + (i%4096));
     }
     CHECK(r.f.request(q,true) == kSm8750DpuFlipShown && !q.latched);
+    // One DMA4 spans both mixers even when the glyph straddles x=952.
+    FakeSurface glyph(0x8f0000000ull, 64ull*256);
+    auto move = req(nullptr);
+    move.keepBase = 1;
+    move.cursor = curReq(&glyph,928,400);
+    CHECK(r.f.cursorReady && r.f.request(move,true) == kSm8750DpuFlipShown && move.latched);
+    CHECK(r.dpu.rd(kMdp+kPipes[8].base+kOutXy) == (400u<<16 | 928));
+    CHECK(r.dpu.rd(kMdp+kPipes[8].base+kOutSize) == (64u<<16 | 64));
+    CHECK(r.dpu.rd(kMdp+kPipes[9].base+kSrc0Addr) == 0);
+    CHECK(r.f.current.flagsStride == 128 && r.f.st.compressedFlips == 1);
+    move.cursor = curReq(nullptr,0,0);
+    CHECK(r.f.request(move,true) == kSm8750DpuFlipShown && move.latched);
     auto plain = req(&b,7616);
     CHECK(r.f.request(plain,true) == kSm8750DpuFlipShown && plain.latched);
     for (unsigned i = 0; i != 2; ++i) {

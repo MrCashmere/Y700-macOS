@@ -17,7 +17,8 @@ bool NativeGopDisplay::waitFrame(const Job &job, uint32_t &fence)
 #ifdef Y700_TURNIP_PANEL
         return fFlipMode && image.width == 1904 && image.height == 3040;
 #else
-        return false;
+        return externalDoubleActive() && image.width == fVideo.v_width && image.height == fVideo.v_height &&
+               image.bytes <= erhaidpext::kCursorOffset;
 #endif
     }, [&](GpuFrame &request) {
         IOService *gpu = ensureGpu();

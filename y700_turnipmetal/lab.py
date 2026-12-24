@@ -83,6 +83,7 @@ def inputs(tmp):
     assert 'arm64e' in output('file', objects/'GpuDevice.o')
     assert '_sm8750_gpu_frame_wait' in output('llvm-nm', '-g', objects/'Sm8750Gpu.o')
     run('/usr/bin/clang++', '-std=c++17', '-Wall', '-Wextra', '-Werror',
+        '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
         '-I', UP/'drivers/soc/gpu', '-I', UP/'drivers/common/include',
         HERE/'test_frame.cpp', '-o', tmp/'test_frame')
     run(tmp/'test_frame')
@@ -145,6 +146,14 @@ def link(tmp, build, personality, w, kc):
     assert b'___chkstk_darwin' not in flip.read_bytes()
     panel.install(tmp/'panel', k)
     run('bash', ROOT/'y700_dp/build.sh', display, UP)
+    dp = k/'Sm8750Dp'
+    entries = json.loads((dp/'objects.json').read_bytes())
+    for unit in ('Sm8750Dp', 'Sm8750DpBridge', 'Sm8750DpOut'):
+        obj = display/(unit+'.o')
+        assert entries.count('/build/native-kexts/Sm8750Dp/'+obj.name) == 1
+        check_calls(obj)
+        assert b'___chkstk_darwin' not in obj.read_bytes()
+        shutil.copyfile(obj, dp/obj.name)
     for name in ('NativeGopDisplay', 'Y700ExternalDisplay'):
         obj = display/(name+'.o')
         check_calls(obj)
@@ -166,7 +175,8 @@ def link(tmp, build, personality, w, kc):
     build.release.check_collection(candidate)
     assert b'NativeAdrenoMetalDevice' not in candidate
     for tag in (b'TurnipMetalDevice', b'sm8750-gpu-frame', b'y700_cursor_path',
-                b'Y700Refresh:', b'Y700ExternalDisplay', b'sm8750_dpu_idle_counts', b'Y700 UBWC VIG0/1'):
+                b'Y700Refresh:', b'Y700ExternalDisplay', b'sm8750_dpu_idle_counts', b'Y700 UBWC VIG0/1',
+                b'Y700 UBWC first latch', b'Sm8750DpExtFrame', b'ext-ubwc-active', b'UBWC error on DMA0'):
         assert tag in candidate, tag
     i = candidate.index(b'<key>_PrelinkInfoDictionary</key>')
     rows = plistlib.loads(candidate[candidate.rindex(b'<plist', 0, i):candidate.index(b'</plist>', i)+8])
