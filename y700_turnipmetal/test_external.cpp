@@ -5,6 +5,27 @@ using gopcompose::Rect;
 using y700frame::Present;
 constexpr int kIOReturnSuccess = 0;
 constexpr uint32_t A = erhaidpext::kFramebufferPhys, B = erhaidpext::kFramebufferBPhys;
+namespace win = y700window;
+static std::vector<uint8_t> windows[2];
+static bool failMap, failPublish, failRelease;
+extern "C" uint8_t *y700_dp_window_begin(uint32_t w,uint32_t h,unsigned i) {
+    assert(win::supported(w,h) && i<2 && lock.held);
+    if (failMap) return nullptr;
+    const auto n=y700frame::native(w,h).bytes+win::cursorBytes;
+    if (windows[i].empty()) windows[i].resize(n);
+    assert(windows[i].size()==n);
+    return windows[i].data();
+}
+extern "C" bool y700_dp_window_publish(unsigned i) {
+    assert(i<2 && !windows[i].empty() && lock.held);
+    return !failPublish;
+}
+extern "C" bool y700_dp_windows_retire() {
+    assert(lock.held && !sm8750dpout::reg(sm8750dpout::kIntf0+sm8750dpout::kIntfStatus));
+    if (failRelease) return false;
+    for (auto &w:windows) w.clear();
+    return true;
+}
 
 struct IOSurface {
     y700frame::Image image;
@@ -29,6 +50,9 @@ struct NativeGopDisplay {
     static constexpr unsigned kSurfaceMaps=8;
     struct Mapped { bool cached=false; };
     bool fExtFlipSymbol=true, fExtTiled=false;
+    bool fExternal=true,fExtFlipWanted=true,fExtOnline=true;
+    uint32_t fDpRequestedTiming=8;
+    bool extFrameActive(uint32_t,uint32_t) const;
     Present fExtPending{};
     IOService service;
     uint32_t fExtFront=0,fExtBack=1, fDpAppliedTiming=8, fExtPhys[2]={A,B};
@@ -36,7 +60,7 @@ struct NativeGopDisplay {
     uint8_t *fScanout=fExtBufs[0], *fScanoutTarget=fScanout;
     uint64_t fExtFlipFails=0,fExtLatchUsSum=0,fExtLatchUsMax=0,fExtFlips=0;
     IOService *ensureExtDp() { return &service; }
-    bool externalDoubleActive() const {return true;}
+    bool externalDoubleActive() const {return erhaidpext::doubleBuffered(fVideo.v_width,fVideo.v_height);}
     void setProperty(const char *,uint64_t,int) {}
     const uint8_t *surfaceBytes(IOSurface *s,IOSurface *,bool *cached) { *cached=true; return s->data.data(); }
     bool openSource(IOSurface *s,gopcompose::RowSource *glyph,Mapped *,bool) {
@@ -62,6 +86,7 @@ int main() {
     const auto hd = mode({148500,1920,280,88,44,1080,45,4,5,true,true});
     const auto small = mode({74250,1280,370,110,40,720,30,5,5,true,true});
     const auto qhd = mode({241700,2560,160,48,32,1440,41,3,5,true,false});
+    const auto q240 = mode({972680,2560,160,48,32,1440,50,3,5,true,false});
     const auto uhd = mode({594000,3840,560,176,88,2160,90,8,10,true,true});
     assert(start(hd) && gFrontPhys==A);
     NativeGopDisplay display;
@@ -142,6 +167,116 @@ int main() {
     stop();
     assert(start(uhd) && !tiled() && !mapped && reg(kDma1+kSrcFormat)==kFormat565);
     stop();
+    for (const auto &timing : {qhd,q240,uhd}) {
+        assert(start(timing));
+        const uint32_t width=gTiming.width,height=gTiming.height;
+        const bool dual=gTiming.dual, packed=gTiming.packed();
+        const auto layout=y700frame::native(width,height);
+        const auto fallbackPitch=gTiming.stride();
+        const auto fmt=packed?kFormat565:kFormatBgra;
+        const auto mux=reg(kIntf0+kIntfConfig2),merge=reg(kMerge2+kMergeMode);
+        NativeGopDisplay screen;
+        screen.fVideo={width,height};
+        assert(!screen.externalDoubleActive() && screen.extFrameActive(width,height));
+        IOSurface src{layout,std::vector<uint8_t>(layout.bytes,0x72)};
+        src.data[0]=0x8c;
+        src.data.back()=0x5a;
+        const int32_t x=int32_t(width/2)-4;
+        auto show = [&]{return screen.extCompressed(&src,&cursor,{true,x,50},{x,50,8,8});};
+        auto plain = [&]{return screen.extFlipPresent({width,height});};
+        const auto previous=writes;
+        Present wrong{width,height,true};
+        assert(!present(A,wrong) && !present(win::first,wrong));
+        screen.fExtOnline=false;
+        assert(!show());
+        screen.fExtOnline=true;
+        const uint32_t cursorPipe=dual?dma2.base:kDma1;
+        reg(kCtlBase+kCtlPipeActive)=dual?4u:2u;
+        assert(!show() && !gScan.windows);
+        reg(kCtlBase+kCtlPipeActive)=0;
+        failMap=true;
+        assert(!show() && !mapped);
+        failMap=false;
+        failPublish=true;
+        assert(!show() && !mapped && writes==previous && gFrontPhys==A);
+        failPublish=false;
+        assert(show() && screen.fExtTiled && !mapped && gFrontPhys==win::first);
+        assert(screen.fExtFront==0 && screen.fScanout==screen.fExtBufs[0]);
+        assert(!memcmp(windows[0].data(),src.data.data(),layout.bytes));
+        assert(!memcmp(windows[0].data()+layout.bytes,cursor.data.data(),32));
+        assert(reg(cursorPipe+kSrc0Addr)==win::first+layout.bytes);
+        assert(reg(cursorPipe+kUnpack)==kUnpackBgra);
+        assert(reg(cursorPipe+kOutXy)==(50u<<16|uint32_t(x)));
+        assert(reg(kCtl1+kCtlPipeActive)==(dual?7u:3u));
+        for (unsigned i=0; i<(dual?2u:1u); ++i) {
+            const auto dma=i?kDma1:kDma0, lm=i?kLm5:kLm4;
+            assert(reg(dma+kSrc0Addr)==win::first+layout.flagsBytes && reg(dma+kSrc2Addr)==win::first);
+            assert(reg(dma+kYStride0)==layout.pitch && reg(dma+kYStride1)==layout.flagsPitch);
+            assert(reg(dma+kSrcXy)==i*(width/2) && reg(dma+kOutXy)==i*(width/2));
+            assert(reg(dma+kSrcFormat)==(kFormatBgra|ub::kFormatFrameUbwc));
+            assert(reg(lm+lmStage(1)+kLmFgSrcSel)==(dual?0xc002u:0xc001u));
+        }
+        src.data[0]=0x11;
+        stuckFlush=true;
+        assert(!show() && screen.fExtPending.poll && gScan.pending==win::base(1));
+        assert((lastFlush&dmaFlush(dual))==dmaFlush(dual));
+        src.data[0]=0x33;
+        assert(!show() && !plain() && windows[1][0]==0x11 && windows[0][0]==0x8c);
+        stuckFlush=false;
+        badLatch=(dual?kDma1:kDma0)+kSrc2Addr;
+        assert(!screen.extFlipPresent(screen.fExtPending) && gScan.pending==win::base(1));
+        assert(gFrontPhys==win::first && screen.fExtPending.poll);
+        badLatch=0;
+        assert(screen.extFlipPresent(screen.fExtPending) && gFrontPhys==win::base(1));
+        assert(plain() && !screen.fExtTiled && gFrontPhys==A);
+        assert(reg(kCtl1+kCtlPipeActive)==pipes(dual));
+        for (unsigned i=0; i<(dual?2u:1u); ++i) {
+            const auto dma=i?kDma1:kDma0;
+            assert(reg(dma+kSrcFormat)==fmt && reg(dma+kSrc0Addr)==A && !reg(dma+kSrc2Addr));
+            assert(reg(dma+kYStride0)==fallbackPitch && !reg(dma+kYStride1));
+            assert(reg(dma+kUnpack)==(packed?kUnpack565:kUnpackBgra));
+        }
+        assert(show());
+        reg((dual?kDma1:kDma0)+kUbwcError)=1;
+        assert(!show() && !screen.fExtTiled && gScan.disabled && gFrontPhys==A && mapped);
+        assert(!slots[16] && !slots[16+uint64_t(fallbackPitch)*height-1]);
+        assert(reg(kDma0+kSrcFormat)==fmt && (!dual || reg(kDma1+kSrcFormat)==fmt));
+        assert(reg(kIntf0+kIntfConfig2)==mux && reg(kMerge2+kMergeMode)==merge);
+        failRelease=true;
+        stop();
+        assert(active() && !windows[0].empty() && !start(hd));
+        failRelease=false;
+        stop();
+        assert(!active() && !mapped && windows[0].empty() && windows[1].empty());
+        printf("PASS DP UBWC %ux%u %s, late latch, cursor, decoder recovery, pinned teardown\n",
+               width,height,dual?"split":"single");
+    }
+    // DP link DSC and framebuffer UBWC are independent. The frame flip
+    // must preserve the encoder pair and the panel's own DSC assignment.
+    reg(ctl(0))=reg(ctl(1))=15;
+    reg(kCtlBase+kDscActive)=3;
+    dscGranted=true;
+    auto dscActive = []{
+        IOLockLock(gLock);
+        bool ok = gPair.owned && gPair.latched();
+        IOLockUnlock(gLock);
+        return ok;
+    };
+    assert(reservePair(7) && start(qhd8::target,true) && dscActive());
+    dscGranted=false;
+    const auto qImage=y700frame::native(2560,1440);
+    Present qFrame{2560,1440,true};
+    std::vector<uint8_t> qBytes(qImage.bytes,0x55);
+    qFrame.source={qBytes.data(),nullptr,qImage.bytes};
+    assert(present(0,qFrame) && dscActive() && lastFlush==dmaFlush(true));
+    assert(reg(kCtlBase+kDscActive)==3 && reg(kCtl1+kDscActive)==kPair);
+    assert(reg(kDma1+kSrc2Addr)==win::first && reg(kDma1+kSrcXy)==1280);
+    dscGranted=true;
+    stop();
+    releasePair();
+    dscGranted=false;
+    assert(!gPair.owned && !active() && reg(kCtlBase+kDscActive)==3);
+    puts("PASS QHD240 UBWC with link DSC, no encoder writes at flip");
     assert(start(hd) && withCursor());
     connected = false;
     assert(!tiled());

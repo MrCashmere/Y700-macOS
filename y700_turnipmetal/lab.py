@@ -176,7 +176,8 @@ def link(tmp, build, personality, w, kc):
     assert b'NativeAdrenoMetalDevice' not in candidate
     for tag in (b'TurnipMetalDevice', b'sm8750-gpu-frame', b'y700_cursor_path',
                 b'Y700Refresh:', b'Y700ExternalDisplay', b'sm8750_dpu_idle_counts', b'Y700 UBWC VIG0/1',
-                b'Y700 UBWC first latch', b'Sm8750DpExtFrame', b'ext-ubwc-active', b'UBWC error on DMA0'):
+                b'Y700 UBWC first latch', b'Sm8750DpExtFrame', b'ext-ubwc-active', b'UBWC error on DMA%u',
+                b'ext-ubwc-iova', b'Y700 DP UBWC %ux%u bank', b'DP mapping retirement unconfirmed'):
         assert tag in candidate, tag
     i = candidate.index(b'<key>_PrelinkInfoDictionary</key>')
     rows = plistlib.loads(candidate[candidate.rindex(b'<plist', 0, i):candidate.index(b'</plist>', i)+8])

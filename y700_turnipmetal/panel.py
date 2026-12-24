@@ -17,6 +17,18 @@ def section(s, begin, end):
     return s[start:s.index(end, start)]
 
 
+def smmu(s):
+    s = once(s, '#include "DpuSurvey.h"', '#include "DpuSurvey.h"\n#include "DpWindow.h"')
+    s = once(s, 'constexpr unsigned kTablePages = kCursorL3FirstPage + kCursorSlots * kCursorL3PerSlot;   // 146 pages, 584 KiB, contiguous',
+             '''constexpr unsigned kDpFirstPage = kCursorL3FirstPage + kCursorSlots * kCursorL3PerSlot;
+constexpr unsigned kTablePages = kDpFirstPage + y700window::count*y700window::l3;
+static_assert(kCursorWindowBase + kCursorSlots*kCursorSlotBytes <= y700window::first);
+static_assert(kTablePages == 180 && kSlotPages >= y700window::ptes);''')
+    return once(s, '  clean(t.cpu, size_t(kTableBytes));', '''  for (unsigned k=0; k<y700window::count*y700window::l3; ++k)
+    l2[(y700window::first>>21)+k] = tableDesc(t.pagePa(kDpFirstPage+k));
+  clean(t.cpu, size_t(kTableBytes));''')
+
+
 def flip(old, new):
     # Keep the I ladder, cursor handling, fault rollback and V5 request size.
     s = once(old, '#include "DpuScale.h"', '''#include "DpuScale.h"
@@ -44,6 +56,7 @@ def flip(old, new):
     s = once(s, 'struct Stats {', '''struct Stats {
   uint64_t compressedFlips = 0, decodeErrors = 0;''')
     s = once(s, '  Config cfg;', '''  Config cfg;
+#include "DpBank.inc"
   ubwc::PlainRows plainRows[4];
   bool ubwcReady = false;''')
     program = section(new, '  void programBase(', '  void program(const Target')
@@ -95,6 +108,12 @@ def flip(old, new):
         Sm8750DpuFlipRequest boot{};
         toBoot(boot);
       }''')
+    s = once(s, '    if (!smmuOn) return true;', '''    if (!smmuOn) return true;
+    if (dpHeld) {
+      dpDeferredStop = true;
+      hw.note("DP windows still in use, deferring bank restore");
+      return false;
+    }''')
     return s
 
 
@@ -118,7 +137,9 @@ extern "C" void y700_register_idle_counts(struct sysctl_oid *);''')
     counts = span(counts, '#ifndef Y700_COUNTS_HOST_TEST', 'namespace {', '')
     counts = span(counts, '  if (!hw[', '\n}', '  return sm8750dpu::gHw.irqCount();')
     counts = counts.replace('&gServing', '&sm8750dpu::gServing').replace('&gVsyncSeq', '&sm8750dpu::gVsyncSeq')
-    return s + '\n' + counts
+    s = once(s, '  uint32_t smmuRd(uint32_t off)', '''  uint64_t dpWrites() const { return smmuStores; }
+  uint32_t smmuRd(uint32_t off)''')
+    return s + '\n' + counts + '\n#include "DpMemory.inc"\n'
 
 
 def prepare(out, up):
@@ -130,6 +151,7 @@ def prepare(out, up):
     sp.run([sys.executable, '-B', I.parent/'dpu/board-header.py', ROOT/'y700-macos/boards/erhai/board.toml',
             out/'ErhaiDpuBoard.h'], check=True)
     (out/'DpuFlip.h').write_text(flip((I/'DpuFlip.h').read_text(), (src/'DpuFlip.h').read_text()))
+    (out/'DpuSmmu.h').write_text(smmu((I/'DpuSmmu.h').read_text()))
     (out/'DpuFlip.cpp').write_text(kernel((I/'DpuFlip.cpp').read_text()))
     cursor = once((I/'DpuCursor.h').read_text(), 'int32_t(kPanelWidth / 2)', 'int32_t(kPanelWidth)')
     cursor = once(cursor, '(c.layerActive & 0xfu) != 0xfu', 'c.layerActive != 3')
@@ -158,6 +180,8 @@ def test(out):
     model = original.split('static void testTables()')[0]
     model += section(original, 'static Sm8750DpuCursorRequest curReq(', 'static void testCursorPlane()')
     model = once(model, 'pa < kMdp || pa > kMdp + kMdpBytes - 4', ALLOW)
+    model = once(model, '  void smmuWr(uint32_t off, uint32_t v)',
+                 '  size_t dpWrites() const { return smmu.writes.size(); }\n  void smmuWr(uint32_t off, uint32_t v)')
     model = once(model, 'kOutSize, kOutXy, kMultirect}', '''kOutSize, kOutXy, kMultirect, kSrc2Addr, kYStride1,
                          kOpMode, kUnpack, kUbwcStatic, kFetchConfig, kCdpCntl, kCreqLut0, kCreqLut1}''')
     model = once(model, 'set(b + kSrcXy, v && variant == 0 ? 1696 : 0);',
@@ -166,10 +190,11 @@ def test(out):
     model = model.replace('2400u << 16 | 1696', '3040u << 16 | 952').replace('6784', '3808')
     model = once(once(model, 'r.width = 3392;', 'r.width = 1904;'), 'r.height = 2400;', 'r.height = 3040;')
     (out/'panel_model.inc').write_text(model)
-    sp.run(['/usr/bin/clang++', '-std=c++20', '-Wall', '-Wextra', '-Werror', '-fsanitize=address,undefined',
-            '-fno-sanitize-recover=all', '-I', out, '-I', HERE, '-I', I, '-I', I/'tests',
-            HERE/'test_panel.cpp', '-o', out/'test_panel'], check=True)
-    sp.run([out/'test_panel'], check=True)
+    for name in ('test_panel', 'test_windows'):
+        sp.run(['/usr/bin/clang++', '-std=c++20', '-Wall', '-Wextra', '-Werror', '-fsanitize=address,undefined',
+                '-fno-sanitize-recover=all', '-I', out, '-I', HERE, '-I', I, '-I', I/'tests',
+                HERE/(name+'.cpp'), '-o', out/name], check=True)
+        sp.run([out/name], check=True)
 
 
 def install(out, k):

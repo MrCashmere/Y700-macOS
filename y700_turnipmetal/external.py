@@ -9,7 +9,11 @@ from display import GOP, HERE, ROOT, once, span
 
 def service(s):
     s = once(s, '"Sm8750DpExtFlip"', '"Sm8750DpExtFrame"')
-    s = once(s, 'flip ? !erhaidpext::frame(address)', 'flip ? !b || !erhaidpext::frame(address)')
+    s = once(s, 'flip ? !erhaidpext::frame(address)', 'flip ? !b || (address && !erhaidpext::frame(address))')
+    # The original menu permits a vblank gate on single-buffer rasters.
+    # Address zero asks the scanout service to select its own mapped slot.
+    s = once(s, 'menu.permit(uint32_t(serial),uint32_t(id),flip)',
+             'menu.permit(uint32_t(serial),uint32_t(id),flip && address != 0)')
     return once(s, 'sm8750dpout::flipTo(uint32_t(address),us)',
                 'sm8750dpout::present(uint32_t(address),*static_cast<y700frame::Present *>(b))')
 
@@ -62,13 +66,23 @@ void retireStores()
 bool disarmLocked()''')
     s = once(s, '    const bool dual=gTiming.dual;\n    for (unsigned i=0;', '''    const bool dual=gTiming.dual;
     if (gScan.cursor || gScan.nextCursor) {
-        const uint32_t stage = kLm4+lmStage(1);
-        mmioWr(stage+kLmFgSrcSel,kNoSource);
-        mmioWr(stage+kLmBlendOp,0);
-        mmioWr(stage+kLmConstAlpha,0);
+        for (unsigned i=0; i<(dual?2u:1u); ++i) {
+            const uint32_t stage = (i?kLm5:kLm4)+lmStage(1);
+            mmioWr(stage+kLmFgSrcSel,kNoSource);
+            mmioWr(stage+kLmBlendOp,0);
+            mmioWr(stage+kLmConstAlpha,0);
+        }
     }
     for (unsigned i=0;''')
-    s = once(s, '    gTiming = {};', '    retireStores();\n    gScan = {};\n    gTiming = {};')
+    s = once(s, '    gPair.owned=false;\n    gTouched = false;', '''    if (gScan.windows && !y700_dp_windows_retire()) {
+        note("DP mapping retirement unconfirmed, retaining ownership");
+        return false;
+    }
+    retireStores();
+    gScan = {};
+    gPair.owned=false;
+    gTouched = false;''')
+    s = once(s, '!gTiming.validFrame(gFrontPhys)', '!validFront()')
     return span(s, '// fix6 double buffer: stage DMA0', '// fix6 single-buffer mitigation:', '''bool present(uint32_t addr, y700frame::Present &request)
 {
     if (!gLock) return false;
@@ -86,6 +100,7 @@ def display(s):
     s = s.replace('Sm8750DpExtFlip', 'Sm8750DpExtFrame')
     s = once(s, '    bool extFlipPresent();', '''    bool fExtTiled = false;
     y700frame::Present fExtPending{};
+    bool extFrameActive(uint32_t,uint32_t) const;
     bool extFlipPresent(y700frame::Present);
     bool extCompressed(IOSurface *, IOSurface *, const gopcompose::Overlay &, Rect);''')
     s = once(s, '    fExtBack = 1;\n    fExtFlipStreak = 0;', '''    fExtBack = 1;
@@ -93,6 +108,7 @@ def display(s):
     fExtPending = {};
     setProperty("ext-ubwc-fault", 0ULL, 32);
     setProperty("ext-ubwc-active", 0ULL, 32);
+    setProperty("ext-ubwc-iova", 0ULL, 32);
     fExtFlipStreak = 0;''')
     s = span(s, "// Sm8750Dp's \"Sm8750DpExtFrame\"", '// On the work loop: a job swaps wait for')
     s = once(s, 'void NativeGopDisplay::stopCopies()', '#include "ExtPresent.inc"\n\nvoid NativeGopDisplay::stopCopies()')
@@ -108,10 +124,13 @@ def display(s):
         return;
     }
     // Damage (§5c):''')
+    s = once(s, '    if (externalDoubleActive() && copied &&',
+             '    if ((externalDoubleActive() || fExtTiled) && copied &&')
     s = once(s, '        if (!extFlipPresent() && forced) {', '''        if (!extFlipPresent({width,height})) {
             fPanel.current = false;
             fLinearContent = 0;''')
-    s = once(s, '    if (!fScanoutTarget || !y700copy::scanoutFits', '''    if (fExtPending.poll || (fExtTiled && (!plan.full || fScanoutTarget == fScanout))) return true;
+    s = once(s, '    if (!fScanoutTarget || !y700copy::scanoutFits', '''    if (fExtPending.poll || (fExtTiled && (!plan.full ||
+        (fScanoutTarget == fScanout && !y700window::supported(uint32_t(fVideo.v_width),uint32_t(fVideo.v_height)))))) return true;
     if (!fScanoutTarget || !y700copy::scanoutFits''')
     s = once(s, '    if (!map) {\n        memory->complete();', '''    if (!map || map->getLength() < memory->getLength()) {
         OSSafeReleaseNULL(map);
@@ -142,11 +161,13 @@ def test(work):
     body = (dp/'Sm8750DpOut.cpp').read_text()
     body = body[body.index('namespace sm8750dpout {'):]
     # The normal fixture reserves DMA1 for wide modes. In this experiment
-    # only its own block can also be written in FHD. LM5 stays forbidden.
+    # a single-mixer mode can use DMA1 for a cursor. LM5 stays forbidden.
     mmio = once(fixture['MMIO'], 'assert(gTiming.dual);',
-                'assert(gTiming.dual || (gTiming.doubleFrame() && off/4096 == kDma1/4096));')
+                'assert(gTiming.dual || ((gTiming.doubleFrame() || gTiming.width==2560) && off/4096 == kDma1/4096));')
+    mmio = 'bool dscGranted = false;\n' + once(mmio, 'assert(secondary ||',
+             'assert((dscGranted && off/4096 == 0x82) || (gTiming.dual && off/4096 == 0x28) || secondary ||')
     mmio = once(mmio, '    ++writes;', '''    ++writes;
-    if (off == kDma0+kUbwcError && (v & (1u<<31))) v = 0;''')
+    if ((off == kDma0+kUbwcError || off == kDma1+kUbwcError) && (v & (1u<<31))) v = 0;''')
     mmio += '''
 bool layoutReady = true, mapped = false;
 std::vector<uint8_t> slots(erhaidpext::kMappingBytes+32,0xa5);

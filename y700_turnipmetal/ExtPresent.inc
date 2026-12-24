@@ -1,13 +1,23 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Only the copy thread submits frames. The mode setter waits for idle.
 // If CTL1 was programmed both slots stay read-only until a poll succeeds.
+bool NativeGopDisplay::extFrameActive(uint32_t width, uint32_t height) const
+{
+    if (width != fVideo.v_width || height != fVideo.v_height || !fExtFlipSymbol) return false;
+    if (!y700window::supported(width,height)) return externalDoubleActive();
+    return fExternal && fExtFlipWanted && fDpAppliedTiming && fDpAppliedTiming == fDpRequestedTiming &&
+           __atomic_load_n(&fExtOnline,__ATOMIC_ACQUIRE);
+}
+
 bool NativeGopDisplay::extFlipPresent(y700frame::Present r)
 {
-    if (!externalDoubleActive() || !fExtFlipSymbol || !fExtBufs[fExtBack] ||
-        fExtBack == fExtFront || r.poll != fExtPending.poll) return false;
+    if (!extFrameActive(r.width,r.height) || fExtBack > 1 || fExtFront != (fExtBack ^ 1) ||
+        !fExtBufs[fExtBack] || r.poll != fExtPending.poll) return false;
     IOService *dp = ensureExtDp();
     if (!dp) return false;
-    const uint32_t phys = fExtPhys[fExtBack];
+    // Zero selects driver-owned windows. The caller cannot submit an IOVA.
+    const bool paged = y700window::supported(r.width,r.height);
+    const uint32_t phys = paged ? 0 : fExtPhys[fExtBack];
     const auto result = dp->callPlatformFunction(fExtFlipSymbol, false,
         reinterpret_cast<void *>(uintptr_t(phys)), &r,
         reinterpret_cast<void *>(uintptr_t(fCatalog.generation)),
@@ -24,14 +34,19 @@ bool NativeGopDisplay::extFlipPresent(y700frame::Present r)
     }
     fExtPending = {};
     fExtTiled = r.tiled;
-    fExtFront = fExtBack;
-    fExtBack ^= 1;
+    // High modes retain their single linear fallback at A. The second
+    // physical slice overlaps that frame and must never become a CPU target.
+    if (!paged) {
+        fExtFront = fExtBack;
+        fExtBack ^= 1;
+    }
     fScanout = fScanoutTarget = fExtBufs[fExtFront];
     fExtLatchUsSum += r.latchUs;
     if (r.latchUs > fExtLatchUsMax) fExtLatchUsMax = r.latchUs;
     setProperty("ext-flips", ++fExtFlips, 64);
     setProperty("ext-front", uint64_t(fExtFront), 32);
     setProperty("ext-ubwc-active", uint64_t(fExtTiled), 32);
+    setProperty("ext-ubwc-iova", uint64_t(paged && r.tiled ? r.latchedBase : 0), 32);
     setProperty("ext-latch-us-max", uint64_t(fExtLatchUsMax), 32);
     return !r.decoderFault || r.poll;
 }
@@ -40,7 +55,7 @@ bool NativeGopDisplay::extCompressed(IOSurface *base, IOSurface *cursor, const g
 {
     const auto image = y700Image(base);
     auto *memory = ioSurfaceMemory(base);
-    if (!externalDoubleActive() || fExtPending.poll || fExtFront > 1 || fExtBack != (fExtFront ^ 1) ||
+    if (!extFrameActive(image.width,image.height) || fExtPending.poll || fExtFront > 1 || fExtBack != (fExtFront ^ 1) ||
         !fExtBufs[fExtBack] || !memory || !y700frame::backing(image, memory->getLength()) ||
         image.width != fVideo.v_width || image.height != fVideo.v_height) return false;
     y700frame::Present request{image.width, image.height, true};

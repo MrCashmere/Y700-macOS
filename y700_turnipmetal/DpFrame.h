@@ -2,6 +2,7 @@
 #pragma once
 #include "DpExt.h"
 #include "Layout.h"
+#include "DpWindow.h"
 
 namespace y700frame {
 // Private synchronous RPC. Both ends keep their own validated mode and
@@ -26,10 +27,15 @@ struct Present {
     bool queued = false, decoderFault = false;
     uint32_t latchUs = 0;
     Payload source{};
+    uint32_t latchedBase = 0;
 };
 
+inline uint64_t cursorOffset(const Image &image) {
+    return y700window::supported(image.width,image.height) ? image.bytes : erhaidpext::kCursorOffset;
+}
 inline bool backing(const Image &image, uint64_t bytes) {
     return image.tiled() && image.offset <= bytes && image.bytes <= bytes - image.offset &&
-           image.bytes <= erhaidpext::kCursorOffset;
+           image.bytes <= cursorOffset(image) &&
+           cursorOffset(image)+y700window::cursorBytes+16384 <= y700window::span;
 }
 } // namespace y700frame
