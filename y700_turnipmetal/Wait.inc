@@ -10,19 +10,15 @@ bool NativeGopDisplay::waitFrame(const Job &job, uint32_t &fence)
                                                  period, margin);
     GpuFrame frame = {{job.base, job.overlay}, job.refresh ? now : UINT64_MAX, due, period, 0, 0};
     IOReturn status = kIOReturnNotReady;
-    bool ok = y700frame::ready(frame, [](const void *raw) {
-        const auto *s = static_cast<const IOSurface *>(raw);
-        const uint32_t count = ioSurfacePlaneCount(s);
-        if (!count) return ioSurfacePixelFormat(s) != gopcompose::kFormatBGRALossless;
-        const auto type = ioSurfaceCompressionTypeOfPlane(s, 0);
-        if (!type) return true;
-        if (ioSurfacePixelFormat(s) != gopcompose::kFormatBGRALossless) return false;
-        const auto bytes = ioSurfacePlaneBytesPerElement(s, 0);
-        if (bytes != 4 || ioSurfacePlaneElementWidth(s, 0) != 1 || ioSurfacePlaneElementHeight(s, 0) != 1)
-            return false;
-        return y700frame::rows({ioSurfacePlaneOffset(s, 0), ioSurfacePlaneWidth(s, 0),
-                                ioSurfacePlaneHeight(s, 0), ioSurfacePlaneBytesPerRow(s, 0),
-                                4, 1, type, count, ioSurfaceAllocSize(s)});
+    bool ok = y700frame::ready(frame, [&](const void *raw) {
+        const auto image = y700Image(static_cast<const IOSurface *>(raw));
+        if (image.layout == y700frame::Layout::linear) return true;
+        if (!image.tiled() || raw != job.base || raw == job.overlay) return false;
+#ifdef Y700_TURNIP_PANEL
+        return fFlipMode && image.width == 1904 && image.height == 3040;
+#else
+        return false;
+#endif
     }, [&](GpuFrame &request) {
         IOService *gpu = ensureGpu();
         if (!gpu || !fGpuFrameSymbol) return false;

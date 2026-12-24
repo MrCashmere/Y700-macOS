@@ -24,6 +24,10 @@ def span(s, start, end, replacement=""):
 def adapt(s, declarations):
     s = once(s, '#include "DisplayHold.h"', '#include "Frame.h"')
     s = once(s, 'uint64_t ioSurfacePlaneHeight(', declarations + 'uint64_t ioSurfacePlaneHeight(')
+    s = once(s, "// A cursor surface's glyph rectangle", '#include "Image.inc"\n' + "// A cursor surface's glyph rectangle")
+    s = once(s, 'Mapped *mapped, bool base)\n{', '''Mapped *mapped, bool base)
+{
+    if (y700Image(surface).layout != y700frame::Layout::linear) return false;''')
     # Keep object layout for the I timing callbacks. Drop old global-fence RPCs.
     s = span(s, "    // The GPU's fence rule", "    bool fGpuFences;")
     s = once(s, 'const OSSymbol *fGpuFenceSymbol;', 'const OSSymbol *fGpuFrameSymbol;')
@@ -66,13 +70,44 @@ def adapt(s, declarations):
                     auto previous = fallback.job;
                     previous.refresh = true;
                     uint32_t previousFence = 0;
-                    if (waitFrame(previous, previousFence))
+                    if (y700Image(fFlippedSurface).layout == y700frame::Layout::linear &&
+                        waitFrame(previous, previousFence))
                         compose(fallback.plan, fallback.job, fFlippedSurface, nullptr, gopcompose::Overlay{}, Rect{}, &preserved);
                 }''')
     return s
 
 
 def panel(s):
+    s = '#define Y700_TURNIP_PANEL 1\n' + s
+    s = once(s, '        request->format = layout.format;', '''        request->format = layout.format;
+        const auto image = y700Image(surface);
+        if (image.layout == y700frame::Layout::invalid) return false;
+        if (image.tiled()) {
+            if (!normalized || geometry || !producerComplete) return false;
+            request->format = y700frame::kUbwc;
+            request->offset = image.offset;
+            request->rowBytes = image.pitch;
+            normalized = false;
+        }''')
+    s = once(s, '    if (plan.tryFlip) {', '''    const bool tiled = y700Image(base).tiled();
+    if (tiled && fFlipMode && !scaled && covered && !plan.cursorOnlyFlip)
+        plan.tryFlip = true;
+    if (plan.tryFlip) {''')
+    s = once(s, 'nullptr : base, &request, frameCovered,', 'nullptr : base, &request, tiled ? covered : frameCovered,')
+    s = once(s, '    if (fDamageMode && !*flipped', '''    if (tiled && !*flipped) {
+        // On completion WindowServer can reuse the preceding surface. Retire
+        // its scanout, including any late latch, before dropping our reference.
+        Sm8750DpuFlipRequest boot{};
+        if (dpuFlip(nullptr, &boot)) {
+            setFlippedSurface(nullptr, {});
+            fPanel.flipped = false;
+            fPanel.cursor = {};
+        }
+        fPanel.current = false;
+        __atomic_store_n(&fUnfinished, true, __ATOMIC_RELEASE);
+        return;
+    }
+    if (fDamageMode && !*flipped''')
     # Mirror the DP worker allocation. The 16 inline jobs would consume
     # 5840 bytes on the kernel stack. Workers stop using them before signalling.
     s = once(s, '    BandWork works[16] = {};', '''

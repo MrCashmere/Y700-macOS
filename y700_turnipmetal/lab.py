@@ -138,6 +138,12 @@ def link(tmp, build, personality, w, kc):
     (k/GPU).rename(w/'original-gpu')
     shutil.copytree(tmp/'native-kexts', k, dirs_exist_ok=True)
     display = tmp/'display'
+    import panel
+    panel.build(tmp/'panel', UP)
+    flip = tmp/'panel/DpuFlip.o'
+    check_calls(flip)
+    assert b'___chkstk_darwin' not in flip.read_bytes()
+    panel.install(tmp/'panel', k)
     run('bash', ROOT/'y700_dp/build.sh', display, UP)
     for name in ('NativeGopDisplay', 'Y700ExternalDisplay'):
         obj = display/(name+'.o')
@@ -160,7 +166,7 @@ def link(tmp, build, personality, w, kc):
     build.release.check_collection(candidate)
     assert b'NativeAdrenoMetalDevice' not in candidate
     for tag in (b'TurnipMetalDevice', b'sm8750-gpu-frame', b'y700_cursor_path',
-                b'Y700Refresh:', b'Y700ExternalDisplay', b'sm8750_dpu_idle_counts'):
+                b'Y700Refresh:', b'Y700ExternalDisplay', b'sm8750_dpu_idle_counts', b'Y700 UBWC VIG0/1'):
         assert tag in candidate, tag
     i = candidate.index(b'<key>_PrelinkInfoDictionary</key>')
     rows = plistlib.loads(candidate[candidate.rindex(b'<plist', 0, i):candidate.index(b'</plist>', i)+8])

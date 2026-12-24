@@ -12,7 +12,7 @@ int main() {
         assert(layout.flagsBytesPerRow);
         p.surfaceBytes = layout.offset + surfaceAlign(layout.bytesPerRow * surfaceAlign(height, 16), 4096);
         assert(!y700frame::rows(p));
-        printf("PASS %ux%u UBWC blocked at %llu bytes, ", width, height, (unsigned long long)p.surfaceBytes);
+        printf("PASS %ux%u UBWC excluded from CPU row reads at %llu bytes, ", width, height, (unsigned long long)p.surfaceBytes);
         --p.surfaceBytes;
         assert(y700frame::rows(p));
         p.surfaceBytes = p.bytesPerRow * height;

@@ -2,21 +2,12 @@
 #pragma once
 
 #include "GpuFrame.h"
-#include "SurfacePixels.h"
+#include "Layout.h"
 
 namespace y700frame {
-// The I DPU and DP copier both consume linear rows. Use the producer's
-// allocation test, including the flag plane, before exposing any pixels.
+// Only linear data may reach the row copier, including fallback paths.
 inline bool rows(const SurfacePlane &plane) {
-    if (!plane.compressionType) return true;
-    if (plane.compressionType != SurfaceCompressionAgx || plane.planes != 1 ||
-        plane.bytesPerElement != 4 || plane.elementPixels != 1 ||
-        !plane.width || !plane.height || plane.width > 16384 || plane.height > 16384 ||
-        plane.bytesPerRow < 4 * plane.width || plane.offset > plane.surfaceBytes ||
-        plane.surfaceBytes > UINT32_MAX ||
-        plane.height > (plane.surfaceBytes - plane.offset) / plane.bytesPerRow)
-        return false;
-    return !surfacePixels(plane).flagsBytesPerRow;
+    return classify(plane).layout == Layout::linear;
 }
 
 template<class Check, class Wait>
