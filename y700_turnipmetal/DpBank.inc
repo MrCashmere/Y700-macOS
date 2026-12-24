@@ -32,7 +32,7 @@ uint64_t *dpPtes(unsigned i) {
 }
 
 bool dpInstall(unsigned i, unsigned n) {
-    if (i >= y700window::count || !n || n > y700window::ptes-smmu::kGuardPages ||
+    if (i >= y700window::total || !n || n > y700window::ptes-smmu::kGuardPages ||
         plan.pasize >= 6 || (guardPa & 0x3fff)) return false;
     auto *pte = dpPtes(i);
     const uint32_t va = y700window::base(i);
@@ -54,6 +54,69 @@ bool dpInstall(unsigned i, unsigned n) {
     return total == y700window::ptes || !smmu::lookup(tables,va+total*4096u).ok;
 }
 
+struct DpPin { void *surface = nullptr, *cookie = nullptr; };
+DpPin dpPins[y700window::count]{};
+bool dpPinned() const { return dpPins[0].cookie || dpPins[1].cookie; }
+
+bool dpFinishStop() {
+    if (!dpDeferredStop || dpHeld || dpPinned()) return true;
+    dpDeferredStop = false;
+    return smmuStop("DP stopped after panel revert");
+}
+
+// Only called for a never-submitted mapping, after a confirmed replacement,
+// or after INTF0 has stopped. Keep both references on any uncertain sync.
+bool dpUnpin(unsigned i) {
+    if (i >= y700window::count) return false;
+    auto &pin = dpPins[i];
+    if (!pin.cookie) return true;
+    if (!dpBankLive()) return false;
+    auto *pte = dpPtes(y700window::count+i);
+    for (unsigned j=0; j<y700window::ptes; ++j) pte[j]=0;
+    hw.clean(pte,y700window::ptes*sizeof(*pte));
+    if (!dpSync() || !dpBankLive()) return false;
+    hw.dpUnuse(pin.surface);
+    hw.surfaceRelease(pin.cookie);
+    pin = {};
+    return dpFinishStop();
+}
+
+y700window::Pin dpPin(uint32_t w,uint32_t h,unsigned i,const y700window::Source &src) {
+    using y700window::Pin;
+    if (i >= y700window::count || dpPins[i].cookie || !y700window::supported(w,h) ||
+        state != State::ready || !ubwcReady || !dpBankLive() || (fsr() & smmu::kFsrFaults))
+        return Pin::blocked;
+    const auto image = y700frame::native(w,h);
+    const unsigned slot = y700window::count+i;
+    for (unsigned j=0; j<y700window::ptes; ++j)
+        if (dpPtes(slot)[j]) return Pin::blocked;
+    if (!src.surface || !src.memory || !image.tiled() || ((image.bytes | src.offset) & 4095) ||
+        !hw.dpUse(src.surface,src.memory)) return Pin::copy;
+    Sm8750DpuFlipRequest r{};
+    r.surface=src.surface;
+    r.memory=src.memory;
+    r.width=w;
+    r.height=h;
+    const uint64_t length=hw.surfaceLength(r);
+    unsigned count=0;
+    void *cookie=nullptr;
+    const char *why=nullptr;
+    if (src.offset > length || image.bytes > length-src.offset || length > smmu::kSlotBytes ||
+        !hw.surfaceMap(r,pages,smmu::kSlotPages,&count,&cookie,&why)) {
+        hw.dpUnuse(src.surface);
+        return Pin::copy;
+    }
+    dpPins[i]={src.surface,cookie};
+    const unsigned first=unsigned(src.offset/4096), n=unsigned(image.bytes/4096);
+    if (first <= count && n <= count-first) {
+        // Do not expose padding, other planes or pages preceding the metadata.
+        for (unsigned j=0; j<n; ++j) pages[j]=pages[first+j];
+        if (dpInstall(slot,n) && hw.surfaceCleanPhysical(dpPtes(slot),0,image.bytes) &&
+            dpSync() && dpBankLive() && !(fsr() & smmu::kFsrFaults)) return Pin::ready;
+    }
+    return dpUnpin(i) && !(fsr() & smmu::kFsrFaults) ? Pin::copy : Pin::blocked;
+}
+
 template<class Pool>
 bool dpClose(Pool &pool) {
     if (!dpHeld) return true;
@@ -65,14 +128,10 @@ bool dpClose(Pool &pool) {
     const size_t bytes = y700window::count*y700window::ptes*sizeof(*first);
     for (size_t j=0; j<bytes/sizeof(*first); ++j) first[j]=0;
     hw.clean(first,bytes);
-    if (!dpSync()) return false;
+    if (!dpSync() || !dpBankLive()) return false;
     pool.release();
     dpHeld = false;
-    if (dpDeferredStop) {
-        dpDeferredStop = false;
-        return smmuStop("DP stopped after panel revert");
-    }
-    return true;
+    return dpFinishStop();
 }
 
 template<class Pool>

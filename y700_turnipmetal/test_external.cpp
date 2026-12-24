@@ -8,11 +8,30 @@ constexpr uint32_t A = erhaidpext::kFramebufferPhys, B = erhaidpext::kFramebuffe
 namespace win = y700window;
 static std::vector<uint8_t> windows[2];
 static bool failMap, failPublish, failRelease;
+static bool pinned[2];
+static win::Pin pinResult=win::Pin::ready;
+extern "C" uint64_t y700_dp_pool_bytes() {
+    assert(lock.held);
+    return windows[0].size()+windows[1].size();
+}
+extern "C" win::Pin y700_dp_pin(uint32_t w,uint32_t h,unsigned i,const win::Source *src) {
+    assert(win::supported(w,h) && i<2 && lock.held && !pinned[i]);
+    assert(src && src->surface && src->surface==src->memory && !src->offset);
+    pinned[i]=pinResult==win::Pin::ready;
+    return pinResult;
+}
+extern "C" bool y700_dp_unpin(unsigned i) {
+    assert(lock.held && i<2 && pinned[i]);
+    assert(sm8750dpout::gFrontPhys!=win::direct(i));
+    if (failRelease) return false;
+    pinned[i]=false;
+    return true;
+}
 extern "C" uint8_t *y700_dp_window_begin(uint32_t w,uint32_t h,unsigned i) {
     assert(win::supported(w,h) && i<2 && lock.held);
     if (failMap) return nullptr;
     const auto n=y700frame::native(w,h).bytes+win::cursorBytes;
-    if (windows[i].empty()) windows[i].resize(n);
+    if (windows[i].empty()) for (auto &w : windows) w.resize(n);
     assert(windows[i].size()==n);
     return windows[i].data();
 }
@@ -23,6 +42,7 @@ extern "C" bool y700_dp_window_publish(unsigned i) {
 extern "C" bool y700_dp_windows_retire() {
     assert(lock.held && !sm8750dpout::reg(sm8750dpout::kIntf0+sm8750dpout::kIntfStatus));
     if (failRelease) return false;
+    pinned[0]=pinned[1]=false;
     for (auto &w:windows) w.clear();
     return true;
 }
@@ -61,13 +81,19 @@ struct NativeGopDisplay {
     uint64_t fExtFlipFails=0,fExtLatchUsSum=0,fExtLatchUsMax=0,fExtFlips=0;
     IOService *ensureExtDp() { return &service; }
     bool externalDoubleActive() const {return erhaidpext::doubleBuffered(fVideo.v_width,fVideo.v_height);}
-    void setProperty(const char *,uint64_t,int) {}
+    uint64_t frameBytes=0, poolBytes=0, direct=0;
+    void setProperty(const char *key,uint64_t value,int) {
+        if (!strcmp(key,"ext-ubwc-frame-bytes")) frameBytes=value;
+        if (!strcmp(key,"ext-ubwc-pool-bytes")) poolBytes=value;
+        if (!strcmp(key,"ext-ubwc-direct")) direct=value;
+    }
     const uint8_t *surfaceBytes(IOSurface *s,IOSurface *,bool *cached) { *cached=true; return s->data.data(); }
     bool openSource(IOSurface *s,gopcompose::RowSource *glyph,Mapped *,bool) {
         *glyph = {s->data.data(),32,8,8,gopcompose::kFormatBGRA};
         return true;
     }
-    bool extFlipPresent(Present);
+    uint32_t fExtDirect=0;
+    bool extFlipPresent(Present,bool *retryCopy=nullptr);
     bool extCompressed(IOSurface *, IOSurface *,const gopcompose::Overlay &,Rect);
 };
 #include "ExtPresent.inc"
@@ -248,6 +274,46 @@ int main() {
         failRelease=false;
         stop();
         assert(!active() && !mapped && windows[0].empty() && windows[1].empty());
+        assert(start(timing));
+        screen.fExtDirect=1;
+        invalidated=0;
+        pinResult=win::Pin::blocked;
+        assert(!show() && !invalidated && gFrontPhys==A && !screen.fExtPending.poll);
+        pinResult=win::Pin::ready;
+        assert(show() && gFrontPhys==win::direct(0) && pinned[0] && !pinned[1]);
+        assert(screen.direct && !screen.poolBytes && screen.frameBytes==layout.bytes);
+        assert(reg(cursorPipe+kSrc0Addr)==directCursor(0));
+        assert(!memcmp(frameStores()+(directCursor(0)-A),cursor.data.data(),32));
+        assert(reg(kDma0+kSrc2Addr)==win::direct(0) && !invalidated);
+        if (dual) assert(reg(kDma1+kSrc0Addr)==win::direct(0)+layout.flagsBytes);
+        stuckFlush=true;
+        assert(!show() && pinned[0] && pinned[1] && screen.fExtPending.poll);
+        assert(!screen.fExtPending.source.direct.surface && !screen.fExtPending.source.direct.memory);
+        stuckFlush=false;
+        badLatch=cursorPipe+kSrc0Addr;
+        assert(!screen.extFlipPresent(screen.fExtPending) && pinned[0] && pinned[1]);
+        badLatch=(dual?kDma1:kDma0)+kUnpack;
+        assert(!screen.extFlipPresent(screen.fExtPending) && pinned[0] && pinned[1]);
+        badLatch=0;
+        assert(screen.extFlipPresent(screen.fExtPending) && !pinned[0] && pinned[1]);
+        assert(gFrontPhys==win::direct(1) && !invalidated && windows[0].empty() && windows[1].empty());
+        pinResult=win::Pin::copy;
+        assert(show() && !pinned[1] && gFrontPhys==win::first && invalidated==layout.bytes);
+        assert(!screen.direct && screen.poolBytes==2*(layout.bytes+win::cursorBytes));
+        pinResult=win::Pin::ready;
+        assert(screen.extCompressed(&src,nullptr,{},{}) && pinned[1]);
+        assert(plain() && !pinned[1] && gFrontPhys==A);
+        assert(!screen.direct && !screen.frameBytes && screen.poolBytes==2*(layout.bytes+win::cursorBytes));
+        assert(show() && pinned[0]);
+        stuckFlush=true;
+        assert(!show() && pinned[1]);
+        stuckStop=true;
+        stop();
+        assert(active() && pinned[0] && pinned[1]);
+        stuckFlush=stuckStop=false;
+        stop();
+        assert(!active() && !pinned[0] && !pinned[1]);
+        printf("PASS DP direct %ux%u no base copy, late latch, retry, unplug\n",width,height);
         printf("PASS DP UBWC %ux%u %s, late latch, cursor, decoder recovery, pinned teardown\n",
                width,height,dual?"split":"single");
     }

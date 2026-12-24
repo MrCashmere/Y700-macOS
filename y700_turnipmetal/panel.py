@@ -21,10 +21,10 @@ def smmu(s):
     s = once(s, '#include "DpuSurvey.h"', '#include "DpuSurvey.h"\n#include "DpWindow.h"')
     s = once(s, 'constexpr unsigned kTablePages = kCursorL3FirstPage + kCursorSlots * kCursorL3PerSlot;   // 146 pages, 584 KiB, contiguous',
              '''constexpr unsigned kDpFirstPage = kCursorL3FirstPage + kCursorSlots * kCursorL3PerSlot;
-constexpr unsigned kTablePages = kDpFirstPage + y700window::count*y700window::l3;
+constexpr unsigned kTablePages = kDpFirstPage + y700window::total*y700window::l3;
 static_assert(kCursorWindowBase + kCursorSlots*kCursorSlotBytes <= y700window::first);
-static_assert(kTablePages == 180 && kSlotPages >= y700window::ptes);''')
-    return once(s, '  clean(t.cpu, size_t(kTableBytes));', '''  for (unsigned k=0; k<y700window::count*y700window::l3; ++k)
+static_assert(kTablePages == 214 && kSlotPages >= y700window::ptes);''')
+    return once(s, '  clean(t.cpu, size_t(kTableBytes));', '''  for (unsigned k=0; k<y700window::total*y700window::l3; ++k)
     l2[(y700window::first>>21)+k] = tableDesc(t.pagePa(kDpFirstPage+k));
   clean(t.cpu, size_t(kTableBytes));''')
 
@@ -109,7 +109,7 @@ def flip(old, new):
         toBoot(boot);
       }''')
     s = once(s, '    if (!smmuOn) return true;', '''    if (!smmuOn) return true;
-    if (dpHeld) {
+    if (dpHeld || dpPinned()) {
       dpDeferredStop = true;
       hw.note("DP windows still in use, deferring bank restore");
       return false;
@@ -117,7 +117,13 @@ def flip(old, new):
     return s
 
 
-def kernel(s):
+def kernel(s, gop):
+    # Match the IOSurface symbols used by the pinned v0.15 display driver.
+    declarations = [next(line for line in gop.splitlines() if (name+'(') in line and '__asm' in line)
+                    for name in ('ioSurfaceMemory', 'ioSurfaceProhibitsUseCount',
+                                 'ioSurfaceIncrementUseCount', 'ioSurfaceDecrementUseCount')]
+    s = once(s, 'namespace sm8750dpu {\nnamespace smmu {',
+             'class IOSurface;\n'+'\n'.join(declarations)+'\nnamespace sm8750dpu {\nnamespace smmu {')
     # The SDK omits two private headers. Use the declarations and the arm64
     # VM_WIMG values from XNU's kern/cpu_data.h and vm/arm memory_types.h.
     s = once(s, '#include <kern/cpu_data.h>', '''extern "C" kern_return_t clear_wait(thread_t, wait_result_t);
@@ -137,7 +143,15 @@ extern "C" void y700_register_idle_counts(struct sysctl_oid *);''')
     counts = span(counts, '#ifndef Y700_COUNTS_HOST_TEST', 'namespace {', '')
     counts = span(counts, '  if (!hw[', '\n}', '  return sm8750dpu::gHw.irqCount();')
     counts = counts.replace('&gServing', '&sm8750dpu::gServing').replace('&gVsyncSeq', '&sm8750dpu::gVsyncSeq')
-    s = once(s, '  uint32_t smmuRd(uint32_t off)', '''  uint64_t dpWrites() const { return smmuStores; }
+    s = once(s, '  uint32_t smmuRd(uint32_t off)', '''  bool dpUse(void *object, void *md) {
+    auto *surface = static_cast<IOSurface *>(object);
+    if (!static_cast<OSObject *>(object)->metaCast("IOSurface") ||
+        ioSurfaceMemory(surface) != md || ioSurfaceProhibitsUseCount(surface)) return false;
+    ioSurfaceIncrementUseCount(surface);
+    return true;
+  }
+  void dpUnuse(void *object) { ioSurfaceDecrementUseCount(static_cast<IOSurface *>(object)); }
+  uint64_t dpWrites() const { return smmuStores; }
   uint32_t smmuRd(uint32_t off)''')
     return s + '\n' + counts + '\n#include "DpMemory.inc"\n'
 
@@ -152,7 +166,8 @@ def prepare(out, up):
             out/'ErhaiDpuBoard.h'], check=True)
     (out/'DpuFlip.h').write_text(flip((I/'DpuFlip.h').read_text(), (src/'DpuFlip.h').read_text()))
     (out/'DpuSmmu.h').write_text(smmu((I/'DpuSmmu.h').read_text()))
-    (out/'DpuFlip.cpp').write_text(kernel((I/'DpuFlip.cpp').read_text()))
+    gop = (src.parent/'NativeGopDisplay/NativeGopDisplay.cpp').read_text()
+    (out/'DpuFlip.cpp').write_text(kernel((I/'DpuFlip.cpp').read_text(), gop))
     cursor = once((I/'DpuCursor.h').read_text(), 'int32_t(kPanelWidth / 2)', 'int32_t(kPanelWidth)')
     cursor = once(cursor, '(c.layerActive & 0xfu) != 0xfu', 'c.layerActive != 3')
     cursor = once(cursor, 'unsigned m = 0; m < 4;', 'unsigned m = 0; m < 2;')
@@ -180,6 +195,15 @@ def test(out):
     model = original.split('static void testTables()')[0]
     model += section(original, 'static Sm8750DpuCursorRequest curReq(', 'static void testCursorPlane()')
     model = once(model, 'pa < kMdp || pa > kMdp + kMdpBytes - 4', ALLOW)
+    model = once(model, '  int refs = 0;', '  int refs = 0, uses = 0;')
+    model = once(model, '  void smmuWr(uint32_t off, uint32_t v)', '''
+  bool dpUse(void *s, void *md) {
+    if (s != md) return false;
+    ++static_cast<FakeSurface *>(s)->uses;
+    return true;
+  }
+  void dpUnuse(void *s) { --static_cast<FakeSurface *>(s)->uses; }
+  void smmuWr(uint32_t off, uint32_t v)''')
     model = once(model, '  void smmuWr(uint32_t off, uint32_t v)',
                  '  size_t dpWrites() const { return smmu.writes.size(); }\n  void smmuWr(uint32_t off, uint32_t v)')
     model = once(model, 'kOutSize, kOutXy, kMultirect}', '''kOutSize, kOutXy, kMultirect, kSrc2Addr, kYStride1,

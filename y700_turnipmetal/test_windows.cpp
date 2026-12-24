@@ -63,6 +63,39 @@ static void exercise(bool second) {
         }
         CHECK(f.dpClose(pool) && !pool.pinned && !f.dpHeld && r.smmu.tlb.empty());
         CHECK(!sm::lookup(f.tables,win::first).ok && !sm::lookup(f.tables,win::base(1)).ok);
+        FakeSurface producer(0x960000000ull,image.bytes+8192);
+        const win::Source src{&producer,&producer,4096};
+        using Pin=win::Pin;
+        CHECK(f.dpPin(width,height,0,{&producer,&desk,0})==Pin::copy);
+        for (uint64_t offset : {1ull,12288ull,UINT64_MAX-4095ull})
+            CHECK(f.dpPin(width,height,0,{&producer,&producer,offset})==Pin::copy);
+        producer.mapFails=true;
+        CHECK(f.dpPin(width,height,0,src)==Pin::copy);
+        producer.mapFails=false;
+        r.hw.failCleanBytes=image.bytes;
+        CHECK(f.dpPin(width,height,0,src)==Pin::copy);
+        r.hw.failCleanBytes=0;
+        CHECK(!producer.refs && !producer.uses && !f.dpPinned());
+        CHECK(f.dpPin(width,height,0,src)==Pin::ready && !pool.pinned);
+        CHECK(f.dpPin(width,height,0,src)==Pin::blocked);
+        CHECK(f.dpPin(width,height,1,src)==Pin::ready && producer.refs==2 && producer.uses==2);
+        CHECK(f.dpOpen(pool,width,height) && f.dpClose(pool) && f.dpPinned());
+        for (unsigned i=0; i<2; ++i) {
+            const unsigned pixels=unsigned(image.bytes/4096);
+            uint64_t pa=0;
+            for (unsigned j=0; j<pixels+sm::kGuardPages; ++j) {
+                const uint64_t want=j<pixels ? producer.pages[j+1] : f.guardPa+(j-pixels)*4096;
+                CHECK(f.dpPtes(win::count+i)[j]==sm::pageDesc(f.tables.stage,want,false));
+                CHECK(r.smmu.translate(win::direct(i)+4096*j,&pa) && pa==want);
+            }
+            CHECK(!sm::lookup(f.tables,win::direct(i)+(pixels+sm::kGuardPages)*4096).ok);
+            r.smmu.syncStuck=true;
+            CHECK(!f.dpUnpin(i) && producer.uses==2-int(i) && producer.refs==producer.uses);
+            r.smmu.syncStuck=false;
+            CHECK(f.dpUnpin(i) && !sm::lookup(f.tables,win::direct(i)).ok);
+        }
+        CHECK(!producer.refs && !producer.uses && !f.dpPinned() && r.ram.coherent());
+        CHECK(std::equal(previous.begin(),previous.end(),r.ram.cpu.begin()));
         printf("PASS DP S%u %ux%u row %u flags %llu pair %llu bytes, %u pages/slot + guard, panel unchanged\n",
                second?2:1,width,height,image.pitch,image.flagsBytes,n*8192ull,n);
     }
@@ -84,12 +117,15 @@ static void exercise(bool second) {
     r.smmu.syncStuck=false;
     CHECK(f.dpClose(pool) && !pool.pinned);
     CHECK(f.dpOpen(pool,3840,2160));
+    FakeSurface borrowed(0x960000000ull,33316864);
+    CHECK(f.dpPin(3840,2160,0,{&borrowed,&borrowed,0})==win::Pin::ready);
     cb[r.smmu.cb()+sm::kFsr]=2;
     f.watch();
     CHECK(f.dpHeld && f.dpDeferredStop && f.smmuOn && f.state==State::failed && pool.pinned);
     uint64_t pa=0;
     CHECK(r.smmu.translate(win::first,&pa) && pa==pool.pa(0,0));
-    CHECK(f.dpClose(pool) && !pool.pinned && !f.dpHeld && !f.smmuOn && r.smmu.onlyBankWrites());
+    CHECK(f.dpClose(pool) && !pool.pinned && !f.dpHeld && f.smmuOn && borrowed.uses==1);
+    CHECK(f.dpUnpin(0) && !borrowed.uses && !f.smmuOn && r.smmu.onlyBankWrites());
 }
 int main() {
     exercise(false);

@@ -2,7 +2,7 @@
 
 基线为 [Y700 I v0.14.9](https://github.com/MrCashmere/Y700-macOS/commit/5ec89c0fac51f32ab9265ff08a7682025e01b318)，图形栈固定到[一加 v0.15.0 预览版](https://github.com/yzddmr6/onepluspad-2pro-macos/releases/tag/v0.15.0) 的 [c5dee36](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/c5dee36fa8637bc6b558168fc0609f5ae8750547)。
 
-**仅供离线测试。** 实验版已接入内屏原生分辨率与 DP 双缓冲模式的 UBWC 扫描，尚未在 TB322FC 实机确认亮屏。脚本丢弃实验内核与临时文件树，不生成 BOOT.BIN、不连接设备。主线打包仍要求原来的 NativeAdrenoMetal。
+**仅供离线测试。** 已接入内屏原生分辨率、DP 720p / 1080p、QHD 和 UHD 的 UBWC 扫描。QHD / UHD 可选直接读取 IOSurface。尚未在 TB322FC 实机确认亮屏。脚本丢弃实验内核与临时文件树，不生成 BOOT.BIN、不连接设备。主线打包仍要求原来的 NativeAdrenoMetal。[仅用公开源码复验](#仅用公开源码复验) · [来源与许可](#来源与许可)
 
 ## 已合并的部分
 
@@ -26,7 +26,7 @@
 | DP 2560 × 1440，UBWC | 单路 DMA0 或双路 DMA0/1，线性 BGRA 回退 | 单路、双路、240 Hz DSC 链路配置 |
 | DP 3840 × 2160，UBWC | 双路 DMA0/1，线性 RGB565 回退 | 分屏地址和步幅、DMA2 光标、右路解码故障 |
 
-[external.py](external.py) 仅修改临时目录内的外屏驱动。[ExtPresent.inc](ExtPresent.inc) 在 GPU 完成后检查映射范围，向 DP 服务同步借出像素和可见光标的数据。[Dma.inc](Dma.inc) 在锁内核对代次、时序、槽位、管线占用及共享 MDSS 配置。底图按原始字节复制一次，包括标志区和补齐的图块。光标单独裁切到槽尾，最大 512 × 512。管线和寄存器位置对照 [Linux SM8750 DPU 目录](https://github.com/torvalds/linux/blob/master/drivers/gpu/drm/msm/disp/dpu1/catalog/dpu_12_0_sm8750.h#L83-L96)及 [SSPP 定义](https://github.com/torvalds/linux/blob/master/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_sspp.c)。DP 只读共享配置，内屏尚未设置且现有配置不匹配时拒绝压缩翻转。UBWC 是帧缓冲压缩，DP 链路的 DSC 保持原有逻辑。
+[external.py](external.py) 仅修改临时目录内的外屏驱动。[ExtPresent.inc](ExtPresent.inc) 在 GPU 完成后检查映射范围。[Dma.inc](Dma.inc) 在锁内核对代次、时序、槽位、管线占用及共享 MDSS 配置。默认路径按原始字节复制一次底图，包括标志区和补齐的图块。光标单独裁切到槽尾，最大 512 × 512。管线和寄存器位置对照 [Linux SM8750 DPU 目录](https://github.com/torvalds/linux/blob/master/drivers/gpu/drm/msm/disp/dpu1/catalog/dpu_12_0_sm8750.h#L83-L96)及 [SSPP 定义](https://github.com/torvalds/linux/blob/master/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_sspp.c)。DP 只读共享配置，内屏尚未设置且现有配置不匹配时拒绝压缩翻转。UBWC 是帧缓冲压缩，DP 链路的 DSC 保持原有逻辑。
 
 1080p 压缩帧需 8,392,704 字节，比紧凑 BGRA 多 98,304 字节。仅实验编译启用 `Y700_TURNIP_DP`，将 [DpExt.h](../y700_dp/DpExt.h) 的两个槽位起点调整为 `0xfe0f8000` 和 `0xfe9fc000`，每槽 `0x904000` 字节。槽位都在内屏末尾 `0xfde14800` 与保留区末尾 `0xff300000` 之间。普通 I 版仍使用 `0xfe328000` 和 `0xfeb14000`。**实机前仍须核对新增区域的 DPU SMMU 恒等映射及固件占用。**
 
@@ -43,7 +43,7 @@ CTL1 翻转超时后，禁止写入两个槽位，直到确认延迟生效或旧
 | 2560 × 1440 | 10,240 B | 192 B | 73,728 B | 14,819,328 B | 31,735,808 B | 3,874 |
 | 3840 × 2160 | 15,360 B | 256 B | 139,264 B | 33,316,864 B | 68,730,880 B | 8,390 |
 
-板级 splash 保留区为 45,088,768 字节。扣除内屏线性画面后余 21,936,128 字节，实验版低分辨率外屏区占其中的 18,907,136 字节。即使用完余量，也容不下 QHD 双缓冲或单个 UHD 压缩帧。高分辨率路径按需分配两份可分散的系统内存，每槽含 1 MiB 光标区。两槽共约 30.27 / 65.55 MiB。页表从 146 页增至 180 页，固定增加 136 KiB。两项增量合计约 30.40 / 65.68 MiB，未计生产者 IOSurface、驱动对象或分配器开销。停流并确认映射回收后释放两槽。临时切回线性画面仍保留两槽。
+板级 splash 保留区为 45,088,768 字节。扣除内屏线性画面后余 21,936,128 字节，实验版低分辨率外屏区占其中的 18,907,136 字节。即使用完余量，也容不下 QHD 双缓冲或单个 UHD 压缩帧。表中的两槽和页数按复制路径计算。按需分配两份可分散的系统内存，每槽含 1 MiB 光标区。两槽共约 30.27 / 65.55 MiB。四个窗口使页表从 146 页增至 214 页，固定增加 272 KiB。两项增量合计约 30.53 / 65.81 MiB，未计生产者 IOSurface、驱动对象或分配器开销。停流并确认映射回收后释放两槽。临时切回线性画面或直扫仍保留已申请的两槽。
 
 | DPU 地址范围，左闭右开 | 用途 |
 | --- | --- |
@@ -51,15 +51,37 @@ CTL1 翻转超时后，禁止写入两个槽位，直到确认延迟生效或旧
 | `0x20000000–0x22000000` | 原有 16 个光标窗口 |
 | `0x22000000–0x24200000` | DP 压缩槽 0 |
 | `0x24200000–0x26400000` | DP 压缩槽 1 |
+| `0x26400000–0x28600000` | DP 直扫槽 0 |
+| `0x28600000–0x2a800000` | DP 直扫槽 1 |
 | `0x80000000–0x100000000` | 原有恒等映射，包含启动帧和低分辨率外屏区 |
 
-[DpWindow.h](DpWindow.h) 预留两个 34 MiB 的设备虚拟地址窗口。[DpMemory.inc](DpMemory.inc) 在 DP 输出锁内分配并固定托管页，分配与清零期间释放内屏锁。[DpBank.inc](DpBank.inc) 复核 DPU 流匹配、上下文、TTBR0、TCR、故障位和物理地址宽度。在内屏事务锁内逐页核对 4 KiB 只读映射，每槽末尾映射已有的 16 KiB 零页保护区，剩余页无效。写入后清理 CPU 缓存并重新检查映射状态。同步超时保留内存，内屏发生故障时推迟恢复共享上下文，直到外屏确认停稳并撤销映射。
+[DpWindow.h](DpWindow.h) 为两种路径各预留两个 34 MiB 的设备虚拟地址窗口。[DpMemory.inc](DpMemory.inc) 在 DP 输出锁内分配并固定托管页，分配与清零期间释放内屏锁。[DpBank.inc](DpBank.inc) 复核 DPU 流匹配、上下文、TTBR0、TCR、故障位和物理地址宽度。在内屏事务锁内逐页核对 4 KiB 只读映射，每槽末尾映射已有的 16 KiB 零页保护区，剩余页无效。写入后清理 CPU 缓存并重新检查映射状态。同步超时保留内存，内屏发生故障时推迟恢复共享上下文，直到外屏确认停稳并撤销映射。
 
-双路使用同一组标志区与像素区地址，右侧从 x=1280 或 1920 开始读。双路光标仅在 DMA2 空闲时启用。CTL1 提交后同时检查两路地址、格式、步幅和光标。任一回读不符都保留前后槽。线性回退始终使用原有 A 区，4K 回退按 RGB565 容量写入。压缩底图仍需 CPU 全帧复制和缓存维护，仅按每秒 60 帧计算，UHD 每秒复制的有效数据约 2.00 GB，未计源读取、缓存及 DPU 取图。实机帧率和带宽仍需测量。
+双路使用同一组标志区与像素区地址，右侧从 x=1280 或 1920 开始读。双路光标仅在 DMA2 空闲时启用。CTL1 提交后同时检查两路地址、格式、通道顺序、步幅和光标。任一回读不符都保留前后槽。线性回退始终使用原有 A 区，4K 回退按 RGB565 容量写入。复制路径下，UHD 每秒 60 帧约复制 2.00 GB 有效数据，未计源读取、缓存及 DPU 取图。实机帧率和带宽仍需测量。
+
+### 可选的 IOSurface 直扫
+
+实验内核仅在启动参数 `ydu=1` 时尝试 QHD / UHD 直扫。GPU 完成后，核对 IOSurface 对应的内存描述符、使用计数权限、4 KiB 对齐的偏移及长度。固定生产者内存，仅映射底图的 3,618 / 8,134 页和保护页。仍需维护缓存和复制可见光标。直扫光标使用保留区末尾的 `0xff100000` 和 `0xff200000`，每槽 1 MiB，均在最大线性帧之后。
+
+仅走直扫时无需额外的底图复制池。翻转期间最多同时持有两份生产者缓冲，内存描述符可能大于帧本身。若在寄存器提交前确定无法借用且状态安全，可退回复制。映射状态不明或翻转超时则禁止重交。旧帧在新帧确认或停流后撤销映射，完成 TLB 同步再释放使用计数及引用。
+
+在显示连接期间，IORegistry 的 `ext-ubwc-direct` 和 `ext-ubwc-iova` 表示最近确认帧的路径及窗口地址。`ext-ubwc-frame-bytes` 是该帧的压缩布局容量，`ext-ubwc-pool-bytes` 是当时复制池内存描述符的总长度。两者不能直接相加估计显存峰值。实测还需记录生产者的分配量、并存帧数与页表开销。
 
 [test_windows.cpp](test_windows.cpp) 在两种翻译模式下检查启动区、分散物理页、保护页、内屏同时扫描、错误页、分配失败、TLB 超时和延迟恢复。[test_external.cpp](test_external.cpp) 验证高分辨率单路与双路切换、延迟翻转、错误回读、光标跨缝、解码故障及停流重试。240 Hz 测试检查帧缓冲翻转是否保留 DSC 配置，不测吞吐量。
 
-## 复验
+## 仅用公开源码复验
+
+在 Apple Silicon Mac 安装命令行开发工具，使用 Python 3.11 或更新版、Git、patch 和支持 ASan / UBSan 的 Apple Clang。在本仓库根目录执行以下命令。上游检出目录应保持干净。若已有同版本源码，跳过前两行。
+
+```sh
+git clone --branch v0.15.0 --depth 1 https://github.com/yzddmr6/onepluspad-2pro-macos.git ../turnip-upstream-015
+git -C ../turnip-upstream-015 rev-parse HEAD
+python3 -B -u y700_turnipmetal/lab.py --host-only
+```
+
+脚本核对上游提交，运行 GPU、Metal、帧布局、内屏、SMMU 和 DP 模型，结束时输出 `PASS TurnipMetal host models, public sources only`。不需要可启动镜像、私有输入、预编译包或本机校准数据。此模式不编译内核模块。
+
+## 完整离线链接
 
 在本仓库所在目录的上一级准备以下输入，全部留在 Git 之外。
 
@@ -83,3 +105,16 @@ python3 -B -u y700_turnipmetal/lab.py
 1. 单独启动内屏。检查日志中的 `Y700 UBWC VIG0/1: ready` 和 `Y700 UBWC first latch`。前者仅说明启动布局匹配，后者表示第一次压缩帧翻转已确认。记录 WindowServer 的实际分配量和方向。核对登录画面、色块、952 像素接缝、光标、四档刷新率、旋转及休眠唤醒。原生横向 3040 × 1904 输入和缩放压缩帧暂不接收。
 2. 核实保留区后再连接 DP。先测 720p、1080p，检查 IORegistry 的 `ext-ubwc-active`、`ext-ubwc-fault`、`ext-front` 和 `ext-flip-failures`。验证两屏同步使用、光标、刷新率切换及热插拔，观察 GPU 错误与复制开销。CPU 复制路径的持续帧率尚未测量。
 3. 先试 QHD 60 Hz，再试 UHD 30 / 60 Hz，最后试高刷和 DSC。核对 `Y700 DP UBWC` 日志的 bank 和每槽页数，查看 `ext-ubwc-iova` 是否在两个窗口基址间轮换。高分辨率的 `ext-front` 仍指向线性 A 区。检查接缝、光标透明度、热拔插、睡眠唤醒、模式切换后映射释放及内屏连续显示。确认无 SMMU、UBWC 解码或欠载错误。共享配置不匹配、分配失败或映射不可信时拒绝新压缩帧，持续收到无法显示的帧可能停在旧画面或黑屏。
+4. 默认路径通过后，以 `ydu=1` 单独验证直扫。确认 `ext-ubwc-direct=1`，地址在两个直扫槽间轮换，首次直扫且未发生复制回退时池容量为零。比较相同负载下的帧率、延迟、内存和功耗，检查退回线性、双屏休眠及热拔插后 IOSurface 是否释放。
+
+## 来源与许可
+
+本分支仅提交适配源码、测试与文档。独立新增且带 `LicenseRef-MITNC-1.0` 标识的部分沿用仓库的[源码可见许可](../LICENSES/LicenseRef-MITNC-1.0.txt)，含适用主体限制。补丁上下文、上游摘录及第三方实现保留原有条款。参见 [NOTICE](../NOTICE)、[原项目许可](../LICENSE) 和[第三方许可目录](../y700-macos/LICENSES/)。
+
+| 来源 | 在本分支中的用途 |
+| --- | --- |
+| yzddmr6 与贡献者的 [I 版上游基线](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/190aa67ffd3069f0e4b33e0123f2e9b8c246e615) 和 [v0.15.0](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/c5dee36fa8637bc6b558168fc0609f5ae8750547) | 在临时目录组合显示模块、测试模型和帧布局头文件。DpuFlip、NativeGopDisplay、GpuFrame、SurfacePixels 和 DpuUbwc 沿用 BSD-2-Clause-Patent。 |
+| [DP 补丁](../y700_dp/upstream-533.patch)、[live.py](../y700_dp/live.py) 与 [DSC 适配](../y700_usb3/coexist/qhd240/dsc8/) | 复用 I 版外屏实现，保留文件级声明，包括 GPL-2.0-only 的编码器与传输配置。 |
+| [上游来源说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/c5dee36fa8637bc6b558168fc0609f5ae8750547/NOTICE) | Mesa 补丁沿用 MIT。缩放头文件 DpuScaleLut.h 由外部检出目录提供，标有 [LicenseRef-OnePlus-C34-Stock](../y700-macos/LICENSES/LicenseRef-OnePlus-C34-Stock.txt)，该记录仅说明来源。 |
+
+本分支增量未纳入上述原厂表、预编译 GPU 对象、TurnipMetal 插件、Apple 文件、个人设备数据或链接产物。完整链接只用于本地检查，请遵循仓库关于合并二进制的分发限制。

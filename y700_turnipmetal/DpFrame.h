@@ -10,6 +10,7 @@ namespace y700frame {
 struct Payload {
     const uint8_t *base = nullptr, *glyph = nullptr;
     uint64_t bytes = 0, glyphBytes = 0, glyphStride = 0;
+    y700window::Source direct{};
 };
 struct Cursor {
     uint32_t x = 0, y = 0, width = 0, height = 0;
@@ -28,6 +29,8 @@ struct Present {
     uint32_t latchUs = 0;
     Payload source{};
     uint32_t latchedBase = 0;
+    bool retryCopy = false;
+    uint64_t poolBytes = 0;
 };
 
 inline uint64_t cursorOffset(const Image &image) {

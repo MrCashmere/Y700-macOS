@@ -72,6 +72,15 @@ extern "C" uint8_t *y700_dp_window_begin(uint32_t w,uint32_t h,unsigned i) {
     return bytes;
 }
 
+// The DP scanout lock also serializes allocation and release of these
+// descriptors. Count their requested lengths, excluding producer surfaces.
+extern "C" uint64_t y700_dp_pool_bytes() {
+    uint64_t total = 0;
+    for (auto *md : sm8750dpu::dpMemory.buffer)
+        if (md) total += md->getLength();
+    return total;
+}
+
 extern "C" bool y700_dp_window_publish(unsigned i) {
     using namespace sm8750dpu;
     IOLock *lock = __atomic_load_n(&gLock,__ATOMIC_ACQUIRE);
@@ -86,12 +95,32 @@ extern "C" bool y700_dp_window_publish(unsigned i) {
     return ok;
 }
 
+extern "C" y700window::Pin y700_dp_pin(uint32_t w,uint32_t h,unsigned i,const y700window::Source *src) {
+    using namespace sm8750dpu;
+    IOLock *lock = __atomic_load_n(&gLock,__ATOMIC_ACQUIRE);
+    if (!lock || !src) return y700window::Pin::blocked;
+    IOLockLock(lock);
+    const auto result = canDisplay() ? gFlipper.dpPin(w,h,i,*src) : y700window::Pin::blocked;
+    IOLockUnlock(lock);
+    return result;
+}
+
+extern "C" bool y700_dp_unpin(unsigned i) {
+    using namespace sm8750dpu;
+    IOLock *lock = __atomic_load_n(&gLock,__ATOMIC_ACQUIRE);
+    if (!lock) return false;
+    IOLockLock(lock);
+    const bool ok = gFlipper.dpUnpin(i);
+    IOLockUnlock(lock);
+    return ok;
+}
+
 extern "C" bool y700_dp_windows_retire() {
     using namespace sm8750dpu;
     IOLock *lock = __atomic_load_n(&gLock,__ATOMIC_ACQUIRE);
-    if (!lock) return !dpMemory.buffer[0];
+    if (!lock) return !dpMemory.buffer[0] && !gFlipper.dpPinned();
     IOLockLock(lock);
-    const bool ok = gFlipper.dpClose(dpMemory);
+    const bool ok = gFlipper.dpUnpin(0) && gFlipper.dpUnpin(1) && gFlipper.dpClose(dpMemory);
     IOLockUnlock(lock);
     return ok;
 }

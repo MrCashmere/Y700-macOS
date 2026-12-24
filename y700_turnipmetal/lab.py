@@ -41,6 +41,8 @@ def digest(path):
 
 def host_tests(tmp):
     # Run only the host models in the pinned, unmodified v0.15 checkout.
+    assert output('git', '-C', UP, 'rev-parse', 'HEAD') == REV
+    assert not output('git', '-C', UP, 'status', '--porcelain')
     tests = tomllib.loads((UP/'tests/host-tests.toml').read_text())['test']
     for name in ('metal-hazards', 'metal-retirement', 'metal-notifications', 'metal-coded-variants', 'gpu-device'):
         recipe, = [t['run'] for t in tests if t['name'] == name]
@@ -57,12 +59,33 @@ def host_tests(tmp):
             recipe = recipe.replace(test, '-DdeviceCacheForAccelerator=hostDeviceCacheForAccelerator "$OUT/model.cpp"')
         run('bash', '-euc', recipe, cwd=UP, env=dict(os.environ, OUT=str(out)))
         print('PASS', name)
+    run('/usr/bin/clang++', '-std=c++17', '-Wall', '-Wextra', '-Werror',
+        '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
+        '-I', UP/'drivers/soc/gpu', '-I', UP/'drivers/common/include',
+        HERE/'test_frame.cpp', '-o', tmp/'test_frame')
+    run(tmp/'test_frame')
+
+
+def display_models(tmp):
+    """Exercise the staged source without a kernel collection or a board image."""
+    import panel
+    import external
+    out = tmp/'panel'
+    panel.prepare(out, UP)
+    panel.test(out)
+    work = tmp/'dp'
+    work.mkdir()
+    for script in (ROOT/'y700_usb3/coexist/qhd240/dsc8/prepare.py', ROOT/'y700_dp/live.py'):
+        run(sys.executable, '-B', script, work, cwd=script.parent)
+    run(sys.executable, '-B', HERE/'display.py', work, UP)
+    for src in (UP/'drivers/soc/gpu/GpuFrame.h', out/'SurfacePixels.h',
+                out/'DpuUbwc.h', panel.I/'DpuHw.h', out/'ErhaiDpuBoard.h'):
+        shutil.copyfile(src, work/src.name)
+    external.prepare(work)
+    external.test(work)
 
 
 def inputs(tmp):
-    assert output('git', '-C', UP, 'rev-parse', 'HEAD') == REV
-    assert not output('git', '-C', UP, 'status', '--porcelain')
-    host_tests(tmp)
     manifest = INPUT/'prebuilt-manifest.json'
     assert digest(manifest) == MANIFEST
     release = json.loads(manifest.read_bytes())
@@ -82,11 +105,6 @@ def inputs(tmp):
     assert len(names) == 50 and sorted(names) == sorted(stem+p.name for p in objects.glob('*.o'))
     assert 'arm64e' in output('file', objects/'GpuDevice.o')
     assert '_sm8750_gpu_frame_wait' in output('llvm-nm', '-g', objects/'Sm8750Gpu.o')
-    run('/usr/bin/clang++', '-std=c++17', '-Wall', '-Wextra', '-Werror',
-        '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
-        '-I', UP/'drivers/soc/gpu', '-I', UP/'drivers/common/include',
-        HERE/'test_frame.cpp', '-o', tmp/'test_frame')
-    run(tmp/'test_frame')
     return spec['personalities']['AGXAccelerator']
 
 
@@ -177,7 +195,9 @@ def link(tmp, build, personality, w, kc):
     for tag in (b'TurnipMetalDevice', b'sm8750-gpu-frame', b'y700_cursor_path',
                 b'Y700Refresh:', b'Y700ExternalDisplay', b'sm8750_dpu_idle_counts', b'Y700 UBWC VIG0/1',
                 b'Y700 UBWC first latch', b'Sm8750DpExtFrame', b'ext-ubwc-active', b'UBWC error on DMA%u',
-                b'ext-ubwc-iova', b'Y700 DP UBWC %ux%u bank', b'DP mapping retirement unconfirmed'):
+                b'ext-ubwc-iova', b'ext-ubwc-direct', b'DP IOSurface retirement failed',
+                b'ext-ubwc-pool-bytes', b'ext-ubwc-frame-bytes',
+                b'Y700 DP UBWC %ux%u bank', b'DP mapping retirement unconfirmed'):
         assert tag in candidate, tag
     i = candidate.index(b'<key>_PrelinkInfoDictionary</key>')
     rows = plistlib.loads(candidate[candidate.rindex(b'<plist', 0, i):candidate.index(b'</plist>', i)+8])
@@ -191,11 +211,19 @@ def link(tmp, build, personality, w, kc):
 def main():
     if not __debug__:
         raise RuntimeError('assertions required')
+    if sys.argv[1:] not in ([], ['--host-only']):
+        raise SystemExit('usage: lab.py [--host-only]')
     os.umask(0o077)
-    os.environ['PATH'] = str(ROOT.parent/'bin') + os.pathsep + os.environ['PATH']
-    sys.path.insert(0, str(ROOT/'y700_peripherals'))
+    if not sys.argv[1:]:
+        os.environ['PATH'] = str(ROOT.parent/'bin') + os.pathsep + os.environ['PATH']
     with tempfile.TemporaryDirectory(prefix='y700-turnip-') as folder:
         tmp = Path(folder).resolve()
+        host_tests(tmp)
+        if sys.argv[1:]:
+            display_models(tmp)
+            print('PASS TurnipMetal host models, public sources only')
+            return
+        sys.path.insert(0, str(ROOT/'y700_peripherals'))
         os.environ['Y700_BUILD_OUT'] = str(tmp)
         (tmp/'apps-exp').mkdir()
         shutil.copyfile(BASE/'apps-exp/VERSION', tmp/'apps-exp/VERSION')

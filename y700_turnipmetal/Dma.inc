@@ -11,7 +11,7 @@ struct Scan {
 
 bool validFront() {
     if (gScan.tiled && y700window::supported(gTiming.width,gTiming.height))
-        return gScan.windows && y700window::index(gFrontPhys) >= 0;
+        return gScan.windows && (y700window::index(gFrontPhys) >= 0 || y700window::directIndex(gFrontPhys) >= 0);
     return gTiming.validFrame(gFrontPhys);
 }
 
@@ -66,29 +66,53 @@ void cursorStage(uint32_t addr, y700frame::Cursor c)
     mmioWr(kCtl1+kCtlPipeActive, active);
 }
 
-// Only the scanout service chooses the back window. The synchronous
-// transfer ends before the producer can reuse the IOSurface.
-bool copyPayload(uint32_t addr, const y700frame::Present &r, const y700frame::Image &image)
+// The largest linear fallback ends before both cursor buffers. A borrowed
+// IOSurface is read-only and has no writable cursor tail.
+constexpr uint32_t directCursor(unsigned i) {
+    return uint32_t(erhaidpext::kEnd-(y700window::count-i)*y700window::cursorBytes);
+}
+static_assert(erhaidpext::kFramebufferPhys + 3840ull*2160*2 <= directCursor(0));
+static_assert(erhaidpext::kFramebufferPhys + 2560ull*1440*4 <= directCursor(0));
+uint32_t cursorAddress(uint32_t addr,const y700frame::Image &image) {
+    const int slot=y700window::directIndex(addr);
+    return slot < 0 ? addr+uint32_t(y700frame::cursorOffset(image)) : directCursor(unsigned(slot));
+}
+
+bool stagePayload(uint32_t addr, y700frame::Present &r, const y700frame::Image &image)
 {
     const auto &src = r.source;
     const auto &c = r.cursor;
     const uint64_t row = uint64_t(c.width)*4;
-    if (!src.base || src.bytes != image.bytes ||
+    const int borrowed = y700window::directIndex(addr);
+    if ((borrowed < 0 ? !src.base : !src.direct.surface || src.base) || src.bytes != image.bytes ||
         (c.width && (!src.glyph || src.glyphStride < row || src.glyphStride > UINT32_MAX ||
                      src.glyphBytes < (c.height-1)*src.glyphStride+row))) return false;
     uint8_t *dst = nullptr;
     const int slot = y700window::index(addr);
-    if (slot >= 0) {
+    if (borrowed >= 0) {
+        gScan.windows = true;
+        if (c.width) {
+            auto *stores = frameStores();
+            if (!stores) { r.retryCopy=true; return false; }
+            dst = stores+(directCursor(unsigned(borrowed))-erhaidpext::kFramebufferPhys);
+        }
+        const auto pin = y700_dp_pin(r.width,r.height,unsigned(borrowed),&src.direct);
+        r.retryCopy = pin == y700window::Pin::copy;
+        if (pin != y700window::Pin::ready) return false;
+    } else if (slot >= 0) {
         gScan.windows = true; // even a failed allocation may need deferred teardown
         dst = y700_dp_window_begin(r.width,r.height,unsigned(slot));
     } else if (gTiming.doubleFrame() && gTiming.validFrame(addr)) {
         auto *stores = frameStores();
         if (stores) dst = stores+(addr-erhaidpext::kFramebufferPhys);
     }
-    if (!dst) return false;
-    memcpy(dst,src.base,size_t(image.bytes));
+    if (borrowed < 0) {
+        if (!dst) return false;
+        memcpy(dst,src.base,size_t(image.bytes));
+        dst += y700frame::cursorOffset(image);
+    }
     for (unsigned y=0; y<c.height; ++y)
-        memcpy(dst+y700frame::cursorOffset(image)+y*erhaidpext::kCursorSide*4,
+        memcpy(dst+y*erhaidpext::kCursorSide*4,
                src.glyph+y*src.glyphStride,size_t(row));
     return slot < 0 || y700_dp_window_publish(unsigned(slot));
 }
@@ -157,14 +181,21 @@ bool stageFrame(uint32_t token, y700frame::Present &r)
         return false;
     }
     uint32_t addr = token;
-    if (high) addr = r.tiled ? y700window::base(gFrontPhys == y700window::first ? 1 : 0) : kFbAddr32;
-    if (addr == gFrontPhys || (r.tiled && !copyPayload(addr,r,image))) return false;
-    if (!runningLocked() || (r.tiled && !sharedLayout())) return false;
+    if (high) {
+        const unsigned back = gFrontPhys == y700window::first || gFrontPhys == y700window::direct(0) ? 1 : 0;
+        addr = !r.tiled ? kFbAddr32 : r.source.direct.surface ? y700window::direct(back) : y700window::base(back);
+    }
+    if (addr == gFrontPhys || (r.tiled && !stagePayload(addr,r,image))) return false;
+    if (!runningLocked() || (r.tiled && !sharedLayout())) {
+        const int slot = y700window::directIndex(addr);
+        if (slot >= 0) y700_dp_unpin(unsigned(slot));
+        return false;
+    }
     __asm__ volatile("dsb sy" ::: "memory");
     stagePipe(kDma0,addr,image);
     if (dual) stagePipe(kDma1,addr,image);
     if (r.cursor.width || gScan.cursor)
-        cursorStage(addr+uint32_t(y700frame::cursorOffset(image)),r.cursor);
+        cursorStage(cursorAddress(addr,image),r.cursor);
     gScan.pending = addr;
     gScan.nextTiled = r.tiled;
     gScan.nextCursor = r.cursor.width != 0;
@@ -180,6 +211,9 @@ bool frameLatched() {
     const auto image = gScan.nextTiled ? y700frame::native(gTiming.width,gTiming.height) : y700frame::Image{};
     const uint32_t format = gScan.nextTiled ? kFormatBgra | ub::kFormatFrameUbwc :
                             gTiming.packed() ? kFormat565 : kFormatBgra;
+    static_assert(ub::kPipeWords[0].offset == kUnpack);
+    const uint32_t unpack = gScan.nextTiled ? ub::kPipeWords[0].value :
+                            gTiming.packed() ? kUnpack565 : kUnpackBgra;
     const uint32_t active = pipes(dual) | (gScan.nextCursor ? (dual ? 4u : 2u) : 0u);
     if (mmioRd(kCtl1+kCtlPipeActive)!=active || mmioRd(kCtl1+kCtlFetchActive)!=active) return false;
     for (unsigned i=0; i<(dual?2u:1u); ++i) {
@@ -188,16 +222,17 @@ bool frameLatched() {
             mmioRd(dma+kSrc2Addr) != (gScan.nextTiled?gScan.pending:0) ||
             mmioRd(dma+kYStride0) != (gScan.nextTiled?image.pitch:gTiming.stride()) ||
             mmioRd(dma+kYStride1) != image.flagsPitch || mmioRd(dma+kSrcFormat) != format ||
+            mmioRd(dma+kUnpack) != unpack ||
             mmioRd(dma+kSrcXy) != i*gTiming.laneWidth() ||
             bool(mmioRd(dma+kOpMode)&ub::kOpModeDecompress) != gScan.nextTiled) return false;
     }
     return !gScan.nextCursor ||
-           mmioRd((dual?dma2.base:kDma1)+kSrc0Addr)==gScan.pending+y700frame::cursorOffset(image);
+           mmioRd((dual?dma2.base:kDma1)+kSrc0Addr)==cursorAddress(gScan.pending,image);
 }
 
 bool presentLocked(uint32_t addr, y700frame::Present &r)
 {
-    r.queued = r.decoderFault = false;
+    r.queued = r.decoderFault = r.retryCopy = false;
     if (!stageFrame(addr,r)) return false;
     const uint64_t began = mach_absolute_time();
     r.queued = true;
@@ -208,12 +243,18 @@ bool presentLocked(uint32_t addr, y700frame::Present &r)
         r.latchUs = uint32_t(ns/1000);
         if (flushed) {
             if (!runningLocked() || !frameLatched()) return false;
+            const int old = y700window::directIndex(gFrontPhys);
             gFrontPhys = gScan.pending;
             r.latchedBase = gFrontPhys;
+            r.poolBytes = gScan.windows ? y700_dp_pool_bytes() : 0;
             gScan.tiled = gScan.nextTiled;
             gScan.cursor = gScan.nextCursor;
             gScan.pending = 0;
             r.queued = false;
+            if (old >= 0 && !y700_dp_unpin(unsigned(old))) {
+                gScan.disabled = true;
+                note("DP IOSurface retirement failed, holding mapping until stop");
+            }
             return true;
         }
         if (r.poll || r.latchUs >= gTiming.waitLimitUs()) break;

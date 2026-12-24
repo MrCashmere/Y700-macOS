@@ -101,11 +101,16 @@ def display(s):
     s = once(s, '    bool extFlipPresent();', '''    bool fExtTiled = false;
     y700frame::Present fExtPending{};
     bool extFrameActive(uint32_t,uint32_t) const;
-    bool extFlipPresent(y700frame::Present);
+    uint32_t fExtDirect = 0;
+    bool extFlipPresent(y700frame::Present, bool *retryCopy = nullptr);
     bool extCompressed(IOSurface *, IOSurface *, const gopcompose::Overlay &, Rect);''')
     s = once(s, '    fExtBack = 1;\n    fExtFlipStreak = 0;', '''    fExtBack = 1;
     fExtTiled = false;
     fExtPending = {};
+    PE_parse_boot_argn("ydu", &fExtDirect, sizeof(fExtDirect));
+    setProperty("ext-ubwc-direct", 0ULL, 32);
+    setProperty("ext-ubwc-frame-bytes", 0ULL, 64);
+    setProperty("ext-ubwc-pool-bytes", 0ULL, 64);
     setProperty("ext-ubwc-fault", 0ULL, 32);
     setProperty("ext-ubwc-active", 0ULL, 32);
     setProperty("ext-ubwc-iova", 0ULL, 32);
