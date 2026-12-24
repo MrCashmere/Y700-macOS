@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
 set -euo pipefail
-[[ $# == 1 && "$1" == /* ]] || { echo "usage: bash build.sh /absolute/output" >&2; exit 2; }
+[[ ( $# == 1 || ( $# == 2 && "$2" == /* ) ) && "$1" == /* ]] || { echo "usage: bash build.sh /absolute/output [turnipmetal-source]" >&2; exit 2; }
 dest="$1"
 cd "$(dirname "$0")"
 export PYTHONDONTWRITEBYTECODE=1
@@ -30,6 +30,14 @@ flags=(-target arm64e-apple-macosx26.0 -std=c++20 -mkernel -fapple-kext -fno-c++
     -I"$PWD" -I"$dock/coexist" -I"$dock" -I"$dock/dp_audio"
     -I"$upstream/drivers/soc/usb/host/Sm8750UsbHost" -I"$upstream/drivers/common/smmu"
     -I"$upstream/drivers/soc/power/Sm8750Power" -I"$upstream/drivers/common/log" -I"$upstream/drivers/soc/frametrace" -I"$upstream/drivers/soc/gpu")
+if [[ $# == 2 ]]; then
+    lab="$PWD/../y700_turnipmetal"
+    python3 "$lab/display.py" "$work" "$2"
+    cp "$2/drivers/soc/gpu/GpuFrame.h" "$2/drivers/common/include/SurfacePixels.h" "$work/"
+    flags+=(-I"$lab" -Wno-invalid-offsetof)
+    /usr/bin/clang++ -I"$upstream/drivers/soc/display/NativeGopDisplay" -I"$upstream/drivers/soc/display" \
+        "${flags[@]}" '-DSM8750_KEXT_NAME="NativeGopDisplay"' -c "$work/Internal.cpp" -o "$work/NativeGopDisplay.o"
+fi
 for unit in Sm8750Dp Sm8750DpBridge Sm8750DpOut; do
     /usr/bin/clang++ "${flags[@]}" -c "$dp/$unit.cpp" -o "$work/$unit.o"
 done

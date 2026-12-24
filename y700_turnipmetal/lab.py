@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+"""Build and check a temporary I + v0.15 graphics pair. No EFI output."""
+from pathlib import Path
+import hashlib
+import importlib.util
+import json
+import os
+import plistlib
+import shutil
+import subprocess as sp
+import sys
+import tempfile
+import tomllib
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+UP = ROOT.parent/'turnip-upstream-015'
+INPUT = ROOT.parent/'turnip-inputs'
+BASE = ROOT.parent/'peripheral-build/i'
+REV = 'c5dee36fa8637bc6b558168fc0609f5ae8750547'
+MANIFEST = '736fc66795c260da2d1326521eb51e64f2adb5efe2a8530b0be5147862df3a52'
+BASE_KC = '49e30c5d3d449efc82d7a8f986f31cf6df34065bec7c62cf25780f7a42f624bf'
+BASE_PROJECT = '5b0f9d9cf5bbd826524b65bc11e7a0fc57a0f580dc66efa0291bb6ec80d2a957'
+COMPILER = 'f5775f746d02857e6f1ace20d943bf94a41dfc41c8e7e0d53d972a3782c0da4d'
+GPU = 'Sm8750Gpu'
+PLUGIN = 'TurnipMetal.bundle'
+
+
+def output(*args):
+    return sp.check_output(args, text=True).strip()
+
+
+def run(*args, **kw):
+    sp.run(args, check=True, **kw)
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def host_tests(tmp):
+    # Run only the host models in the pinned, unmodified v0.15 checkout.
+    tests = tomllib.loads((UP/'tests/host-tests.toml').read_text())['test']
+    for name in ('metal-hazards', 'metal-retirement', 'metal-notifications', 'metal-coded-variants', 'gpu-device'):
+        recipe, = [t['run'] for t in tests if t['name'] == name]
+        out = tmp/name
+        out.mkdir()
+        if name == 'gpu-device':
+            # Mach-O gives the mock method and its explicit asm alias the
+            # same spelling. Rename just the mock and initialize the dummy
+            # pointer target for Apple Clang, retaining -Werror and sanitizers.
+            test = 'drivers/soc/gpu/tests/gpu-device.cpp'
+            source = (UP/test).read_text()
+            assert source.count('int unknown;') == recipe.count(test) == 1
+            (out/'model.cpp').write_text(source.replace('int unknown;', 'int unknown = 0;'))
+            recipe = recipe.replace(test, '-DdeviceCacheForAccelerator=hostDeviceCacheForAccelerator "$OUT/model.cpp"')
+        run('bash', '-euc', recipe, cwd=UP, env=dict(os.environ, OUT=str(out)))
+        print('PASS', name)
+
+
+def inputs(tmp):
+    assert output('git', '-C', UP, 'rev-parse', 'HEAD') == REV
+    assert not output('git', '-C', UP, 'status', '--porcelain')
+    host_tests(tmp)
+    manifest = INPUT/'prebuilt-manifest.json'
+    assert digest(manifest) == MANIFEST
+    release = json.loads(manifest.read_bytes())
+    assert release['version'] == '0.15.0'
+    for name, members in [('kernel', ['native-kexts/Sm8750Gpu.json', 'native-kexts/Sm8750Gpu']),
+                          ('userland', ['graphics'])]:
+        meta = release['archives'][name]
+        path = INPUT/meta['filename']
+        assert path.stat().st_size == meta['bytes'] and digest(path) == meta['sha256']
+        run('tar', '-xf', path, *members, cwd=tmp)
+    spec = json.loads((tmp/'native-kexts/Sm8750Gpu.json').read_bytes())
+    source = json.loads((UP/'drivers/soc/gpu/Sm8750Gpu.json').read_bytes())
+    stem = '/build/native-kexts/Sm8750Gpu/coalesced/'
+    assert spec == dict(source, objects=stem+'objects.json')
+    objects = tmp/'native-kexts/Sm8750Gpu/coalesced'
+    names = json.loads((objects/'objects.json').read_bytes())
+    assert len(names) == 50 and sorted(names) == sorted(stem+p.name for p in objects.glob('*.o'))
+    assert 'arm64e' in output('file', objects/'GpuDevice.o')
+    assert '_sm8750_gpu_frame_wait' in output('llvm-nm', '-g', objects/'Sm8750Gpu.o')
+    run('/usr/bin/clang++', '-std=c++17', '-Wall', '-Wextra', '-Werror',
+        '-I', UP/'drivers/soc/gpu', '-I', UP/'drivers/common/include',
+        HERE/'test_frame.cpp', '-o', tmp/'test_frame')
+    run(tmp/'test_frame')
+    return spec['personalities']['AGXAccelerator']
+
+
+def desktop(tmp, project, personality):
+    # Exercise the replacement in an extracted copy of I. Keep the signed
+    # plug-in together with its own compiler, shader identity and helper.
+    packed = BASE/'combined/project.packed'
+    assert digest(packed) == BASE_PROJECT
+    img, root = tmp/'project.img', tmp/'desktop'
+    img.write_bytes(project.unpack(packed.read_bytes()))
+    before = project.extract(img, root)
+    extensions = root/'System/Library/Extensions'
+    helpers = root/'opt/erhai/libexec'  # I keeps the helpers here, as does its launchd job.
+    old = extensions/'NativeAdrenoMetal.bundle'
+    assert (old/'Contents/MacOS/libvulkan_freedreno.dylib').is_file()
+    assert old.resolve() == old and not (extensions/PLUGIN).exists()
+    old.rename(tmp/'original.bundle')
+    graphics = tmp/'graphics'
+    bundle = shutil.copytree(graphics/PLUGIN, extensions/PLUGIN)
+    probe = helpers/'erhai-metal-probe'
+    assert probe.is_file() and digest(helpers/'adreno-firmware') == digest(graphics/'adreno-firmware')
+    shutil.copyfile(graphics/probe.name, probe)
+    probe.chmod(0o755)
+    contents = bundle/'Contents'
+    info = plistlib.loads((contents/'Info.plist').read_bytes())
+    assert info['CFBundleIdentifier'] == 'org.erhai.TurnipMetal'
+    assert info['CFBundleExecutable'] == personality['MetalPluginName'] == 'TurnipMetal'
+    assert info['NSPrincipalClass'] == personality['MetalPluginClassName'] == 'TurnipMetalDevice'
+    assert (contents/'Resources/compiler.identity').read_bytes().hex() == COMPILER
+    executable = contents/'MacOS/TurnipMetal'
+    for p in (probe, executable, contents/'Resources/libAdrenoCompiler.dylib'):
+        assert 'arm64e' in output('file', p)
+        run('codesign', '--verify', '--strict', p)
+        assert 'libvulkan_freedreno' not in output('otool', '-L', p)
+    run('codesign', '--verify', '--deep', '--strict', bundle)
+    after = project.inventory(root)
+    for path in set(before) | set(after):
+        if before.get(path) != after.get(path):
+            assert path.startswith(('System/Library/Extensions/NativeAdrenoMetal.bundle/',
+                                    'System/Library/Extensions/TurnipMetal.bundle/')) or root/path == probe
+    assert not any('NativeAdrenoMetal' in p or 'libvulkan_freedreno' in p for p in after)
+    print('PASS I project copy, signed arm64e TurnipMetal, matching compiler, probe and firmware loader')
+
+
+def link(tmp, build, personality, w, kc):
+    from additions import check_calls
+    assert build.sha(kc) == BASE_KC and b'NativeAdrenoMetalDevice' in kc
+    print('PASS exact I kernel collection before graphics swap')
+    k = w/'native-kexts'
+    (k/GPU).rename(w/'original-gpu')
+    shutil.copytree(tmp/'native-kexts', k, dirs_exist_ok=True)
+    display = tmp/'display'
+    run('bash', ROOT/'y700_dp/build.sh', display, UP)
+    for name in ('NativeGopDisplay', 'Y700ExternalDisplay'):
+        obj = display/(name+'.o')
+        check_calls(obj)
+        data = obj.read_bytes()
+        assert b'sm8750-gpu-frame' in data
+        assert all(tag not in data for tag in (b'native-adreno-fences', b'native-adreno-display-hold',
+                                               b'sm8750-gpu-fence-wait', b'___chkstk_darwin'))
+        usage = [int(row.split('\t')[1]) for row in obj.with_suffix('.su').read_text().splitlines()]
+        assert max(usage) < 4096
+        print('PASS', name, 'frame ABI, maximum static stack', max(usage))
+        shutil.copyfile(obj, k/'NativeGopDisplay'/obj.name)
+    log = tmp/'collection.log'
+    try:
+        candidate = build.link_prepared(w, log, 'combined', w/'y700-release', w/'accessories')
+    except sp.CalledProcessError:
+        if log.exists():
+            print(*log.read_text().splitlines()[-5:], sep='\n')
+        raise
+    build.release.check_collection(candidate)
+    assert b'NativeAdrenoMetalDevice' not in candidate
+    for tag in (b'TurnipMetalDevice', b'sm8750-gpu-frame', b'y700_cursor_path',
+                b'Y700Refresh:', b'Y700ExternalDisplay', b'sm8750_dpu_idle_counts'):
+        assert tag in candidate, tag
+    i = candidate.index(b'<key>_PrelinkInfoDictionary</key>')
+    rows = plistlib.loads(candidate[candidate.rindex(b'<plist', 0, i):candidate.index(b'</plist>', i)+8])
+    gpu, = [row for row in rows['_PrelinkInfoDictionary']
+            if row['CFBundleIdentifier'] == personality['CFBundleIdentifier']]
+    assert gpu['_PrelinkExecutableLoadAddr'] and 'com.apple.iokit.IOSurface' in gpu['OSBundleLibraries']
+    assert gpu['IOKitPersonalities']['AGXAccelerator'] == personality
+    print('PASS paired GPU, both displays and I peripherals. Lab only, no EFI written.')
+
+
+def main():
+    if not __debug__:
+        raise RuntimeError('assertions required')
+    os.umask(0o077)
+    os.environ['PATH'] = str(ROOT.parent/'bin') + os.pathsep + os.environ['PATH']
+    sys.path.insert(0, str(ROOT/'y700_peripherals'))
+    with tempfile.TemporaryDirectory(prefix='y700-turnip-') as folder:
+        tmp = Path(folder).resolve()
+        os.environ['Y700_BUILD_OUT'] = str(tmp)
+        (tmp/'apps-exp').mkdir()
+        shutil.copyfile(BASE/'apps-exp/VERSION', tmp/'apps-exp/VERSION')
+        for name in ('private', 'camera', 'perf'):
+            (tmp/name).symlink_to((BASE/name).resolve(), target_is_directory=True)
+        personality = inputs(tmp)
+        import project
+        desktop(tmp, project, personality)
+        spec = importlib.util.spec_from_file_location('i_build', ROOT/'y700_peripherals/build.py')
+        build = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(build)
+        build.main('combined', inspect=lambda w, kc: link(tmp, build, personality, w, kc))
+
+
+if __name__ == '__main__':
+    main()

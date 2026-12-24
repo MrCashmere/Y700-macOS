@@ -18,6 +18,7 @@ if not __debug__:raise RuntimeError('enable assertions')
 
 def link(w,log,kind):
     root=src/'y700-macos'
+    staged=None
     if kind=='combined':
         # Both the descriptor builder and the prelink subprocess read VERSION
         # relative to their tools directory. Keep E and its reference intact.
@@ -27,10 +28,14 @@ def link(w,log,kind):
             (board_root/path).symlink_to(root/path,target_is_directory=True)
         (board_root/'VERSION').write_text(release.VERSION+'\n')
         root=board_root
+        staged=usb_accessories.build(w)
+    return link_prepared(w,log,kind,root,staged)
+
+def link_prepared(w,log,kind,root,staged):
+    """Link an already staged tree, preserving the board's USB and module list."""
     p=root/'tools/build-support/collection.py'
     f=runpy.run_path(str(p))['main']
     if kind == 'combined':
-        staged = usb_accessories.build(w)
         f.__globals__['KEEP'] = staged/usb_accessories.KEEP
         f.__globals__['XHCI_ABI'] = staged/usb_accessories.ABI
     modules=list(f.__globals__['MODULES'])
@@ -101,7 +106,7 @@ def publish(out,kind,kc,dt,rd,tc,head,newargs):
     (out/'boot-args.txt').write_text(newargs+'\n')
     print('PASS',kind,'roundtrip',len(blob),'bytes',*lines)
 
-def main(kind):
+def main(kind, *, inspect=None):
     assert kind in ('combined','upstream')
     os.umask(0o077)
     out=artifacts/kind
@@ -158,5 +163,9 @@ def main(kind):
             assert b'sm8750_dpu_idle_counts' in kc
             for tag in ('Y700 FSA4480','Y700ExternalDisplay','Sm8750Camera','Y700 Hall','Y700 AW86937','Sm8750Dp'):
                 assert tag.encode() in kc,tag
+        # A lab comparison may reuse the verified, disposable tree. Never
+        # publish a tree after giving it to a caller that can change it.
+        if inspect is not None:
+            return inspect(w,kc)
         publish(out,kind,kc,dt,rd,tc,head,newargs)
 if __name__=='__main__': main(sys.argv[1])
