@@ -1,6 +1,6 @@
 # TB322FC 长边 2560×1440 240 Hz、DP 音频和 USB 3.2 Gen 2 共存评估
 
-后续的 [DSC 8 bpp 隔离原型](dsc8/README.md)已完成 arm64e 对象编译和主机联合测试。下文记录实现前的基线与可行性评估。H 已接入该方案，尚未上机。
+后续的 [DSC 8 bpp 隔离原型](dsc8/README.md)已完成 arm64e 对象编译和主机联合测试。下文记录实现前的基线与可行性评估。H 版已接入该方案并通过[桌面启动验证](../../../README.md#h-版实机验证)。两通道 DSC、DP 音频与 USB 3.2 Gen 2 共存仍待实测。
 
 **有条件可行，G 基线尚不能实现。** 建议先验证长边 D/F、HBR3 两通道、SST、RGB 8 bpc、DSC 1.2 压到 8 bpp、FEC 和 48 kHz 16 位双声道 PCM。D/F 给 USB 3 保留独立的高速线对，10 Gbit/s 不从 DP 预算里扣。保留 C/E 四通道直连的原有 2K240 路径，此时同口数据限于 USB 2。依据为[本项目的引脚表](../../../y700-macos/drivers/soc/dp/DpPort.h#L83)及 [VESA 的两通道并行说明](https://www.vesa.org/wp-content/uploads/2017/06/VESA-DP-Tech-Update-62117.pdf#page=27)。
 

@@ -1,6 +1,6 @@
 # TB322FC 长边 DSC 8 bpp 共存原型
 
-H v0.14.8 主线已接入本目录的驱动补丁。生产路径通过 [live.py](../../../../y700_dp/live.py) 绑定现有 MMIO 映射，并在外屏扫描锁下检查和保留 DCE2。两通道使用 [LiveDock](../../../../y700_dp/LiveDock.h)，[USB 主机](../../../../y700_dual/MixedHost.inc)按连接代次借用 PHY。[音频线程](../../../../y700_headset/DisplayAudio.inc)在切换时排空旧播放图。以下 `Dock` 和 `Power` 调用说明仅适用于联合模型。尚未上机验证。
+H v0.14.8 主线已接入本目录的驱动补丁。生产路径通过 [live.py](../../../../y700_dp/live.py) 绑定现有 MMIO 映射，并在外屏扫描锁下检查和保留 DCE2。两通道使用 [LiveDock](../../../../y700_dp/LiveDock.h)，[USB 主机](../../../../y700_dual/MixedHost.inc)按连接代次借用 PHY。[音频线程](../../../../y700_headset/DisplayAudio.inc)在切换时排空旧播放图。以下 `Dock` 和 `Power` 调用说明仅适用于联合模型。H 版已通过[桌面启动验证](../../../../README.md#h-版实机验证)，本方案的三项共存仍待实测。
 
 ## 运行与选档
 
