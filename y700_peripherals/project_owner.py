@@ -64,9 +64,12 @@ def listing(path):
                 and fields['Alternate Stream'] == '-', 'duplicate or linked entry')
         seen.add(inode)
         result[name] = fields
-    require(not any(n.startswith('opt/erhai/libexec/y700-g') or
-                    n.endswith('/NativeAdrenoMetal.publish') for n in result),
-            'unexpected experimental graphics payload')
+    # Stock H expects no experimental files. OP1 supplies its exact marker and
+    # diagnostic paths in MODES, and still rejects all previous G payloads.
+    def graphics(names):
+        return {n for n in names if n.startswith(('opt/erhai/libexec/y700-g',
+                'opt/erhai/libexec/y700-op')) or n.endswith('/NativeAdrenoMetal.publish')}
+    require(graphics(result) == graphics(MODES), 'unexpected experimental graphics payload')
     require(MODES.keys() <= result.keys(), 'missing path')
     return result
 
