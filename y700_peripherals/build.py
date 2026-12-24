@@ -4,6 +4,7 @@
 from pathlib import Path
 import os, runpy, shutil, struct, sys, tempfile, importlib.util, subprocess
 import y700_release as release
+import usb_accessories
 from project import original, digest, gate, packed, sha, here, root, run, artifacts
 
 src=here.parent
@@ -28,6 +29,10 @@ def link(w,log,kind):
         root=board_root
     p=root/'tools/build-support/collection.py'
     f=runpy.run_path(str(p))['main']
+    if kind == 'combined':
+        staged = usb_accessories.build(w)
+        f.__globals__['KEEP'] = staged/usb_accessories.KEEP
+        f.__globals__['XHCI_ABI'] = staged/usb_accessories.ABI
     modules=list(f.__globals__['MODULES'])
     idx=modules.index('ErhaiAdsp')+1
     extra=['Sm8750Torch','Sm8750Sensors'] if kind!='reference' else []
@@ -43,6 +48,8 @@ def link(w,log,kind):
         sys.argv=old
         if (w/'collection-persistent.log').exists():shutil.copyfile(w/'collection-persistent.log',log)
     kc=(w/'kernelcollection-persistent.bin').read_bytes()
+    if kind == 'combined':
+        usb_accessories.test_link(w)
     print('KC',kind,len(kc),sha(kc),flush=True)
     return kc
 

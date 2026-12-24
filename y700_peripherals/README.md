@@ -1,15 +1,15 @@
-# Y700 H 版 v0.14.8 离线合并构建
+# Y700 I 版 v0.14.9 离线合并构建
 
 本目录在 `917f843` 的源码基础上，重新组合本机 E 镜像缺少的上游功能，并提供一套附加外设驱动。实测目标为国行 TB322FC，沿用项目的 elden 板级命名。原项目使用的 TB322FU 名称不能证明两种硬件的全部批次兼容。构建脚本覆盖主机模拟、编译、链接、签名和文件回读。实机记录单独列出。
 
 ## 版本与边界
 
-[项目版本](../VERSION)为 `0.14.8`，补丁号 7 对应 G。[构建脚本](y700_release.py)只为组合包更新设备树的 `system-firmware-version`、项目镜像的 `VERSION`、菜单应用和本地驱动版本。镜像沿用原挂载路径，保留上游许可与原始声明。中英文「关于」页可打开本机 MITNC 全文和项目链接。上游对照构建、Darwin、加载器及第三方模块保留原始版本。
+[项目版本](../VERSION)为 `0.14.9`，补丁号 9 对应 I。[构建脚本](y700_release.py)只为组合包更新设备树的 `system-firmware-version`、项目镜像的 `VERSION`、菜单应用和本地驱动版本。镜像沿用原挂载路径，保留上游许可与原始声明。中英文「关于」页可打开本机 MITNC 全文和项目链接。上游对照构建、Darwin、加载器及第三方模块保留原始版本。
 
 | 构建 | 内容 |
 | --- | --- |
 | upstream | 保留 E 的原生键盘、背光、双口数据、刷新率和图形库。启用 917f843 的内置双麦、传感器与自动旋转、手电四档、方向锁和关于信息。启用 b938cc8 的 TF 读写热插拔、s2idle、GPU 和 UFS 挂起、四向手动旋转和空密码账户小组件修复。沿用原账户策略。 |
-| combined | 保留 E 的系统图形栈。加入 DSC 8 bpp、DP 音频与 USB 3.2 Gen 2、待机与调度优化、多档 DP、镜像触控及五项外设适配。已镜像时默认优先以内屏为源，屏幕键盘恢复 R3.3 单屏横向策略。仅此版本生成 H 版 ZIP。 |
+| combined | 保留 E 的系统图形栈。加入 DSC 8 bpp、DP 音频与 USB 3.2 Gen 2、待机与调度优化、多档 DP、镜像触控及五项外设适配。已镜像时默认优先以内屏为源，屏幕键盘恢复 R3.3 单屏横向策略。加入 USB 外设和数字音频。仅此版本生成 I 版 ZIP。 |
 
 **F1.3 DP 实机记录**　启动卷全卷回读校验通过，第 43 秒观察到 WindowServer，第 102 秒确认进入桌面。用户在这台 TB322FC 上实测外屏输出 **2560×1440、240 Hz（2K240）**。240 Hz 指显示信号刷新率，无法据此保证桌面或应用每秒渲染 240 帧。
 
@@ -20,6 +20,14 @@
 - [DP](../y700_dp/README.md) 使用长边主口。R3.3 在一台 QHD 260 Hz 屏上实测 HBR3 四通道、1080p60 镜像。H 版仍首选 1080p60，按 EDID 与实际链路筛选，保留 QHD 200/240 Hz 和 4K60 实验路径。4K 采用 RGB565 单缓冲。状态栏可核对驱动选择的信号和链路。保留四通道直连。两通道 D/F 使用[共存方案](../y700_usb3/coexist/qhd240/dsc8/README.md)，未开放 QHD 260 Hz。
 - [双马达](../y700_haptics/README.md) 使用 AW86937 的单次 RAM 波形，键盘反馈默认关闭。验证命令见[包内说明](PACKAGE.md)。
 - [被动模拟音频](../y700_headset/README.md) 支持两口分别申请，单次只给一路使用耳机编解码器。长边 DP 与短边耳机可分别申请。3.5 mm 端热插拔受芯片状态更新影响，未实现线控按键。
+
+## USB 外设
+
+[板级构建](usb_accessories.py) 只在 E 参考内核复现通过后，将[上游补丁](usb-accessories.patch)应用到临时副本。补丁选自 [a804b66](https://github.com/yzddmr6/onepluspad-2pro-macos/commit/a804b66d30425a994da83389f9c4c50c92852183)、[9fb6032](https://github.com/yzddmr6/onepluspad-2pro-macos/commit/9fb6032e030a69d3b559a2c3b040f2562b8d1465)、[486d3fd](https://github.com/yzddmr6/onepluspad-2pro-macos/commit/486d3fd8889ea39ae253990e6acf80638c929350) 和 [8a23d1c](https://github.com/yzddmr6/onepluspad-2pro-macos/commit/8a23d1c11b95ffafcf94838780212e0745eab81f)。保留上游 BSD-2-Clause-Patent 及 [Leo Zhang 的许可](../y700-macos/drivers/soc/usb/host/Sm8750XhciHost/LICENSE)。
+
+组合版保留 AppleUSBTopCaseDriver、AppleHIDKeyboard、AppleUSBHostiOSDevice、CDC ACM 和 AppleUSBAudio，重编平台占位模块，交由 AppleAudioClockLibs 提供音频时钟。重编 xHCI 子类及跳板，检查 26C62 输入、427 个虚表槽与全部导入。主中断在原处理完成后交还等时请求。链接后使用 Unicorn 模拟播放和反馈传输，分别检查主中断及端点停机前的清理。实际声卡、键盘和触控板需按[外设验收](PACKAGE.md#外设验收)复测。
+
+组合构建需要可加载 Unicorn 2.1.4 的 Python。可在独立虚拟环境中安装 `unicorn==2.1.4` 并设置 `Y700_UNICORN_PYTHON` 指向该环境的 Python。默认沿用构建解释器。运行 `bash check.sh` 只需 Git 和既有主机依赖，不需要 Unicorn 或设备输入。
 
 ## 长边共存与图形基线
 
@@ -64,7 +72,7 @@ F1.1 隔离保留的 [G7 集成](native_metal.py) 使用 [Native Metal v2](https
 
 ```sh
 export PATH="$PWD/../bin:$PATH"
-out="$(cd .. && pwd)/peripheral-build/h"
+out="$(cd .. && pwd)/peripheral-build/i"
 export Y700_BUILD_OUT="$out"
 python3 -B y700_usb3/stock_phy.py
 bash y700_usb3/test.sh
@@ -97,7 +105,7 @@ python3 -B y700_peripherals/build.py combined
 python3 -B y700_peripherals/bundle.py
 ```
 
-[project.py](project.py) 仅挂载提取到临时目录的 APFS 普通文件，更新应用、调度组件和本地签名清单。卸载后仅在全新副本上[校正新增组件属主](project_owner.py)，核验其余项的元数据与文件内容，执行只读文件系统检查。[verify.py](verify.py) 重新打开输出文件，核对启动参数、内核模块、菜单语言资源、程序签名标识、原 Data 和系统信任层。[bundle.py](bundle.py) 仅收录两个 EFI 文件、校验值和附有 MITNC 许可文本的[实机验证说明](PACKAGE.md)，输出到 `../peripheral-build/h/Y700-Gen4-H-v0.14.8.zip`。包内含单机数据，请勿上传。脚本不会连接平板或写入 ESP。
+[project.py](project.py) 仅挂载提取到临时目录的 APFS 普通文件，更新应用、调度组件和本地签名清单。卸载后仅在全新副本上[校正新增组件属主](project_owner.py)，核验其余项的元数据与文件内容，执行只读文件系统检查。[verify.py](verify.py) 重新打开输出文件，核对启动参数、内核模块、菜单语言资源、程序签名标识、原 Data 和系统信任层。[bundle.py](bundle.py) 仅收录两个 EFI 文件、校验值和附有 MITNC 许可文本的[实机验证说明](PACKAGE.md)，输出到 `../peripheral-build/i/Y700-Gen4-I-v0.14.9.zip`。包内含单机数据，请勿上传。脚本不会连接平板或写入 ESP。
 
 ## 镜像源与直触
 

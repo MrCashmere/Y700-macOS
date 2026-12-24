@@ -1,10 +1,12 @@
 # macOS on Lenovo Legion Y700 Gen 4
 
-联想拯救者 Y700 第四代（elden / Snapdragon 8 Elite）的实验性 macOS 移植。当前主线为 **[H 版 · v0.14.8](VERSION)**，实测机型为国行 TB322FC。
+联想拯救者 Y700 第四代（elden / Snapdragon 8 Elite）的实验性 macOS 移植。当前主线为 **[I 版 · v0.14.9](VERSION)**，目标机型为国行 TB322FC。
 
-[构建指南](y700_peripherals/README.md#构建和检查) · [实机验收](y700_peripherals/PACKAGE.md#显示与待机验收) · [原厂校准](#原厂校准数据对照表) · [Update History](UPDATE_HISTORY.md) · [致谢与许可](#致谢与许可)
+[构建指南](y700_peripherals/README.md#构建和检查) · [外设验收](y700_peripherals/PACKAGE.md#外设验收) · [显示验收](y700_peripherals/PACKAGE.md#显示与待机验收) · [原厂校准](#原厂校准数据对照表) · [Update History](UPDATE_HISTORY.md) · [致谢与许可](#致谢与许可)
 
-**H 版已在一台 TB322FC 上正常进入桌面。** 长边 USB-C 的 2K240（DSC 8 bpp）、DP 音频与 USB 3.2 Gen 2 共存已集成，**三项同时运行和双口切换仍待实机验证**。
+**I 版待实机验证。** 此版加入有线妙控板、蓝牙妙控键盘、USB 连接的 iPhone / iPad、CDC ACM 串口和 USB 数字音频支持。已引入上游等时传输修复，针对 USB 声卡播放约一秒就停止的问题。实机验收须分别检查音频持续播放、录音及拔插恢复。[移植与测试](y700_peripherals/README.md#usb-外设)
+
+此前 H 版已在一台 TB322FC 上正常进入桌面。长边 USB-C 的 2K240（DSC 8 bpp）、DP 音频与 USB 3.2 Gen 2 共存已集成，**三项同时运行和双口切换仍待实机验证**。
 
 > **接入扩展坞后，触摸和键鼠可能停顿约两分钟。** 恢复时积压的操作可能一起执行。请先保存工作，停顿期间避免反复点击或输入命令。
 
@@ -25,7 +27,7 @@
 
 长边 USB-C 先尝试普通 RGB 输出，优先 1080p60。可选档位取决于显示器声明的时序、链路训练结果和可用硬件。可在「系统设置 → 显示器」切换档位，对照「更多 → DP 镜像触控」和显示器信息页检查实际信号。
 
-| 路径 | H 版实现 | 仍需实测 |
+| 路径 | H、I 版实现 | 仍需实测 |
 | --- | --- | --- |
 | [四通道直连](y700_dp/README.md#支持范围与离线核验) | C/E 使用未压缩 RGB，按链路能力提供 1080p、1440p 及 4K 档位 | 复测 1080p60 和 2560×1440 240 Hz。4K60 尚未实测。另需检查正反插、热插拔、切档失败回退及唤醒重连 |
 | [两通道 DSC](y700_usb3/coexist/qhd240/dsc8/README.md) | D/F 协商到 HBR3 ×2，显示器提供指定 2560×1440 240 Hz 时序、DSC 1.2、FEC 和立体声，且 DCE2 可用时，才追加 DSC 8 bpp 档位 | 确认显示器实际收到 240 Hz 信号，同时播放音频并持续读写 USB 设备 |
@@ -59,7 +61,7 @@
 
 仓库仅提供源码和说明。构建前请备份目标设备，确认有可用的恢复路径，并[提取本机校准参数](#原厂校准数据对照表)。请勿使用其他机型的安装器、分区地址或刷机 XML，切勿将 `BOOT.BIN` 作为分区镜像写入。
 
-- **构建 H 版**　先读[构建说明](BUILD.md)，再按[组合构建指南](y700_peripherals/README.md#构建和检查)生成本机专用包。
+- **构建 I 版**　先读[构建说明](BUILD.md)，再按[组合构建指南](y700_peripherals/README.md#构建和检查)生成本机专用包。
 - **离线检查**　在 Linux 或 WSL 安装 Python 3.11+、Clang、GCC 和 G++，运行 `bash check.sh`。无需连接平板。
 - **单独使用键盘**　[Y700 Keyboard](Y700Keyboard/README.md) 支持简体拼音和 ABC，可单独构建。
 - **调试环境**　调试构建可开启 USB Shell 和 HID 输入。只连接可信电脑，勿在此类配置上处理敏感数据。

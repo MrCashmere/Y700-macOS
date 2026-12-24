@@ -89,6 +89,8 @@ def check_collection(kc):
     i = kc.index(key)
     section = kc[kc.rindex(b'<plist', 0, i):kc.index(b'</plist>', i) + len(b'</plist>')]
     rows = plistlib.loads(section)['_PrelinkInfoDictionary']
+    from usb_accessories import check
+    check(rows)
     local = {row['CFBundleIdentifier']:row for row in rows
              if row['CFBundleIdentifier'].startswith('org.erhai.driver.')}
     assert len(local) == 30

@@ -1,10 +1,17 @@
 # Update History
 
-[返回 README](README.md) · [当前版本实机验证](README.md#h-版实机验证) · [已知问题与临时处理](README.md#已知问题与临时处理)
+[返回 README](README.md) · [H 版实机验证](README.md#h-版实机验证) · [已知问题与临时处理](README.md#已知问题与临时处理)
 
-以下按主线版本从新到旧排列。E 至 G 的实机记录来自国行 TB322FC，最早的 TB322FU 数据单独列出。启动时间从内核启动算起。外屏数据以当次接线和显示器为准。
+以下按主线版本从新到旧排列。E 至 H 的实机记录来自国行 TB322FC，最早的 TB322FU 数据单独列出。启动时间从内核启动算起。外屏数据以当次接线和显示器为准。
 
 > **请勿刷入 F 版。** 该版本的 WindowServer 启动失败。后续 F1.1 已恢复桌面图形栈。
+
+## H · v0.14.8
+
+[发布 · 3f359fa](https://github.com/MrCashmere/Y700-macOS/commit/3f359fa16c2b7eb0ffe97ef742739fb05185d8b7) · [实机记录](README.md#h-版实机验证)
+
+- 保留 E 的桌面图形栈，接入长边两通道 DSC 8 bpp、DP 音频和 USB 3.2 Gen 2 共存路径。
+- TB322FC 已进入桌面并通过启动卷回读。三项共存、双口切换及接坞输入停顿仍需实测。
 
 ## G · v0.14.7
 
