@@ -10,9 +10,14 @@
 
 本仓库仅发布源码和说明，不包含系统镜像、原厂固件、私钥、完整校准文件、分区备份或安装包。下方「既有实机记录」来自原 TB322FU 项目。请勿把其他机型的安装器、分区地址或刷机 XML 用在 Y700 上。
 
-## G 版 · v0.14.7 · 镜像触控与屏幕键盘
+## H 版 · v0.14.8 · DP 2K240、DP 音频与 USB 3.2 Gen 2
 
-**G 版已完成离线测试，尚未刷机。** 保留 F1.3 DP 的外屏档位。项目[版本号](VERSION)为 `0.14.7`，末位 7 对应 G。设备树、项目镜像、状态栏应用和本地驱动采用同一版本号。上游基线仍为 v0.14.0。
+**H 版已接入长边 D/F 共存方案，尚未上机验证。** [主线版本](VERSION)为 `0.14.8`，上游基线仍为 v0.14.0。启动包只保留 E 自带的 NativeAdrenoMetal 和 Turnip，不引入 G7、G12 或后续实验图形插件。
+
+- 长边协商到两条 HBR3 通道时，驱动先尝试普通 RGB 模式。只有显示器提供指定 2560×1440 240 Hz 时序、DSC 1.2、FEC 和立体声能力，且 DCE2 可用，才追加 [DSC 8 bpp 选项](y700_usb3/coexist/qhd240/dsc8/README.md)。C/E 四通道继续走原路径。
+- 支持 DP 双声道 48 kHz LPCM。原双口管理器将控制器交给长边后，USB 主机才尝试 SuperSpeed。Gen 2 以 xHCI 实际协商到 10 Gbit/s 为准。见[构建与验收](y700_peripherals/README.md)。
+
+## G 版沿用功能
 
 「关于 Y700-macOS」列出 MrCashmere、Fish_Neko 和上游贡献者，提供项目链接及本地 MITNC 全文与上游声明。
 
@@ -84,7 +89,7 @@ F1.1 保留 [917f843](https://github.com/miaoyu114514-coder/Y700-macOS/commit/91
 | --- | --- | --- |
 | [前后置摄像头](y700_camera/README.md) | 后置 S5KJNS、前置 GC08A8，RAW10 取帧路径、预览、CoreMediaIO 双设备和后摄单次对焦 | 内核摄像头服务已就绪。一次使用一路，前后摄实际取帧、方向、色彩及帧率待验 |
 | [磁吸合盖息屏](y700_peripherals/Hall.h) | SSC 霍尔事件、内屏背光与触控联动、电源键兜底。外接屏幕时只关内屏背光 | 首次查询失败后重试成功，已收到 `near=0`。合盖、开盖及唤醒待验，深度休眠保留电源键唤醒 |
-| [USB-C 视频输出](y700_dp/README.md) | 长边主口 DP Alt Mode、EDID、链路训练、第二显示实例与热插拔 | F1.3 DP 已实测 2K240。4K60、单缓冲撕裂和睡醒重连待验，未支持 DP 音频 |
+| [USB-C 视频输出](y700_dp/README.md) | 长边主口 DP Alt Mode、EDID、链路训练、第二显示实例与热插拔 | F1.3 DP 已实测 2K240。4K60、单缓冲撕裂和睡醒重连待验。H 版增加 DP 音频与 DSC 双通道共存，待实机验证 |
 | [双 X 轴线性马达](y700_haptics/README.md) | AW86937 两侧独立或成对单次振动，校验波形并检查停机 | 键盘反馈默认关闭。强度和同步待验 |
 | [USB-C 模拟音频](y700_headset/README.md) | 双口 DIO4480 / FSA4480 仲裁、耳机输出、耳麦输入、拔出恢复内置双麦和扬声器 | 待验无 DAC 转接头及并发录放。未实现线控按键 |
 
@@ -179,7 +184,7 @@ python3 -B y700_sdhc/make_y700_sensor_pack.py \
 
 上游仓库的实际地址是 [yzddmr6/onepluspad-2pro-macos](https://github.com/yzddmr6/onepluspad-2pro-macos)。感谢 yzddmr6、上游贡献者及 [NOTICE](NOTICE) 中列出的相关项目。Y700 适配由本仓库独立维护。
 
-F1.1 独立目录中的 G7 插件源自 [Xran66/Y700-macOS 的 Native Metal](https://github.com/Xran66/Y700-macOS/tree/294c140a861aa4d09e6a4e0fb2c5a7c3ba032fef/native-metal)。[集成与验证](y700_peripherals/README.md#native-metal-g7)仅使用本地构建产物，插件和 Mesa 各自的许可随本地包附带。
+F1.1 独立目录中的 G7 插件源自 [Xran66/Y700-macOS 的 Native Metal](https://github.com/Xran66/Y700-macOS/tree/294c140a861aa4d09e6a4e0fb2c5a7c3ba032fef/native-metal)。[集成与验证](y700_peripherals/README.md#native-metal-g7)记录保留供旧版复查。H 版不打包该插件。
 
 从 R3 的许可更新起，MrCashmere 独立新增的板级适配、构建工具和测试中，文件头标有 `SPDX-License-Identifier: LicenseRef-MITNC-1.0` 的代码按 [MITNC 1.0](LICENSES/LicenseRef-MITNC-1.0.txt) 提供。该许可含针对 Anthropic 等特定主体的限制，属于[源码可见许可](https://github.com/the-shop/mitnc#readme)。可运行 `git grep -l 'SPDX-License-Identifier: LicenseRef-MITNC-1.0' -- 'y700_*'` 查看文件范围。
 

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
-"""Set ownership on the new F1.1 payload in a detached, disposable Project image.
+"""Set ownership on the performance helper and launch daemon in a detached, disposable Project image.
 
 Use the existing APFS tools for checkpoint / volume / filesystem traversal. Only
 an unsealed, single-volume, snapshot-free Project image is accepted. No mount,
@@ -23,13 +23,9 @@ SIZE = 106954752
 PAGE = 4096
 PERF = 'opt/erhai/libexec/y700-perf'
 PLIST = 'System/Library/LaunchDaemons/local.y700.perf.plist'
-G7 = 'opt/erhai/libexec/y700-g7'
-BUNDLE = G7 + '/NativeAdrenoMetal.bundle/Contents/'
-MODES = {PERF: 0o100755, PLIST: 0o100644, G7 + '/NativeAdrenoMetal.publish': 0o100644,
-         BUNDLE + 'Info.plist': 0o100644, BUNDLE + '_CodeSignature/CodeResources': 0o100644,
-         BUNDLE + 'MacOS/NativeAdrenoMetal': 0o100755, BUNDLE + 'Resources/gpu-build.json': 0o100644}
+MODES = {PERF: 0o100755, PLIST: 0o100644}
 DIRS = {str(p) for name in MODES for p in Path(name).parents if p != Path('.')}
-TARGETS = set(MODES) | {d for d in DIRS if d == G7 or d.startswith(G7 + '/')}
+TARGETS = set(MODES)
 MODES.update(dict.fromkeys(DIRS, 0o40755))
 TEXT_MODE = {0o100644: '-rw-r--r--', 0o100755: '-rwxr-xr-x', 0o40755: 'drwxr-xr-x'}
 
@@ -68,8 +64,9 @@ def listing(path):
                 and fields['Alternate Stream'] == '-', 'duplicate or linked entry')
         seen.add(inode)
         result[name] = fields
-    require({n for n in result if n == G7 or n.startswith(G7 + '/')} == TARGETS - {PERF, PLIST},
-            'unexpected G7 layout')
+    require(not any(n.startswith('opt/erhai/libexec/y700-g') or
+                    n.endswith('/NativeAdrenoMetal.publish') for n in result),
+            'unexpected experimental graphics payload')
     require(MODES.keys() <= result.keys(), 'missing path')
     return result
 

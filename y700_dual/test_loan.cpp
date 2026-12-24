@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "HostLoan.h"
+#include "../y700_usb3/coexist/Cable.h"
 #include "UsbHandoff.h"
 #include <cassert>
 #include <cstdio>
@@ -26,7 +27,12 @@ struct Manager {
     RoleSwitch rs{};
     PortSession session{};
     PortWitnesses w{};
-    struct { unsigned diagnosticSeconds=3; } gArgs;
+    struct { unsigned diagnosticSeconds=3, handoff=6; } gArgs;
+    struct Mixed {
+        bool revoked=false;
+        bool drain(bool) {return revoked;}
+    } dock;
+    Mixed *mixed=&dock;
     struct Caps { unsigned maxPorts=1; };
     struct Live { bool active=false; Caps x{}; } gLive;
     struct { bool ccs=true; unsigned rd(unsigned) { return ccs ? kPortCcs : 0; } } gHal;
@@ -217,4 +223,29 @@ void diagnostic() {
 }
 int main() {
     refused(); transitions(); failures(); diagnostic();
+    y700dock::Cable cable;
+    assert(!cable.offer(3,1) && !cable.offer(4,0));
+    for (unsigned pin : {4u,6u}) for (unsigned cc : {1u,2u}) {
+        const auto old=cable.offer(pin,cc);
+        assert(old && !cable.offer(pin,cc) && cable.available()==old);
+        assert(cable.pin(old) && !cable.pin(old));
+        cable.revoke();
+        assert(!cable.retire() && !cable.available() && !cable.pin(old));
+        assert(cable.unpin(old) && cable.retire());
+        const auto next=cable.offer(pin,cc);
+        assert(next!=old && !cable.pin(old) && cable.pin(next));
+        assert(!cable.unpin(old) && cable.unpin(next) && cable.retire());
+    }
+    for (bool safe : {false,true}) {
+        Manager m;
+        m.host();
+        m.stop=safe;
+        m.dock.revoked=true;
+        m.pass(Role::host);
+        assert(!m.gLive.active && m.reclaims==unsigned(safe));
+        m.dock.revoked=false;
+        m.pass(Role::host);
+        assert(m.gLive.active==safe && m.releases==(safe?2u:1u));
+    }
+    std::puts("PASS D/F cable revocation, stale loan replay, stopped and held host returns");
 }

@@ -11,8 +11,11 @@ inc="$sdk/System/Library/Frameworks/Kernel.framework/Headers"
 [[ -f "$inc/IOKit/IOService.h" ]] || { echo 'Set Y700_SDK to the MacOSX 26.5 SDK' >&2; exit 1; }
 work=$(mktemp -d /private/tmp/y700-display.XXXXXX)
 trap 'rm -rf "$work"' EXIT
-python3 prepare.py "$work"
+dock="$PWD/../y700_usb3"
+python3 "$dock/coexist/qhd240/dsc8/prepare.py" "$work"
+python3 live.py "$work"
 upstream="$PWD/../y700-macos"
+python3 "$upstream/drivers/soc/usb/host/board-header.py" "$upstream/boards/erhai/board.toml" "$work/ErhaiUsbHostBoard.h"
 src="$work/drivers/soc"
 dp="$src/dp"
 gop="$src/display/NativeGopDisplay"
@@ -24,7 +27,9 @@ flags=(-target arm64e-apple-macosx26.0 -std=c++20 -mkernel -fapple-kext -fno-c++
     -D__APPLE_API_UNSTABLE -D__APPLE_API_OBSOLETE -D__APPLE_API_EVOLVING -isystem "$inc"
     -include "$PWD/KernelTarget.h" -I"$upstream/drivers/common/include" -I"$dp" -I"$gop" -I"$work" -O2
     -I"$upstream/drivers/soc/usb/Sm8750Dwc3" -DNATIVE_GOP_IOMFB_ABI=2 -I"$src/display" -I"$upstream/userland/gop-shot"
-    -I"$upstream/drivers/common/log" -I"$upstream/drivers/soc/frametrace" -I"$upstream/drivers/soc/gpu")
+    -I"$PWD" -I"$dock/coexist" -I"$dock" -I"$dock/dp_audio"
+    -I"$upstream/drivers/soc/usb/host/Sm8750UsbHost" -I"$upstream/drivers/common/smmu"
+    -I"$upstream/drivers/soc/power/Sm8750Power" -I"$upstream/drivers/common/log" -I"$upstream/drivers/soc/frametrace" -I"$upstream/drivers/soc/gpu")
 for unit in Sm8750Dp Sm8750DpBridge Sm8750DpOut; do
     /usr/bin/clang++ "${flags[@]}" -c "$dp/$unit.cpp" -o "$work/$unit.o"
 done

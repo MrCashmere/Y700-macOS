@@ -10,6 +10,7 @@
 #include "Y700Dp.h"
 #include "Sm8750DpBridge.h"
 #include "Sm8750DpOut.h"
+#include "LiveDock.h"
 
 class Sm8750Dp : public IOService {
     OSDeclareDefaultStructors(Sm8750Dp)
@@ -19,9 +20,11 @@ class Sm8750Dp : public IOService {
     erhaidpext::Catalog next;
     y700dp::Reports reports;
     y700dp::Retry retry;
-    uint32_t epoch = 0;
+    uint32_t epoch = 0, servedCable=0;
     sm8750dpbridge::DpBridge bridge;
     y700dp::Lease lease;
+    y700dock::LiveDock dock{bridge};
+    bool draining=false;
     bool ready = false, awake = false, pending = false;
     bool online = false;
     bool sleepAck = false, running = false;
@@ -31,6 +34,7 @@ class Sm8750Dp : public IOService {
         IOLockWakeup(lock, &pending, false);
     }
     void invalidate() {
+        y700dock::loans.revoke();
         reports.reset = true;
         reports.irq = false;
         retry.clear();
@@ -39,19 +43,42 @@ class Sm8750Dp : public IOService {
     static void event(void *ctx, const Sm8750PortEvent *raw) {
         auto *s = static_cast<Sm8750Dp *>(ctx);
         IOLockLock(s->lock);
+        const auto cable=s->reports.cable;
         if (s->reports.accept(raw)) {
+            if (s->reports.cable!=cable) y700dock::loans.revoke();
             if (s->reports.reset) __atomic_add_fetch(&s->epoch, 1u, __ATOMIC_RELEASE);
             s->retry.clear();
             s->signal();
         }
         IOLockUnlock(s->lock);
     }
-    void drop() {
+    bool stopVideo(bool retime=false) {
         __atomic_store_n(&online, false, __ATOMIC_RELEASE);
-        if (lease.lanes) {
-            bridge.reconcile({}, false, false);
-            lease.release();
+        // A routine retime must retain the queued raster and USB loan
+        // while the DSP drains its four outstanding periods.
+        for (unsigned i=0; !dock.stopSound(retime); ++i) {
+            if (i==100) return false;
+            IOSleep(5);
         }
+        if (lease.lanes) {
+            // Never rebind to a replacement cable for a sink undo.
+            if (!bridge.sameConnection() || !y700_dp_current())
+                bridge.releaseSink(false,&epoch,0);
+            bridge.reconcile({},false,false);
+            if (bridge.linkUp() || bridge.stopPending() || sm8750dpout::active()) return false;
+        }
+        return true;
+    }
+    bool drop() {
+        draining=true;
+        offline();
+        if (!stopVideo() || !dock.close()) return false;
+        draining=false;
+        lease.release();
+        return true;
+    }
+    void offline() {
+        setProperty("Y700DPAudio", kOSBooleanFalse);
         setProperty("DPLink", kOSBooleanFalse);
         removeProperty("Y700DPOutput");
         setProperty("DPActiveMode", 0ULL, 32);
@@ -60,7 +87,7 @@ class Sm8750Dp : public IOService {
     }
     // The worker alone touches the bridge. Return true only for a
     // potentially transient failure on a still-current connection.
-    bool process(const sm8750dp::PortState &p, bool enable, bool reset, bool interrupt,
+    bool process(const sm8750dp::PortState &p, bool enable, bool reset, bool interrupt, uint32_t cable,
                  uint32_t generation, unsigned attempt, erhaidpext::Timing choice) {
         setProperty("DPEventCount", uint64_t(p.events), 32);
         setProperty("DPHotplugHigh", p.hpd ? kOSBooleanTrue : kOSBooleanFalse);
@@ -74,7 +101,23 @@ class Sm8750Dp : public IOService {
             IOLog("Y700 DP: event=%u svid=%04x cc=%u mux=%u pin=%u hpd=%u enable=%u lanes=%u\n",
                   unsigned(p.events), unsigned(p.svid), unsigned(p.orientation), unsigned(p.mux),
                   unsigned(p.pin), unsigned(p.hpd), unsigned(enable), unsigned(sm8750dp::plugPlan(p).lanes));
-        if (reset || !enable || !y700dp::route(p)) drop();
+        const bool mixed=enable && y700dp::mixed(p);
+        const bool retain=mixed && servedCable==cable && dock.shared && y700_dp_current();
+        if (draining || !enable || servedCable!=cable || ((reset || !y700dp::route(p)) && !retain)) {
+            if (!drop()) return true;
+        } else if (reset && retain) {
+            if (!stopVideo()) {draining=true; return true;}
+            offline();
+        }
+        servedCable=cable;
+        if (mixed && !p.hpd) {
+            bridge.bindEpoch(&epoch,generation);
+            if (!bridge.sameConnection()) return false;
+            if (!lease.lanes && !lease.acquire(p,true)) return true;
+            if (!dock.open(p) || !dock.shared) {drop(); return true;}
+            setProperty("DPStatus","hpd-low-usb-ready");
+            return false;
+        }
         if (!enable || !y700dp::route(p)) {
             setProperty("DPStatus", !enable ? "waiting-for-framebuffer-or-power" :
                         !p.seen ? "waiting-for-port0" : !p.dp ? "not-dp" :
@@ -93,8 +136,19 @@ class Sm8750Dp : public IOService {
             setProperty("DPStatus", "route-revoked");
             return false;
         }
-        bridge.choose(choice, choice.id!=0);
-        bridge.reconcile(p, true, interrupt);
+        const bool retrain=choice.id || (interrupt && bridge.linkUp() && !bridge.healthyIrq());
+        if (retrain && !stopVideo(true)) {
+            draining=true;
+            return true;
+        }
+        if (!bridge.linkUp()) {
+            if (!dock.prepare(p)) {
+                drop();
+                return true;
+            }
+            bridge.choose(choice,false);
+            bridge.reconcile(p,true,false);
+        }
         char status[256]{};
         bridge.formatStatus(status, sizeof status);
         setProperty("DPStatus", status);
@@ -104,21 +158,27 @@ class Sm8750Dp : public IOService {
         if (!valid || !bridge.linkUp() || bridge.activeMode() != 3 || !bridge.catalog(next)) {
             const bool again = valid && bridge.retryable();
             next.count=next.activeId=0;
-            drop();
+            // Keep a live USB loan across a failed modeset and RGB fallback.
+            if ((choice.id || dock.shared) && valid) {
+                offline();
+                if (!stopVideo(choice.id!=0)) draining=true;
+            } else drop();
             return again;
         }
+        setProperty("Y700DPAudio",dock.startSound()?kOSBooleanTrue:kOSBooleanFalse);
         setProperty("DPTimingModeId", uint64_t(bridge.timingId()), 32);
         // Expose the accepted raster and negotiated rate together. The
         // pin assignment's maximum lane count can differ from the link.
         if (const auto *mode=next.find(bridge.timingId())) {
             const auto link=bridge.trainedLink();
             char output[96];
-            snprintf(output,sizeof output,"%ux%u @ %u Hz   %s x%u   %s",
+            snprintf(output,sizeof output,"%ux%u @ %u Hz   %s x%u   %s%s",
                      mode->width,mode->height,mode->refreshHz,
                      link.rateKhz==sm8750dp::kDpHbr3Khz?"HBR3":
                      link.rateKhz==sm8750dp::kDpHbr2Khz?"HBR2":
                      link.rateKhz==sm8750dp::kDpHbrKhz?"HBR":"RBR",link.lanes,
-                     erhaidpext::rgb565(mode->width,mode->height)?"FB 565":"FB 8888");
+                     erhaidpext::rgb565(mode->width,mode->height)?"FB 565":"FB 8888",
+                     bridge.compressed()?" DSC 8 bpp":"");
             setProperty("Y700DPOutput",output);
         }
         setProperty("DPActiveMode", 3ULL, 32);
@@ -137,6 +197,8 @@ class Sm8750Dp : public IOService {
             const bool awake = s->awake && !ack, ready = s->ready;
             const uint32_t generation = __atomic_load_n(&s->epoch, __ATOMIC_ACQUIRE);
             const unsigned attempt = s->retry.attempts;
+            const auto *prior=s->menu.live.find(s->menu.live.activeId);
+            const auto previous=prior?*prior:erhaidpext::Timing{};
             const auto choice=s->menu.begin(state.reset || !ready || !awake);
             s->reports.irq = s->reports.reset = s->pending = s->sleepAck = false;
             IOLockUnlock(s->lock);
@@ -149,15 +211,17 @@ class Sm8750Dp : public IOService {
             s->setProperty("DPAwake", awake ? kOSBooleanTrue : kOSBooleanFalse);
             s->setProperty("DPFramebufferReady", ready ? kOSBooleanTrue : kOSBooleanFalse);
             bool again = s->process(state.port, ready && awake, state.reset,
-                                    state.irq, generation, attempt, choice);
+                                    state.irq, state.cable, generation, attempt, choice);
             const bool fallback = choice.id && !s->next.count &&
                 generation==__atomic_load_n(&s->epoch,__ATOMIC_ACQUIRE);
-            if (fallback) {
-                // process() already tore down the failed stream. Re-read
-                // EDID and train once more without the failed request.
-                IOLog("Y700 DP: timing %u failed, retrying default\n",choice.id);
-                again=s->process(state.port,ready && awake,true,false,generation,attempt,{});
+            if (fallback && !s->draining) {
+                if (previous.id && s->dock.shared && choice==y700dp::entry(qhd8::target,choice.id))
+                    again=s->process(state.port,ready && awake,false,false,state.cable,generation,attempt,previous);
+                if (!s->next.count && !s->draining)
+                    again=s->process(state.port,ready && awake,false,false,state.cable,generation,attempt,{});
             }
+            if (s->dock.paused && !s->draining && !s->next.count && !s->dock.stopSound())
+                s->draining=true;
             IOLockLock(s->lock);
             if (generation!=__atomic_load_n(&s->epoch,__ATOMIC_ACQUIRE)) s->next={};
             const auto old=s->menu.live.activeId;
@@ -184,7 +248,15 @@ class Sm8750Dp : public IOService {
                           erhaidpext::wideBus(t)?2u:1u,erhaidpext::busTiming(t).pixelHz);
                 }
             }
-            if (ack) s->acknowledgeSetPowerState();
+            if (s->draining) {
+                // The USB and DSP workers need to finish without scanLock.
+                // Retain the PM acknowledgement and retry the same cleanup.
+                IOSleep(25);
+                IOLockLock(s->lock);
+                s->sleepAck|=ack;
+                s->signal();
+                IOLockUnlock(s->lock);
+            } else if (ack) s->acknowledgeSetPowerState();
         }
     }
 public:

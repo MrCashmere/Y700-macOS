@@ -1,0 +1,505 @@
+--- a/Dock.h
++++ b/Dock.h
+@@ -5,12 +5,16 @@
+ #include "Combo.h"
+ #include "../dp_audio/Output.h"
+ #include "Y700Dp.h"
++#include "Transport.h"
+
+ namespace y700dock {
+ struct Power {
+     // Owner has reserved the combination PHY, with no previous display or SS
+     // user. It retains these votes through close(), even after a detach.
+     bool reserved=false, l2d=false, l3g=false, awake=false, idle=false;
++    // Optional. The resource owner has reserved and clocked both DCE2
++    // encoders through successful close() for this exact cable ticket.
++    uint64_t dce2Ticket=0;
+ };
+ struct Data {
+     unsigned selected=0,cc=0;
+@@ -36,7 +40,7 @@
+     uint32_t sequence=0, epoch=1;
+     uint32_t lastUsbSeq=0;
+     bool shared=false, seen=false, video=false, recycle=false, usbStop=false;
+-    bool needPan=false, irq=false;
++    bool needPan=false, irq=false, lostSink=false, dce2Held=false;
+     bool replay(const Sm8750PortEvent &raw) const {
+         if (!pending.length || raw.sequence!=pending.sequence || raw.length!=pending.length)
+             return false;
+@@ -99,8 +103,13 @@
+         if (audio.state()!=Phase::idle) {audio.withdraw(); return false;}
+         if (lease.lanes) {
+             if (!h.comboHeld(cable) || !h.displayAccessible(cable)) return false;
++            // Retiming retires the audio epoch before AUX cleanup. Only
++            // authorize undo on the same uninterrupted physical connection.
++            const uint32_t stamp=__atomic_load_n(&epoch,__ATOMIC_ACQUIRE);
++            bridge.releaseSink(!lostSink && !pending.length && port.hpd &&
++                               h.comboCurrent(cable) && lease.current(port),&epoch,stamp);
+             bridge.reconcile(port,false,false);
+-            if (bridge.linkUp()) return false;
++            if (bridge.linkUp() || bridge.stopPending()) return false;
+             lease.release();
+         }
+         video=false;
+@@ -170,6 +179,7 @@
+         sequence=raw.sequence; seen=true; pending={};
+         cable=lastCable=ticket;
+         port=p; shared=plan.usb3;
++        dce2Held=shared && power.dce2Ticket==ticket;
+         lastData=dataTicket=0; lastUsbSeq=0; usbStop=needPan=irq=false; route={};
+         __atomic_store_n(&revoked,0u,__ATOMIC_RELEASE);
+         if ((shared && !combo.open(ticket,e.orientation)) || !valid()) {
+@@ -193,6 +203,7 @@
+             withdraw();
+             return true;
+         }
++        if (!e.hpd) lostSink=true;
+         if (e.hpd!=port.hpd) retireVideo();
+         else if (video && e.hpd && e.irq) irq=true;
+         sm8750dp::portStep(port,e);
+@@ -254,10 +265,19 @@
+             // without letting hpd() retrain under a live audio transaction.
+             if (!bridge.healthyIrq() || !valid() || !lease.current(port)) retireVideo();
+         }
++        erhaidpext::Timing previous{};
++        if (video && shared && want.id && !lostSink &&
++            want==y700dp::entry(qhd8::target,want.id)) {
++            // Still available while audio is draining, before stopVideo
++            // clears the menu. Never replay an ID without the full raster.
++            const auto *old=modes.find(modes.activeId);
++            if (old && !(*old==want)) previous=*old;
++        }
+         if ((recycle || !port.hpd) && !stopVideo()) return false;
+         if (!port.hpd || !y700dp::route(port) || !valid() || !h.displayAccessible(cable)) return false;
+         if (video) return true;
+         if (activate(want)) return true;
++        if (previous.id && !lease.lanes && valid() && activate(previous)) return true;
+         // A previously selected raster may no longer fit the negotiated
+         // lane budget. Retry the EDID default once, after full DP teardown.
+         return want.id && !lease.lanes && valid() && activate({});
+@@ -268,7 +288,9 @@
+         if (!lease.acquire(port)) return false;
+         permit={cable,++videoSerial,port.pin,unsigned(port.orientation)+1};
+         bridge.bindEpoch(&epoch,__atomic_load_n(&epoch,__ATOMIC_ACQUIRE));
++        lostSink=false;
+         bridge.bindShared(permit);
++        bridge.grantDsc(dce2Held);
+         bridge.setEnableMode(3); // DPU scanout, as in Sm8750Dp::start
+         bridge.choose(want,false);
+         if (valid() && lease.current(port)) bridge.reconcile(port,true,false);
+@@ -307,6 +329,7 @@
+         if (!active()) return true;
+         withdraw();
+         if (!stopVideo() || !dataFree() || (shared && !combo.close())) return false;
++        dce2Held=false;
+         cable=0; shared=false; port={}; pan={}; route={};
+         return true;
+     }
+--- a/drivers/soc/dp/DpHotplug.h
++++ b/drivers/soc/dp/DpHotplug.h
+@@ -3,6 +3,7 @@
+ // Offline hotplug model for one routed SST sink. Events are serialized.
+ #pragma once
+ #include "Y700Dp.h"
++#include "Transport.h"
+
+ namespace sm8750dp {
+
+@@ -177,15 +178,27 @@
+     probe_.edid = unsigned(parsed);
+     if (parsed != EdidStatus::Ok) return DpHotplugStatus::BadEdid;
+     probe_.vic16 = edid.hasVic(16);
++    bool offer=false;
++    if constexpr (requires { io.allowDsc(); io.prepareDsc(); }) {
++      offer=io.allowDsc() && qhd8::candidate(io,caps,edid,bytes,length,pinLanes_);
++      if (offer && requested.id && y700dp::entry(qhd8::target,requested.id)==requested &&
++          !io.prepareDsc()) return DpHotplugStatus::StreamFailed;
++    }
+     const DpTrainResult training = dp_train_detail::trainWithCaps(io, pinLanes_, caps);
+     probe_.training = unsigned(training.status);
+     probe_.attempts = training.attempts;
+     if (training.status != DpTrainStatus::Trained) return DpHotplugStatus::TrainFailed;
+
+     y700dp::filterModes(edid,training.link);
+-    const DpExternalModes modes = buildDpExternalModes(edid, training.link, DpPixelFormat::Rgb8);
++    DpExternalModes modes = buildDpExternalModes(edid, training.link, DpPixelFormat::Rgb8);
+     if (!modes.count) return DpHotplugStatus::NoMode;
++    // Resolve defaults before appending the opt-in mode. Keep every
++    // original timing ID, including the four-lane RGB 240 Hz mode.
+     const auto *selected = y700dp::select(modes, requested);
++    if (offer && qhd8::linkOk(training.link) && modes.count<DpExternalModes::kMaxModes) {
++      modes.modes[modes.count++]=qhd8::target;
++      if (requested.id) selected=y700dp::select(modes,requested);
++    }
+     if (!selected) return DpHotplugStatus::NoMode;
+     probe_.active = modes.timingId(size_t(selected-modes.modes));
+     if (!io.startStream(training.link, *selected)) return DpHotplugStatus::StreamFailed;
+--- a/drivers/soc/dp/Sm8750DpBridge.h
++++ b/drivers/soc/dp/Sm8750DpBridge.h
+@@ -44,11 +44,20 @@
+     uint32_t timingId() const { return fTimingId; }
+
+     void bindShared(const y700dock::Permit &permit) {
++        fSinkAttached=true;
+         fPermit=&permit;
+         fVideoTicket=permit.display;
+     }
+     const uint8_t *audioEdid(size_t &n) const {return fHotplug.audioEdid(n);}
+-    bool healthyIrq() {return sameConnection() && fLinkUp && fHotplug.healthyIrq(fIo);}
++    bool healthyIrq() {
++        return sameConnection() && fLinkUp && fHotplug.healthyIrq(fIo) && dscHealthy();
++    }
++    void grantDsc(bool held) { fPairHeld=held; }
++    bool stopPending() const { return fStopPending; }
++    void releaseSink(bool attached,const uint32_t *epoch,uint32_t ticket) {
++        fSinkAttached=attached;
++        if (fDsc.fec && attached) bindEpoch(epoch,ticket);
++    }
+     void bindEpoch(const uint32_t *epoch, uint32_t ticket) {
+         fEpoch = epoch;
+         fTicket = ticket;
+@@ -74,6 +83,13 @@
+ private:
+     struct Io {
+         DpBridge *bridge = nullptr;
++        bool allowDsc() const {
++            auto *p=bridge->fPermit;
++            return bridge->fPairHeld && bridge->fBorrowed && bridge->sameConnection() &&
++                   p && p->allows(bridge->fVideoTicket,p->pin,bridge->fOrientation) &&
++                   bridge->enableMode()==3 && y700_dp_current();
++        }
++        bool prepareDsc() {return allowDsc() && bridge->fDsc.prepare(*this);}
+         sm8750dp::DpAuxStatus auxRead(uint32_t addr, uint8_t *buf, size_t len);
+         sm8750dp::DpAuxStatus auxWrite(uint32_t addr, const uint8_t *buf, size_t len);
+         sm8750dp::DpAuxStatus readEdid(size_t offset, uint8_t *buf, size_t size);
+@@ -140,6 +156,9 @@
+     const uint32_t *fEpoch = nullptr;
+     uint32_t fTicket = 0;
+     bool fPowered = false;
++    bool dscHealthy();
++    qhd8::Transport fDsc{};
++    bool fPairHeld=false, fStopPending=false, fSinkAttached=false;
+     bool fLinkUp = false;
+     bool fStreamOn = false;
+     bool fPhyConfigured = false;
+--- a/drivers/soc/dp/Sm8750DpBridge.cpp
++++ b/drivers/soc/dp/Sm8750DpBridge.cpp
+@@ -779,9 +779,34 @@
+     return true;
+ }
+
++bool DpBridge::dscHealthy()
++{
++    if (!fDsc.fec) return true;
++    if (!fIo.allowDsc() || !fLinkClocksOn || !fPixelClockOn || !fDp) return false;
++    return (rd(fDp,kHwDpLink)&qhd8::fecMask)==qhd8::fecMask &&
++           rd(fDp,kHwDpLink+qhd8::control)==qhd8::packetizer &&
++           rd(fDp,kHwDpLink+qhd8::dto)==qhd8::dtoValue &&
++           rd(fDp,kHwDpLink+qhd8::count)==qhd8::clocks-1 &&
++           sm8750dpout::active() && fDsc.healthy(fIo);
++}
++
+ void DpBridge::stopStream()
+ {
+     sm8750dpout::stop();
++    if (fDsc.fec) {
++        fStopPending=true;
++        if (sm8750dpout::active()) return;
++        if (fDsc.source) {
++            if (!fMapped || !fDp || !fPixelClockOn || !fLinkClocksOn) return;
++            wr(fDp,kHwDpLink+kLinkStateCtrl,0x100u);
++            (void)waitIntr2Ack(kHwIntr2IdleSent,30u);
++            wr(fDp,kHwDpLink+kLinkStateCtrl,0u);
++        }
++        const bool attached=fSinkAttached && sameConnection() && y700_dp_current();
++        if (!fDsc.stop(fIo,[this](unsigned a){return rd(fDp,kHwDpLink+a);},
++                      [this](unsigned a,uint32_t v){wr(fDp,kHwDpLink+a,v);},attached)) return;
++        fStopPending=false;
++    }
+     if (!fMapped || !fDp) {
+         fStreamOn = false;
+         fLinkUp = false;
+@@ -833,7 +858,8 @@
+ {
+     if (fOpened) {
+         live("powerdown");
+-        if (fStreamOn) stopStream();
++        if (fStreamOn || fStopPending) stopStream();
++        if (fStopPending) return;
+         if (fQmpComConfigured && fQmpPowered) {
+             wr(fQmp, kQmpDpPhy + kDpPhyPdCtl, kPdPsr);
+             wr(fQmp, kQmpDpPhy + kHwPhyAuxIntMask, 0u);
+@@ -1032,7 +1058,10 @@
+     // source, DP MSA/TU and DPU INTF0 scanout stay in sync.
+     const DpTiming timed = dpTimingFrom(timing);
+     DpMsaTu msa;
+-    if (!computeDpMsaTu(timed, link, msa)) {
++    const bool compressed=fDsc.fec;
++    if (compressed && (!dpuOut || !fIo.allowDsc() || !qhd8::linkOk(link) ||
++                       timing!=qhd8::target)) return false;
++    if (!compressed && !computeDpMsaTu(timed, link, msa)) {
+         note("stream does not fit link: %ux%u pclk=%u link=%u x%u",
+              timed.hActive, timed.vActive, timed.pixelKhz, link.rateKhz, link.lanes);
+         return false;
+@@ -1041,7 +1070,9 @@
+     live("pixclk");
+
+     uint32_t tuReg = 0, validBoundary = 0;
+-    if (!calcTu(timed.pixelKhz, timed.hActive, link.lanes, link.rateKhz, &tuReg, &validBoundary)) {
++    if (compressed) {
++        if (!qhd8::msa(link,msa,tuReg,validBoundary)) return false;
++    } else if (!calcTu(timed.pixelKhz, timed.hActive, link.lanes, link.rateKhz, &tuReg, &validBoundary)) {
+         note("TU calculation failed");
+         return false;
+     }
+@@ -1052,8 +1083,8 @@
+     if (!busKhz || busKhz >= fQmpVcoDivKhz) return false;
+     const Mnd mnd = solvePixelMnd(busKhz, fQmpVcoDivKhz);
+     if (wide) {
+-        // The MSA, link utilization, and TU delay all use RGB888 wire
+-        // pixels. Leave at least FS/FE in each TU and four blank pixels.
++        // MSA uses full raster pixels for both encodings. The selected
++        // TU must leave FS/FE and fit the horizontal blanking interval.
+         const uint32_t valid = validBoundary & 0xffffu;
+         const uint32_t delay = validBoundary >> 16;
+         if (!dpuOut || link.rateKhz != fQmpRateKhz ||
+@@ -1143,14 +1174,22 @@
+     }
+     wr(fDp, kHwDpLink + kHwLinkMvid, msa.mvid);
+     wr(fDp, kHwDpLink + kHwLinkNvid, msa.nvid);
+-    wr(fDp, kHwDpP0 + kHwP0CompressionDto, 0u);
++    static_assert(kHwDpP0+kHwP0CompressionDto==kHwDpLink+qhd8::dto);
++    if (!compressed) wr(fDp, kHwDpP0 + kHwP0CompressionDto, 0u);
+     wr(fDp, kHwDpLink + kHwLinkValidBoundary, validBoundary);
+     wr(fDp, kHwDpLink + kLinkTu, tuReg);
+     wr(fDp, kHwDpLink + kHwLinkValidBoundary2, 0u);
+
+     if (dpuOut) {
++        if (compressed && !fDsc.enable(fIo,
++            [this](unsigned a){return rd(fDp,kHwDpLink+a);},
++            [this](unsigned a,uint32_t v){wr(fDp,kHwDpLink+a,v);},
++            [this]{return fIo.allowDsc();})) {
++            strlcpy(fLastError,"dsc8-fec-pps",sizeof fLastError);
++            return false;
++        }
+         live("dpu-start");
+-        if (!sameConnection() || !y700_dp_current() || !sm8750dpout::start(timing)) {
++        if (!sameConnection() || !y700_dp_current() || !sm8750dpout::start(timing,compressed)) {
+             note("DPU INTF0 external scanout start failed");
+             strlcpy(fLastError, "dpu-out-failed", sizeof fLastError);
+             strlcpy(fStage, "dpu-out-fail", sizeof fStage);
+@@ -1177,6 +1216,7 @@
+         wr(fDp, kHwDpP0 + kP0BistEnable, 1u);
+         wr(fDp, kHwDpP0 + kP0TimingEngineEn, 1u);
+     }
++    if (compressed && !fIo.allowDsc()) return false;
+     live("stream-send");
+     wr(fDp, kHwDpLink + kLinkStateCtrl, kLinkStateSendVideo);
+
+@@ -1184,15 +1224,17 @@
+     const bool readyLink = waitBits(fDp, kHwDpLink + kLinkMainlinkReady, 1u, 1u, 1000, 10);
+     ackPendingIntr2();
+     ackPendingIntr1();
++    if (compressed && (!readyVideo || !readyLink || !fIo.allowDsc() ||
++                       !dscHealthy())) return false;
+     live("stream-ready");
+     fStreamOn = true;
+     fLinkUp = true;
+     fWidth = timed.hActive;
+     fHeight = timed.vActive;
+     fRefresh = (timing.refresh16_16 + 0x8000u) >> 16;
+-    strlcpy(fStage, dpuOut ? "dpu-stream" : "tpg-stream", sizeof fStage);
++    strlcpy(fStage, compressed ? "dpu-dsc8" : dpuOut ? "dpu-stream" : "tpg-stream", sizeof fStage);
+     note("%s stream %ux%u@%u pclk=%ukHz link=%u x%u mvid=0x%x nvid=0x%x tu=0x%x vb=0x%08x ready=%u/%u",
+-         dpuOut ? "DPU INTF0" : "TPG",
++         compressed ? "DPU DSC8 FEC" : dpuOut ? "DPU INTF0" : "TPG",
+          timed.hActive, timed.vActive, fRefresh, timed.pixelKhz, link.lanes, link.rateKhz / 100u,
+          msa.mvid, msa.nvid, tuReg, validBoundary, readyLink ? 1u : 0u, readyVideo ? 1u : 0u);
+     return y700dp::baseline(timing) ? (readyLink || readyVideo) : (readyLink && readyVideo);
+@@ -1206,6 +1248,7 @@
+     if (!havePort || !sameConnection() || !y700dp::route(port) || !y700_dp_current()) {
+         (void)fHotplug.hpd(fIo, false, false, 0);
+         powerDown();
++        if (fStopPending) return;
+         sm8750dpout::resetFront();
+         return;
+     }
+--- a/drivers/soc/dp/Sm8750DpOut.h
++++ b/drivers/soc/dp/Sm8750DpOut.h
+@@ -15,7 +15,7 @@
+ // 2560x1440; only the vertical totals (and therefore the frame period) change between 120 / 100 / 60 Hz
+ // (fix7). Idempotent when already running at the same timing: true when the pipeline is running (already
+ // started or latched now); false on a refusal or a timeout, with nothing left enabled. Never panics.
+-bool start(const sm8750dp::DpExternalTiming &timing);
++bool start(const sm8750dp::DpExternalTiming &timing,bool compressed=false);
+
+ // Stop the external pipeline only (INTF0 disable + CTL1 active bits cleared).
+ // Idempotent; a no-op when start() never touched the hardware.
+--- a/drivers/soc/dp/Sm8750DpOut.cpp
++++ b/drivers/soc/dp/Sm8750DpOut.cpp
+@@ -17,6 +17,7 @@
+ #include "Y700Dp.h"
+ #include "Sm8750DpOut.h"
+ #include "SplitPlan.h"
++#include "Transport.h"
+
+ #include <IOKit/IODeviceMemory.h>
+ #include <IOKit/IOLib.h>
+@@ -200,6 +201,8 @@
+
+ // ------------------------------------------------------------------------------------------- blocks
+ // One unscaled linear rect per DMA. Source X and output X are frame-relative. Values follow DpuCursor::program start path.
++#include "Encoder.inc"
++
+ void programDma0(const IntfTiming &t, uint32_t base)
+ {
+     mmioWr(base + kSrc1Addr, 0);
+@@ -289,8 +292,8 @@
+     mmioWr(kIntf0 + kIntfCountEn, kCountersOn);
+     mmioWr(kIntf0 + kIntfConfig, cfg);
+     mmioWr(kIntf0 + kIntfPanelFormat, kPanelFormatRgb888);
+-    mmioWr(kIntf0 + kIntfConfig2, config2(t.dual));
+-    mmioWr(kIntf0 + kIntfDataHctl, dataHctl);
++    mmioWr(kIntf0 + kIntfConfig2, gPair.owned ? kDscConfig : config2(t.dual));
++    mmioWr(kIntf0 + kIntfDataHctl, gPair.owned ? kDscWindow : dataHctl);
+     mmioWr(kIntf0 + kIntfActiveDataHctl, 0);   // msm leaves active_data_hctl 0 for the full-width window
+     mmioWr(kIntf0 + kIntfMux, (mmioRd(kIntf0 + kIntfMux) & ~0xfu) | kLmIdx);   // LM4 -> PP4 -> INTF0
+ }
+@@ -340,10 +343,12 @@
+ bool splitLatched(const IntfTiming &t)
+ {
+     if (!t.dual) return true;
+-    if (mmioRd(kCtl1+kMergeActive)!=kMerge2Bit || mmioRd(kMerge2+kMergeMode)!=kHorizontal ||
+-        mmioRd(kCtl1+kCtlPipeActive)!=pipes(true) || mmioRd(kCtl1+kCtlFetchActive)!=pipes(true) ||
++    if (gPair.owned ? !gPair.latched() :
++        (mmioRd(kCtl1+kMergeActive)!=kMerge2Bit || mmioRd(kMerge2+kMergeMode)!=kHorizontal ||
++         mmioRd(kIntf0+kIntfConfig2)!=config2(true))) return false;
++    if (mmioRd(kCtl1+kCtlPipeActive)!=pipes(true) || mmioRd(kCtl1+kCtlFetchActive)!=pipes(true) ||
+         mmioRd(kCtl1+kCtlLayerActive)!=layers(true) || mmioRd(kCtl1+kCtlIntfActive)!=kIntf0ActiveBit ||
+-        mmioRd(kIntf0+kIntfConfig2)!=config2(true) || (mmioRd(kIntf0+kIntfMux)&15u)!=kLmIdx)
++        (mmioRd(kIntf0+kIntfMux)&15u)!=kLmIdx)
+         return false;
+     for (unsigned i=0; i<2; ++i) {
+         const uint32_t dma=i?kDma1:kDma0, lm=i?kLm5:kLm4;
+@@ -385,14 +390,19 @@
+     }
+     if (dual) {
+         mmioWr(kLm5+kLmOpMode,mmioRd(kLm5+kLmOpMode)&~(1u<<31));
+-        mmioWr(kCtl1+kMergeActive,0);
+-        mmioWr(kMerge2+kMergeMode,0);
+-        mmioWr(kCtl1+kMergeFlush,kMerge2Bit);
++        if (gPair.owned) {
++            if (!gPair.restore()) return false;
++            mmioWr(kCtl1+kDscFlush,kPair);
++        } else {
++            mmioWr(kCtl1+kMergeActive,0);
++            mmioWr(kMerge2+kMergeMode,0);
++            mmioWr(kCtl1+kMergeFlush,kMerge2Bit);
++        }
+     }
+     mmioWr(kCtl1+kCtlIntfFlush,kIntf0ActiveBit);
+-    mmioWr(kCtl1+kCtlFlush,fullFlush(dual));
++    mmioWr(kCtl1+kCtlFlush,scanFlush(dual));
+     for (unsigned i = 0; i < 200; ++i) {   // best effort: the latch may not complete with INTF stopped
+-        if ((mmioRd(kCtl1 + kCtlFlush) & fullFlush(dual)) == 0) break;
++        if ((mmioRd(kCtl1 + kCtlFlush) & scanFlush(dual)) == 0) break;
+         IODelay(100);
+     }
+     if (dual && (mmioRd(kCtl1+kMergeActive) || mmioRd(kMerge2+kMergeMode) ||
+@@ -401,6 +411,8 @@
+         note("split release unconfirmed; retaining scanout ownership");
+         return false;
+     }
++    if (gPair.owned && (mmioRd(kCtl1+kCtlFlush)&scanFlush(true))) return false;
++    gPair.owned=false;
+     gTouched = false;
+     gTiming = {};
+     gFrontPhys = kFbAddr32;
+@@ -415,11 +427,11 @@
+     return status != 0xffffffffu && (status & 1u) && (mmioRd(kIntf0 + kIntfEn) & 1u);
+ }
+
+-bool startLocked(const IntfTiming &t)
++bool startLocked(const IntfTiming &t,bool compressed)
+ {
+     if (!y700_dp_current() || !ensureMappedLocked()) return false;
+     if (gTouched) {
+-        if (sameTiming(gTiming, t) && runningLocked()) return true;
++        if (gPair.owned==compressed && sameTiming(gTiming, t) && runningLocked()) return true;
+         if (!disarmLocked()) return false;
+     }
+     if (gFrontPhys != kFbAddr32 || !t.validFrame(gFrontPhys)) return false;
+@@ -441,6 +453,14 @@
+         note("REFUSED: external DPU resources busy, split=%u",unsigned(t.dual));
+         return false;
+     }
++    if (compressed && (!t.dual || t.packed() || !gPair.enable())) {
++        if (gPair.owned) {
++            gTiming=t;
++            gTouched=true;
++            disarmLocked();
++        }
++        return false;
++    }
+     gTiming=t;   // stop must know which blocks to release even on failed latch
+     if (t.dual && (mmioRd(kTopIntrStatus)&kIntrIntf0Underrun))
+         mmioWr(kTopIntrClear,kIntrIntf0Underrun);
+@@ -452,8 +472,10 @@
+     if (t.dual) {
+         programDma0(t,kDma1);
+         programLm4(t,kLm5);
+-        mmioWr(kMerge2+kMergeMode,kHorizontal);
+-        mmioWr(kCtl1+kMergeActive,kMerge2Bit);
++        if (!compressed) {
++            mmioWr(kMerge2+kMergeMode,kHorizontal);
++            mmioWr(kCtl1+kMergeActive,kMerge2Bit);
++        }
+     }
+     programCtl1(t.dual);
+
+@@ -469,19 +491,21 @@
+          (t.hTotal << 16) | t.hSync, t.vTotal * t.hTotal, t.vSync * t.hTotal,
+          (t.vSync + vbp) * t.hTotal + hStart, (t.vTotal - vfp) * t.hTotal - 1u - hfp,
+          (t.vSync + vbp) * t.hTotal + hStart, (t.vSync + vbp) * t.hTotal + hStart + t.height * t.hTotal - 1u,
+-         (hEnd << 16) | hStart, ((hStart + t.laneWidth() - 1u) << 16) | hStart, config2(t.dual), t.polarity,
+-         t.dual ? "2ppc/LM4+5" : "opd-legacy");
++         (hEnd << 16) | hStart, compressed ? kDscWindow : ((hStart+t.laneWidth()-1u)<<16)|hStart,
++         compressed ? kDscConfig : config2(t.dual), t.polarity,
++         compressed ? "2ppc/DSC4+5" : t.dual ? "2ppc/LM4+5" : "opd-legacy");
+     note("TOP: intf_sel=0x%08x split=0x%08x dce=0x%08x dp_phy=0x%08x",
+          mmioRd(0x004u), mmioRd(0x2f4u), mmioRd(0x450u), mmioRd(0x460u));
+
+-    if (t.dual) mmioWr(kCtl1+kMergeFlush,kMerge2Bit);
++    if (compressed) mmioWr(kCtl1+kDscFlush,kPair);
++    else if (t.dual) mmioWr(kCtl1+kMergeFlush,kMerge2Bit);
+     mmioWr(kCtl1 + kCtlIntfFlush, kIntf0ActiveBit);   // msm trigger_flush_v1: INTF sub-flush before CTL_FLUSH
+-    mmioWr(kCtl1 + kCtlFlush, fullFlush(t.dual));
++    mmioWr(kCtl1 + kCtlFlush, scanFlush(t.dual));
+     mmioWr(kIntf0 + kIntfEn, 1);                      // timing engine last
+
+     bool flushed = false;
+     for (unsigned i = 0; i < 1000; ++i) {             // up to 100 ms for the CTL latch
+-        if ((mmioRd(kCtl1 + kCtlFlush) & fullFlush(t.dual)) == 0u) { flushed = true; break; }
++        if ((mmioRd(kCtl1 + kCtlFlush) & scanFlush(t.dual)) == 0u) { flushed = true; break; }
+         IODelay(100);
+     }
+
+@@ -517,7 +541,7 @@
+
+ }  // namespace
+
+-bool start(const sm8750dp::DpExternalTiming &timing)
++bool start(const sm8750dp::DpExternalTiming &timing,bool compressed)
+ {
+     if (!gLock) {
+         IOLock *lock = IOLockAlloc();
+@@ -529,7 +553,8 @@
+     }
+     IOLockLock(gLock);
+     IntfTiming t{};
+-    const bool ok = makeTiming(timing, t) && startLocked(t);
++    const bool ok = (!compressed || timing==qhd8::target) &&
++                    makeTiming(timing, t) && startLocked(t,compressed);
+     IOLockUnlock(gLock);
+     return ok;
+ }

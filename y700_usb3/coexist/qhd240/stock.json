@@ -1,0 +1,62 @@
+{
+  "overlay": 51,
+  "base_dtbs": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "source": {
+    "dp_flags": [
+      "dsc-feature-enable",
+      "fec-feature-enable",
+      "dsc-continuous-pps",
+      "widebus-enable",
+      "4ppc-enable",
+      "mst-enable"
+    ],
+    "dp_max_pclk_khz": 675000,
+    "dp_altmode_port": 0,
+    "shared_phy": "0x88e8000",
+    "usb_maximum_speed": "super-speed-plus",
+    "dsc_revision": "1.2",
+    "dsc_linewidth": 2560,
+    "dsc_offsets": [
+      "0x81000",
+      "0x82000",
+      "0x83000",
+      "0x84000"
+    ],
+    "encoder_entries": 8
+  },
+  "msm_drm": {
+    "sha256": "0fbd5be7280842c9257c71dbf3ada5ac9b240b53afe18793e38ed035c216fc8b",
+    "symbols": [
+      "dp_parser_dsc",
+      "dp_parser_fec",
+      "dp_parser_widebus",
+      "dp_display_validate_mode",
+      "dp_ctrl_fec_setup",
+      "dp_panel_get_dto_params",
+      "dp_catalog_panel_dsc_cfg",
+      "dp_catalog_panel_pps_flush",
+      "dp_panel_update_pps",
+      "sde_dsc_populate_dsc_config",
+      "sde_hw_dsc_bind_pingpong_blk"
+    ],
+    "pps_buffer_bytes": 128,
+    "pps_written_bytes": 88,
+    "pps_link_first": "0x1a8",
+    "pps_link_last_word": "0x1fc",
+    "audio_link_cfg": "0x200",
+    "audio_link_acr": "0x210",
+    "sdp_cfg": [
+      "0x228",
+      "0x22c"
+    ]
+  }
+}

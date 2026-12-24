@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build the host and gadget against the same platform-function ABI."""
 import subprocess as sp
+from hashlib import sha256
 import sys
 from board import here, repo, drivers, soc, usb, power, kernel, edit
 
@@ -47,10 +48,32 @@ def build(w,k):
       if (loanEndBars(ended)) rs.failedThisConnection = true; // not again until the partner goes away''',
            '''      y700Returned(gLoan, rs, ended, stopped, reclaimed);
       if (reclaimed) gTrace.end();''')
+    dock=here.parent/'y700_usb3'
+    if sha256((dock/'stock_phy.inc').read_bytes()).hexdigest()!='01f21ebd0ee602d02e178b476b184efdc330785f37de60cb45f2c88c2ce3b9e2':
+        raise ValueError('expected TB322FC tuning from y700_usb3/stock_phy.py')
+    s=edit(s,'SYSCTL_DECL(_kern);','''#include "Y700Gen2.h"
+#include "coexist/Cable.h"
+#include "DpPort.h"
+extern "C" int y700_dp_snapshot(Sm8750PortEvent *);
+extern "C" int y700_dp_current();
+SYSCTL_DECL(_kern);''')
+    s=edit(s,'KernelHal gHal;', 'KernelHal gHal;\nstatic bool dockPresence(uint32_t *v) {return erhaipower::UsbcPresence::read(v); }\n#include "MixedHost.inc"')
+    s=edit(s,'  void run();','  MixedHost dock;\n  void run();')
+    s=edit(s,'void Sm8750UsbHost::run()\n{','void Sm8750UsbHost::run()\n{\n  mixed=&dock;')
+    s=edit(s,'  if (!hostSwitchLogged(h.sw)) {','''  const bool ss=mixed->start(gLoan,h.sw,policy());
+  if (ss ? mixed->usb.progress()!=y700::Progress::training : !hostSwitchLogged(h.sw)) {''')
+    s=edit(s,'    if (h.sw.stores) gReturnSafe','    if (mixed->busy() || h.sw.stores) gReturnSafe')
+    s=edit(s,'  const BackResult b = backToDevice(gHal, sw, policy());','''  if (mixed && mixed->busy()) return mixed->finish();
+  const BackResult b = backToDevice(gHal, sw, policy());''')
+    s=edit(s,'      ended = gLoan.end(nowMs(), connected, session.host, present);','''      ended = gLoan.end(nowMs(), connected, session.host, present);
+      if (ended==LoanEnd::none && !gLoan.diagnostic && gArgs.handoff==6 && mixed->drain(present))
+        ended=LoanEnd::role;''')
+    s=edit(s,'    if (fast) earliest(nowMs() + 20);','''    if (fast) earliest(nowMs() + 20);
+    if (gLive.active && mixed->busy()) earliest(nowMs()+100);''')
     path=w/'Y700Host.cpp'
     path.write_text(s)
     obj=k/'Sm8750UsbHost/Sm8750UsbHost.o'
-    kernel(path,obj,[w,here,usb,host,power/'Sm8750Power',power,
+    kernel(path,obj,[w,here,usb,host,dock,soc/'dp',power/'Sm8750Power',power,
                      *(drivers/'common'/p for p in ('log','smmu','rpmh','spmi','irq'))])
     for f in (obj,k/'Sm8750Dwc3/Sm8750Dwc3.o'):
         raw=f.read_bytes()

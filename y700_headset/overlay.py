@@ -171,7 +171,7 @@ def worker(out):
     s=s.replace('releasePlaybackHardware();','if(!usingHP()) releasePlaybackHardware();').replace('if(!tdmClockHeld) if(!usingHP())','if(!tdmClockHeld && !usingHP())')
     s=one(s,'bool spfAnnounced=false;', 'if(captureResources) y700_audio_register(changeRoute);\n    bool spfAnnounced=false;')
     s=one(s,'if(ready && output && !started && attemptedEpoch!=epoch && !beginGraph(epoch)) {','''const bool rxReady=erhaicapture::rxPower(usingHP() && (started || output) && ready);
-        if(ready && output && !started && attemptedEpoch!=epoch &&
+        if(ready && output && !displayPaused() && !started && attemptedEpoch!=epoch &&
            ((!usingHP() || rxReady) ? !beginGraph(epoch) : erhaicapture::powerFailed())) {
             attemptedEpoch=epoch;''')
     s=one(s,'        publishReady(ready,ready && erhaicapture::usable());','''        const bool canStartHP=erhaicapture::rxPower(usingHP() && (started || output) && ready)
@@ -180,7 +180,7 @@ def worker(out):
     s=one(s,'bool needStart=(available && requested', '''if(blocked && !started && !erhaicapture::active()) {
             drained=true; IOLockWakeup(lock,&drained,true);
         }
-        bool needStart=(available && (!usingHP() || canStartHP) && requested''')
+        bool needStart=(available && !displayPaused() && (!usingHP() || canStartHP) && requested''')
     s=one(s,'extern "C" const Sm8750PcmTransport *sm8750_pcm_dsp() {','''extern "C" bool y700_external_mic() {
     return y700audio::hasMic(__atomic_load_n(&currentJack,__ATOMIC_ACQUIRE));
 }
@@ -189,7 +189,60 @@ extern "C" void y700_bind_route(RouteNotice fn) {
     IOLockLock(lock); routeNotice=fn; IOLockUnlock(lock);
 }
 extern "C" const Sm8750PcmTransport *sm8750_pcm_dsp() {''')
+    s=one(s,'#include "Worker.inc"', '#include "Worker.inc"\n#include "DisplayAudio.inc"')
+    s=one(s,'    attemptedEpoch=openedEpoch=epoch;', '''    attemptedEpoch=openedEpoch=epoch;
+    if(!leftovers.uncertain && displayOutput()) return openDisplay(epoch);
+    service->setProperty("PlaybackRoute",usingHP()?"USB-C Headphones":"Internal Speakers");''')
+    # The original speaker pump duplicates LR into four slots. The stock
+    # DPTX0 stream has exactly two channels, including silence and tail fill.
+    s=one(s,'    auto *dst=static_cast<int16_t *>(pcmAt(slot*periodBytes));','''    const auto bytes=pump.period_bytes;
+    auto *dst=static_cast<int16_t *>(pcmAt(slot*bytes));''')
+    s=one(s,'bzero(dst,periodBytes);','bzero(dst,bytes);')
+    s=one(s,'dmaClean(dst,periodBytes);','dmaClean(dst,bytes);')
+    s=one(s,'*dst++=left; *dst++=right; *dst++=left; *dst++=right;',
+          '*dst++=left; *dst++=right; if(!usingDp) { *dst++=left; *dst++=right; }')
+    s=one(s,'(periodFrames-n)*8','(periodFrames-n)*(bytes/periodFrames)')
+    s=one(s,'dmaClean(pcmAt(slot*periodBytes),periodBytes);','dmaClean(pcmAt(slot*bytes),bytes);')
+    s=one(s,'pcmIova,plan.stream_id,&address','pcmIova,usingDp?0x1001:plan.stream_id,&address')
+    s=one(s,'slots,periodBytes,depth,500','slots,usingDp?y700dpa::periodBytes:periodBytes,depth,500')
+    s=one(s,'            if(!usingHP()) releasePlaybackHardware();',
+          '            if(!usingHP() && !displayOutput()) releasePlaybackHardware();')
+    s=one(s,'    if(cleaning) {','''    if(usingDp) {
+        const bool failed=!readyNotified && openedEpoch==currentEpoch;
+        started=priming=readyNotified=false;
+        releaseDisplay();
+        if(failed) notifyStopped();
+        return;
+    }
+    if(cleaning) {''')
+    s=one(s,'    if(!cleaning && seq.state==ArSeqUp && !output', '''    if(usingDp) {
+        if(seq.dsp_down) {
+            dpUncertain=false;
+            setStreaming(false);
+            closeGraph(currentEpoch);
+            return;
+        }
+        if(seq.undo_errors || (seq.timeouts && seq.pending_opcode==AR_OP_MEM_MAP))
+            dpUncertain=true;
+        if(dpUncertain) return; // keep the PCM mapping pinned until DSP loss
+        if(!output && seq.state==ArSeqIdle) ar_seq_abort(&seq,ArSeqErrAbort,0);
+    }
+    if(!cleaning && seq.state==ArSeqUp && !output''')
+    s=one(s,'answer.dst_port==seq.pending_port) ar_seq_receive(&seq,m.bytes,m.size);',
+          '''answer.dst_port==seq.pending_port) {
+        const bool mapping=usingDp && seq.pending_opcode==AR_OP_MEM_MAP;
+        ar_seq_receive(&seq,m.bytes,m.size);
+        if(mapping && seq.error==ArSeqErrAnswer) dpUncertain=true;
+    }''')
+    s=one(s,'extern "C" bool y700_external_mic() {','''extern "C" bool y700_dp_sound(unsigned action) {
+    return offerDisplay(action);
+}
+extern "C" bool y700_get_dp_sound() {
+    return __atomic_load_n(&dpOffer,__ATOMIC_ACQUIRE);
+}
+extern "C" bool y700_external_mic() {''')
     (out/'ErhaiAudio.cpp').write_text('''#include "Route.h"
+#include "Graph.cpp"
 namespace erhai { void invalidateCodec(); int headphonesOn(void *); int headphonesOff(void *); }
 namespace erhaicapture { bool rxPower(bool); bool powerFailed(); }
 '''+s)
@@ -203,6 +256,7 @@ def frontend(out):
     s=one(s,'#include "AudioDataSource.h"', '''#include "Route.h"
 #include <IOKit/IOMessage.h>
 extern "C" unsigned y700_get_jack();
+extern "C" bool y700_get_dp_sound();
 extern "C" void y700_bind_route(void (*)(unsigned));
 static bool plugged(bool input) {
     unsigned j=y700_get_jack();
@@ -210,10 +264,12 @@ static bool plugged(bool input) {
 }
 static uint32_t routeSource(bool input) {
     if(plugged(input)) return input?0x656d6963U:0x6864706eU;
+    if(!input && y700_get_dp_sound()) return 0x64706f75U;
     return input?0x696d6963U:0x6973706bU;
 }
 static const char *routeLabel(bool input) {
     if(plugged(input)) return input?"USB-C Headset Microphone":"USB-C Headphones";
+    if(!input && y700_get_dp_sound()) return "DisplayPort Audio";
     return input?"Internal Microphone":"Internal Speakers";
 }
 #include "AudioDataSource.h"''')
@@ -267,12 +323,14 @@ static bool publishDevice(''')
     (out/'Sm8750AudioDevice.cpp').write_text(s)
 
 def build(out):
+    dp=here.parent/'y700_usb3/dp_audio'
+    subprocess.run([sys.executable,'-B',dp/'stock_dp.py','--out',out/'DpGraph.inc'],check=True)
     graphs(out); codec(out); pipeline(out); worker(out); frontend(out)
     k=Path(subprocess.check_output(['xcrun','--show-sdk-path'],text=True).strip())/'System/Library/Frameworks/Kernel.framework/Headers'
     flags=['-target','arm64e-apple-macosx26.0','-mkernel','-O2','-ffreestanding','-ffixed-x18','-mno-red-zone',
            '-fno-jump-tables','-fstack-protector-strong','-Wall','-Wextra','-Werror','-Wno-sign-conversion',
            '-Wno-unused-parameter','-Wno-implicit-int-conversion','-Wno-shorten-64-to-32','-Wno-missing-field-initializers',
-           '-I',out,'-I',here,'-I',drivers/'common/include','-I',drivers/'common/log','-I',audio,'-I',mic,'-I',src,
+           '-I',out,'-I',here,'-I',dp,'-I',drivers/'common/include','-I',drivers/'common/log','-I',audio,'-I',mic,'-I',src,
            '-I',drivers/'soc/power/Sm8750Power']
     for file in sorted(out.glob('*.c*')):
         cpp=file.suffix=='.cpp'

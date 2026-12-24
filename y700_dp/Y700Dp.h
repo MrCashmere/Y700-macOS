@@ -12,6 +12,10 @@ extern "C" void y700_dp_release(void);
 
 namespace y700dp {
 using namespace sm8750dp;
+inline bool mixed(const PortState &p) {
+    return p.seen && p.attached && p.dp && p.svid==kSvidDp && p.mux==kMuxUsb3Dp &&
+           (p.pin==4 || p.pin==6) && p.orientation<=1 && plugPlan(p).usb3;
+}
 inline bool route(const PortState &p) {
     const auto plan = plugPlan(p);
     return p.seen && p.attached && p.dp && p.hpd && p.svid == kSvidDp && plan.drive &&
@@ -21,7 +25,7 @@ inline bool route(const PortState &p) {
 // is newer than every valid port-0 report already observed, including detach.
 struct Reports {
     PortState port{};
-    uint32_t sequence = 0;
+    uint32_t sequence = 0, cable = 0;
     bool reset = false, irq = false;
     bool accept(const Sm8750PortEvent *raw) {
         if (!raw || raw->length != kNotifyBytes) return false;
@@ -31,6 +35,11 @@ struct Reports {
             return false;
         sequence = raw->sequence;
         const auto step = portStep(port, e);
+        // Keep a D/F hub alive across monitor HPD, but reject even a
+        // coalesced detach/reattach with the same pin and orientation.
+        if (e.svidPayload && e.svidPayload!=e.svid && mixed(port)) port.dp=false;
+        if (mixed(port)!=mixed(step.before) ||
+            (mixed(port) && (step.changes & (kChOrientation | kChPin | kChMux)))) ++cable;
         if (!route(port) || (step.changes & (kChOrientation | kChPin | kChMux))) {
             reset = true;
             irq = false;
@@ -296,8 +305,8 @@ struct Lease {
         return lanes && route(p) && p.orientation == orientation &&
                plugPlan(p).lanes == lanes && y700_dp_current() == 1;
     }
-    bool acquire(const PortState &p) {
-        if (lanes || !route(p)) return false;
+    bool acquire(const PortState &p,bool data=false) {
+        if (lanes || !(route(p) || (data && mixed(p)))) return false;
         const auto n = plugPlan(p).lanes;
         if (y700_dp_acquire(p.orientation, n) != 1) return false;
         orientation = p.orientation;

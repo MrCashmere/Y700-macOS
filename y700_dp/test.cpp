@@ -66,6 +66,26 @@ static void registration() {
     raw.sequence = 3;
     raw.length--;
     CHECK(!e.accept(&raw) && e.sequence == 2);
+    raw.length=kNotifyBytes;
+    raw.data[14]=3;
+    raw.data[20]=0x44;
+    CHECK(e.accept(&raw) && y700dp::mixed(e.port));
+    auto ticket=e.cable;
+    raw.data[20]=4;
+    ++raw.sequence;
+    CHECK(e.accept(&raw) && !y700dp::route(e.port) && e.cable==ticket && y700dp::mixed(e.port));
+    raw.data[20]=0x44;
+    ++raw.sequence;
+    CHECK(e.accept(&raw) && e.cable==ticket && y700dp::route(e.port));
+    raw.data[14]=0;
+    ++raw.sequence;
+    CHECK(e.accept(&raw) && e.cable!=ticket);
+    raw.data[14]=3;
+    ++raw.sequence;
+    CHECK(e.accept(&raw) && e.cable!=ticket && y700dp::mixed(e.port));
+    raw.data[18]=2;
+    ++raw.sequence;
+    CHECK(e.accept(&raw) && !y700dp::mixed(e.port) && !y700dp::route(e.port));
     y700dp::Retry retry;
     for (unsigned ms : {500, 1000, 2000, 4000}) {
         retry.arm();

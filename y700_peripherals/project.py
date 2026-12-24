@@ -2,7 +2,7 @@
 """Replace only project-owned files in a fresh copy of E, never mount a physical disk."""
 from pathlib import Path
 import os, sys, struct, hashlib, re, tempfile, subprocess as sp
-import native_metal as metal
+import baseline_graphics as metal
 import y700_release as release
 here=Path(__file__).resolve().parent
 root=here.parents[1]
@@ -29,8 +29,8 @@ def unpack(project):
     return data
 perf='opt/erhai/libexec/y700-perf'
 perf_job='System/Library/LaunchDaemons/local.y700.perf.plist'
-extra={metal.isolated+name for name in metal.required} | {perf,perf_job}
-executables={metal.isolated+metal.plugin,perf}
+extra={perf,perf_job}
+executables={perf}
 def replacements(apps,camera):
     table={'libexec/sm8750-rotated':apps/'sm8750-rotated'}
     for item in ['_CodeSignature/CodeResources','MacOS/ErhaiStatus','Resources/en.lproj/Localizable.strings','Resources/zh-Hans.lproj/Localizable.strings']:
@@ -50,7 +50,6 @@ def replacements(apps,camera):
         for name in ('VERSION','NOTICE','README','README.en'):
             files[release.IDENTITY+'/'+name]=apps/name
         release.read_version(apps/'VERSION')
-        files.update(metal.files())
         for f in (perf,perf_job):
             path=artifacts/'perf'/Path(f).name
             assert path.is_file() and not path.is_symlink()
@@ -103,13 +102,7 @@ def build(out,apps,camera=None):
         try:
             assert os.path.ismount(mount) and not mount.is_symlink()
             if camera:
-                assert not (mount/metal.isolated).exists()
-                directories={a for f in metal.required for a in Path(f).parents}
-                for directory in sorted(directories,key=lambda d:len(d.parts)):
-                    new=mount/metal.isolated/directory
-                    assert new.resolve()==new
-                    new.mkdir(mode=0o755)
-                    new.chmod(0o755)
+                metal.check(mount)
             for name,p in files.items():
                 target=mount/name
                 assert target.resolve()==target
@@ -128,7 +121,7 @@ def build(out,apps,camera=None):
                 # Preserve inode, ownership and mode, never copy macOS host xattrs.
                 target.write_bytes(p.read_bytes())
             if camera:
-                metal.check_pair(mount/metal.isolated)
+                metal.check(mount)
                 for name in extra:
                     assert (mount/name).stat().st_mode & 0o777 == (0o755 if name in executables else 0o644)
         finally:
@@ -147,7 +140,7 @@ def build(out,apps,camera=None):
         diffs=[k for k in sorted(set(expected)|set(actual)) if expected.get(k)!=actual.get(k)]
         assert not diffs,diffs
         if camera:
-            metal.check_pair(d/'verified'/metal.isolated)
+            metal.check(d/'verified')
         for name in files:
             p=d/'verified'/name
             if p.read_bytes()[:4]==bytes.fromhex('cffaedfe'):

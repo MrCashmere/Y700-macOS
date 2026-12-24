@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
-"""Offline test with the pre-normalization F1.1 Project image as the sole argument."""
+"""Offline test with the pre-normalization H Project image as the sole argument."""
 from pathlib import Path
 from hashlib import file_digest
 import os
@@ -38,7 +38,7 @@ def test(source, root):
     assert p.normalize(source, out) == out
     assert digest(source) == original and not out.samefile(source)
     offsets = p.verify(out)
-    assert offsets.keys() == p.TARGETS and len(offsets) == 13
+    assert offsets.keys() == p.TARGETS and len(offsets) == 2
     assert files(out) == files(source)
     before, after = p.listing(source), p.listing(out)
     assert before.keys() == after.keys()
@@ -48,7 +48,7 @@ def test(source, root):
             assert dict(record, **{'User ID': '0', 'Group ID': '0'}) == after[name]
         else:
             assert record == after[name]
-    print('PASS 7zz decoded file hash, all', len(before), 'metadata entries and 13 target paths')
+    print('PASS 7zz decoded file hash, all', len(before), 'metadata entries and 2 target paths')
     reject('already exists', p.normalize, source, out)
     reject('unexpected metadata', p.normalize, out, root / 'rerun.img')
     assert not (root / 'rerun.img').exists()

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Read final files from disk and compare the two candidates to the pinned E image."""
 from pathlib import Path
-import native_metal as metal
+import baseline_graphics as metal
 import y700_release as release
 from project import perf, perf_job
 import os, struct, tempfile, subprocess as sp
@@ -19,6 +19,8 @@ def verify_usb(kc, flags):
                 b'Y700 DP: event=', b'Y700 DP: cold-com idle=', b'cold-com-readback',
                 b'Y700 DP: blocks=%u edid=%u vic16=%u train=%u attempts=%u',
                 b'Y700 DP: menu=',b'Y700 DP applied generation',b'DPCatalogGeneration',
+                b'Y700 D/F USB: %s PORTSC=',b'Y700DPAudio',b'DisplayPort LPCM 48 kHz',
+                b'DisplayPort Audio',b'DPU DSC8 FEC',b'dsc8-fec-pps',b' DSC 8 bpp',
                 b'USB host confirmed port='):
         if tag not in kc:raise ValueError(f'missing {tag!r}')
 
@@ -102,11 +104,12 @@ def inspect(base,kind,baseline,seed,layers,d):
     assert b'Y700 panel conversion' in rotation and b'_CFRunLoopTimerCreateWithHandler' in rotation
     assert (b'machdep.y700_lid' in rotation)==full
     if full:
-        metal.check_pair(folder/metal.isolated)
+        metal.check(folder)
+        graphic_files={k:v for k,v in actual.items() if k.startswith(metal.extensions)}
+        assert graphic_files=={k:v for k,v in baseline.items() if k.startswith(metal.extensions)}
         for old in (metal.legacy, metal.extensions+metal.plugin):
             assert identity(d/'E'/old) in trusted and actual[old]==baseline[old]
         assert not (folder/metal.extensions/metal.marker).exists()
-        assert identity(folder/metal.isolated/metal.plugin) in trusted
         assert identity(folder/perf) in trusted
         import plistlib
         release.check_collection(kc)
@@ -136,7 +139,7 @@ def inspect(base,kind,baseline,seed,layers,d):
         job=plistlib.loads((folder/perf_job).read_bytes())
         assert job['ProgramArguments'][0]=='/'+perf and job['Label']=='local.y700.perf'
         assert b'NativeAdrenoMetalDevice' in kc and b'sm8750_dpu_idle_counts' in kc
-        print('PASS original desktop Metal and Turnip, isolated G7, perf job and signatures')
+        print('PASS original desktop Metal and Turnip, no experimental graphics, perf job and signatures')
         for symbol in (b'_CGDisplayIsInMirrorSet',b'_CGDisplayMirrorsDisplay',b'_CGDisplayBounds'):
             assert symbol in rotation,symbol
         assert b'R3.3 keyboard and mirror viewport' in kc and b'Y700Native: mirror=' in kc

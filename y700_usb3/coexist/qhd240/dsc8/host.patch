@@ -1,0 +1,190 @@
+--- a/test.cpp
++++ b/test.cpp
+@@ -1,6 +1,8 @@
+ // SPDX-License-Identifier: GPL-2.0-only
+ #include "../test_usb_hardware.h"
+ #include "Dock.h"
++#include "Lab.h"
++#include "Transport.h"
+ #include "Sink.h"
+ #include <array>
+
+@@ -94,7 +96,11 @@
+         if (pin==3 || pin==5) initial[Hardware::ref]=b.clock[Hardware::ref]=1;
+         y700_port_status(1,dockFlags);
+     }
+-    void open(bool hpd=true) {assert(dock.open(b.id,report(1,pin,cc,hpd),cc,power));}
++    void open(bool hpd=true) {
++        auto p=power;
++        if (lab.grant) p.dce2Ticket=b.id+(lab.stale?1:0);
++        assert(dock.open(b.id,report(1,pin,cc,hpd),cc,p));
++    }
+     Data data() {return {b.selected,cc,b.dataId,true,true};}
+     Progress start() {
+         ControllerLoan loan;
+--- a/sink.cpp
++++ b/sink.cpp
+@@ -8,12 +8,14 @@
+ extern unsigned auxMode[2];
+ #include "Y700PhyPower.h"
+ #include "Model.h"
++#include "Sm8750DpOut.h"
++#include "Lab.h"
+
+ using sm8750dpbridge::DpBridge;
+ struct Screen::Engine {
+     DpBridge dp;
+     HotplugSink sink;
+-    bool mixed=false, scanning=false;
++    bool mixed=false;
+     uint8_t gcc=0,tcsr=0;
+     uint32_t disp[kHwDispCcBytes/4]{},controller[0x3000/4]{},tx[0x1000/4]{};
+     explicit Engine(unsigned lanes):sink({}) {
+@@ -85,6 +87,24 @@
+ static void mmioWr32(volatile uint8_t *base,unsigned off,unsigned value) {
+     auto &d=screen->engine->dp;
+     auto &r=reg(base,off,true);
++    if (base==d.fDp) {
++        const unsigned a=off-kHwDpLink;
++        if (a==0 && (value&0x1000)) {
++            assert(lab.fec);
++            if (!lab.timeout) lab.status|=1;
++        }
++        if (a==qhd8::flush && (value&1)) {
++            assert(lab.fec && lab.decoder && lab.ppsWrites>=22);
++            ++lab.flushes;
++            value&=~1u;
++        }
++        if (a==qhd8::dto) lab.dto=value;
++        if (a==qhd8::count) lab.count=value;
++        if (a>=0x1a8 && a<0x200 && lab.decoder) ++lab.ppsWrites;
++        if (lab.blockSource && a==qhd8::control && !value) return;
++        if (lab.failWord && a==lab.failWord) {lab.failWord=0; return;}
++        assert(a<0x200 || a>=0x2b0);
++    }
+     if (base==d.fGcc) value=(value&~(1u<<31))|((value&1)?0:1u<<31);
+     if (base==d.fDispCc && (off==kCcDpAuxRcg || off==kCcDpLinkRcg || off==kCcDpPixel0Rcg))
+         value&=~kHwRcgUpdate;
+@@ -96,15 +116,10 @@
+ static void IODelay(unsigned) {}
+ static void IOSleep(unsigned) {}
+ static void IOLog(const char *,...) {}
+-namespace sm8750dpout {
+-bool active() {return screen->engine->scanning;}
+-void stop() {screen->engine->scanning=false;}
+-void resetFront() {assert(!active());}
+-bool start(const DpExternalTiming &mode) {
+-    assert(!active() && mode.pixelHz);
+-    return screen->engine->scanning=!screen->fail &&
+-        !(screen->rejectQhd && mode.horizontal.active==2560);
+-}
++void Screen::grantDsc(bool held) {engine->dp.grantDsc(held);}
++bool Screen::stopPending() const {return engine->dp.stopPending();}
++void Screen::releaseSink(bool attached,const uint32_t *e,uint32_t t) {
++    engine->dp.releaseSink(attached,e,t);
+ }
+ #include "Model.inc"
+ namespace sm8750dpbridge {
+@@ -114,9 +129,39 @@
+ bool DpBridge::waitIntr2Ack(uint32_t,uint32_t) {return true;}
+ void DpBridge::ackPendingIntr1() {}
+ void DpBridge::ackPendingIntr2() {}
+-Aux DpBridge::Io::auxRead(uint32_t a,uint8_t *p,size_t n) {return screen->engine->sink.auxRead(a,p,n);}
++Aux DpBridge::Io::auxRead(uint32_t a,uint8_t *p,size_t n) {
++    if (a==0x60 || a==0x90 || a==0x120 || a==0x160 || a==0x280) {
++        assert(bridge->sameConnection() && y700_dp_current());
++        ++lab.reads;
++        if (a==0x60) {
++            assert(n==16);
++            std::copy_n(lab.caps,n,p);
++        } else {
++            assert(n==1);
++            *p=a==0x90?lab.supportsFec:a==0x120?lab.fec:a==0x160?lab.decoder:lab.status;
++        }
++        return Aux::Ack;
++    }
++    return screen->engine->sink.auxRead(a,p,n);
++}
+ Aux DpBridge::Io::auxWrite(uint32_t a,const uint8_t *p,size_t n) {
+     if (a==0x600) return Aux::Ack;
++    if (a==0x120 || a==0x160 || a==0x280) {
++        assert(bridge->sameConnection() && y700_dp_current() && n==1 && (*p<=1 || (a==0x280 && *p==3)));
++        ++lab.writes;
++        if (a==0x280) lab.status&=~*p;
++        if (a==0x120) {
++            if (*p) assert(!screen->engine->sink.phyOn);
++            lab.fec=*p;
++        }
++        if (a==0x160) {
++            if (*p) assert(lab.fec && (lab.status&1));
++            if (lab.failUndo && !*p) return Aux::Nack;
++            lab.decoder=*p;
++            if (lab.lateNack && *p) return Aux::Timeout;
++        }
++        return Aux::Ack;
++    }
+     return screen->engine->sink.auxWrite(a,p,n);
+ }
+ Aux DpBridge::Io::readEdid(size_t off,uint8_t *p,size_t n) {return screen->engine->sink.readEdid(off,p,n);}
+@@ -135,9 +180,9 @@
+ }
+ } // namespace sm8750dpbridge
+
+-Screen::Screen(unsigned n):engine(new Engine(n)) {}
++Screen::Screen(unsigned n):engine(new Engine(n)) {lab={};resetDpu();}
+ Screen::~Screen() {
+-    assert(!auxMode[0] && !auxMode[1] && !failures && !engine->scanning);
++    assert(!auxMode[0] && !auxMode[1] && !failures && !sm8750dpout::active());
+     if (screen==this) screen=nullptr;
+     delete engine;
+ }
+@@ -160,7 +205,8 @@
+     if (!up) {
+         assert(!(link[0x200/4]&1) && !(link[0x228/4]&0x100066));
+         d.reconcile(p,false,false);
+-        assert(!linkUp() && !engine->sink.streamOn && !engine->scanning && !d.fQmpPowered);
++        if (d.stopPending()) {assert(auxMode[0] && d.fPowered);return;}
++        assert(!linkUp() && !engine->sink.streamOn && !sm8750dpout::active() && !d.fQmpPowered);
+         ++stops;
+         return;
+     }
+@@ -175,9 +221,25 @@
+     putDtd(base,72,k1440p120);
+     seal(base.data());
+     engine->sink.edid=wireEdid({base,cta});
++    if (lab.advertise) {
++        base[126]=2;
++        seal(base.data());
++        auto detail=displayIdTimingBlock(true);
++        constexpr unsigned k=qhd8::clockKhz-1;
++        detail[8]=uint8_t(k); detail[9]=uint8_t(k>>8); detail[10]=uint8_t(k>>16);
++        detail[22]=49;
++        sealDisplayId(detail);
++        engine->sink.edid=wireEdid({base,cta,detail});
++    }
++    if (lab.lowerRate) {
++        auto &s=engine->sink;
++        assert(s.attempt+1<s.script.size());
++        s.script[s.attempt].cr.assign(4,kCrPending);
++        s.script[s.attempt+1].link.rateKhz=kDpHbr2Khz;
++    }
+     d.reconcile(p,true,irq);
+-    if (!d.linkUp()) return;
+-    assert(engine->scanning && d.fStreamOn && d.activeMode()==3);
++    if (!d.linkUp() || d.stopPending()) return;
++    assert(sm8750dpout::active() && d.fStreamOn && d.activeMode()==3);
+     assert(d.fBorrowed==engine->mixed);
+     ++starts;
+ }
+--- a/Sink.h
++++ b/Sink.h
+@@ -17,6 +17,9 @@
+     ~Screen();
+     void bindEpoch(const uint32_t *e,unsigned id) {epoch=e;issued=id;}
+     void bindShared(y700dock::Permit p) {permit=p;}
++    void grantDsc(bool held);
++    bool stopPending() const;
++    void releaseSink(bool attached,const uint32_t *epoch,uint32_t ticket);
+     void setEnableMode(unsigned m);
+     unsigned activeMode() const;
+     bool catalog(erhaidpext::Catalog &) const;

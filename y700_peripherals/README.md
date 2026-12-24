@@ -1,27 +1,35 @@
-# Y700 G 版 v0.14.7 离线合并构建
+# Y700 H 版 v0.14.8 离线合并构建
 
 本目录在 `917f843` 的源码基础上，重新组合本机 E 镜像缺少的上游功能，并提供一套附加外设驱动。实测目标为国行 TB322FC，沿用项目的 elden 板级命名。原项目使用的 TB322FU 名称不能证明两种硬件的全部批次兼容。构建脚本覆盖主机模拟、编译、链接、签名和文件回读。实机记录单独列出。
 
 ## 版本与边界
 
-[项目版本](../VERSION)为 `0.14.7`，补丁号 7 对应 G。[构建脚本](y700_release.py)只为组合包更新设备树的 `system-firmware-version`、项目镜像的 `VERSION`、菜单应用和本地驱动版本。镜像沿用原挂载路径，保留上游许可与原始声明。中英文「关于」页可打开本机 MITNC 全文和项目链接。上游对照构建、Darwin、加载器及第三方模块保留原始版本。
+[项目版本](../VERSION)为 `0.14.8`，补丁号 7 对应 G。[构建脚本](y700_release.py)只为组合包更新设备树的 `system-firmware-version`、项目镜像的 `VERSION`、菜单应用和本地驱动版本。镜像沿用原挂载路径，保留上游许可与原始声明。中英文「关于」页可打开本机 MITNC 全文和项目链接。上游对照构建、Darwin、加载器及第三方模块保留原始版本。
 
 | 构建 | 内容 |
 | --- | --- |
 | upstream | 保留 E 的原生键盘、背光、双口数据、刷新率和图形库。启用 917f843 的内置双麦、传感器与自动旋转、手电四档、方向锁和关于信息。启用 b938cc8 的 TF 读写热插拔、s2idle、GPU 和 UFS 挂起、四向手动旋转和空密码账户小组件修复。沿用原账户策略。 |
-| combined | 保留 E 的系统图形栈。单独放置 G7 实验插件，加入待机与调度优化、多档 DP、镜像触控及五项外设适配。已镜像时默认优先以内屏为源，屏幕键盘恢复 R3.3 单屏横向策略。仅此版本生成 G 版 ZIP。 |
+| combined | 保留 E 的系统图形栈。加入 DSC 8 bpp、DP 音频与 USB 3.2 Gen 2、待机与调度优化、多档 DP、镜像触控及五项外设适配。已镜像时默认优先以内屏为源，屏幕键盘恢复 R3.3 单屏横向策略。仅此版本生成 H 版 ZIP。 |
 
 **F1.3 DP 实机记录**　启动卷全卷回读校验通过，第 43 秒观察到 WindowServer，第 102 秒确认进入桌面。用户在这台 TB322FC 上实测外屏输出 **2560×1440、240 Hz（2K240）**。240 Hz 指显示信号刷新率，无法据此保证桌面或应用每秒渲染 240 帧。
 
-用户在 F1.3 DP 镜像时从左下滑向右上，屏幕却显示从左上滑向右下。手动切换到内屏为镜像源后，触摸恢复正常。这次对照是调整默认镜像源的依据。**G 版是尚未刷机的实验版**，自动切源和键盘回退待实机复核。4K60 尚未实测。
+用户在 F1.3 DP 镜像时从左下滑向右上，屏幕却显示从左上滑向右下。手动切换到内屏为镜像源后，触摸恢复正常。这次对照是调整默认镜像源的依据。**H 版是尚未刷机的实验版**，自动切源和键盘回退待实机复核。4K60 尚未实测。
 
 - [相机](../y700_camera/README.md) 按顺序使用 S5KJNS 或 GC08A8。PMIC 与背光共用互斥锁。图像方向、对焦、实测帧率、颜色和休眠恢复需要真机确认。
 - [霍尔](Hall.h) 使用 SSC 的 hall SUID、按变化上报的 514 请求和 770 事件，检查两个必需字段、顺序和去抖。内核先遮断背光和触控，登录后的旋转服务仅在内屏单独在线时请求显示器睡眠。开盖只对先前由服务发起的显示器睡眠声明用户活动，不会解锁。检查 `sysctl machdep.y700_lid`、合盖极性和电源键兜底。未启用猜测的 AP 霍尔 GPIO。
-- [DP](../y700_dp/README.md) 使用长边主口。R3.3 在一台 QHD 260 Hz 屏上实测 HBR3 四通道、1080p60 镜像。G 版仍首选 1080p60，按 EDID 与实际链路筛选，保留 QHD 200/240 Hz 和 4K60 实验路径。4K 采用 RGB565 单缓冲。状态栏可核对驱动选择的信号和链路。未开放 QHD 260 Hz、DP 音频和独立 USB3 原型。
+- [DP](../y700_dp/README.md) 使用长边主口。R3.3 在一台 QHD 260 Hz 屏上实测 HBR3 四通道、1080p60 镜像。H 版仍首选 1080p60，按 EDID 与实际链路筛选，保留 QHD 200/240 Hz 和 4K60 实验路径。4K 采用 RGB565 单缓冲。状态栏可核对驱动选择的信号和链路。保留四通道直连。两通道 D/F 使用[共存方案](../y700_usb3/coexist/qhd240/dsc8/README.md)，未开放 QHD 260 Hz。
 - [双马达](../y700_haptics/README.md) 使用 AW86937 的单次 RAM 波形，键盘反馈默认关闭。验证命令见[包内说明](PACKAGE.md)。
 - [被动模拟音频](../y700_headset/README.md) 支持两口分别申请，单次只给一路使用耳机编解码器。长边 DP 与短边耳机可分别申请。3.5 mm 端热插拔受芯片状态更新影响，未实现线控按键。
 
+## 长边共存与图形基线
+
+[DP 构建](../y700_dp/build.sh) 在临时目录应用 DSC 补丁。[显示服务](../y700_dp/LiveDock.h) 管理组合 PHY、链路和音频包。[USB 主机](../y700_dual/MixedHost.inc) 使用原双口控制器授权，验证长边 UCSI、端口通知和 GPIO61。已连接 USB 2 设备时不会为了提速强制重新枚举。[音频服务](../y700_headset/DisplayAudio.inc) 复用同一 PCM 和 GPR 线程，模拟耳机优先，切档期间暂停播放。
+
+H 的构建和验证入口不导入 G7 脚本。项目镜像的文件清单和各文件摘要必须与 E 及允许更新的应用、调度和版本文件吻合。原图形文件和签名保持不变，拒绝附加的实验目录和发布标记。
+
 ## Native Metal G7
+
+以下只记录旧版 F1.1 的历史，H 不执行此流程。
 
 F1.1 隔离保留的 [G7 集成](native_metal.py) 使用 [Native Metal v2](https://github.com/Xran66/Y700-macOS/tree/294c140a861aa4d09e6a4e0fb2c5a7c3ba032fef/native-metal) 的本地 arm64e 构建。该插件将 AIR 转换为 A830 的指令与命令流。G7 减少空命令批次的准备和清理请求，支持将有明确局部写入标记的 Managed NoCopy 缓冲区分两段清理缓存。外屏仍由显示驱动独立复制，性能、功耗和接坞停顿需分别实测。
 
@@ -47,7 +55,7 @@ F1.1 隔离保留的 [G7 集成](native_metal.py) 使用 [Native Metal v2](https
 - `../bin` 放置 python3、7zz、clang、clang++ 和 llvm-* 包装器。原 E 使用的编译器需一致，新增跨对象回调使用 Apple Clang。
 - `../project.img` 为匹配 E 的项目镜像，用于取得状态栏应用的资源和元数据。通过环境变量 `Y700_E_BOOT` 指定 E 的 BOOT.BIN，通过 `Y700_E_SHA256` 指定已确认的 SHA-256。也可使用 `../settings/candidate/E-dual-settings.BOOT.BIN` 和 `../peripheral-build/private/E.sha256`。
 - 需要本机的 persist 备份、匹配的 vendor 目录及其中的固件。传感器和波形仅在本地生成，不能混用别的设备的注册表。
-- G 版使用 `../integration/native-metal/g3-g5/g7/G7` 或 `Y700_G7_DIR` 指定的同版离线目录，需保留 SHA256SUMS、原签名、发布标记、离线测试和许可文件。校验清单固定在 [native_metal.py](native_metal.py)。请在可加载 arm64e 插件的 Apple Silicon Mac 上运行。
+- 需要本机厂包的 `vendor_boot.img`、`dtbo.img` 和已提取的 SKU2 `../stock.acdb`。USB PHY 表在本地生成并校验，音频图只生成到临时目录。
 - `../integration/native-metal/g3-g5` 下还需提供与 [prepare.py](../y700_perf/prepare.py) 中的摘要相符的 `power-v2` 与 `soc-performance` 源文件。可用 `Y700_G3_G5` 指向本地副本。
 
 ## 构建和检查
@@ -56,8 +64,12 @@ F1.1 隔离保留的 [G7 集成](native_metal.py) 使用 [Native Metal v2](https
 
 ```sh
 export PATH="$PWD/../bin:$PATH"
-out="$(cd .. && pwd)/peripheral-build/g"
+out="$(cd .. && pwd)/peripheral-build/h"
 export Y700_BUILD_OUT="$out"
+python3 -B y700_usb3/stock_phy.py
+bash y700_usb3/test.sh
+bash y700_usb3/dp_audio/test.sh
+bash y700_usb3/coexist/qhd240/dsc8/test.sh
 bash y700_perf/build.sh
 bash y700_idle/test.sh
 python3 -B y700_refresh/test_f11.py --objects
@@ -85,11 +97,11 @@ python3 -B y700_peripherals/build.py combined
 python3 -B y700_peripherals/bundle.py
 ```
 
-[project.py](project.py) 仅挂载提取到临时目录的 APFS 普通文件，更新应用、独立图形插件、调度组件和本地签名清单。卸载后仅在全新副本上[校正新增组件属主](project_owner.py)，核验其余项的元数据与文件内容，执行只读文件系统检查。[verify.py](verify.py) 重新打开输出文件，核对启动参数、内核模块、菜单语言资源、程序签名标识、原 Data 和系统信任层。[bundle.py](bundle.py) 仅收录两个 EFI 文件、校验值和附有 MITNC、G7 和 Mesa 许可文本的[实机验证说明](PACKAGE.md)，输出到 `../peripheral-build/g/Y700-Gen4-G-v0.14.7.zip`。包内含单机数据，请勿上传。脚本不会连接平板或写入 ESP。
+[project.py](project.py) 仅挂载提取到临时目录的 APFS 普通文件，更新应用、调度组件和本地签名清单。卸载后仅在全新副本上[校正新增组件属主](project_owner.py)，核验其余项的元数据与文件内容，执行只读文件系统检查。[verify.py](verify.py) 重新打开输出文件，核对启动参数、内核模块、菜单语言资源、程序签名标识、原 Data 和系统信任层。[bundle.py](bundle.py) 仅收录两个 EFI 文件、校验值和附有 MITNC 许可文本的[实机验证说明](PACKAGE.md)，输出到 `../peripheral-build/h/Y700-Gen4-H-v0.14.8.zip`。包内含单机数据，请勿上传。脚本不会连接平板或写入 ESP。
 
 ## 镜像源与直触
 
-G 版的镜像选择、键盘区域和触点分发分别由 ErhaiStatus、`sm8750-rotated` 与 `Y700Native.o` 配合。更新时需重建 `apps-exp`、项目镜像、信任清单和内核。仅替换其中一个组件无法覆盖全部变化。
+H 版的镜像选择、键盘区域和触点分发分别由 ErhaiStatus、`sm8750-rotated` 与 `Y700Native.o` 配合。更新时需重建 `apps-exp`、项目镜像、信任清单和内核。仅替换其中一个组件无法覆盖全部变化。
 
 - 状态栏「更多 → DP 镜像触控 → 优先以内屏为镜像源」默认勾选。[镜像控制](PanelMirror.h) 仅在内屏和一个外屏已组成稳定的镜像组时尝试切换。已有内屏源时保持现状，扩展桌面不处理。取消勾选可交回系统选择，系统不一定改用外屏。切换时可能短暂闪屏。该选项不强制分辨率或刷新率，也不设定时回退。
 - [状态栏程序](TouchTools.h) 在用户登录并解锁后，通过独立进程申请应用级镜像配置。镜像关系和方向需稳定约 2 秒。对同一对屏幕只尝试一次，避免失败后反复切换。若系统拒绝切换或锁屏等原因结束了配置，可在解锁后取消勾选再勾选，或拔线重接。

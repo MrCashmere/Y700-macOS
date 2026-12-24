@@ -4,6 +4,10 @@
 
 R3.3 在同一台平板上正反插均完成 HBR3 四通道训练，确认 1080p60 RGB 8 bpc 镜像出图。F1.3 DP 接屏后曾出现触摸方向错误，手动切为内屏镜像源后恢复。G 版默认[优先以内屏为镜像源](../y700_peripherals/README.md#镜像源与直触)，自动切换还需上机验证。初次连接仍优先 1080p60。
 
+## H 版的两通道共存
+
+长边 D/F 支持[DSC 8 bpp 共存方案](../y700_usb3/coexist/qhd240/dsc8/README.md)。默认仍使用普通 RGB。只有设备能力与精确时序匹配，且 HBR3 ×2 实训成功、DCE2 预约成功，才追加 240 Hz 模式。模式切换会先排空 DP 音频。USB 控制器独立归还，原双口选择逻辑保留。此前四通道 240 Hz 实测不覆盖此路径。
+
 ## F1.3 DP 如何选择显示模式
 
 1. [解析器适配](prepare.py)读取 EDID 1.3 或 1.4，解析详细时序、支持的 CTA 视频描述符及 DisplayID 时序。[板级筛选](Y700Dp.h)与[链路筛选](../y700-macos/drivers/soc/dp/DpExternalModes.h)只保留显示器声明、当前链路能传输、DPU 能按当前布局扫描的逐行 RGB 8 bpc 时序。相同的完整时序去重，最多发布 16 项。换线、改用扩展坞或改变通道数后，可选项可能变化。 CTA-861 常用逐行时序可对照 [Linux DRM 的 CTA 时序表](https://github.com/torvalds/linux/blob/master/drivers/gpu/drm/drm_edid.c)。
@@ -103,7 +107,7 @@ R3.3 在 DisplayID 1.2 单节、首块为 Type I 时允许这种产品类型，�
 
 - 按本机 SKU2 V8 的 DTBO fragment@50 选择主口开关的 DP AUX。仅接受 GLINK 端口 0 的 DP SVID、有效方向、HPD 和匹配的 mux 与 pin。C/E 对应 4 通道，D/F 对应 2 通道。本机长边对应 UCSI 1、GLINK 端口 0。副口不申请 DP。回调只记录状态，训练、断开和 FSA 释放在独立线程执行。
 - [Y700PhyPower.h](Y700PhyPower.h) 只复用 [UsbSleep.h](../y700-macos/drivers/soc/usb/Sm8750Dwc3/UsbSleep.h) 的 USB3 参考时钟和 PHY GDSC 唤醒步骤，限时等 CFG_GDSCR。DP 作为 DWC3 电源子设备，关机前先停流并异步确认。共享参考时钟和保留域交 DWC3 在休眠时回收。DP 不写入 USB30、PIPE、QSCRATCH 或 PMIC 电压。通过 [DWC3 适配](../y700_dual/board.py) 的 `y700_dp_usb_config` 只读检查 QSCRATCH。依赖已运行的 MDSS、USB 的 L2D 和 UFS 共用的 L3G 供电，未单独添加 RPMh 投票。DWC3 唤醒是异步的，需验证恢复时序。
-- 混合 2 通道保留 USB3 reset 位，4 通道必须独占组合 PHY。独立 USB 3 原型未随本功能启用。若未来并入 Superspeed 路径，必须先完成同一连接代际的 PHY 互斥。
+- 四通道独占组合 PHY。混合两通道由 [LiveDock](LiveDock.h) 控制 COM，USB 归还 PCS 后才恢复共享时钟。
 - [DpExt.h](DpExt.h) 核对 E 的 ADT 和控制台，要求 0xfc800000 起的 0x02b00000 字节 splash 保留区，1904×3040、stride 7616、32 bpp。内屏结束地址为 0xfde14800。外屏 A、B 起点分别为 `0xfe328000`、`0xfeb14000`，均按 16 KiB 对齐。映射和单帧占用见上文。禁止沿用上游其他机型的物理地址。还需核实实际 DPU SMMU 恒等映射及固件未占用尾部。相机使用托管页和不同 SMMU 窗口，SDHC 走 PIO 和 SDCC2 专用时钟。
 - 外屏通过 CTL1 和 INTF0，单路使用 DMA0 和 LM4，双路增用 DMA1 和 LM5。只支持一条 SST 输出，不支持多屏拼接、MST、DSC 和 DP 音频。
 
