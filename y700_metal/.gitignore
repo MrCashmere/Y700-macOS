@@ -1,0 +1,10 @@
+/bapi/
+/deanu/
+/native-metal/
+/logs/
+/release/
+/inputs/
+!/probe/
+/probe/out/
+/build/
+/.op1-*/

@@ -1,5 +1,8 @@
 # macOS on Lenovo Legion Y700 Gen 4
 
+> **metal 分支 · H v0.14.8 实验性原生 Metal 驱动**
+> 本分支在 H 提交 `3f359fa` 上为 TB322FC 的 Adreno 830 增加 OP1 适配。普通 H 构建保持原桌面图形栈，OP1 需要单独构建。当前通过宿主验证，尚未在 Y700 上启动验收。请先阅读 [移植说明](y700_metal/README.md)、[独立测试步骤](y700_metal/Standalone.md) 和 [第三方许可](y700_metal/THIRD-PARTY.md)。仓库不提供安装包或设备校准数据。
+
 联想拯救者 Y700 第四代（**elden / Snapdragon 8 Elite**）的实验性 macOS 移植。原有 TB322FU 移植基于上游 v0.14.0。本分支增加国行 TB322FC 的板级适配与离线测试。
 
 **MrCashmere 在本分支独立新增、标有 `LicenseRef-MITNC-1.0` 的代码采用 [MITNC 1.0（MIT No Claude）](LICENSES/LicenseRef-MITNC-1.0.txt)。** 上游及第三方代码保留各自许可。[适用范围](#致谢与许可)

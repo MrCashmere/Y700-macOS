@@ -8,6 +8,19 @@ Y700 fork, R3 licensing update
   excerpts, other file licences and earlier grants remain unchanged.
   The original upstream notice follows.
 
+Y700 OP1 experimental Metal integration (metal branch)
+  y700_metal/OP1.patch targets BapiGso/NativeMetal, commit
+  1051572d4bfa74392c88fd4aa8f4db662156150e (BSD-2-Clause-Patent).
+  Its A830YCbCr.inc adapts the MIT-licensed Objective-C++ implementation
+  by deanu from NativeMetal-A830, commit 79a78a9dbb47d3addc20ba3a8b2ee73a45694ce2.
+  The precompiled shader header is a separate local build input. It is
+  not included in the branch or covered by our licence.
+  build_bundle.py and fixtures/a830_suite.metal derive from Xran66/Y700-macOS,
+  commit 294c140a861aa4d09e6a4e0fb2c5a7c3ba032fef, native-metal/tools/
+  build_bundle_macos.py and native-metal/cpp/air-to-nir/tools/run_a830_air_tests.py.
+  See y700_metal/THIRD-PARTY.md and y700_metal/NOTICES.md for attribution
+  and licence texts. Other local tools retain their file-level notices.
+
 onepluspad-2pro-macos: native macOS on the OnePlus Pad 2 Pro
 Copyright (c) 2026 yzddmr6 and contributors
 

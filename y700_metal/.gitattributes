@@ -1,0 +1,2 @@
+# Unified diff context uses a space for an empty source line.
+OP1.patch -text whitespace=-blank-at-eol
