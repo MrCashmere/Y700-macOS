@@ -72,3 +72,4 @@ done
 "$tmp/version"
 "$tmp/charge" y700_status/{charge,second,meter,final-meter}.txt
 python3 "$menu/tests/localization_test.py"
+python3 -B UniToolKit/test_unitoolkit.py

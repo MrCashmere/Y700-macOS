@@ -30,6 +30,7 @@ upstream = [
 policy = "python3 -B y700_ci/test_gates.py"
 repository = "bash check.sh"
 factory = "python3 -B y700_build/test_build.py"
+unitoolkit = "python3 -B UniToolKit/test_unitoolkit.py"
 
 [groups.control]
 thermal = 'Y700_BUILD_OUT="$OUT" bash y700_perf/build.sh'

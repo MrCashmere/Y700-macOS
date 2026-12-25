@@ -1,0 +1,334 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+"""Command line interface for UniToolKit."""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+import sys
+import tempfile
+
+from . import __version__
+from . import devices
+from . import edl
+from . import packaging
+from . import release as release_module
+from . import sensors
+
+
+def _print_json(data) -> None:
+    print(json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True))
+
+
+def cmd_detect(args) -> int:
+    found = devices.detect_all(args.adb, args.fastboot)
+    if args.json:
+        _print_json(
+            [
+                {"serial": d.serial, "mode": d.mode, "state": d.state, "detail": d.detail}
+                for d in found
+            ]
+        )
+    elif not found:
+        print("未检测到 ADB / Fastboot / 9008 设备。")
+    else:
+        for device in found:
+            print(device.label())
+    return 0 if found else 1
+
+
+def cmd_sensors(args) -> int:
+    manifest = sensors.acquire(
+        args.out,
+        via=args.via,
+        serial=args.serial,
+        adb=args.adb,
+        fastboot=args.fastboot,
+        programmer=args.programmer,
+        qdl=args.qdl,
+        vendor=args.vendor,
+        vendor_image=args.vendor_image,
+        sevenz=args.sevenz,
+        keep_persist=args.keep_persist,
+        reset=args.reset,
+        timeout=args.timeout,
+    )
+    if args.json:
+        _print_json(manifest)
+    else:
+        print(f"PASS 传感器参数已保存: {args.out}")
+        print(
+            f"     erhai-sensors.pack: {manifest['pack']['bytes']} bytes, "
+            f"{manifest['pack']['entries']} entries"
+        )
+        print(f"     sha256: {manifest['pack']['sha256']}")
+        print(f"     采集方式: {manifest['acquired_via']}")
+    return 0
+
+
+def _find_ota_tool(candidate: Path) -> Path | None:
+    for option in (
+        candidate / "tools/y700-ota",
+        candidate.parent / "tools/y700-ota",
+    ):
+        if option.is_file():
+            return option
+    return None
+
+
+def cmd_pack_ota(args) -> int:
+    candidate = packaging.load_candidate(args.candidate, args.sensors)
+    ota_tool = args.ota_tool
+    if ota_tool is None:
+        ota_tool = _find_ota_tool(Path(args.candidate))
+    manifest = packaging.build_ota(
+        candidate,
+        args.out,
+        version=args.pack_version,
+        label=args.label,
+        ota_tool=ota_tool,
+        ota_license=args.ota_license,
+    )
+    if args.json:
+        _print_json(manifest)
+    else:
+        print(f"PASS OTA 包: {args.out}")
+        print(f"     BOOT.BIN: {manifest['boot']['sha256']}")
+        print(f"     erhai-sensors.pack: {manifest['sensors']['sha256']}")
+    return 0
+
+
+def _find_default_inputs(candidate: Path) -> Path | None:
+    roots = [candidate, candidate.parent, Path.cwd()]
+    repo_root = release_module.find_repo_root()
+    if repo_root is not None:
+        roots += [repo_root, repo_root.parent]
+    for root in roots:
+        for name in ("TB322FC-stock-install-inputs.zip",):
+            option = root / name
+            if option.is_file():
+                return option
+    return None
+
+
+def _build_full_inputs(args):
+    if args.inputs is not None:
+        return args.inputs, None
+    default = _find_default_inputs(Path(args.candidate))
+    if default is not None and not (args.gpt or args.disk or args.stock or args.board):
+        return default, None
+    if not (args.gpt or args.disk or args.stock or args.board):
+        raise packaging.PackageError(
+            "full 包需要 --inputs（或在候选目录、仓库根目录放置 TB322FC-stock-install-inputs.zip），"
+            "或提供 --gpt/--disk/--stock/--board 让 UniToolKit 调用仓库 y700_build/full.py pack "
+            "生成首装输入归档"
+        )
+    repo_root = Path(args.repo_root) if args.repo_root else release_module.find_repo_root()
+    if repo_root is None:
+        raise packaging.PackageError(
+            "当前不在仓库检出中，找不到 y700_build/full.py；请直接传入 --inputs 归档"
+        )
+    holder = tempfile.TemporaryDirectory()
+    output = Path(holder.name) / "TB322FC-stock-install-inputs.zip"
+    packaging.generate_inputs_archive(
+        repo_root,
+        gpt=args.gpt,
+        disk=args.disk,
+        stock=args.stock,
+        board=args.board,
+        output=output,
+    )
+    return output, holder
+
+
+def cmd_pack_full(args) -> int:
+    candidate = packaging.load_candidate(args.candidate, args.sensors)
+    inputs, holder = _build_full_inputs(args)
+    try:
+        manifest = packaging.build_full(
+            candidate,
+            args.out,
+            version=args.pack_version,
+            label=args.label,
+            inputs=inputs,
+        )
+    finally:
+        if holder is not None:
+            holder.cleanup()
+    if args.json:
+        _print_json(manifest)
+    else:
+        print(f"PASS 从0刷全量包: {args.out}")
+        print(f"     BOOT.BIN: {manifest['boot']['sha256']}")
+        print(f"     erhai-sensors.pack: {manifest['sensors']['sha256']}")
+        print(f"     stock-install: {manifest['stock_install']['files']} files")
+    return 0
+
+
+def cmd_pack_all(args) -> int:
+    candidate = packaging.load_candidate(args.candidate, args.sensors)
+    out_dir = Path(args.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    prefix = args.prefix or f"TB322FC-TurnipMetal-03-{args.pack_version}"
+    ota_out = out_dir / f"{prefix}-OTA.zip"
+    full_out = out_dir / f"{prefix}-full.zip"
+    ota_tool = args.ota_tool
+    if ota_tool is None:
+        ota_tool = _find_ota_tool(Path(args.candidate))
+    inputs, holder = _build_full_inputs(args)
+    try:
+        ota_manifest = packaging.build_ota(
+            candidate,
+            ota_out,
+            version=args.pack_version,
+            label=args.label,
+            ota_tool=ota_tool,
+            ota_license=args.ota_license,
+        )
+        full_manifest = packaging.build_full(
+            candidate,
+            full_out,
+            version=args.pack_version,
+            label=args.label,
+            inputs=inputs,
+        )
+    finally:
+        if holder is not None:
+            holder.cleanup()
+    if args.json:
+        _print_json({"ota": ota_manifest, "full": full_manifest})
+    else:
+        print(f"PASS OTA 包: {ota_out}")
+        print(f"PASS 从0刷全量包: {full_out}")
+    return 0
+
+
+def cmd_release(args) -> int:
+    result = release_module.build_release(
+        args.out, args.version, tag=args.tag, repo_root=args.repo_root
+    )
+    if args.json:
+        _print_json(result)
+    else:
+        print(f"PASS UniToolKit 发布归档: {result['archive']}")
+        print(f"     sha256: {result['sha256']}")
+    return 0
+
+
+def cmd_version(_args) -> int:
+    print(f"UniToolKit {__version__}")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="unitoolkit",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument("--version", action="version", version=f"UniToolKit {__version__}")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    detect = sub.add_parser("detect", help="列出已连接的 ADB / Fastboot / 9008 设备")
+    detect.add_argument("--adb", default="adb", help="adb 可执行文件（默认 adb）")
+    detect.add_argument("--fastboot", default="fastboot", help="fastboot 可执行文件（默认 fastboot）")
+    detect.add_argument("--json", action="store_true")
+    detect.set_defaults(func=cmd_detect)
+
+    sensor = sub.add_parser("sensors", help="自动获取已连接设备的传感器参数")
+    sensor.add_argument("--out", type=Path, required=True, help="新的私有输出目录")
+    sensor.add_argument("--via", choices=("auto", "adb", "fastboot", "edl"), default="auto")
+    sensor.add_argument("--serial", help="指定设备序列号")
+    sensor.add_argument("--adb", default="adb", help="adb 可执行文件")
+    sensor.add_argument("--fastboot", default="fastboot", help="fastboot 可执行文件")
+    sensor.add_argument("--programmer", type=Path, help="9008 Firehose 维护程序（.melf/.elf）")
+    sensor.add_argument("--qdl", help="qdl 可执行文件（默认 PATH 中的 qdl）")
+    sensor.add_argument("--vendor", type=Path, help="本地 vendor/etc/sensors 目录（9008 模式）")
+    sensor.add_argument("--vendor-image", type=Path, help="本地 vendor.img / super 镜像（9008 模式）")
+    sensor.add_argument("--sevenz", help="7zz/7z 可执行文件")
+    sensor.add_argument("--keep-persist", action="store_true", help="保留读取到的 persist.img")
+    sensor.add_argument("--reset", action="store_true", help="读取完成后尝试 qdl reset")
+    sensor.add_argument("--timeout", type=float, default=600.0, help="qdl 读取超时（秒）")
+    sensor.add_argument("--json", action="store_true")
+    sensor.set_defaults(func=cmd_sensors)
+
+    pack = sub.add_parser("pack", help="自动打包 OTA 包与从0刷全量包")
+    pack_sub = pack.add_subparsers(dest="pack_command", required=True)
+
+    ota = pack_sub.add_parser("ota", help="生成 OTA 更新包")
+    ota.add_argument("--candidate", type=Path, required=True, help="TurnipMetal 候选目录")
+    ota.add_argument("--out", type=Path, required=True, help="输出的 OTA zip 文件")
+    ota.add_argument("--sensors", type=Path, help="sensors 输出目录或 erhai-sensors.pack")
+    ota.add_argument("--ota-tool", type=Path, help="y700-ota 可执行文件")
+    ota.add_argument("--ota-license", type=Path, help="y700-ota 许可文件")
+    ota.add_argument("--label", help="包标签（默认 TurnipMetal 03）")
+    ota.add_argument("--version", dest="pack_version", default=__version__)
+    ota.add_argument("--json", action="store_true")
+    ota.set_defaults(func=cmd_pack_ota)
+
+    full = pack_sub.add_parser("full", help="生成从0刷全量包（首装材料）")
+    full.add_argument("--candidate", type=Path, required=True, help="TurnipMetal 候选目录")
+    full.add_argument("--out", type=Path, required=True, help="输出的全量 zip 文件")
+    full.add_argument("--sensors", type=Path, help="sensors 输出目录或 erhai-sensors.pack")
+    full.add_argument("--inputs", type=Path, help="y700_build/full.py pack 生成的首装输入归档")
+    full.add_argument("--gpt", type=Path, action="append", default=[])
+    full.add_argument("--disk", type=Path)
+    full.add_argument("--stock", type=Path)
+    full.add_argument("--board", type=Path)
+    full.add_argument("--repo-root", type=Path, help="仓库检出路径（调用 y700_build/full.py）")
+    full.add_argument("--label", help="包标签（默认 TurnipMetal 03）")
+    full.add_argument("--version", dest="pack_version", default=__version__)
+    full.add_argument("--json", action="store_true")
+    full.set_defaults(func=cmd_pack_full)
+
+    both = pack_sub.add_parser("all", help="一次生成 OTA 包与从0刷全量包")
+    both.add_argument("--candidate", type=Path, required=True, help="TurnipMetal 候选目录")
+    both.add_argument("--out-dir", type=Path, required=True, help="输出目录")
+    both.add_argument("--prefix", help="输出文件名前缀")
+    both.add_argument("--sensors", type=Path, help="sensors 输出目录或 erhai-sensors.pack")
+    both.add_argument("--ota-tool", type=Path)
+    both.add_argument("--ota-license", type=Path)
+    both.add_argument("--inputs", type=Path, help="y700_build/full.py pack 生成的首装输入归档")
+    both.add_argument("--gpt", type=Path, action="append", default=[])
+    both.add_argument("--disk", type=Path)
+    both.add_argument("--stock", type=Path)
+    both.add_argument("--board", type=Path)
+    both.add_argument("--repo-root", type=Path)
+    both.add_argument("--label")
+    both.add_argument("--version", dest="pack_version", default=__version__)
+    both.add_argument("--json", action="store_true")
+    both.set_defaults(func=cmd_pack_all)
+
+    rel = sub.add_parser("release", help="打包 UniToolKit 发布归档")
+    rel.add_argument("--out", type=Path, required=True, help="输出目录")
+    rel.add_argument("--version", help="归档版本（默认 UniToolKit/VERSION）")
+    rel.add_argument("--tag", help="GitHub Release 标签（写入发布说明）")
+    rel.add_argument("--repo-root", type=Path)
+    rel.add_argument("--json", action="store_true")
+    rel.set_defaults(func=cmd_release)
+
+    ver = sub.add_parser("version", help="显示 UniToolKit 版本")
+    ver.set_defaults(func=cmd_version)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        return int(args.func(args) or 0)
+    except (
+        sensors.SensorError,
+        devices.DeviceError,
+        edl.EdlError,
+        packaging.PackageError,
+        release_module.ReleaseError,
+        OSError,
+        ValueError,
+    ) as error:
+        print("STOP: " + str(error), file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
