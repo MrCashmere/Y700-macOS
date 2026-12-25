@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
-"""Build and check a temporary I + v0.15 graphics pair. No EFI output."""
+"""Check I + v0.15 graphics, optionally build or read back a local EFI file set."""
 from pathlib import Path
 import hashlib
 import importlib.util
@@ -12,6 +12,8 @@ import subprocess as sp
 import sys
 import tempfile
 import tomllib
+import board_firmware
+import refresh
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -41,10 +43,10 @@ def digest(path):
 
 def host_tests(tmp):
     # Run only the host models in the pinned, unmodified v0.15 checkout.
-    assert output('git', '-C', UP, 'rev-parse', 'HEAD') == REV
-    assert not output('git', '-C', UP, 'status', '--porcelain')
+    run(sys.executable, '-B', HERE/'test_board_firmware.py')
     tests = tomllib.loads((UP/'tests/host-tests.toml').read_text())['test']
-    for name in ('metal-hazards', 'metal-retirement', 'metal-notifications', 'metal-coded-variants', 'gpu-device'):
+    for name in ('metal-hazards', 'metal-retirement', 'metal-notifications', 'metal-coded-variants',
+                 'gpu-device', 'gpu-bandwidth-votes', 'gpu-opp-policy', 'gpu-hang-recovery'):
         recipe, = [t['run'] for t in tests if t['name'] == name]
         out = tmp/name
         out.mkdir()
@@ -103,6 +105,7 @@ def inputs(tmp):
     objects = tmp/'native-kexts/Sm8750Gpu/coalesced'
     names = json.loads((objects/'objects.json').read_bytes())
     assert len(names) == 50 and sorted(names) == sorted(stem+p.name for p in objects.glob('*.o'))
+    assert names.count(stem+'VendorFirmware.o') == 1
     assert 'arm64e' in output('file', objects/'GpuDevice.o')
     assert '_sm8750_gpu_frame_wait' in output('llvm-nm', '-g', objects/'Sm8750Gpu.o')
     return spec['personalities']['AGXAccelerator']
@@ -126,6 +129,7 @@ def desktop(tmp, project, personality):
     bundle = shutil.copytree(graphics/PLUGIN, extensions/PLUGIN)
     probe = helpers/'erhai-metal-probe'
     assert probe.is_file() and digest(helpers/'adreno-firmware') == digest(graphics/'adreno-firmware')
+    probe.rename(tmp/'original-probe')
     shutil.copyfile(graphics/probe.name, probe)
     probe.chmod(0o755)
     contents = bundle/'Contents'
@@ -156,6 +160,7 @@ def link(tmp, build, personality, w, kc):
     k = w/'native-kexts'
     (k/GPU).rename(w/'original-gpu')
     shutil.copytree(tmp/'native-kexts', k, dirs_exist_ok=True)
+    board_firmware.install(w/'original-gpu', k/GPU, tmp/'desktop')
     display = tmp/'display'
     import panel
     panel.build(tmp/'panel', UP)
@@ -163,6 +168,7 @@ def link(tmp, build, personality, w, kc):
     check_calls(flip)
     assert b'___chkstk_darwin' not in flip.read_bytes()
     panel.install(tmp/'panel', k)
+    refresh.install(tmp, build, k)
     run('bash', ROOT/'y700_dp/build.sh', display, UP)
     dp = k/'Sm8750Dp'
     entries = json.loads((dp/'objects.json').read_bytes())
@@ -190,9 +196,15 @@ def link(tmp, build, personality, w, kc):
         if log.exists():
             print(*log.read_text().splitlines()[-5:], sep='\n')
         raise
-    build.release.check_collection(candidate)
+    check_kernel(build.release, candidate, tmp/'desktop', personality)
+    return candidate
+
+
+def check_kernel(release, candidate, desktop, personality):
+    release.check_collection(candidate)
+    board_firmware.verify(candidate, desktop)
     assert b'NativeAdrenoMetalDevice' not in candidate
-    for tag in (b'TurnipMetalDevice', b'sm8750-gpu-frame', b'y700_cursor_path',
+    for tag in (b'TurnipMetalDevice', b'sm8750-gpu-frame', b'y700_cursor_path', b'Y700ActiveRefreshHz',
                 b'Y700Refresh:', b'Y700ExternalDisplay', b'sm8750_dpu_idle_counts', b'Y700 UBWC VIG0/1',
                 b'Y700 UBWC first latch', b'Sm8750DpExtFrame', b'ext-ubwc-active', b'UBWC error on DMA%u',
                 b'ext-ubwc-iova', b'ext-ubwc-direct', b'DP IOSurface retirement failed',
@@ -205,21 +217,33 @@ def link(tmp, build, personality, w, kc):
             if row['CFBundleIdentifier'] == personality['CFBundleIdentifier']]
     assert gpu['_PrelinkExecutableLoadAddr'] and 'com.apple.iokit.IOSurface' in gpu['OSBundleLibraries']
     assert gpu['IOKitPersonalities']['AGXAccelerator'] == personality
-    print('PASS paired GPU, both displays and I peripherals. Lab only, no EFI written.')
+    print('PASS paired GPU, both displays and I peripherals')
 
 
 def main():
     if not __debug__:
         raise RuntimeError('assertions required')
-    if sys.argv[1:] not in ([], ['--host-only']):
-        raise SystemExit('usage: lab.py [--host-only]')
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument('--host-only', action='store_true', help='run public source tests')
+    group.add_argument('--boot', type=Path, metavar='NEW_DIR', help='write a checked local candidate')
+    group.add_argument('--verify', type=Path, metavar='DIR', help='independent readback without rebuilding')
+    args = parser.parse_args()
     os.umask(0o077)
-    if not sys.argv[1:]:
+    if not args.host_only:
         os.environ['PATH'] = str(ROOT.parent/'bin') + os.pathsep + os.environ['PATH']
+    if args.boot:
+        if args.boot.exists() or args.boot.is_symlink() or ROOT in args.boot.resolve().parents:
+            parser.error('choose a new output directory outside the repository')
+    assert output('git', '-C', UP, 'rev-parse', 'HEAD') == REV
+    assert not output('git', '-C', UP, 'status', '--porcelain')
     with tempfile.TemporaryDirectory(prefix='y700-turnip-') as folder:
         tmp = Path(folder).resolve()
-        host_tests(tmp)
-        if sys.argv[1:]:
+        if not args.verify:
+            refresh.prepare(tmp)
+            host_tests(tmp)
+        if args.host_only:
             display_models(tmp)
             print('PASS TurnipMetal host models, public sources only')
             return
@@ -232,10 +256,17 @@ def main():
         personality = inputs(tmp)
         import project
         desktop(tmp, project, personality)
+        import boot_image
+        if args.verify:
+            return boot_image.readback(tmp, BASE, args.verify.resolve(), personality, check_kernel)
         spec = importlib.util.spec_from_file_location('i_build', ROOT/'y700_peripherals/build.py')
         build = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(build)
-        build.main('combined', inspect=lambda w, kc: link(tmp, build, personality, w, kc))
+        kernel = build.main('combined', inspect=lambda w, kc: link(tmp, build, personality, w, kc))
+        if args.boot:
+            boot_image.create(tmp, BASE, build, kernel, args.boot.resolve(), personality, check_kernel)
+        else:
+            print('PASS offline link only, no EFI written')
 
 
 if __name__ == '__main__':

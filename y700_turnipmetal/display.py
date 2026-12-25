@@ -120,7 +120,7 @@ def panel(s):
                        ('sm8750-dpu-flip', 'yf'), ('erhai-backlight', 'y7bl')]:
         s = once(s, f'"{arg}"', f'"{short}"')
     s = once(s, 'using gopcompose::Rect;', '''using gopcompose::Rect;
-extern "C" void y700_setup_timings(void *, void *, void *, void *);
+extern "C" uint32_t y700_setup_timings(void *, void *, const void *);
 extern "C" IOReturn y700_get_timing_attributes_gated(const void *, uint64_t *, bool);
 extern "C" IOReturn y700_set_digital_out_mode(void *, uint32_t, uint32_t);
 extern "C" void y700_cursor_register(struct sysctl_oid *);
@@ -131,9 +131,14 @@ extern "C" bool y700_cursor_flip(void *, void *, Sm8750DpuFlipRequest *, bool,
     s = once(s, '    noteLayers(layers, swapID);', '    y700_cursor_layers(this, layers, swapID);')
     s = once(s, 'const bool flipOk = dpuFlip(', 'const bool flipOk = y700_cursor_flip(this, ')
     s = s.replace('dpuFlip(nullptr, &request)', 'y700_cursor_flip(this, nullptr, &request, false, nullptr, false, nullptr, nullptr, nullptr)')
-    s = once(s, 'static bool appendTiming(OSArray *timings', 'static bool appendTiming(void *owner, OSArray *timings')
-    s = once(s, 'appendTiming(timings, timingColors,', 'appendTiming(this, timings, timingColors,')
-    s = once(s, '    ioavTimingSetColorElements(timing, colors);', '    y700_setup_timings(timing, colors, timings, owner);')
+    s = span(s, 'static bool appendTiming(OSArray *timings', '// IOAV Default RGB')
+    s = once(s, 'bool NativeGopDisplay::createDisplayAttributes()\n{',
+             'bool NativeGopDisplay::createDisplayAttributes()\n{\n    uint32_t activeTiming = 0;')
+    s = span(s, '        const sm8750dpu::Mode *mode = &sm8750dpu::kModes[0];',
+             '        // The serial number is the size:', '''        activeTiming = y700_setup_timings(timings, timingColors, this);
+        if (!activeTiming) break;
+''')
+    s = once(s, 'set_digital_out_mode(kColorID, kTimingID)', 'set_digital_out_mode(kColorID, activeTiming)')
     # Verify each private layout assumption of the already staged I timing object.
     offsets = (ROOT/'y700_refresh/gop_refresh.cpp').read_text()
     checks = []

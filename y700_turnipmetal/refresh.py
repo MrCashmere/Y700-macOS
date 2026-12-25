@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+"""Adapt miaoyu114514-coder/Y700-macOS 29b27ce (gop.cpp and dpu_refresh.cpp)
+to the source-built TB322FC panel and its Display I3 idle policy."""
+import json
+import runpy
+import subprocess as sp
+from display import ROOT, HERE, once, span
+
+REFRESH = ROOT/'y700_refresh'
+
+
+def panel_modes(s):
+    # Use the I layout verified by display.py, not the v0.15 object offsets.
+    s = span(s, '// Hook 1:', '// Hook 2:', '''// The caller owns the array and releases it on any partial failure.
+extern "C" uint32_t y700_setup_timings(void *timings, void *colors, const void *self) {
+    const auto width = cfield<uint64_t>(self, kOffVideoWidth);
+    const auto height = cfield<uint64_t>(self, kOffVideoHeight);
+    const auto *active = y700refresh::findByHz(cfield<uint32_t>(self, kOffRefreshHz));
+    if (width != y700refresh::kPanelWidth || height != y700refresh::kPanelHeight ||
+        !active || !appendExtraTiming(timings, colors, width, height, *active)) return 0;
+    for (const auto &mode : y700refresh::kModes)
+        if (mode.hz != active->hz && !appendExtraTiming(timings, colors, width, height, mode)) return 0;
+    return active->timingId;
+}
+
+''')
+    s = once(s, 'curHz < 30u || curHz > 240u', '!y700refresh::findByHz(curHz)')
+    s = once(s, '    if (m->hz != curHz) {', '''    // One built-in display, serialized by its work-loop gate. After an
+    // uncertain switch even the old reported mode needs a new transaction.
+    static bool retry = false;
+    if (m->hz != curHz || retry) {''')
+    s = once(s, '        if (dr != kIOReturnSuccess) {', '''        retry = dr != kIOReturnSuccess;
+        if (retry) {''')
+    return once(s, 'if (!ioRegSetPropNum(self, "DPTimingModeId", timingID, 32u))',
+                '''if (!ioRegSetPropNum(self, "DPTimingModeId", timingID, 32u) ||
+        !ioRegSetPropNum(self, "Y700ActiveRefreshHz", m->hz, 32u))''')
+
+
+def switch(s):
+    s = span(s, '#ifdef Y700_REFRESH_HOST_TEST', '#else', '''#ifdef Y700_REFRESH_HOST_TEST
+uint32_t rd32(uintptr_t);
+void wr32(uintptr_t, uint32_t);
+inline void dsb() {}
+''')
+    s = span(s, '    auto matches =', '        publishRate(hz);', '''    if (!timingUnconfirmed && timingMatches(*m)) {
+''')
+    s = once(s, 'IOReturn applyRefreshHz(uint32_t hz) {', '''// Protected by dpuFlipTransactionLock. Keep the last published rate
+// for the idle policy even while the timing shadow is unconfirmed.
+bool timingUnconfirmed = false;
+bool timingMatches(const y700refresh::HardwareMode &m) {
+    for (unsigned i = 0; i < 2; ++i)
+        if (rd32(gRegs.intf[i]+kIntfVsyncPeriod) != m.intfVsyncPeriod() ||
+            rd32(gRegs.intf[i]+kIntfHsyncCtl) != m.intfHsyncCtl() ||
+            rd32(gRegs.dsi[i]+kDsiTotal) != m.dsiTotal()) return false;
+    return true;
+}
+
+IOReturn applyRefreshHz(uint32_t hz) {''')
+    s = once(s, '    const uint32_t dsiActV = m->dsiActiveV();', '''    timingUnconfirmed = true;
+    const uint32_t dsiActV = m->dsiActiveV();''')
+    return once(s, 'latched && frameAfter != frameBefore && matches(0) && matches(1);',
+                '''latched && frameAfter != frameBefore && timingMatches(*m);
+    timingUnconfirmed = !confirmed;''')
+
+
+def prepare(tmp):
+    f11 = runpy.run_path(str(REFRESH/'f11.py'))
+    dpu = f11['derive'](tmp)
+    dpu.write_text(switch(dpu.read_text()))
+    gop = tmp/'gop.cpp'
+    gop.write_text(panel_modes((REFRESH/'gop_refresh.cpp').read_text()))
+    test = tmp/'test_modes'
+    sp.run(['/usr/bin/clang++', '-std=c++20', '-O1', '-Wall', '-Wextra', '-Werror',
+            '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-I', tmp, '-I', REFRESH,
+            HERE/'test_modes.cpp', '-o', test], check=True)
+    sp.run([test], check=True)
+
+
+def install(tmp, build, k):
+    for module, name, source in [('Sm8750Dpu', 'Y700RefreshDpu.o', 'y700_refresh/dpu_refresh.cpp'),
+                                 ('NativeGopDisplay', 'Y700RefreshGop.o', 'gop.cpp')]:
+        entries = json.loads((k/module/'objects.json').read_bytes())
+        assert entries.count('/build/native-kexts/'+module+'/'+name) == 1
+        dest = k/module/name
+        assert dest.is_file()
+        build.board.av.cc(tmp/source, dest, ('-I', REFRESH, '-mgeneral-regs-only', '-fno-builtin'))
+        build.board.refresh_build.verify_no_indirect_calls(dest)
+    print('PASS active-first panel timings and dual-interface confirmation with Display I3')

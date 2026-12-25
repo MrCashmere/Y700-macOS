@@ -2,7 +2,7 @@
 
 联想拯救者 Y700 第四代（elden / Snapdragon 8 Elite）的实验性 macOS 移植。当前主线为 **[I 版 · v0.14.9](VERSION)**，目标机型为国行 TB322FC。
 
-> **`turnipmetal` 实验分支** 在 I 版上适配上游 v0.15.0 图形栈、内屏与 DP 的 UBWC 扫描。QHD / 4K 外屏默认复制，可选 IOSurface 直扫。仅完成离线验证，未在 TB322FC 实机验收，不提供启动镜像。[复验步骤、显存预算、DPU 映射和许可说明](y700_turnipmetal/README.md)
+> **`turnipmetal` 实验分支** 在 I 版上适配上游 v0.15.0 图形栈、内屏与 DP 的 UBWC 扫描。QHD / 4K 外屏默认复制，可选 IOSurface 直扫。支持本地构建与回读启动候选文件，尚未在 TB322FC 实机验收。仓库仅发布源码。[构建和复验步骤](y700_turnipmetal/README.md#本地构建和回读启动候选文件) · [显存预算、DPU 映射和许可说明](y700_turnipmetal/README.md)
 
 [构建指南](y700_peripherals/README.md#构建和检查) · [外设验收](y700_peripherals/PACKAGE.md#外设验收) · [显示验收](y700_peripherals/PACKAGE.md#显示与待机验收) · [原厂校准](#原厂校准数据对照表) · [Update History](UPDATE_HISTORY.md) · [致谢与许可](#致谢与许可)
 

@@ -2,12 +2,13 @@
 
 基线为 [Y700 I v0.14.9](https://github.com/MrCashmere/Y700-macOS/commit/5ec89c0fac51f32ab9265ff08a7682025e01b318)，图形栈固定到[一加 v0.15.0 预览版](https://github.com/yzddmr6/onepluspad-2pro-macos/releases/tag/v0.15.0) 的 [c5dee36](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/c5dee36fa8637bc6b558168fc0609f5ae8750547)。
 
-**仅供离线测试。** 已接入内屏原生分辨率、DP 720p / 1080p、QHD 和 UHD 的 UBWC 扫描。QHD / UHD 可选直接读取 IOSurface。尚未在 TB322FC 实机确认亮屏。脚本丢弃实验内核与临时文件树，不生成 BOOT.BIN、不连接设备。主线打包仍要求原来的 NativeAdrenoMetal。[仅用公开源码复验](#仅用公开源码复验) · [来源与许可](#来源与许可)
+**仅完成离线验证。** 已接入内屏原生分辨率、DP 720p / 1080p、QHD 和 UHD 的 UBWC 扫描。QHD / UHD 可选直接读取 IOSurface。尚未在 TB322FC 实机确认亮屏。默认只做离线链接，显式指定 `--boot` 才生成本地候选文件。脚本不连接平板。主线打包仍要求原来的 NativeAdrenoMetal。[仅用公开源码复验](#仅用公开源码复验) · [本地构建和回读](#本地构建和回读启动候选文件) · [来源与许可](#来源与许可)
 
 ## 已合并的部分
 
-- [lab.py](lab.py) 先核对发布清单和两个压缩包的哈希。在 I 版项目文件树副本内，整包替换旧插件及其 Vulkan 库，保留新插件配套的编译器、缓存标识和签名。更新 Y700 原有路径下的探针，确认固件加载器相同。逐文件比较，限制变更范围。实际装入系统前还需要处理项目镜像、签名清单及回读验收。
-- 先复现 E 和 I 内核，再把 I 的完整 GPU 模块替换为上游 50 个已构建的对象和描述文件。旧 GPU 的稀疏空闲调度未移植到新版。保留联想板级电源、DPU、面板、DP 输出、USB、音频等实现。重新链接并回读 AGXAccelerator 的插件名、主类和 IOSurface 依赖。
+- [lab.py](lab.py) 核对发布清单和两个压缩包的哈希，整包替换旧插件及其 Vulkan 库，保留新插件配套的编译器、缓存标识和签名。更新 Y700 原有路径下的探针，确认固件加载器相同。新旧 Project 文件树逐文件比较。
+- 先复现 E 和 I 内核，再按 v0.15.0 清单接入 GPU 模块。[board_firmware.py](board_firmware.py) 复用 I 版两份完整的 VendorFirmware.o，检查 ZAP 摘要字段之外的字节与上游一致。核对 GMU、SQE、AQE 与联想 ZAP 的长度和摘要，驱动仍执行原有加载校验。保留联想板级电源、DPU、面板、DP 输出、USB、音频、相机等实现。旧 GPU 的稀疏空闲调度未移植到新版。
+- [refresh.py](refresh.py) 移植当前档位优先和失败重试逻辑，继续使用 I 版字段布局、内屏事务锁及 Display I3 空闲策略。切换时检查 CTL0 锁存、帧计数、两路 INTF 的水平与垂直时序以及两路 DSI 总量。未经确认的切换不更新上报档位，再次请求旧档位也会重试。[test_modes.cpp](test_modes.cpp) 运行 16 种档位组合、96 个失败恢复场景，以及重复缺少同步沿、右路水平时序异常和时序列表分配失败测试。
 - [display.py](display.py) 在临时目录重建内屏及外屏显示驱动。内屏通过源码调用原有 60、90、120、165 Hz 切换和光标统计，编译时校验 I 版的字段布局。两个显示实例都在复制线程用 [GpuFrame](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/c5dee36fa8637bc6b558168fc0609f5ae8750547/drivers/soc/gpu/GpuFrame.h) 等待当前底图及叠加层，超时、无服务或压缩布局不支持时跳过帧。回退到上一帧时再次检查该帧。
 - [Frame.h](Frame.h) 与上游 Metal 端共用 [SurfacePixels.h](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/c5dee36fa8637bc6b558168fc0609f5ae8750547/drivers/common/include/SurfacePixels.h)。同一像素格式可能有两种布局。以 1904 × 3040、单平面 AGX、偏移 0 为例，紧凑线性像素占 23,152,640 字节。当分配量达到 23,445,504 字节，生产者可能改用 UBWC。这是构造样本，还没有本机 WindowServer 的分配记录。
 
@@ -85,7 +86,7 @@ python3 -B -u y700_turnipmetal/lab.py --host-only
 
 在本仓库所在目录的上一级准备以下输入，全部留在 Git 之外。
 
-1. 按 I 版构建说明准备 `bin`、`work`、私有输入及当前树的 `y700_usb3/stock_phy.inc`。保留 I 版 `peripheral-build/i` 下的完整工作目录，包括 `combined/project.packed`、`apps-exp/VERSION` 和 `host-deps`。实验锁定此次 I 构建的哈希。
+1. 按 I 版构建说明准备 `bin`、`work`、私有输入及当前树的 `y700_usb3/stock_phy.inc`。保留 I 版 `peripheral-build/i` 下的完整工作目录，包括 `combined/EFI/DARWIN`、`combined/project.packed`、`combined/project.trustcache`、`apps-exp/VERSION` 和 `host-deps`。实验锁定此次 I 构建的哈希。
 2. 将上游 v0.15.0 源码检出到 `turnip-upstream-015`。从同一发布下载 `prebuilt-manifest.json`、`erhai-prebuilt-kernel.tar.zst` 和 `erhai-prebuilt-userland.tar.zst`，放在 `turnip-inputs`。
 3. 在仓库根目录执行下列命令。使用 I 版同一台 Mac 的 SDK 和 Unicorn 2.1.4。
 
@@ -100,6 +101,21 @@ python3 -B -u y700_turnipmetal/lab.py
 
 主机测试覆盖 GPU 设备模型、Metal 资源依赖、回收、通知、编码变体、五种分辨率的布局边界、光标、超时与空画面。Apple Clang 下，GPU 测试仅在临时副本初始化一个占位变量并给模拟方法改名，避免 Mach-O 汇编别名重名。保留原断言、地址检查和未定义行为检查。测试没有执行真机着色器或实际显示扫描。
 
+## 本地构建和回读启动候选文件
+
+使用上节的本地输入和环境变量。输出目录必须是仓库外的新目录。第一条命令包括完整链接和回读，第二条命令可单独复验已有候选文件，无需重新链接。
+
+```sh
+out=../turnip-build/TB322FC-TurnipMetal-01
+python3 -B -u y700_turnipmetal/lab.py --boot "$out"
+python3 -B -u y700_turnipmetal/lab.py --verify "$out"
+(cd "$out" && shasum -a 256 -c SHA256SUMS)
+```
+
+[boot_image.py](boot_image.py) 只挂载临时文件中的 Project 卷，沿用六个文件的原有 inode，按新插件的目录和权限写入。使用已有签名更新 Project 清单，保留系统的三个信任层。卸载后检查 APFS、压缩与还原，复用 I 版封装流程。回读从 BOOT.BIN 重新解析四段长度，核对内核及外设、设备树、启动参数、Data、Project 全部文件、代码签名、触控坐标和传感器包。
+
+候选目录包含 `EFI/DARWIN/BOOT.BIN`、`EFI/DARWIN/erhai-sensors.pack`、`SHA256SUMS` 和 `boot-args.txt`。板级版本、设备树和启动参数沿用 I 版，图形栈为 v0.15.0。默认未启用 `ydu=1`。BOOT.BIN 是引导程序读取的文件，长度会变化，请勿将它作为原始分区镜像或套用等长差分。上述输出仅供本机使用，不随仓库发布。
+
 ## 真机验收顺序
 
 1. 单独启动内屏。检查日志中的 `Y700 UBWC VIG0/1: ready` 和 `Y700 UBWC first latch`。前者仅说明启动布局匹配，后者表示第一次压缩帧翻转已确认。记录 WindowServer 的实际分配量和方向。核对登录画面、色块、952 像素接缝、光标、四档刷新率、旋转及休眠唤醒。原生横向 3040 × 1904 输入和缩放压缩帧暂不接收。
@@ -113,6 +129,7 @@ python3 -B -u y700_turnipmetal/lab.py
 
 | 来源 | 在本分支中的用途 |
 | --- | --- |
+| miaoyu114514-coder 的 [29b27ce](https://github.com/miaoyu114514-coder/Y700-macOS/commit/29b27cecc430568be41aa9b692626b3a2fd43341) | 转用其四档时序与故障恢复模型，保留 BSD-2-Clause-Patent 标识。参考其板级固件配套和镜像回读方法。对方的 TB322FU 实机数据仅供参考。 |
 | yzddmr6 与贡献者的 [I 版上游基线](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/190aa67ffd3069f0e4b33e0123f2e9b8c246e615) 和 [v0.15.0](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/c5dee36fa8637bc6b558168fc0609f5ae8750547) | 在临时目录组合显示模块、测试模型和帧布局头文件。DpuFlip、NativeGopDisplay、GpuFrame、SurfacePixels 和 DpuUbwc 沿用 BSD-2-Clause-Patent。 |
 | [DP 补丁](../y700_dp/upstream-533.patch)、[live.py](../y700_dp/live.py) 与 [DSC 适配](../y700_usb3/coexist/qhd240/dsc8/) | 复用 I 版外屏实现，保留文件级声明，包括 GPL-2.0-only 的编码器与传输配置。 |
 | [上游来源说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/c5dee36fa8637bc6b558168fc0609f5ae8750547/NOTICE) | Mesa 补丁沿用 MIT。缩放头文件 DpuScaleLut.h 由外部检出目录提供，标有 [LicenseRef-OnePlus-C34-Stock](../y700-macos/LICENSES/LicenseRef-OnePlus-C34-Stock.txt)，该记录仅说明来源。 |
