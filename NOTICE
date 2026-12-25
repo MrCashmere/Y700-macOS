@@ -71,8 +71,10 @@ Optional TB322FC ports from chenyuhao0628/legion-y700-gen4-macos
   y700-macos/drivers/soc/ufs/LICENSE for the original ShengUfs code.
   The camera calibration and focus algorithms from 07 are adapted to the
   local clients and capture session. See y700_camera/NOTICE.md.
-  y700_touch_dma stages SPI, SMMU and tests from 03 with a new interface
-  to the local touch routes. Original touch notices remain applicable.
+  y700_touch_dma/core.patch retains the original local routing adapter.
+  The staged SPI, SMMU and tests now use patch 03 from
+  7852d821cf7c3cbd8ce0e70f8d89fdf22c5aaf76 with local DMA stop handling
+  and fixed clock policy. Original touch notices remain applicable.
   The DP sleep policy follows 05 and 06 with local DP and USB ownership.
   y700_dual adapts the input estimate and host charge model from 05.
   Original per-file licences remain in effect.
@@ -81,7 +83,7 @@ PowerKit for TB322FC from chenyuhao0628/legion-y700-gen4-macos
   Copyright (c) 2026 chenyuhao0628 and contributors. Portions derived from
   onepluspad-2pro-macos, copyright (c) 2026 yzddMr6 and contributors.
   See LICENSES/legion-y700-gen4-macos.txt for BSD-2-Clause-Patent terms.
-  From 0c58a093b16317806a316ee00e1ce1d38c12a14b, y700_powerkit/cold.py
+  From 7852d821cf7c3cbd8ce0e70f8d89fdf22c5aaf76, y700_powerkit/cold.py
   stages the elden board files and the display sequence in patch 02
   with local dual-link scanout checks and interrupt recovery.
   From 63bb0b66a2f1f1f79bfaabeb2343041295171468, y700_charge adapts

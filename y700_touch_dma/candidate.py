@@ -2,7 +2,6 @@
 """Compile the optional Y700 touch pair after the pinned I comparison."""
 import argparse
 from collections import Counter
-from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -17,8 +16,9 @@ ROOT = HERE.parent
 DRIVERS = ROOT/'y700-macos/drivers'
 TOUCH = DRIVERS/'board/erhai/touch'
 NATIVE = ROOT/'y700_native'
-DONOR = ROOT.parent/'chenyuhao0628-legion-y700/patches/v0.15.0-elden/03-touch-pen-vkbd.patch'
-DONOR_SHA = '787640cc12a12430dd94535aababf35518845013e87a0eb21c79ec6ba5cb5007'
+sys.path.insert(0, str(ROOT))
+from y700_ci import elden
+
 FIRMWARE = bytes.fromhex('3524108c1ca287341828c287f3470220bfc78df3f0dba96507a4b2f03492ec40')
 BRIDGE = ('contacts', 'deliver', 'rotation', 'device', 'penBusy')
 VARIANTS = {'burst': ('-DY700_TOUCH_DMA_BURST', b'Y700TouchDmaBurstBytes'),
@@ -46,8 +46,7 @@ def span(text, first, end):
 
 
 def stage(work):
-    data = DONOR.read_bytes()
-    require(sha256(data).hexdigest() == DONOR_SHA, 'unexpected Legion SPI patch')
+    data = elden.read('patches/v0.15.0-elden/03-touch-pen-vkbd.patch')
     files = {}
     for part in data.decode().split('diff --git a/drivers/board/erhai/touch/')[1:]:
         name = part.split()[0]
@@ -87,12 +86,28 @@ def stage(work):
     unit = files['Nt36536.cpp']
     fields = span(unit, '    IOMemoryMap *geniGccMap', '    uint32_t fixedRotate')
     fields = replace(fields, '    bool geniRequested = true, geniActive = false, geniFallback = false;\n', '')
-    fields = replace(fields, '    uint32_t dmaBootArg = 0;\n', '')
+    fields = replace(fields, '    uint32_t dmaBootArg = 0, dmaRequestedHz = 0;\n', '')
     transport = (fields
-                 + span(unit, '    static uint32_t mmioRd(', '    void configureGeniPins(')
+                 + span(unit, '    static uint32_t mmioRd(', '    // ARMv8 Device-')
+                 + span(unit, '    // Qualcomm trapped', '    void configureGeniPins(')
                  + span(unit, '    void configureGeniDmaPins(', '    void geniPublishMode(')
-                 + span(unit, '    bool dmaMapMmio(', '    void fallbackToBitbang(')
+                 + span(unit, '    bool dmaMapMmio(', '    bool dmaStepDownToSafeClock(')
                  + span(unit, '    bool geniDmaXfer(', '    void runDmaSurveyOrProbe('))
+    # Keep the I transport's fixed TCXO limit, ordered MMIO and per-operation
+    # cache line query. Its GPIO and DMA loaders retain their own chunk sizes.
+    transport = replace(transport, ', geniDfsInfo[128]{}', '')
+    transport = replace(transport, span(transport, '            size_t pos = 0;', '            for (unsigned l'), '')
+    transport = replace(transport, span(transport, '                if (pos + 16 < sizeof(geniDfsInfo))',
+                                        '            }\n            levelCount = kRcgDfsLevels;'), '')
+    transport = replace(transport, 'chooseFastDmaSpiClock(dmaRequestedHz,', 'chooseDmaSpiClock(kDmaTargetSpiHz,')
+    require(transport.count('const uintptr_t line = cacheLineBytes;') == 3, 'DMA cache geometry')
+    transport = transport.replace('const uintptr_t line = cacheLineBytes;', 'const uintptr_t line = dcacheLineBytes();')
+    transport = replace(transport, span(transport, '        const unsigned txBytes =', '        DmaDiag diag{};'), '')
+    transport = replace(transport, 'mmioWrRelaxed(geniSe, off, v);', 'mmioWr(geniSe, off, v);')
+    transport = replace(transport, '[&]() { return fastNowUs(); }', '[]() { return nowUs(); }')
+    transport = replace(transport, '[&](uint32_t us) { delayUsFast(us, allowSleep); }',
+                        '[](uint32_t us) { IODelay(us); }')
+    transport = replace(transport, '&diag,\n            xferTimeoutUs, geniClockHz, true);', '&diag);')
     # On a non-SPI engine the probe must fail before the quiesce path
     # is allowed to write SE registers. Preserve the original clock votes.
     transport = replace(transport, '        dmaSeClocked = true;\n', '')

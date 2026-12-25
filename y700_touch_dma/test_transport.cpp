@@ -16,6 +16,7 @@ static void IOLog(const char *, ...) {}
 #define OSSafeReleaseNULL(p) do { if (p) (p) = nullptr; } while (false)
 struct IOBufferMemoryDescriptor { const void *getBytesNoCopy() { return this; } };
 
+enum class Late { none, tx, rx, master };
 enum class Fault { ahb, master, timeout, active, precheck, configure, readback, none };
 struct Device {
     Fault fault;
@@ -26,6 +27,10 @@ struct Device {
     uint64_t dmaXferCount = 0;
     bool geniDmaActive = true, dmaSeClocked = true, dmaSmmuInstalled = true, dmaSmmuPinRetained = false;
     bool active = false, sleep = false, pins = true;
+    bool duplex = false, rxFirst = false, polling = false, payload = false;
+    Late late = Late::none;
+    unsigned txPolls = 0, rxPolls = 0, cacheStep = 0, txEnables = 0, rxEnables = 0;
+    static inline Device *traced = nullptr;
     uint8_t txData[4]{}, rxData[4]{};
     uint8_t *dmaTxVirt = txData, *dmaRxVirt = rxData;
     uintptr_t smmuVa = 0;
@@ -38,10 +43,18 @@ struct Device {
     uint32_t mmioRd(void *, uint32_t off) {
         switch (off) {
             case kDmaModeEn: return fault == Fault::precheck ? 0 : kDmaModeEnable;
-            case kGeniStatus: return active ? kMCmdActive : 0;
+            case kGeniStatus:
+                if (polling && late == Late::tx) tx |= kDmaAhbErr;
+                if (polling && late == Late::rx) rx |= kDmaAhbErr;
+                if (polling && late == Late::master) master |= kMCmdErrors;
+                return active ? kMCmdActive : 0;
             case kMIrqStatus: return master;
-            case kDmaTxIrqStat: return tx;
-            case kDmaRxIrqStat: return rx;
+            case kDmaTxIrqStat:
+                if (polling && ++txPolls == (rxFirst ? 2u : 1u)) tx |= kDmaDone;
+                return tx;
+            case kDmaRxIrqStat:
+                if (polling && ++rxPolls == (rxFirst ? 1u : 2u)) rx |= kDmaDone;
+                return rx;
             case kSerMClkCfg: return fault == Fault::readback ? 0 : kSerClkEnable;
             default: return 0;
         }
@@ -53,13 +66,28 @@ struct Device {
             case kDmaTxIrqClr: tx &= ~value; break;
             case kDmaRxIrqClr: rx &= ~value; break;
             case kSeIrqEn: if (value) ++configs; else ++irqMasks; break;
+            case kDmaRxIrqEnSet: case kDmaTxIrqEnSet:
+                assert((value & (kDmaDone | kDmaAhbErr)) == (kDmaDone | kDmaAhbErr));
+                if (off == kDmaTxIrqEnSet) ++txEnables; else ++rxEnables;
+                break;
+            case kDmaRxLen:
+                assert(duplex && cacheStep == 2 && value == 4);
+                cacheStep = 3;
+                break;
             case kDmaTxLen:
                 ++transfers;
+                if (duplex) {
+                    assert(cacheStep == 3 && value == 4);
+                    cacheStep = 4;
+                    polling = true;
+                    break;
+                }
                 if (fault == Fault::ahb) tx |= kDmaAhbErr;
                 if (fault == Fault::master) master = kMCmdErrors;
                 if (fault == Fault::none) tx |= kDmaDone;
                 break;
             case kDmaTxFsmRst:
+                polling = false;
                 if ((++txResets == 1 ? done : later) & 1) tx |= kDmaResetDone;
                 break;
             case kDmaRxFsmRst:
@@ -68,9 +96,30 @@ struct Device {
         }
     }
     static uint32_t smmuMmioRd(uintptr_t, uint32_t) { assert(false); return 0; }
-    static void dmaCacheClean(void *, size_t bytes) { assert(bytes == 1); }
-    static void dmaCacheCleanInval(void *, size_t) { assert(false); }
-    static void dmaCacheInval(void *, size_t) { assert(false); }
+    static void dmaCacheClean(void *ptr, size_t bytes) {
+        if (!traced) { assert(bytes == 1); return; }
+        assert(ptr == traced->dmaTxVirt && !traced->cacheStep);
+        if (!traced->duplex) {
+            const uint8_t page[] = {0xff, 0x26, 0x12};
+            assert(bytes == sizeof page && !memcmp(ptr, page, bytes));
+            return;
+        }
+        const uint8_t expected[] = {1, 2, uint8_t(traced->payload ? 3 : 0), 0};
+        assert(bytes == sizeof expected && !memcmp(ptr, expected, bytes));
+        traced->cacheStep = 1;
+    }
+    static void dmaCacheCleanInval(void *ptr, size_t bytes) {
+        assert(traced && traced->cacheStep == 1 && ptr == traced->dmaRxVirt && bytes == 4);
+        for (uint8_t byte : traced->rxData) assert(byte == 0xa5);
+        traced->cacheStep = 2;
+    }
+    static void dmaCacheInval(void *ptr, size_t bytes) {
+        assert(traced && traced->cacheStep == 4 && ptr == traced->dmaRxVirt && bytes == 4);
+        assert(traced->txPolls >= 2 && traced->rxPolls >= 2);
+        traced->rxData[2] = 7;
+        traced->rxData[3] = 9;
+        traced->cacheStep = 5;
+    }
     bool dmaMapMmio() { ++rebinds; return true; }
     bool dmaEnsureSmmuReady() { ++rebinds; return true; }
     bool dmaInstallSmmu() { return true; }
@@ -119,7 +168,43 @@ struct Device {
 #include "Reload.inc"
 };
 
+static void duplex(bool rxFirst, Late late) {
+    Device d(Fault::none, 3);
+    d.rxFirst = rxFirst;
+    d.late = late;
+    Device::traced = &d;
+    const uint8_t prefix[] = {1, 2}, data = 3;
+    for (unsigned pass = 1; pass <= 2; ++pass) {
+        assert(d.geniDmaConfigureClockAndProbe(true) && d.txEnables == pass && d.rxEnables == pass);
+        d.cacheStep = d.txPolls = d.rxPolls = 0;
+        d.duplex = false;
+        d.rx = kDmaEot;
+        const uint8_t page[] = {0xff, 0x26, 0x12};
+        assert(d.geniDmaXfer(page, 3, nullptr, 0, nullptr, 0, 0) && d.rx == kDmaEot);
+        d.duplex = true;
+        d.payload = pass == 2;
+        memset(d.txData, 0x5a, sizeof(d.txData));
+        memset(d.rxData, 0xa5, sizeof(d.rxData));
+        uint8_t out[] = {0, 0};
+        const bool ok = d.geniDmaXfer(prefix, 2, d.payload ? &data : nullptr, unsigned(d.payload), out, 2, 2);
+        assert(ok == (late == Late::none));
+        assert(d.txEnables == pass && d.rxEnables == pass);
+        assert(d.txPolls == (rxFirst ? 3u : 2u) && d.rxPolls == (rxFirst ? 2u : 3u));
+        if (late != Late::none) {
+            assert(d.cacheStep == 4 && !out[0] && !out[1]);
+            d.fallbackToBitbang("late");
+            assert(d.txResets == 1 && d.rxResets == 1 && d.drops == 1);
+            break;
+        }
+        assert(d.cacheStep == 5 && out[0] == 7 && out[1] == 9);
+        assert(d.parkDma() && d.txResets == pass && d.rxResets == pass);
+    }
+    Device::traced = nullptr;
+}
 int main() {
+    for (bool rxFirst : {false, true})
+        for (auto late : {Late::none, Late::tx, Late::rx, Late::master}) duplex(rxFirst, late);
+    puts("PASS staged duplex cache order, staggered completion, late error and reconfiguration");
     for (unsigned done = 0; done < 4; ++done) {
         for (Fault f : {Fault::ahb, Fault::master, Fault::timeout, Fault::active, Fault::precheck,
                         Fault::configure, Fault::readback, Fault::none}) {

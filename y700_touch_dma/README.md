@@ -27,7 +27,7 @@ python3 -B y700_touch_dma/candidate.py --touch-dma-burst
 
 ## 离线复验
 
-在本仓库的同级目录放置 `chenyuhao0628-legion-y700`，版本固定为 [0c58a093](https://github.com/chenyuhao0628/legion-y700-gen4-macos/commit/0c58a093b16317806a316ee00e1ce1d38c12a14b)。使用 Python 3.11+ 和 C++17，在本仓库根目录执行以下命令。已按本地构建指南准备同级 `bin` 工具目录时，先执行 `export PATH="$PWD/../bin:$PATH"`。
+在本仓库的同级目录放置 `chenyuhao0628-legion-y700`，或以 `Y700_ELDEN_SOURCE` 指定已有检出的绝对目录，版本固定为 [7852d821](https://github.com/chenyuhao0628/legion-y700-gen4-macos/commit/7852d821cf7c3cbd8ce0e70f8d89fdf22c5aaf76)。使用 Python 3.11+ 和 C++17，在本仓库根目录执行以下命令。已按本地构建指南准备同级 `bin` 工具目录时，先执行 `export PATH="$PWD/../bin:$PATH"`。
 
 ```bash
 python3 -B y700_touch_dma/candidate.py
@@ -43,7 +43,7 @@ python3 -B -u y700_turnipmetal/lab.py --ports
 
 ## 适配边界
 
-[core.patch](core.patch) 保留本地权限检查、GPIO 读写逻辑、触控芯片识别、固件校验与休眠后重新加载。使用本地 `nt36536-xn242.bin` 的原路径和填零到 258048 字节后的摘要，SRAM 分段和 CRC 对应本地 [原固件适配](../patch_y700_touch.py)。[Route.inc](Route.inc) 通过实际成员读取笔设备及在场状态，逐字段转换触点。恢复、睡眠和卸载均从统一取消入口释放指针。GPIO 速度上限采用上游板级设定 10 MHz，DMA 目标为 9.6 MHz。未接入对方独立虚拟键盘、探测模式、手写笔协议或 FIFO 运行路径。
+[core.patch](core.patch) 保留本地权限检查、GPIO 读写逻辑、触控芯片识别、固件校验与休眠后重新加载。使用本地 `nt36536-xn242.bin` 的原路径和填零到 258048 字节后的摘要，SRAM 分段和 CRC 对应本地 [原固件适配](../patch_y700_touch.py)。[Route.inc](Route.inc) 通过实际成员读取笔设备及在场状态，逐字段转换触点。恢复、睡眠和卸载均从统一取消入口释放指针。GPIO 速度上限采用上游板级设定 10 MHz，DMA 目标为 9.6 MHz。配置时使能两路 DMA 中断位。传输按方向清除完成标记，双向操作在两路均完成后复核迟到错误。保留有序寄存器写和原有缓存屏障，不启用供体的快速时钟或 15 KiB 固件分块。未接入对方独立虚拟键盘、探测模式、手写笔协议或 FIFO 运行路径。
 
 DMA 仅映射专用收发区，睡眠前停止传输，唤醒时检查并按需重建映射。若重映射失败并要求保留缓冲区，已启用的 SE4 仍须停机。复位前清除旧中断，收发两路均须返回新的复位完成标志。[配置和传输错误回放](test_transport.cpp)检查首次复位结果。无法确认停机时保留缓冲区，回退和卸载不再重复复位，撤销休眠也不重新绑定 DMA。配置前复位成功且已重新编程时，停止仍须重新确认。读触点中途切换至 GPIO 时，丢弃重读帧，释放笔并取消触点，再由唤醒状态机重载固件。
 
@@ -82,4 +82,4 @@ DMA 仅映射专用收发区，睡眠前停止传输，唤醒时检查并按需�
 
 ## 来源
 
-[03-touch-pen-vkbd.patch](https://github.com/chenyuhao0628/legion-y700-gen4-macos/blob/0c58a093b16317806a316ee00e1ce1d38c12a14b/patches/v0.15.0-elden/03-touch-pen-vkbd.patch) 提供两份传输头、两组模型和传输实现，版权归 2026 chenyuhao0628、yzddMr6 及贡献者，适用 [BSD-2-Clause-Patent](../LICENSES/legion-y700-gen4-macos.txt)。[candidate.py](candidate.py) 固定补丁摘要并在临时目录提取所需部分。原触控和路由代码保留原有[触控许可](../y700-macos/drivers/board/erhai/touch/LICENSE)和逐文件许可。
+[03-touch-pen-vkbd.patch](https://github.com/chenyuhao0628/legion-y700-gen4-macos/blob/7852d821cf7c3cbd8ce0e70f8d89fdf22c5aaf76/patches/v0.15.0-elden/03-touch-pen-vkbd.patch) 提供两份传输头、两组模型和传输实现，版权归 2026 chenyuhao0628、yzddMr6 及贡献者，适用 [BSD-2-Clause-Patent](../LICENSES/legion-y700-gen4-macos.txt)。[candidate.py](candidate.py) 固定补丁摘要并在临时目录提取所需部分。原触控和路由代码保留原有[触控许可](../y700-macos/drivers/board/erhai/touch/LICENSE)和逐文件许可。

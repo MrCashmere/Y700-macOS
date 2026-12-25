@@ -19,6 +19,7 @@ from readback import candidates, images
 sys.path[:0] = [str(ROOT), str(ROOT/"y700_turnipmetal")]
 import boot_policy
 from y700_powerkit import cold, integration
+from y700_touch_dma import candidate
 
 
 def generated(tm03, profile):
@@ -127,6 +128,48 @@ class Gates(unittest.TestCase):
                 self.assertEqual(display.read_bytes(), b"changed after validation")
                 for name in ("ErhaiDpuBoard.h", "DpuCold.h", "DpuSlices.cpp"):
                     self.assertEqual((expected/name).read_bytes(), (root/"actual"/name).read_bytes())
+
+    def test_spi_input(self):
+        folder, remote = run.SOURCES["elden"]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            self.assertTrue(run.elden.source().is_dir())
+            donor = run.checkout(root, folder, evidence.baseline()["elden"], remote)
+            source = donor/"patches/v0.15.0-elden/03-touch-pen-vkbd.patch"
+            wrong = root/"different"
+            sp.run(["git", "clone", "--no-checkout", "--no-hardlinks", "-q", ROOT, wrong], check=True)
+            other = wrong/source.relative_to(donor)
+            other.parent.mkdir(parents=True)
+            original = source.read_bytes()
+            other.write_bytes(original)
+            with patch.dict(os.environ, Y700_ELDEN_SOURCE=str(wrong)), self.assertRaises(ValueError):
+                candidate.stage(root/"rejected")
+            with patch.dict(os.environ, Y700_ELDEN_SOURCE=str(donor)):
+                source.write_bytes(original+b"\n")
+                with self.assertRaises(ValueError):
+                    candidate.stage(root/"rejected")
+                self.assertFalse((root/"rejected").exists())
+                source.write_bytes(original)
+                read = Path.read_bytes
+
+                def late_change(path):
+                    data = read(path)
+                    if path == source:
+                        path.write_bytes(b"changed after reading")
+                    return data
+
+                with patch.object(Path, "read_bytes", late_change):
+                    staged = candidate.stage(root/"accepted")
+                self.assertEqual(source.read_bytes(), b"changed after reading")
+                self.assertIn("dmaPreWaitUs", (staged/"GeniSpi.h").read_text())
+                body = (staged/"DmaTransport.inc").read_text()
+                self.assertIn("chooseDmaSpiClock(kDmaTargetSpiHz,", body)
+                self.assertEqual(body.count("const uintptr_t line = dcacheLineBytes();"), 3)
+                for forbidden in ("dmaRequestedHz", "mmioWrRelaxed", "delayUsFast", "fastNowUs",
+                                  "dmaStepDownToSafeClock", "geniDfsInfo", "EldenVirtualKbd", "EldenPen"):
+                    self.assertNotIn(forbidden, body)
+                self.assertIn("rxSkip, rxWant, &diag);", body)
+                self.assertIn("dmaStopFailed", body)
 
     def test_isolated_candidates(self):
         for flags in (
