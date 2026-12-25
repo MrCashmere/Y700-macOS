@@ -104,6 +104,18 @@ inline Outcome start(Rd rd, Wr wr, DelayUs delayUs, State &st)
 {
   Outcome out;
   const uint32_t mask = st.stoppedMask, counted = st.counted;
+#ifdef Y700_TM03
+  // A real sleep with two idle links still needs readable, stationary
+  // scanout on resume. A duplicate wake has no entry to validate.
+  if (st.stopped && !mask) {
+    st = State{0, false, st.seq, 0};
+    out.why = "idle-scanout-unconfirmed";
+    out.ok = confirm(rd, delayUs, 0, counted, out);
+    if (out.ok) out.why = "nothing-to-start";
+    else out.unsafe = true;
+    return out;
+  }
+#endif
   st = State{0, false, st.seq, 0};
   if (!mask) { out.ok = true; out.why = "nothing-to-start"; return out; }
   if (!readable(sampleIntf(rd))) { out.unsafe = true; out.why = "bus-reads-ones"; return out; }

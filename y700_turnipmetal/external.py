@@ -22,6 +22,8 @@ def service(s):
 def output(s):
     if os.environ.get('Y700_TM03'):
         s = '#define Y700_TM03 1\n#include "Bandwidth.h"\n' + s
+        s = once(s, '&& (mmioRd(kIntf0 + kIntfEn) & 1u);', '&& intfEnabled();')
+        s = once(s, '|| !(mmioRd(kIntf0 + kIntfEn) & 1u) ||', '|| !intfEnabled() ||')
         s = once(s, '    gTiming=t;   // stop', '''    if (!y700_bw_dp(t.width,t.vTotal,t.refreshHz)) return false;
     gTiming=t;   // stop''')
     s = once(s, '#include "Transport.h"', '#include "Transport.h"\n#include "DpuUbwc.h"')
@@ -210,6 +212,8 @@ uint32_t mdssRead(uint32_t off) {
 '''
     body = span(body, '__attribute__((noinline)) uint32_t mmioRd', '#include "Encoder.inc"', mmio)
     if tm03:
+        body = once(body, '    if (badLatch && off == badLatch', '''    if (badLatch==kIntf0+kIntfEn && off==badLatch && reg(off)) return UINT32_MAX;
+    if (badLatch && off == badLatch''')
         stubs += '''
 #define Y700_TM03 1
 static bool rejectBw;

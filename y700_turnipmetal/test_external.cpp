@@ -114,6 +114,11 @@ int main() {
     const auto qhd = mode({241700,2560,160,48,32,1440,41,3,5,true,false});
     const auto q240 = mode({972680,2560,160,48,32,1440,50,3,5,true,false});
     const auto uhd = mode({594000,3840,560,176,88,2160,90,8,10,true,true});
+#ifdef Y700_TM03
+    badLatch=kIntf0+kIntfEn;
+    assert(!start(hd) && !active() && !bwWidth && !bwHz);
+    badLatch=0;
+#endif
     assert(start(hd) && gFrontPhys==A);
     NativeGopDisplay display;
     auto image = y700frame::native(1920,1080);
@@ -162,6 +167,12 @@ int main() {
     assert(!tiled() && !display.extFlipPresent(display.fExtPending));
     assert(display.fExtBufs[0][0]==0x44);
     stuckFlush=false;
+#ifdef Y700_TM03
+    const auto stage=kLm4+lmStage(1)+kLmFgSrcSel;
+    reg(stage)=0xc001u;
+    assert(!display.extFlipPresent(display.fExtPending) && gFrontPhys==B && gScan.pending==A);
+    reg(stage)=kNoSource;
+#endif
     assert(display.extFlipPresent(display.fExtPending) && gFrontPhys==A && !display.fExtPending.poll);
     assert(reg(kCtl1+kCtlPipeActive)==1 && reg(kLm4+lmStage(1)+kLmFgSrcSel)==kNoSource);
     assert(display.extFlipPresent({1920,1080}) && !display.fExtTiled);
@@ -299,6 +310,43 @@ int main() {
         assert(!show() && pinned[0] && pinned[1] && screen.fExtPending.poll);
         assert(!screen.fExtPending.source.direct.surface && !screen.fExtPending.source.direct.memory);
         stuckFlush=false;
+#ifdef Y700_TM03
+        // Each poll must keep both scanout slots pinned without resubmitting.
+        const auto pollWrites=writes;
+        unsigned mismatches=0;
+        auto rejectReadback = [&](uint32_t off,uint32_t wrong) {
+            const auto saved=reg(off);
+            assert(saved!=wrong);
+            reg(off)=wrong;
+            assert(!screen.extFlipPresent(screen.fExtPending));
+            assert(pinned[0] && pinned[1] && screen.fExtPending.poll && writes==pollWrites);
+            assert(gFrontPhys==win::direct(0) && gScan.pending==win::direct(1));
+            reg(off)=saved;
+            ++mismatches;
+        };
+        rejectReadback(kCtl1+kCtlIntfActive,0);
+        rejectReadback(kCtl1+kCtlLayerActive,0);
+        if (dual) {
+            rejectReadback(kCtl1+kMergeActive,0);
+            rejectReadback(kMerge2+kMergeMode,0);
+            rejectReadback(kCtl1+kDscActive,kPair);
+        }
+        rejectReadback(cursorPipe+kOutXy,0);
+        for (auto off : {kSrcSize,kOutSize,kSrcXy,kYStride0,kSrcFormat,kUnpack,kOpMode})
+            rejectReadback(cursorPipe+off,reg(cursorPipe+off)^1u);
+        rejectReadback(cursorPipe+kOpMode,UINT32_MAX);
+        for (unsigned i=0; i<(dual?2u:1u); ++i) {
+            const auto dma=i?kDma1:kDma0;
+            rejectReadback((i?kLm5:kLm4)+lmStage(1)+kLmFgSrcSel,kNoSource);
+            rejectReadback(dma+kOpMode,UINT32_MAX);
+            rejectReadback(dma+kOpMode,ub::kOpModeDecompress);
+            for (auto off : {kSrcSize,kOutSize,kOutXy})
+                rejectReadback(dma+off,reg(dma+off)^1u);
+        }
+        rejectReadback(kIntf0+kIntfEn,UINT32_MAX);
+        printf("PASS DP %ux%u %s retained both slots on %u latch mismatches without writes\n",
+               width,height,dual?"split":"single",mismatches);
+#endif
         badLatch=cursorPipe+kSrc0Addr;
         assert(!screen.extFlipPresent(screen.fExtPending) && pinned[0] && pinned[1]);
         badLatch=(dual?kDma1:kDma0)+kUnpack;
@@ -360,6 +408,16 @@ int main() {
     Present qFrame{2560,1440,true};
     std::vector<uint8_t> qBytes(qImage.bytes,0x55);
     qFrame.source={qBytes.data(),nullptr,qImage.bytes};
+#ifdef Y700_TM03
+    badLatch=kCtl1+kDscActive;
+    assert(!present(0,qFrame) && qFrame.queued && gFrontPhys==A && gScan.pending==win::first);
+    badLatch=0;
+    qFrame.source={};
+    qFrame.poll=true;
+    reg(kCtl1+kMergeActive)=kMerge2Bit;
+    assert(!present(0,qFrame) && qFrame.queued && gFrontPhys==A);
+    reg(kCtl1+kMergeActive)=0;
+#endif
     assert(present(0,qFrame) && dscActive() && lastFlush==dmaFlush(true));
     assert(reg(kCtlBase+kDscActive)==3 && reg(kCtl1+kDscActive)==kPair);
     assert(reg(kDma1+kSrc2Addr)==win::first && reg(kDma1+kSrcXy)==1280);

@@ -162,6 +162,21 @@ int main() {
             assert(hw.restoreAttempts==2);
         }
     }
+    for (unsigned link : {0u,1u}) {
+        for (bool lost : {false,true}) {
+            setup();
+            hw.collapse = false;
+            for (unsigned i=0;i<2;++i) reg(i,kIntfTe)=reg(i,kIntfStatus)=0;
+            sleepScanoutPreSleep();
+            assert(gSleepState.stopped && !gSleepState.stoppedMask && !hw.cold);
+            if (lost) reg(link,kIntfCountEn)=~0u;
+            else reg(link,kIntfTe)=reg(link,kIntfStatus)=1;
+            sleepScanoutPostResume();
+            checkBlocked();
+            assert(hw.wakes==1 && !hw.restoreAttempts && reg(link,kIntfTe)==unsigned(!lost));
+        }
+    }
+    puts("PASS idle wake blocks inaccessible registers and unsolicited link activation");
     for (unsigned mask : {0u,1u,2u}) {
         setup();
         hw.collapse = false;

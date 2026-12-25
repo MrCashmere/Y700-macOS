@@ -328,6 +328,7 @@ def verify(kc):
                            ('Sm8750Video', b'Y700 TM03 GPU wait or input lock failed'),
                            ('Sm8750Video', b'Y700 TM03 zero-copy unlock failed'),
                            ('Sm8750Dp', b'DP single-pipe release unconfirmed'),
+                           ('Sm8750Dp', b'DP latch readback mismatch'),
                            ('Sm8750Video', b'IOSurfaceAllocSize'),
                            ('NativeGopDisplay', b'Y700 TM03 UBWC'),
                            ('Sm8750Dpu', b'Y700 DPU: SMMU route changed since survey'),

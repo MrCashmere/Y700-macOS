@@ -7,6 +7,10 @@ struct Scan {
     bool tiled = false, cursor = false, disabled = false;
     bool nextTiled = false, nextCursor = false;
     bool windows = false;
+#ifdef Y700_TM03
+    y700frame::Cursor pendingCursor{};
+    bool warned = false;
+#endif
 } gScan;
 
 bool validFront() {
@@ -36,6 +40,9 @@ bool cursorFree()
 constexpr auto dma2 = sm8750dpu::kPipes[6];
 static_assert(dma2.id==2 && dma2.base==0x28000 && dma2.activeBit==2 && dma2.flushBit==24);
 
+constexpr uint32_t kCursorFormat = 0x000237ffu;
+constexpr uint32_t cursorSource(bool dual) { return dual ? 0xc002u : 0xc001u; }
+
 void cursorStage(uint32_t addr, y700frame::Cursor c)
 {
     // Two source-split mixers use a single full-coordinate cursor, as on
@@ -45,7 +52,7 @@ void cursorStage(uint32_t addr, y700frame::Cursor c)
     if (c.width) {
         const uint32_t size = (c.height << 16) | c.width;
         programDma0(gTiming,dma);
-        mmioWr(dma+kSrcFormat, 0x000237ffu);
+        mmioWr(dma+kSrcFormat, kCursorFormat);
         mmioWr(dma+kUnpack,kUnpackBgra); // the 4K fallback would otherwise select RGB565
         mmioWr(dma+kSrc0Addr, addr);
         mmioWr(dma+kYStride0, erhaidpext::kCursorSide * 4);
@@ -59,7 +66,7 @@ void cursorStage(uint32_t addr, y700frame::Cursor c)
         const uint32_t stage = (i?kLm5:kLm4)+lmStage(1);
         mmioWr(stage+kLmConstAlpha, c.width ? 0x03ff0000u : 0);
         mmioWr(stage+kLmBlendOp, c.width ? 0x40000602u : 0);
-        mmioWr(stage+kLmFgSrcSel, c.width ? (dual ? 0xc002u : 0xc001u) : kNoSource);
+        mmioWr(stage+kLmFgSrcSel, c.width ? cursorSource(dual) : kNoSource);
     }
     const auto active = pipes(dual) | (c.width ? (dual ? 4u : 2u) : 0u);
     mmioWr(kCtl1+kCtlFetchActive, active);
@@ -199,10 +206,43 @@ bool stageFrame(uint32_t token, y700frame::Present &r)
     gScan.pending = addr;
     gScan.nextTiled = r.tiled;
     gScan.nextCursor = r.cursor.width != 0;
+#ifdef Y700_TM03
+    gScan.pendingCursor = r.cursor; // geometry only, never borrow a pointer across polls
+    gScan.warned = false;
+#endif
     gScan.flush = mask | (gScan.nextCursor ? cursorFlush : 0u);
     mmioWr(kCtl1+kCtlFlush,gScan.flush);
     return true;
 }
+
+#ifdef Y700_TM03
+bool intfEnabled() {
+    const uint32_t en = mmioRd(kIntf0+kIntfEn);
+    return en != UINT32_MAX && (en & 1u);
+}
+
+bool modeLatched(uint32_t dma, bool tiled) {
+    const uint32_t op = mmioRd(dma+kOpMode);
+    return op != UINT32_MAX && (op & kOpModePeOverride) &&
+           bool(op & ub::kOpModeDecompress) == tiled;
+}
+
+bool cursorLatched(bool dual, const y700frame::Image &image) {
+    if (!gScan.cursor && !gScan.nextCursor) return true;
+    const uint32_t source = gScan.nextCursor ? cursorSource(dual) : kNoSource;
+    for (unsigned i=0; i<(dual?2u:1u); ++i)
+        if (mmioRd((i?kLm5:kLm4)+lmStage(1)+kLmFgSrcSel) != source) return false;
+    if (!gScan.nextCursor) return true;
+    const uint32_t dma = dual ? dma2.base : kDma1;
+    const auto &c = gScan.pendingCursor;
+    const uint32_t size = (c.height << 16) | c.width;
+    return mmioRd(dma+kSrc0Addr) == cursorAddress(gScan.pending,image) &&
+           mmioRd(dma+kSrcFormat) == kCursorFormat && mmioRd(dma+kUnpack) == kUnpackBgra &&
+           mmioRd(dma+kYStride0) == erhaidpext::kCursorSide*4 && modeLatched(dma,false) &&
+           mmioRd(dma+kSrcSize) == size && mmioRd(dma+kOutSize) == size &&
+           !mmioRd(dma+kSrcXy) && mmioRd(dma+kOutXy) == ((c.y << 16) | c.x);
+}
+#endif
 
 // CTL1 must latch all halves and the cursor in the same transaction.
 // A mismatch leaves both buffers pinned until a later readback or stop.
@@ -215,6 +255,17 @@ bool frameLatched() {
     const uint32_t unpack = gScan.nextTiled ? ub::kPipeWords[0].value :
                             gTiming.packed() ? kUnpack565 : kUnpackBgra;
     const uint32_t active = pipes(dual) | (gScan.nextCursor ? (dual ? 4u : 2u) : 0u);
+#ifdef Y700_TM03
+    if (mmioRd(kCtl1+kCtlIntfActive)!=kIntf0ActiveBit || mmioRd(kCtl1+kCtlLayerActive)!=layers(dual))
+        return false;
+    if (dual) {
+        // Link DSC bypasses MERGE_2. Check CTL1 routing without touching
+        // the encoder register bank on each frame.
+        if (mmioRd(kCtl1+kDscActive) != (gPair.owned ? kPair : 0u) ||
+            mmioRd(kCtl1+kMergeActive) != (gPair.owned ? 0u : kMerge2Bit) ||
+            mmioRd(kMerge2+kMergeMode) != (gPair.owned ? 0u : kHorizontal)) return false;
+    }
+#endif
     if (mmioRd(kCtl1+kCtlPipeActive)!=active || mmioRd(kCtl1+kCtlFetchActive)!=active) return false;
     for (unsigned i=0; i<(dual?2u:1u); ++i) {
         const uint32_t dma=i?kDma1:kDma0;
@@ -223,11 +274,20 @@ bool frameLatched() {
             mmioRd(dma+kYStride0) != (gScan.nextTiled?image.pitch:gTiming.stride()) ||
             mmioRd(dma+kYStride1) != image.flagsPitch || mmioRd(dma+kSrcFormat) != format ||
             mmioRd(dma+kUnpack) != unpack ||
-            mmioRd(dma+kSrcXy) != i*gTiming.laneWidth() ||
-            bool(mmioRd(dma+kOpMode)&ub::kOpModeDecompress) != gScan.nextTiled) return false;
+            mmioRd(dma+kSrcXy) != i*gTiming.laneWidth()) return false;
+#ifdef Y700_TM03
+        if (mmioRd(dma+kSrcSize) != gTiming.size() || mmioRd(dma+kOutSize) != gTiming.size() ||
+            mmioRd(dma+kOutXy) != i*gTiming.laneWidth() || !modeLatched(dma,gScan.nextTiled)) return false;
+#else
+        if (bool(mmioRd(dma+kOpMode)&ub::kOpModeDecompress) != gScan.nextTiled) return false;
+#endif
     }
+#ifdef Y700_TM03
+    return cursorLatched(dual,image);
+#else
     return !gScan.nextCursor ||
            mmioRd((dual?dma2.base:kDma1)+kSrc0Addr)==cursorAddress(gScan.pending,image);
+#endif
 }
 
 bool presentLocked(uint32_t addr, y700frame::Present &r)
@@ -242,7 +302,14 @@ bool presentLocked(uint32_t addr, y700frame::Present &r)
         absolutetime_to_nanoseconds(mach_absolute_time()-began, &ns);
         r.latchUs = uint32_t(ns/1000);
         if (flushed) {
-            if (!runningLocked() || !frameLatched()) return false;
+            if (!runningLocked()) return false;
+            if (!frameLatched()) {
+#ifdef Y700_TM03
+                if (!gScan.warned) note("DP latch readback mismatch, retaining both slots");
+                gScan.warned = true;
+#endif
+                return false;
+            }
             const int old = y700window::directIndex(gFrontPhys);
             gFrontPhys = gScan.pending;
             r.latchedBase = gFrontPhys;

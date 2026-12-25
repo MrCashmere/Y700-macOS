@@ -123,6 +123,27 @@ int main() {
         p.lostAt=p.now+when;
         check(!p.step(true).ok && !p.badWrites,"wake with inaccessible registers");
     }
+#ifdef Y700_TM03
+    for (unsigned when : {0u,1000u,12000u}) {
+        Panel idle;
+        idle.te=idle.active=0;
+        assert(idle.step(false).ok && idle.state.stopped && !idle.state.stoppedMask);
+        idle.lostAt=idle.now+when;
+        auto wake=idle.step(true);
+        check(!wake.ok && wake.unsafe && !idle.writes && !idle.state.stopped,"idle wake loses MMIO");
+        const auto now=idle.now;
+        check(idle.step(true).ok && !idle.writes && idle.now==now,"duplicate idle wake is inert");
+    }
+    for (unsigned side : {1u,2u}) {
+        Panel idle;
+        idle.te=idle.active=0;
+        assert(idle.step(false).ok);
+        idle.resetCounter=side;
+        idle.frames[0]=idle.frames[1]=120;
+        auto wake=idle.step(true);
+        check(!wake.ok && wake.unsafe && !idle.writes,"idle counter changed with TE and status clear");
+    }
+#endif
     Panel p;
     for (unsigned n=0;n<256;++n) {
         assert(p.step(false).ok);
