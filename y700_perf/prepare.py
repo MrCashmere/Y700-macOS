@@ -10,6 +10,14 @@ kit = Path(os.getenv('Y700_G3_G5', root/'integration/native-metal/g3-g5'))
 dest = Path(sys.argv[1])
 dest.mkdir(parents=True, exist_ok=True)
 
+# The checked-in policy is sufficient for new builds. Keep the historical
+# pinned source import available for side-by-side comparisons.
+if "Y700_G3_G5" not in os.environ:
+    import shutil
+    for name in ("balanced.hpp", "performance.hpp", "Sensors.hpp", "check.cpp", "tests.cpp"):
+        shutil.copyfile(Path(__file__).parent / "policy" / name, dest / name)
+    sys.exit(0)
+
 def load(name, expected):
     data = (kit/name).read_bytes()
     if sha256(data).hexdigest() != expected:

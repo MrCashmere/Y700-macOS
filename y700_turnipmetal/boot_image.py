@@ -38,11 +38,11 @@ def modules(kc):
                   for r in records['_PrelinkInfoDictionary'])
 
 
-def baseline(base):
+def baseline(base, expected_boot=BASE_BOOT):
     source = base/'combined'
     boot = source/EFI/'BOOT.BIN'
     data = boot.read_bytes()
-    assert sha(data) == BASE_BOOT
+    assert sha(data) == expected_boot
     kc, tree, rd, tc = gate.payload(boot)
     assert packed.split(rd)[1] == (source/'project.packed').read_bytes()
     assert tc == (source/'project.trustcache').read_bytes()
@@ -174,8 +174,8 @@ def check_project(tmp, payload, tc, base_tc):
     return root
 
 
-def readback(tmp, base, path, personality, check_kernel, expected=None):
-    head, tree, rd, tc, original_modules = baseline(base)
+def readback(tmp, base, path, personality, check_kernel, expected=None, *, expected_boot=BASE_BOOT):
+    head, tree, rd, tc, original_modules = baseline(base, expected_boot)
     head = graphics_head(head)
     boot = path/EFI/'BOOT.BIN'
     sensor = path/EFI/'erhai-sensors.pack'
@@ -221,8 +221,8 @@ def readback(tmp, base, path, personality, check_kernel, expected=None):
     print('PASS BOOT.BIN', len(data), 'bytes. I device tree, Data seed, sensors, DP and peripherals')
 
 
-def create(tmp, base, build, kernel, destination, personality, check_kernel):
-    head, tree, rd, tc, _ = baseline(base)
+def create(tmp, base, build, kernel, destination, personality, check_kernel, *, expected_boot=BASE_BOOT):
+    head, tree, rd, tc, _ = baseline(base, expected_boot)
     head = graphics_head(head)
     out = tmp/'combined'
     write_project(tmp, out, tc)
@@ -234,7 +234,7 @@ def create(tmp, base, build, kernel, destination, personality, check_kernel):
         shutil.copytree(out/EFI, path/EFI)
         for name in ('SHA256SUMS', 'boot-args.txt'):
             shutil.copyfile(out/name, path/name)
-        readback(tmp, base, path, personality, check_kernel, expected=kernel)
+        readback(tmp, base, path, personality, check_kernel, expected=kernel, expected_boot=expected_boot)
         if destination.exists() or destination.is_symlink():
             raise FileExistsError(destination)
         path.rename(destination)

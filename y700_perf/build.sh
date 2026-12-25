@@ -14,7 +14,7 @@ python3 -B prepare.py "$work"
 flags=(-arch arm64 -std=c++17 -O2 -g0 -Wall -Wextra -Werror -mmacosx-version-min=14.0 -I"$work" -framework CoreFoundation -framework IOKit)
 testflags=(-fsanitize=address,undefined -fno-sanitize-recover=all)
 xcrun clang++ "${flags[@]}" -framework SystemConfiguration daemon.cpp -o "$work/y700-perf"
-xcrun clang++ "${flags[@]}" "${testflags[@]}" -I"$base/latest/y700-macos/drivers/soc/gpu/Sm8750Gpu" "$work/tests.cpp" -o "$work/test-v2"
+xcrun clang++ "${flags[@]}" "${testflags[@]}" -I"$PWD/../y700-macos/drivers/soc/gpu/Sm8750Gpu" "$work/tests.cpp" -o "$work/test-v2"
 xcrun clang++ "${flags[@]}" "${testflags[@]}" "$work/check.cpp" -o "$work/test-p1"
 xcrun clang++ "${flags[@]}" "${testflags[@]}" test.cpp -o "$work/test-perf"
 "$work/test-v2"

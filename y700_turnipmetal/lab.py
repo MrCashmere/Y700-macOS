@@ -111,11 +111,11 @@ def inputs(tmp):
     return spec['personalities']['AGXAccelerator']
 
 
-def desktop(tmp, project, personality):
+def desktop(tmp, project, personality, expected_project=BASE_PROJECT):
     # Exercise the replacement in an extracted copy of I. Keep the signed
     # plug-in together with its own compiler, shader identity and helper.
     packed = BASE/'combined/project.packed'
-    assert digest(packed) == BASE_PROJECT
+    assert digest(packed) == expected_project
     img, root = tmp/'project.img', tmp/'desktop'
     img.write_bytes(project.unpack(packed.read_bytes()))
     before = project.extract(img, root)
@@ -229,7 +229,10 @@ def main():
     group.add_argument('--host-only', action='store_true', help='run public source tests')
     group.add_argument('--boot', type=Path, metavar='NEW_DIR', help='write a checked local candidate')
     group.add_argument('--verify', type=Path, metavar='DIR', help='independent readback without rebuilding')
+    parser.add_argument('--rebuilt-i', action='store_true', help='revalidate a local factory I build')
     args = parser.parse_args()
+    if args.rebuilt_i and args.host_only:
+        parser.error('--rebuilt-i requires a local build')
     os.umask(0o077)
     if not args.host_only:
         os.environ['PATH'] = str(ROOT.parent/'bin') + os.pathsep + os.environ['PATH']
@@ -255,16 +258,21 @@ def main():
             (tmp/name).symlink_to((BASE/name).resolve(), target_is_directory=True)
         personality = inputs(tmp)
         import project
-        desktop(tmp, project, personality)
         import boot_image
+        boot_id, project_id = boot_image.BASE_BOOT, BASE_PROJECT
+        if args.rebuilt_i:
+            sys.path.insert(0, str(ROOT/'y700_build'))
+            import receipt
+            boot_id, project_id = receipt.reload(BASE, BASE_KC)
+        desktop(tmp, project, personality, project_id)
         if args.verify:
-            return boot_image.readback(tmp, BASE, args.verify.resolve(), personality, check_kernel)
+            return boot_image.readback(tmp, BASE, args.verify.resolve(), personality, check_kernel, expected_boot=boot_id)
         spec = importlib.util.spec_from_file_location('i_build', ROOT/'y700_peripherals/build.py')
         build = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(build)
         kernel = build.main('combined', inspect=lambda w, kc: link(tmp, build, personality, w, kc))
         if args.boot:
-            boot_image.create(tmp, BASE, build, kernel, args.boot.resolve(), personality, check_kernel)
+            boot_image.create(tmp, BASE, build, kernel, args.boot.resolve(), personality, check_kernel, expected_boot=boot_id)
         else:
             print('PASS offline link only, no EFI written')
 

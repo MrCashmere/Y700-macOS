@@ -106,6 +106,26 @@ def publish(out,kind,kc,dt,rd,tc,head,newargs):
     (out/'boot-args.txt').write_text(newargs+'\n')
     print('PASS',kind,'roundtrip',len(blob),'bytes',*lines)
 
+def reference(w,log):
+    for folder in ('builder','native-kexts','persistent-kexts','driver-inputs'):
+        shutil.copytree(root/'work'/folder,w/folder)
+    overlay.WORK=w
+    k=overlay.KEXT=w/'native-kexts'
+    overlay.POWER=k/'ErhaiPower'
+    board.display.work=board.av.W=w
+    board.display.k=board.av.K=k
+    board.display.d=k/'Sm8750Dpu'
+    # Recreate E with its original USB arbitrator. The combined driver
+    # is compiled from the present sources only after this comparison.
+    ref=os.environ.get('Y700_E_DUAL')
+    data=Path(ref).read_bytes() if ref else subprocess.check_output(
+        ['git','-C',src,'show','91302eaf9eb7cca902a1af8ba29ef7fc96952405:y700_dual/dual.c'])
+    assert sha(data)=='f49ea2e30f09b827788fd32ec4b380b2cc5c026b42ee79ad2cacdfe2e88d96fe'
+    (w/'dual.c').write_bytes(data)
+    overlay.prepare(w/'dual.c')
+    board.refresh_build.apply_refresh_overlay()
+    return link(w,log,'reference')
+
 def main(kind, *, inspect=None):
     assert kind in ('combined','upstream')
     os.umask(0o077)
@@ -120,24 +140,8 @@ def main(kind, *, inspect=None):
         dt=release.stamp_tree(dt,revision)
     with tempfile.TemporaryDirectory(prefix='y700-kc-') as tmp:
         w=Path(tmp).resolve()
-        for folder in ('builder','native-kexts','persistent-kexts','driver-inputs'):
-            shutil.copytree(root/'work'/folder,w/folder)
-        overlay.WORK=w
-        k=overlay.KEXT=w/'native-kexts'
-        overlay.POWER=k/'ErhaiPower'
-        board.display.work=board.av.W=w
-        board.display.k=board.av.K=k
-        board.display.d=k/'Sm8750Dpu'
-        # Recreate E with its original USB arbitrator. The combined driver
-        # is compiled from the present sources only after this comparison.
-        ref=os.environ.get('Y700_E_DUAL')
-        data=Path(ref).read_bytes() if ref else subprocess.check_output(
-            ['git','-C',src,'show','91302eaf9eb7cca902a1af8ba29ef7fc96952405:y700_dual/dual.c'])
-        assert sha(data)=='f49ea2e30f09b827788fd32ec4b380b2cc5c026b42ee79ad2cacdfe2e88d96fe'
-        (w/'dual.c').write_bytes(data)
-        overlay.prepare(w/'dual.c')
-        board.refresh_build.apply_refresh_overlay()
-        assert link(w,out/'reference.log','reference')==base
+        assert reference(w,out/'reference.log')==base
+        k=overlay.KEXT
         if kind=='combined':
             runpy.run_path(str(src/'y700_idle/prepare.py'))['stage_after_reference'](w,base)
         board.apply_sleep_overlay()
