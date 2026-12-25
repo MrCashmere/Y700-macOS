@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
 set -euo pipefail
-[[ ( $# == 1 || ( $# == 2 && "$2" == /* ) ) && "$1" == /* ]] || { echo "usage: bash build.sh /absolute/output [turnipmetal-source]" >&2; exit 2; }
+[[ ( $# == 1 || ( ( $# == 2 || ( $# == 3 && "$3" == --dock-sleep ) ) && "$2" == /* ) ) && "$1" == /* ]] || { echo "usage: bash build.sh /absolute/output [turnipmetal-source [--dock-sleep]]" >&2; exit 2; }
 dest="$1"
 cd "$(dirname "$0")"
 export PYTHONDONTWRITEBYTECODE=1
@@ -30,7 +30,7 @@ flags=(-target arm64e-apple-macosx26.0 -std=c++20 -mkernel -fapple-kext -fno-c++
     -I"$PWD" -I"$dock/coexist" -I"$dock" -I"$dock/dp_audio"
     -I"$upstream/drivers/soc/usb/host/Sm8750UsbHost" -I"$upstream/drivers/common/smmu"
     -I"$upstream/drivers/soc/power/Sm8750Power" -I"$upstream/drivers/common/log" -I"$upstream/drivers/soc/frametrace" -I"$upstream/drivers/soc/gpu")
-if [[ $# == 2 ]]; then
+if [[ $# -ge 2 ]]; then
     lab="$PWD/../y700_turnipmetal"
     python3 "$lab/display.py" "$work" "$2"
     cp "$2/drivers/soc/gpu/GpuFrame.h" "$2/drivers/common/include/SurfacePixels.h" "$work/"
@@ -39,6 +39,7 @@ if [[ $# == 2 ]]; then
         "${flags[@]}" '-DSM8750_KEXT_NAME="NativeGopDisplay"' -c "$work/Internal.cpp" -o "$work/NativeGopDisplay.o"
     cp "$2/drivers/soc/display/Sm8750Dpu/DpuUbwc.h" "$upstream/drivers/soc/display/Sm8750Dpu/DpuHw.h" "$work/"
     flags+=(-DY700_TURNIP_DP)
+    if [[ $# == 3 ]]; then flags+=(-DY700_DOCK_SLEEP); fi
     python3 "$lab/external.py" "$work"
 fi
 for unit in Sm8750Dp Sm8750DpBridge Sm8750DpOut; do

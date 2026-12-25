@@ -1,0 +1,688 @@
+--- a/drivers/soc/camera/CameraPower.h
++++ b/drivers/soc/camera/CameraPower.h
+@@ -5,6 +5,7 @@
+ #include <stdint.h>
+ #include "Sm8750BitI2c.h"
+ #include "CameraHw.h"
++#include "Sm8750CameraABI.h"
+ #include "CameraSurvey.h"
+ #include "CciMaster.h"
+
+@@ -167,6 +168,14 @@
+     return (r_.i2c = bit_.writeRead(f_->address, a, 2, out, n)) == I2c::ok;
+   }
+
++  bool readCalibration(unsigned offset, uint8_t *dst, unsigned n)
++  {
++    const unsigned size = rear_ ? kY700RearCalBytes : kY700FrontCalBytes;
++    if (!sensorConstructed_ || !r_.idOk || !dst || !n || n > 64 || offset >= size || n > size - offset)
++      return false;
++    const uint8_t addr[] = {uint8_t(offset >> 8), uint8_t(offset)};
++    return bit_.writeRead(kY700EepromAddr, addr, sizeof addr, dst, n) == I2c::ok;
++  }
+   bool configureSensor(bool bin) { return sensorConstructed_ && device().configure(bin); }
+   bool controlSensor(unsigned exposure, unsigned gain) {
+     return sensorConstructed_ && device().controls(exposure, gain);
+--- a/drivers/soc/camera/CameraStream.h
++++ b/drivers/soc/camera/CameraStream.h
+@@ -6,12 +6,14 @@
+ #include <string.h>
+ #include "CameraPower.h"
+ #include "EldenFocus.h"
++#include "EldenOptics.h"
+ #include "CameraSmmu.h"
+ #include "CameraTables.h"   // generated from data/camera (tooling/camera/sensor-tables.py header)
+
+ namespace sm8750camera {
+
+ struct StreamOptions {
++  EldenOptics *optics = nullptr;
+   unsigned frames = 2;            // BUF_DONEs to collect (1..8)
+   bool live = false;              // one private DMA address queued at a time, until the owner cancels
+   unsigned liveProbeFrames = 0;   // a bounded live run keeps its frames out of the client ring
+@@ -1002,6 +1004,7 @@
+   bool prepareMode()
+   {
+     if (!s.configureSensor(!opt.full)) return fail(kStepL3Sensor2, StreamFailure::table, "Y700 configuration");
++    if (opt.live && opt.optics) opt.optics->prepare(s, ops, rear_);
+     if (rear_ && !s.hasLens()) ops.note("Y700 GT9764 absent, LDO5 off, fixed-focus capture");
+     r_.exposure = 1000;
+     r_.gain = 1024;
+@@ -1197,7 +1200,8 @@
+         ops.cacheInvalidate(frameCpu(), r_.frameBytes);
+         const unsigned liveStride = aeStride();
+         r_.liveBytes = liveStride * r_.height;
+-        if (rear_ && s.hasLens() && !focus.sample(s, frameCpu(), liveStride, r_.width, r_.height)) {
++        if (rear_ && s.hasLens() &&
++            !(opt.optics ? opt.optics->move(s, ops) : focus.sample(s, frameCpu(), liveStride, r_.width, r_.height))) {
+           fail(kStepL3Stream, StreamFailure::table, "GT9764 focus");
+           return;
+         }
+--- a/drivers/soc/camera/EldenSensor.h
++++ b/drivers/soc/camera/EldenSensor.h
+@@ -118,8 +118,18 @@
+         powered = true;
+         return true;
+     }
++    unsigned lensPosition = 512;
+     bool focus(unsigned position) {
+-        if (!lens || position > 1023 || !io.vcm(3, position, true)) return false;
++        if (!lens || position > 1023) return false;
++        // GT9764.h splits long changes into steps of at most 256 DAC units.
++        while (position > lensPosition + 256 || lensPosition > position + 256) {
++            unsigned next = position > lensPosition ? lensPosition + 256 : lensPosition - 256;
++            if (!io.vcm(3, next, true)) return false;
++            lensPosition = next;
++            io.delay(7000);
++        }
++        if (!io.vcm(3, position, true)) return false;
++        lensPosition = position;
+         // Live focus sampling skips the next completed frame for settling.
+         return true;
+     }
+--- a/drivers/soc/camera/Sm8750Camera.cpp
++++ b/drivers/soc/camera/Sm8750Camera.cpp
+@@ -58,6 +58,8 @@
+ LiveSlotState gSlotState[kSm8750CameraSlots];
+ Sm8750CameraLiveFrame gSlots[kSm8750CameraSlots];
+ Sm8750CameraLiveStatus gLiveStatus;
++EldenOptics gOptics;
++bool gOpticsRequested;
+ // Under gServeLock, cleared with gLiveStatus; only the stop line reports them (the ABI's status is unchanged): the frames the
+ // hardware did not write (liveFrame/livePaced `missing`) and the frames dropped with all three slots taken.
+ uint64_t gLiveMissed, gLiveSlotFull;
+@@ -768,6 +770,8 @@
+   }
+   void frameReady(const uint8_t *, const StreamResult &) {}   // live frames go through liveFrame
+   uint64_t hostTicks() { return mach_absolute_time(); }
++  void lockOptics() { IOLockLock(gServeLock); }
++  void unlockOptics() { IOLockUnlock(gServeLock); }
+   bool liveCancelled()
+   {
+     IOLockLock(gServeLock);
+@@ -939,6 +943,7 @@
+     renew(k.po);
+     renew(k.o);
+     k.o.live = true;
++    if (gOpticsRequested) k.o.optics = &gOptics;
+     k.o.antiBandingHz = validAntiBandingHz(antiBandingHz) ? antiBandingHz : 0u;
+     k.ops.survey = &k.survey;
+     const Sensor which = sensor == kSm8750CameraRear ? Sensor::rear : Sensor::front;
+@@ -965,6 +970,7 @@
+        (unsigned long long)gLiveSlotFull, result ? result->liveDrained : 0u, result ? result->liveTargets : 0u);
+   IOBufferMemoryDescriptor *mem = gLiveMemory;
+   gLiveMemory = nullptr;
++  memset(&gOptics, 0, sizeof gOptics);
+   gLiveActive = false;
+   IOLockWakeup(gServeLock, &gLiveStatus, false);
+   IOLockUnlock(gServeLock);
+@@ -1010,7 +1016,7 @@
+   task_t owningTask_ = nullptr;
+   uint64_t token_ = 0;
+   uint32_t antiBandingHz_ = 0;
+-  bool admin_ = false, closed_ = false;
++  bool admin_ = false, closed_ = false, optics_ = false;
+
+  public:
+   IOReturn externalMethod(uint32_t selector, IOExternalMethodArguments *a, IOExternalMethodDispatch *dispatch, OSObject *target,
+@@ -1056,15 +1062,17 @@
+   if (!callerOk) return kIOReturnNotPrivileged;
+   OSDictionary *dict = OSDynamicCast(OSDictionary, properties);
+   if (!dict || dict->getCount() != 1) return kIOReturnBadArgument;
+-  OSNumber *num = OSDynamicCast(OSNumber, dict->getObject("AntiBandingHz"));
++  const bool optics = dict->getObject("Y700LiveCalibration") != nullptr;
++  OSNumber *num = OSDynamicCast(OSNumber, dict->getObject(optics ? "Y700LiveCalibration" : "AntiBandingHz"));
+   if (!num) return kIOReturnBadArgument;
+   const uint64_t raw = num->unsigned64BitValue();
+-  if (raw > 60u || !validAntiBandingHz(uint32_t(raw))) return kIOReturnBadArgument;
++  if (optics ? raw != 1u : (raw > 60u || !validAntiBandingHz(uint32_t(raw)))) return kIOReturnBadArgument;
+   IOLockLock(gServeLock);
+   IOReturn rc = kIOReturnSuccess;
+   if (!owningTask_ || caller != owningTask_) rc = kIOReturnNotPrivileged;
+   else if (closed_) rc = kIOReturnNotOpen;
+   else if (token_) rc = kIOReturnBusy;
++  else if (optics) optics_ = true;
+   else antiBandingHz_ = uint32_t(raw);
+   IOLockUnlock(gServeLock);
+   return rc;
+@@ -1141,6 +1149,7 @@
+   token_ = ++gLiveToken;
+   gLiveSensor = args.sensor;
+   gLiveAntiBandingHz = antiBandingHz_;
++  gOpticsRequested = optics_;
+   gLiveStatus = {};
+   gLiveMissed = gLiveSlotFull = 0;
+   gLiveStatus.version = kSm8750CameraLiveVersion;
+@@ -1167,6 +1176,33 @@
+     Sm8750CameraLiveStartArgs args;
+     memcpy(&args, a->structureInput, sizeof args);
+     return startLive(args);
++  }
++  if (selector >= kSm8750CameraLiveSetFocus) {
++    const bool set = selector == kSm8750CameraLiveSetFocus, read = selector == kSm8750CameraReadEeprom;
++    const size_t in = set ? sizeof(Sm8750CameraFocusSetArgs) : read ? sizeof(Sm8750CameraEepromReadArgs) : 0;
++    const size_t out = set ? 0 : read ? sizeof(Sm8750CameraEepromReadReply) : sizeof(Sm8750CameraFocusInfo);
++    if (a->structureInputSize != in || a->structureOutputSize != out ||
++        (in && !a->structureInput) || (out && !a->structureOutput)) return kIOReturnBadArgument;
++    IOLockLock(gServeLock);
++    IOReturn rc = kIOReturnNotOpen;
++    if (!closed_ && current_task() == owningTask_ && token_ && token_ == gLiveToken &&
++        optics_ && gLiveActive && !gLiveStop && gLiveStatus.state == kSm8750CameraStreaming) {
++      if (set) {
++        Sm8750CameraFocusSetArgs req;
++        memcpy(&req, a->structureInput, sizeof req);
++        rc = gOptics.request(req) ? kIOReturnSuccess : kIOReturnBadArgument;
++      } else if (read) {
++        Sm8750CameraEepromReadArgs req;
++        memcpy(&req, a->structureInput, sizeof req);
++        auto *reply = static_cast<Sm8750CameraEepromReadReply *>(a->structureOutput);
++        rc = gOptics.snapshot(gLiveSensor, req, *reply) ? kIOReturnSuccess : kIOReturnNotReady;
++      } else {
++        memcpy(a->structureOutput, &gOptics.focus, sizeof gOptics.focus);
++        rc = kIOReturnSuccess;
++      }
++    }
++    IOLockUnlock(gServeLock);
++    return rc;
+   }
+   Sm8750CameraLiveReleaseArgs release = {};
+   if (selector == kSm8750CameraLiveRelease) {
+@@ -1237,7 +1273,7 @@
+     note("camera method failed selector=%u step=method-arguments result=%#x", selector, kIOReturnBadArgument);
+     return kIOReturnBadArgument;
+   }
+-  if (selector >= kSm8750CameraLiveStart && selector <= kSm8750CameraLiveRelease) return liveMethod(selector, a);
++  if (selector >= kSm8750CameraLiveStart && selector <= kSm8750CameraReadEeprom) return liveMethod(selector, a);
+   return kIOReturnUnsupported;
+ }
+
+--- a/drivers/soc/camera/Sm8750CameraABI.h
++++ b/drivers/soc/camera/Sm8750CameraABI.h
+@@ -20,6 +20,9 @@
+   kSm8750CameraLiveInfo,
+   kSm8750CameraLiveWait,
+   kSm8750CameraLiveRelease,
++  kSm8750CameraLiveSetFocus,
++  kSm8750CameraLiveFocusInfo,
++  kSm8750CameraReadEeprom,
+ };
+ enum { kSm8750CameraMemoryRing = 1 };
+ enum { kSm8750CameraStarting = 1, kSm8750CameraStreaming, kSm8750CameraStopped, kSm8750CameraFailed };
+@@ -43,3 +46,53 @@
+   uint32_t version, sensor, state, failedStep, guardFault, smmuFault, cleanOff, aeSamples;
+   uint64_t produced, dropped, paced;
+ } Sm8750CameraLiveStatus;
++
++// Backwards-compatible ABI v2 extensions (selectors 7..9):
++// - LiveSetFocus / LiveFocusInfo: rear VCM 10-bit DAC (0..1023) control during active live stream.
++// - ReadEeprom: strictly read-only EEPROM snapshot chunk transfer (<= 2048 B per inline IOKit call).
++#define kSm8750CameraFocusDacMax    1023u
++#define kSm8750CameraEepromChunkMax 2048u
++#define kSm8750CameraEepromMaxBytes 16384u
++// Live-only subset. No full dumps or forced refreshes. The EEPROM is read
++// once under the stream's existing power lease, with no extra PMIC writes.
++enum { kY700EepromLive = 1u << 1, kY700RailsActive = 0xffu, kY700EepromAddr = 0x50u,
++       kY700RearCalBytes = 0x07e1u, kY700FrontCalBytes = 0x0e80u };
++
++typedef struct {
++  uint32_t version;
++  uint32_t dac;
++  uint32_t flags;
++} Sm8750CameraFocusSetArgs;
++
++typedef struct {
++  uint32_t version;
++  uint32_t supported;
++  uint32_t enabled;
++  uint32_t curDac;
++  uint32_t targetDac;
++  uint32_t minDac;
++  uint32_t maxDac;
++  uint32_t moveCount;
++  uint32_t i2cErrors;
++  uint32_t reserved;
++} Sm8750CameraFocusInfo;
++
++typedef struct {
++  uint32_t version;
++  uint32_t sensor;
++  uint32_t offset;
++  uint32_t length;
++  uint32_t flags;
++} Sm8750CameraEepromReadArgs;
++
++typedef struct {
++  uint32_t version;
++  uint32_t sensor;
++  uint32_t i2cAddr;
++  uint32_t totalBytes;
++  uint32_t offset;
++  uint32_t length;
++  uint32_t endEnable;
++  uint32_t zeroLeak;
++  uint8_t data[kSm8750CameraEepromChunkMax];
++} Sm8750CameraEepromReadReply;
+--- a/drivers/soc/camera/tests/camera_host.cpp
++++ b/drivers/soc/camera/tests/camera_host.cpp
+@@ -1236,6 +1236,8 @@
+   bool allowMissing = false, contiguous = false;
+   uint64_t missingSum = 0;
+   const uint8_t *lastRaw = nullptr, *firstRaw = nullptr;
++  void lockOptics() {}
++  void unlockOptics() {}
+   bool liveCancelled()
+   {
+     return (liveLimit && liveFrames >= liveLimit) || (cancelAtUs && b.now >= cancelAtUs) ||
+--- a/userland/camera/CameraClient.m
++++ b/userland/camera/CameraClient.m
+@@ -1,6 +1,7 @@
+ // SPDX-License-Identifier: BSD-2-Clause-Patent
+ #import "CameraClient.h"
+-#include "CameraPreview.h"
++#include "../camera-extension/ErhaiCameraIsp.h"
++#include "EldenCapture.h"
+ _Static_assert(sizeof(Sm8750CameraLiveFrame)==72, "Camera response ABI");
+ _Static_assert(sizeof(Sm8750CameraLiveStartArgs)==8 && sizeof(Sm8750CameraLiveReleaseArgs)==16, "Camera request ABI");
+ @implementation CameraClient {
+@@ -9,17 +10,28 @@
+     mach_vm_size_t _length;
+     BOOL _started;
+     uint32_t _sensor;
++    EldenCapture _capture;
++    ErhaiIspAwbState _awb;
+     kern_return_t _lastError;
++    kern_return_t _stopError;
+ }
+ @synthesize lastError = _lastError;
+ - (BOOL)open {
++    if (_connection) { _lastError = kIOReturnBusy; return NO; }
+     io_service_t service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("Sm8750Camera"));
+     if (!service) { _lastError = kIOReturnNotFound; return NO; }
+     _lastError = IOServiceOpen(service, mach_task_self(), 0, &_connection);
+     IOObjectRelease(service);
++    if (!_lastError) _stopError = KERN_SUCCESS;
+     return !_lastError;
+ }
+ - (BOOL)start:(unsigned)sensor {
++    if (!_connection) { _lastError = kIOReturnNotOpen; return NO; }
++    if (_stopError) { _lastError = _stopError; return NO; }
++    if (_started || _ring) { _lastError = kIOReturnBusy; return NO; }
++    _capture = (EldenCapture){0};
++    _awb = (ErhaiIspAwbState){0};
++    _capture.requested = !IOConnectSetCFProperty(_connection, CFSTR("Y700LiveCalibration"), (__bridge CFNumberRef)@(1));
+     Sm8750CameraLiveStartArgs args = {kSm8750CameraLiveVersion, sensor};
+     _lastError = IOConnectCallStructMethod(_connection, kSm8750CameraLiveStart, &args, sizeof args, NULL, NULL);
+     if (_lastError) return NO;
+@@ -27,25 +39,32 @@
+     _started = YES;
+     _lastError = IOConnectMapMemory64(_connection, kSm8750CameraMemoryRing, mach_task_self(), &_ring, &_length,
+                                     kIOMapAnywhere | kIOMapReadOnly);
++    // Keep _started for finish: so a failed map cannot mask an unsafe shutdown.
++    if (!_lastError && !_ring) _lastError = kIOReturnNoMemory;
+     return !_lastError;
+ }
+ - (NSBitmapImageRep *)frame {
++    if (!_started || !_ring) { _lastError = kIOReturnNotOpen; return nil; }
+     Sm8750CameraLiveFrame f = {0}; size_t size = sizeof f;
+     _lastError = IOConnectCallStructMethod(_connection, kSm8750CameraLiveWait, NULL, 0, &f, &size);
+     if (_lastError) return nil;
+     NSBitmapImageRep *image = nil;
+     const uint64_t offset = (uint64_t)f.slot * kSm8750CameraSlotBytes;
+     if (size == sizeof f && f.version == kSm8750CameraLiveVersion && f.sensor == _sensor && f.slot < kSm8750CameraSlots &&
+-        f.width && f.height && !(f.width % 4) && !(f.height % 2) && f.bayer < 4 && f.black < 1023 &&
++        f.width >= 8 && f.height >= 8 && !(f.width % 4) && !(f.height % 4) && f.bayer < 4 && f.black < 1023 &&
+         f.stride >= (uint64_t)f.width / 4 * 5 && (uint64_t)f.stride * f.height <= f.bytes &&
+         f.bytes <= kSm8750CameraSlotBytes && offset <= _length && f.bytes <= _length - offset) {
+         unsigned w = f.width / 2, h = f.height / 2;
+         size_t pixels = (size_t)w * h;
+-        float *work = malloc(pixels * 3 * sizeof(float));
+-        uint8_t *rgb = malloc(pixels * 3), *bgra = malloc(pixels * 4);
+-        Sm8750IspStats stats = {0};
+-        if (work && rgb && bgra && !erhaiPreview((const uint8_t *)(uintptr_t)(_ring + offset), f.width, f.height,
+-              f.stride, f.bayer, f.black, 1, f.sensor == kSm8750CameraRear, work, rgb, bgra, &stats)) {
++        size_t n = (size_t)f.width * f.height;
++        uint16_t *lin = malloc(n * sizeof(uint16_t));
++        uint8_t *bgra = malloc(pixels * 4);
++        const ErhaiCameraCalibration *cal = eldenBegin(&_capture, _connection, f.sensor);
++        const float gain = (float)f.gain / (float)(f.gainUnit ? f.gainUnit : 1024u);
++        if (lin && bgra && !erhaiIspRenderCal((const uint8_t *)(uintptr_t)(_ring + offset), f.bytes,
++              f.width, f.height, f.stride, f.bayer, f.black, f.sensor == kSm8750CameraRear, cal,
++              lin, n, &_awb, gain, NULL, 0, bgra, (size_t)w * 4, NULL, 0, w, h)) {
++            eldenFocus(&_capture, _connection, &f, lin);
+             image = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:w pixelsHigh:h
+                   bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace
+                   bitmapFormat:NSBitmapFormatAlphaNonpremultiplied bytesPerRow:w*4 bitsPerPixel:32];
+@@ -58,7 +77,7 @@
+                 d[0]=bgra[i*4+2]; d[1]=bgra[i*4+1]; d[2]=bgra[i*4]; d[3]=255;
+             }
+         }
+-        free(work); free(rgb); free(bgra);
++        free(lin); free(bgra);
+         if (!image) _lastError = kIOReturnNoMemory;
+     } else _lastError = kIOReturnBadArgument;
+     Sm8750CameraLiveReleaseArgs release = {kSm8750CameraLiveVersion, f.slot, f.sequence};
+@@ -68,14 +87,18 @@
+ }
+ - (BOOL)finish:(Sm8750CameraLiveStatus *)status {
+     *status = (Sm8750CameraLiveStatus){0};
+-    if (!_started) return YES;
++    if (!_started) {
++        if (_stopError) _lastError = _stopError;
++        return !_stopError;
++    }
+     size_t size = sizeof *status;
+     kern_return_t rc = IOConnectCallStructMethod(_connection, kSm8750CameraLiveStop, NULL, 0, status, &size);
+     _started = NO;
++    _capture = (EldenCapture){0};
+     if (rc || size != sizeof *status || status->version != kSm8750CameraLiveVersion ||
+         status->sensor != _sensor || !status->cleanOff || status->guardFault || status->smmuFault ||
+         (status->state != kSm8750CameraFailed && status->state != kSm8750CameraStopped)) {
+-        _lastError = rc ?: kIOReturnIOError;
++        _stopError = _lastError = rc ?: kIOReturnIOError;
+         return NO;
+     }
+     return YES;
+--- a/userland/camera-extension/ErhaiCameraExtension.m
++++ b/userland/camera-extension/ErhaiCameraExtension.m
+@@ -17,6 +17,7 @@
+
+ #include "ErhaiCameraIsp.h"
+ #include "Sm8750CameraABI.h"
++#include "EldenCapture.h"
+
+ static os_log_t gLog;
+
+@@ -398,6 +399,8 @@
+       os_log(gLog, "AntiBandingHz=%u property not applied (0x%x); continuing with kernel default", antiBandingHz, propKr);
+     }
+
++    EldenCapture capture = {0};
++    capture.requested = !IOConnectSetCFProperty(conn, CFSTR("Y700LiveCalibration"), (__bridge CFNumberRef)@(1));
+     Sm8750CameraLiveStartArgs startArgs = {kSm8750CameraLiveVersion, _sensor};
+     kr = IOConnectCallStructMethod(conn, kSm8750CameraLiveStart, &startArgs, sizeof(startArgs), NULL, NULL);
+     if (kr != KERN_SUCCESS) {
+@@ -513,12 +516,14 @@
+
+               const uint8_t *rawPtr = (const uint8_t *)(uintptr_t)(ringAddr + offset);
+               const float sensorGain = (float)f.gain / (float)(f.gainUnit ? f.gainUnit : 1024u);
+-              int ispRc = erhaiIspRenderEx(rawPtr, f.bytes, f.width, f.height, f.stride, f.bayer, f.black,
+-                                           _sensor == kSm8750CameraRear /* landscape 270 */, linBuf, linCap, &awb, sensorGain, &denoiseBuf,
+-                                           spec->is420v, p0, s0, p1, s1, spec->width, spec->height);
++              const ErhaiCameraCalibration *cal = eldenBegin(&capture, conn, f.sensor);
++              int ispRc = erhaiIspRenderCal(rawPtr, f.bytes, f.width, f.height, f.stride, f.bayer, f.black,
++                                            _sensor == kSm8750CameraRear, cal, linBuf, linCap, &awb, sensorGain, &denoiseBuf,
++                                            spec->is420v, p0, s0, p1, s1, spec->width, spec->height);
+               CVPixelBufferUnlockBaseAddress(pb, 0);
+
+-              if (ispRc == 0) {
++              if (ispRc == 0 && [self isActiveGeneration:gen]) {
++                eldenFocus(&capture, conn, &f, linBuf);
+                 uint64_t hostNs = f.sofTicks ? erhaiTicksToNs(f.sofTicks) : erhaiTicksToNs(mach_absolute_time());
+                 if (hostNs <= lastPtsNs) hostNs = lastPtsNs + 1000ULL;
+                 lastPtsNs = hostNs;
+--- a/userland/camera-extension/ErhaiCameraIsp.h
++++ b/userland/camera-extension/ErhaiCameraIsp.h
+@@ -7,6 +7,7 @@
+ #pragma once
+
+ #include "CameraIsp.h"
++#include "ErhaiCameraEepromCal.h"
+
+ #include <math.h>
+ #include <pthread.h>
+@@ -291,9 +292,12 @@
+ #endif
+
+ // Estimate AWB gains (R, B relative to G) and center-weighted highlight-safe digital gain.
+-static inline void erhaiIspUpdateAwb(const uint16_t *lin, uint32_t srcW, uint32_t srcH,
+-                                     uint32_t effBayer, uint32_t black, float sensorGain,
+-                                     ErhaiIspAwbState *awb)
++// When `cal` / `lsc` are NULL, behavior is bit-exact identical to the uncalibrated baseline.
++static inline void erhaiIspUpdateAwbCal(const uint16_t *lin, uint32_t srcW, uint32_t srcH,
++                                        uint32_t effBayer, uint32_t black, float sensorGain,
++                                        const ErhaiCameraCalibration *cal,
++                                        const ErhaiIspLscGrid *lsc,
++                                        ErhaiIspAwbState *awb)
+ {
+   const uint32_t full = 1023u - black;
+   // bayer: 0=RGGB, 1=GRBG, 2=GBRG, 3=BGGR
+@@ -318,12 +322,26 @@
+     const uint16_t *row0 = lin + (size_t)y * srcW;
+     const uint16_t *row1 = row0 + srcW;
+     const int inRoiY = (y >= roiY0 && y < roiY1);
++    uint16_t lscRowR[ERHAI_CAL_LSC_W], lscRowG[ERHAI_CAL_LSC_W], lscRowB[ERHAI_CAL_LSC_W];
++    if (lsc) erhaiIspLscInterpRow(lsc, y, srcH, lscRowR, lscRowG, lscRowB);
+     for (uint32_t x = 2; x + 2 < srcW; x += 8) {
+-      const uint32_t r = (rRow ? row1 : row0)[x + rCol];
+-      const uint32_t b = (bRow ? row1 : row0)[x + bCol];
++      uint32_t r = (rRow ? row1 : row0)[x + rCol];
++      uint32_t b = (bRow ? row1 : row0)[x + bCol];
+       const uint32_t g0 = (rRow ? row1 : row0)[x + (rCol ^ 1u)];
+       const uint32_t g1 = (bRow ? row1 : row0)[x + (bCol ^ 1u)];
+-      const uint32_t g = (g0 + g1) >> 1;
++      uint32_t g = (g0 + g1) >> 1;
++
++      if (lsc) {
++        uint8_t ix = 0u;
++        uint16_t fx = 0u;
++        erhaiIspLscCoord(x, srcW, ERHAI_CAL_LSC_W - 1u, &ix, &fx);
++        r = (r * erhaiIspLscInterpCol(lscRowR, ix, fx) + 128u) >> 8;
++        g = (g * erhaiIspLscInterpCol(lscRowG, ix, fx) + 128u) >> 8;
++        b = (b * erhaiIspLscInterpCol(lscRowB, ix, fx) + 128u) >> 8;
++        if (r > full) r = full;
++        if (g > full) g = full;
++        if (b > full) b = full;
++      }
+
+       sumR += r;
+       sumG += g;
+@@ -354,17 +372,37 @@
+   }
+
+   float tR = 1.0f, tB = 1.0f, tDig = 1.0f;
++  const int hasNeutral = (neutralN * 8u >= samples && neutralR > 0 && neutralG > 0 && neutralB > 0);
+   const uint64_t useR = (neutralN * 8u >= samples && neutralR > 0) ? neutralR : sumR;
+   const uint64_t useG = (neutralN * 8u >= samples && neutralG > 0) ? neutralG : sumG;
+   const uint64_t useB = (neutralN * 8u >= samples && neutralB > 0) ? neutralB : sumB;
+   if (useR > 0 && useG > 0) tR = (float)useG / (float)useR;
+   if (useB > 0 && useG > 0) tB = (float)useG / (float)useB;
+
+-  // Retain ~12% of warm indoor lighting ambience so tungsten/warm-LED rooms stay natural,
+-  // with a subtle portrait warmth calibration (+3.5% R, -3.5% B).
+-  if (tB > tR * 1.05f) {
+-    tB = tR + 0.88f * (tB - tR);
+-  }
++  if (cal && cal->awb.valid && cal->awb.unitRg > 0.1f && cal->awb.unitBg > 0.1f) {
++    // When neutral pixels are scarce (e.g. solid-colored subject), anchor gently toward
++    // the unit's factory-calibrated neutral white point (1/unitRg, 1/unitBg).
++    const float priorR = 1.0f / cal->awb.unitRg;
++    const float priorB = 1.0f / cal->awb.unitBg;
++    if (!hasNeutral) {
++      tR = 0.65f * tR + 0.35f * priorR;
++      tB = 0.65f * tB + 0.35f * priorB;
++    }
++    // Evaluate warm-ambience retention relative to this unit's neutral CFA spectral ratio
++    // so daylight scenes on sensors with unitBg < unitRg (e.g. S5KJNS) stay crisp and neutral.
++    const float relR = tR * cal->awb.unitRg;
++    const float relB = tB * cal->awb.unitBg;
++    if (relB > relR * 1.05f) {
++      const float keptRelB = relR + 0.88f * (relB - relR);
++      tB = keptRelB / cal->awb.unitBg;
++    }
++  } else {
++    // Uncalibrated baseline: retain ~12% of warm indoor lighting ambience.
++    if (tB > tR * 1.05f) {
++      tB = tR + 0.88f * (tB - tR);
++    }
++  }
++
+   tR *= 1.035f;
+   tB *= 0.965f;
+   if (tR < 0.65f) tR = 0.65f;
+@@ -410,6 +448,13 @@
+     awb->gainB = 0.85f * awb->gainB + 0.15f * tB;
+     awb->digital = 0.85f * awb->digital + 0.15f * tDig;
+   }
++}
++
++static inline void erhaiIspUpdateAwb(const uint16_t *lin, uint32_t srcW, uint32_t srcH,
++                                     uint32_t effBayer, uint32_t black, float sensorGain,
++                                     ErhaiIspAwbState *awb)
++{
++  erhaiIspUpdateAwbCal(lin, srcW, srcH, effBayer, black, sensorGain, NULL, NULL, awb);
+ }
+
+ // Fast low-noise 3x3 bilinear demosaic used at high ISO (no high-pass Laplacian noise boost).
+@@ -555,7 +600,13 @@
+   int useBilinear;
+ } ErhaiIspRenderJob;
+
+-static inline void erhaiIspRenderBlocks(const ErhaiIspRenderJob *job, uint32_t by0, uint32_t by1)
++typedef struct {
++  const ErhaiIspRenderJob *job;
++  const ErhaiIspLscGrid *lsc;
++} EldenCalJob;
++
++static inline void erhaiIspRenderBlocksCal(const ErhaiIspRenderJob *job, uint32_t by0, uint32_t by1,
++                                           const ErhaiIspLscGrid *lsc)
+ {
+   const uint32_t dstW = job->dstW;
+   const uint32_t dstH = job->dstH;
+@@ -609,6 +660,13 @@
+             erhaiIspSampleRgbBilinear(job->lin, job->srcW, sxs[k], sys[k], job->effBayer, &lr, &lg, &lb);
+           else
+             erhaiIspSampleRgb(job->lin, job->srcW, sxs[k], sys[k], job->effBayer, &lr, &lg, &lb);
++          if (lsc) {
++            uint32_t r, g, b;
++            erhaiIspLscSamplePoint(lsc, sxs[k], sys[k], job->srcW, job->srcH, &r, &g, &b);
++            lr = (lr * r + 128u) >> 8;
++            lg = (lg * g + 128u) >> 8;
++            lb = (lb * b + 128u) >> 8;
++          }
+           erhaiIspShadePixelCcm(lr, lg, lb, mulR, mulG, mulB, &ccm, lut, &r8, &g8, &b8);
+           rSum += r8;
+           gSum += g8;
+@@ -655,6 +713,13 @@
+             erhaiIspSampleRgbBilinear(job->lin, job->srcW, sxs[k], sys[k], job->effBayer, &lr, &lg, &lb);
+           else
+             erhaiIspSampleRgb(job->lin, job->srcW, sxs[k], sys[k], job->effBayer, &lr, &lg, &lb);
++          if (lsc) {
++            uint32_t r, g, b;
++            erhaiIspLscSamplePoint(lsc, sxs[k], sys[k], job->srcW, job->srcH, &r, &g, &b);
++            lr = (lr * r + 128u) >> 8;
++            lg = (lg * g + 128u) >> 8;
++            lb = (lb * b + 128u) >> 8;
++          }
+           erhaiIspShadePixelCcm(lr, lg, lb, mulR, mulG, mulB, &ccm, lut, &r8, &g8, &b8);
+           dsts[k][0] = b8;
+           dsts[k][1] = g8;
+@@ -666,14 +731,20 @@
+   }
+ }
+
++static inline void erhaiIspRenderBlocks(const ErhaiIspRenderJob *job, uint32_t by0, uint32_t by1)
++{
++  erhaiIspRenderBlocksCal(job, by0, by1, NULL);
++}
++
+ #ifdef __APPLE__
+ static inline void erhaiIspRenderStrip(void *ctx, size_t idx)
+ {
+-  const ErhaiIspRenderJob *job = (const ErhaiIspRenderJob *)ctx;
++  const EldenCalJob *calJob = (const EldenCalJob *)ctx;
++  const ErhaiIspRenderJob *job = calJob->job;
+   const uint32_t totalBlocks = job->dstH / 2u;
+   const uint32_t by0 = (uint32_t)((uint64_t)idx * totalBlocks / job->strips);
+   const uint32_t by1 = (uint32_t)((uint64_t)(idx + 1u) * totalBlocks / job->strips);
+-  erhaiIspRenderBlocks(job, by0, by1);
++  erhaiIspRenderBlocksCal(job, by0, by1, calJob->lsc);
+ }
+ #endif
+
+@@ -906,9 +977,10 @@
+
+ // Render a MIPI RAW10 frame into 420v (is420v=1) or 32BGRA (is420v=0) with gain-adaptive
+ // demosaic, CCM, and optional 2D+3D denoise (when is420v=1 and dn != NULL).
+-static inline int erhaiIspRenderEx(const uint8_t *raw, size_t rawBytes,
++static inline int erhaiIspRenderCal(const uint8_t *raw, size_t rawBytes,
+                                    uint32_t srcW, uint32_t srcH, uint32_t srcStride,
+                                    uint32_t bayer, uint32_t black, int rotate180,
++                                   const ErhaiCameraCalibration *cal,
+                                    uint16_t *lin, size_t linCount,
+                                    ErhaiIspAwbState *awb,
+                                    float sensorGain,
+@@ -949,7 +1021,24 @@
+ #endif
+
+   const uint32_t effBayer = rotate180 ? (bayer ^ 3u) : bayer;
+-  erhaiIspUpdateAwb(lin, srcW, srcH, effBayer, black, sensorGain, awb);
++  const ErhaiCameraCalibration *activeCal = (cal && cal->valid) ? cal : NULL;
++
++  // Preliminary LSC grid for AWB/exposure estimation (using analogue gain before digital settles).
++  ErhaiIspLscGrid lscGrid;
++  const ErhaiIspLscGrid *awbLsc = NULL;
++  if (activeCal && activeCal->lsc.valid) {
++    uint32_t preNoise = 0u;
++    if (sensorGain > 2.0f) {
++      float norm = (sensorGain - 2.0f) / 12.0f;
++      if (norm > 1.0f) norm = 1.0f;
++      preNoise = (uint32_t)lrintf(norm * 256.0f);
++    }
++    if (erhaiCalBuildLscGrid(&activeCal->lsc, rotate180, preNoise, &lscGrid)) {
++      awbLsc = &lscGrid;
++    }
++  }
++
++  erhaiIspUpdateAwbCal(lin, srcW, srcH, effBayer, black, sensorGain, activeCal, awbLsc, awb);
+
+   // Map effective total gain (analogue * digital) into noiseLevel [0..256].
+   const float effGain = sensorGain * awb->digital;
+@@ -958,6 +1047,12 @@
+     float norm = (effGain - 2.0f) / 12.0f; // ramps smoothly from 2x to 14x
+     if (norm > 1.0f) norm = 1.0f;
+     noiseLevel = (uint32_t)lrintf(norm * 256.0f);
++  }
++
++  const ErhaiIspLscGrid *renderLsc = NULL;
++  if (activeCal && activeCal->lsc.valid &&
++      erhaiCalBuildLscGrid(&activeCal->lsc, rotate180, noiseLevel, &lscGrid)) {
++    renderLsc = &lscGrid;
+   }
+
+   const int runDenoise = (is420v && dn != NULL && noiseLevel > 0u && erhaiIspDenoiseEnsure(dn, dstW, dstH) == 0);
+@@ -987,9 +1082,10 @@
+   const uint32_t totalBlocks = dstH / 2u;
+   const uint32_t rStrips = totalBlocks < strips ? totalBlocks : strips;
+   rjob.strips = rStrips;
+-  dispatch_apply_f(rStrips, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), &rjob, erhaiIspRenderStrip);
++  const EldenCalJob calJob = {&rjob, renderLsc};
++  dispatch_apply_f(rStrips, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), (void *)&calJob, erhaiIspRenderStrip);
+ #else
+-  erhaiIspRenderBlocks(&rjob, 0, dstH / 2u);
++  erhaiIspRenderBlocksCal(&rjob, 0, dstH / 2u, renderLsc);
+ #endif
+
+   if (runDenoise) {
+@@ -1025,6 +1121,22 @@
+   return 0;
+ }
+
++static inline int erhaiIspRenderEx(const uint8_t *raw, size_t rawBytes,
++                                   uint32_t srcW, uint32_t srcH, uint32_t srcStride,
++                                   uint32_t bayer, uint32_t black, int rotate180,
++                                   uint16_t *lin, size_t linCount,
++                                   ErhaiIspAwbState *awb,
++                                   float sensorGain,
++                                   ErhaiIspDenoiseBuf *dn,
++                                   int is420v,
++                                   uint8_t *plane0, size_t stride0,
++                                   uint8_t *plane1, size_t stride1,
++                                   uint32_t dstW, uint32_t dstH)
++{
++  return erhaiIspRenderCal(raw, rawBytes, srcW, srcH, srcStride, bayer, black, rotate180, NULL,
++                           lin, linCount, awb, sensorGain, dn, is420v, plane0, stride0, plane1, stride1, dstW, dstH);
++}
++
+ static inline int erhaiIspRender(const uint8_t *raw, size_t rawBytes,
+                                  uint32_t srcW, uint32_t srcH, uint32_t srcStride,
+                                  uint32_t bayer, uint32_t black, int rotate180,

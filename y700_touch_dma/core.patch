@@ -1,0 +1,367 @@
+--- a/Nt36536.cpp
++++ b/Nt36536.cpp
+@@ -29,7 +29,12 @@
+ #include <sys/sysctl.h>
+ #include <sys/vnode.h>
+ #include <sys/proc.h>
+-#include <libkern/crypto/sha2.h>
++#include <Sm8750SmmuLock.h>
++#include "GeniSpi.h"
++#include "TouchDmaSmmu.h"
++#include "Packet.h"
++
++extern "C" volatile uint32_t sm8750_gcc_vote_owner;
+ #include "ErhaiBoard.h"
+ #include "ErhaiTouchWake.h"
+ #include "TouchRotation.h"
+@@ -45,7 +50,7 @@
+ extern "C" void sm8750_cpu_input_boost(void);
+ extern "C" void sm8750_gpu_input_boost(void);
+
+-static_assert(erhai::height == erhaitouchboard::panel_width && erhai::width == erhaitouchboard::panel_height,
++static_assert(erhai::width == erhaitouchboard::panel_width && erhai::height == erhaitouchboard::panel_height,
+               "NT36536 sensor axes must match board.toml panel active size");
+
+ namespace {
+@@ -66,6 +71,10 @@
+         regs[0] = (control & ~0x3ffu) | (drive << 6) | (unsigned(out) << 9) |
+                   ((control & (1u << 11)) ? (1u << 12) : 0u);
+     }
++    void configureFunc(unsigned func, unsigned drive, unsigned pull) {
++        regs[0] = (control & ~0x3ffu) | (pull & 3u) | ((func & 0xfu) << 2) |
++                  ((drive & 7u) << 6) | ((control & (1u << 11)) ? (1u << 12) : 0u);
++    }
+     void set(bool high) {
+         regs[1] = high ? 2 : 0;
+         __builtin_arm_dsb(0xf);
+@@ -91,6 +100,12 @@
+     uint64_t ns = 0;
+     absolutetime_to_nanoseconds(mach_absolute_time(), &ns);
+     return ns / 1000000;
++}
++
++uint64_t nowUs() {
++    uint64_t ns = 0;
++    absolutetime_to_nanoseconds(mach_absolute_time(), &ns);
++    return ns / 1000;
+ }
+
+ uint32_t bootArgU32(const char *name, uint32_t fallback) {
+@@ -152,7 +167,9 @@
+ public:
+     IOReturn newReportDescriptor(IOMemoryDescriptor **d) const override {
+         const auto &desc=erhaitouch::stylus::kPenDescriptor;
+-        *d=IOBufferMemoryDescriptor::withBytes(desc.bytes,desc.length,kIODirectionNone);
++        static_assert(erhaitouch::stylus::kPenDescriptor.length == 115);
++        *d = static_cast<IOBufferMemoryDescriptor *>(y7_descriptor(desc.bytes, desc.length,
++            kIODirectionNone, const_cast<ErhaiStylusHID *>(this)));
+         return *d?kIOReturnSuccess:kIOReturnNoMemory;
+     }
+     OSString *newTransportString() const override{return OSString::withCString("SPI");}
+@@ -187,7 +204,10 @@
+
+ class ErhaiTouchHID : public IOService {
+     OSDeclareDefaultStructors(ErhaiTouchHID)
++    friend struct y7source::Core;
+     Pin bus[4]{}, interrupt{};
++#include "DmaTransport.inc"
++#include "DmaLifecycle.inc"
+     sm8750tlmm::Pin irqPin{};
+     IOBufferMemoryDescriptor *firmware = nullptr;
+     IONotifier *sleepNotifier = nullptr;
+@@ -298,6 +318,7 @@
+     void publishNativeProps();
+     void processContacts(const InjectPoint *pts, unsigned count);
+     void cancelAllTouches();
++    void cancelContacts(bool lost);
+     void playInject();
+     void kickWorker() {
+         if (irqPin.ok) sm8750irq::kick(&irqPin.s->gen[irqPin.slot]);
+@@ -373,6 +394,11 @@
+         return rx;
+     }
+     void selectPage(uint32_t address) {
++        if (geniDmaActive) {
++            const uint8_t p[3] = {0xffu, uint8_t(address >> 15), uint8_t(address >> 7)};
++            if (geniDmaXfer(p, 3, nullptr, 0, nullptr, 0, 0)) return;
++            fallbackToBitbang("select-page");
++        }
+         begin();
+         FastSpiOps ops{this};
+         bool mosiHigh = true;
+@@ -384,6 +410,12 @@
+     }
+     void write(uint32_t addr, const uint8_t *data, unsigned size) {
+         selectPage(addr);
++        if (geniDmaActive) {
++            const uint8_t hdr = uint8_t(0x80u | (addr & 0x7fu));
++            if (geniDmaXfer(&hdr, 1, data, size, nullptr, 0, 0)) return;
++            fallbackToBitbang("write");
++            selectPage(addr);
++        }
+         begin();
+         FastSpiOps ops{this};
+         bool mosiHigh = true;
+@@ -399,6 +431,12 @@
+     }
+     void read(uint32_t addr, uint8_t *data, unsigned size) {
+         selectPage(addr);
++        if (geniDmaActive) {
++            const uint8_t hdr[2] = {uint8_t(addr & 0x7fu), 0};
++            if (geniDmaXfer(hdr, 2, nullptr, 0, data, 2, size)) return;
++            fallbackToBitbang("read");
++            selectPage(addr);
++        }
+         begin();
+         FastSpiOps ops{this};
+         bool mosiHigh = false;
+@@ -729,11 +767,14 @@
+ }
+
+ void ErhaiTouchHID::cancelAllTouches() {
++    cancelContacts(false);
++}
++
++inline void ErhaiTouchHID::cancelContacts(bool lost) {
+     contactsDown = false;
+-    if (!screen) return;
+     NativeOut no;
+     nativeCancel(nativeRouter, no);
+-    deliverNative(no);
++    y7_cancel(this, screen ? &no : nullptr, lost);
+ }
+
+ void ErhaiTouchHID::processContacts(const InjectPoint *pts, unsigned count) {
+@@ -750,7 +791,29 @@
+     if (outCount) { sm8750_cpu_input_boost(); sm8750_gpu_input_boost(); }
+     if (!screen) return;
+     NativeOut no;
+-    nativeUpdate(nativeRouter, nc, outCount, height, width, no);
++    // A lifting HID slot is unavailable until the next report. When the
++    // union of old and new IDs exceeds the descriptor, send actual lifts
++    // with surviving tracks first, then admit the new tracks in this frame.
++    unsigned active = 0, oldIds = 0;
++    for (const auto &slot : nativeRouter.slot) {
++        if (slot.state != NativeSlotState::touching) continue;
++        ++active;
++        oldIds |= 1u << slot.track;
++    }
++    if (active && active + outCount > kScreenSlots && !nativeRouter.blocked) {
++        NativeContact survivors[kScreenSlots];
++        unsigned kept = 0;
++        bool palm = false;
++        for (unsigned i = 0; i < outCount; ++i) {
++            palm |= nc[i].palm;
++            if (oldIds & (1u << nc[i].id)) survivors[kept++] = nc[i];
++        }
++        if (!palm && kept < active && active + outCount - kept > kScreenSlots) {
++            nativeUpdate(nativeRouter, survivors, kept, width, height, no);
++            deliverNative(no);
++        }
++    }
++    nativeUpdate(nativeRouter, nc, outCount, width, height, no);
+     deliverNative(no);
+ }
+
+@@ -848,7 +911,7 @@
+     auto *number = OSDynamicCast(OSNumber, value);
+     if (!number || dict->getCount() != 1) return kIOReturnBadArgument;
+     if (callerPrivilege(current_task()) == CallerPrivilege::None) return kIOReturnNotPrivileged;
+-    return requestRotation(number->unsigned64BitValue());
++    return y7_configure(this, number->unsigned64BitValue());
+ }
+
+ IOReturn ErhaiTouchHID::callPlatformFunction(const OSSymbol *name, bool wait, void *p1, void *p2,
+@@ -867,12 +930,27 @@
+     uint8_t id[6];
+     write(0x1fb104, zeros, sizeof(zeros));
+     // Linux leaves the trim page selected between the dummy write and read.
+-    sampleBus(8);
+-    begin();
+-    uint8_t addressRx = byte<true>(0x04);
+-    uint8_t dummyRx = byte(0);
+-    for (auto &v : id) v = byte(0);
+-    end();
++    uint8_t addressRx = 0, dummyRx = 0;
++    if (geniDmaActive) {
++        const uint8_t hdr[] = {0x04, 0};
++        uint8_t raw[8]{};
++        if (geniDmaXfer(hdr, 2, nullptr, 0, raw, 0, sizeof(raw))) {
++            addressRx = raw[0];
++            dummyRx = raw[1];
++            memcpy(id, raw + 2, sizeof(id));
++        } else {
++            fallbackToBitbang("trim");
++            write(0x1fb104, zeros, sizeof(zeros));
++        }
++    }
++    if (!geniDmaActive) {
++        sampleBus(8);
++        begin();
++        addressRx = byte<true>(0x04);
++        dummyRx = byte(0);
++        for (auto &v : id) v = byte(0);
++        end();
++    }
+     IOLog("ErhaiTouch: trim %02x %02x %02x %02x %02x %02x\n", id[0],id[1],id[2],id[3],id[4],id[5]);
+     // Byte two is unmasked in the silicon trim table.
+     if (id[0]!=expected[0] || id[1]!=expected[1] || memcmp(id+3,expected+3,3)) {
+@@ -886,8 +964,8 @@
+     word(0x1fb43e, 0x69); IOSleep(5);
+     struct Part { uint32_t addr, offset, size, crc; };
+     constexpr Part parts[] = {
+-        {0,0x250,0x1fe44,0xa6b863ae}, {0x100000,0x22000,0x159f8,0xdf14ad7e},
+-        {0x1159f8,0,0x100,0}, {0x115af8,0x100,0x100,0}
++        {0,0x250,0x1fc2c,0xc9bbe411}, {0x100000,0x22000,0x158c0,0x47059e2f},
++        {0x1158c0,0,0x100,0}, {0x1159c0,0x100,0x100,0}
+     };
+     for (unsigned i=0; i<2; ++i) {
+         uint32_t reg = 0x1fcc30 + 16*i;
+@@ -926,7 +1004,7 @@
+     const bool penActive = __atomic_load_n(&penApplied, __ATOMIC_RELAXED) != 0;
+     const unsigned frameBytes = penActive ? sizeof(frame) : 65u;
+     const uint64_t t0 = mach_absolute_time();
+-    read(0x130900, frame, frameBytes);
++    if (!readTouchFrame(frame, frameBytes)) return false;
+     uint64_t ns = 0;
+     absolutetime_to_nanoseconds(mach_absolute_time() - t0, &ns);
+     const uint32_t readUs = uint32_t(ns / 1000);
+@@ -936,6 +1014,7 @@
+     if (spiReadCount == 1 || (spiReadCount & 63u) == 0) {
+         setProperty("TouchSpiReadMeanUs", uint64_t(spiReadTotalUs / spiReadCount), 32);
+         setProperty("TouchSpiReadMaxUs", uint64_t(spiReadMaxUs), 32);
++        if (geniDmaActive) setProperty("TouchDmaXfers", dmaXferCount, 64);
+     }
+     // Linux nt36536.c nvt_fw_recovery: six 0x77 bytes request firmware recovery.
+     if (erhaitouch::isRecoveryFrame(frame, frameBytes)) {
+@@ -950,8 +1029,15 @@
+     for (unsigned i=0; i<65; ++i) sum+=frame[i];
+     if (sum) {
+         ++badChecksums;
+-        return true;
+-    }
++        // A damaged lift may be the last edge. Cancel now, and suppress
++        // held IDs until absent if continuing on the same GPIO stream.
++        const bool reload = geniDmaActive;
++        if (reload) fallbackToBitbang("checksum");
++        releasePen();
++        cancelContacts(!reload);
++        return !reload;
++    }
++    bool penSample = false;
+     if(penActive){
+         const uint8_t penId = frame[65];
+         erhaitouch::stylus::PenSample sample;
+@@ -961,7 +1047,7 @@
+             __atomic_add_fetch(&penFrames, 1u, __ATOMIC_RELAXED);
+             sample = erhaitouch::stylus::mapSensorPen(sample, penAngle);
+             erhaitouch::stylus::packPenReport(sample, 0, penReport, sizeof(penReport));
+-            sendPen();
++            penSample = true;
+         } else if (kind == erhaitouch::stylus::PenDecode::Release) {
+             if (releasePen()) __atomic_add_fetch(&penReleases, 1u, __ATOMIC_RELAXED);
+         } else if (penId == 0xf0) {
+@@ -970,19 +1056,10 @@
+             __atomic_add_fetch(&penBadChecksums, 1u, __ATOMIC_RELAXED);
+         }
+     }
+-    InjectPoint pts[10];
+-    unsigned count = 0, mask = 0;
+-    for (unsigned slot = 0; slot < 10; ++slot) {
+-        const auto *p = frame + 6 * slot;
+-        unsigned id = p[0] >> 3, status = p[0] & 7;
+-        if (!id || id > 10 || (status != 1 && status != 2) || (mask & (1u << (id - 1)))) continue;
+-        int x = wide ? ((p[1] << 8) | p[2]) / 10 : (p[1] << 4) | (p[3] >> 4);
+-        int y = wide ? ((p[3] << 8) | p[4]) / 10 : (p[2] << 4) | (p[3] & 15);
+-        if (x >= width || y >= height) continue;
+-        mask |= 1u << (id - 1);
+-        pts[count++] = InjectPoint{uint8_t(id), false, y, width - 1 - x};
+-    }
+-    processContacts(pts, count);
++    // Tablet keyboard modes share report ID 1 with the physical pen. Mark
++    // it in range above, then let the old keyboard pointer exit first.
++    y7source::report(this, frame, wide);
++    if (penSample) sendPen();
+     return true;
+ }
+
+@@ -1033,6 +1110,7 @@
+ }
+
+ bool ErhaiTouchHID::checkFirmwareAlive() {
++    if (geniDmaActive && !geniDmaEnsureReady()) fallbackToBitbang("wake-check");
+     uint8_t resetState = 0;
+     read(0x130960, &resetState, 1);
+     uint8_t fwPair[2]{};
+@@ -1044,7 +1122,8 @@
+     IOBufferMemoryDescriptor *owned = nullptr;
+     IOBufferMemoryDescriptor *img = firmware;
+     if (!img) img = owned = loadImage();
+-    const bool ok = img && download(static_cast<const uint8_t *>(img->getBytesNoCopy()));
++    if (geniDmaActive && !geniDmaEnsureReady()) fallbackToBitbang("wake-rebind");
++    const bool ok = img && loadController(img);
+     OSSafeReleaseNULL(owned);
+     if (ok && irqPin.ok) irqPin.clear();
+     recoveryPending = !ok;
+@@ -1061,6 +1140,9 @@
+             if (self->irqPin.ok) self->irqPin.mask();
+             self->releasePen();
+             self->cancelAllTouches();
++            if (self->geniDmaActive && self->dmaSeClocked) {
++                if (!self->parkDma()) self->fallbackToBitbang("sleep-quiesce");
++            }
+             self->ackPendingSleep();
+         }
+         void syncPenAndUuid() {
+@@ -1191,8 +1273,8 @@
+     ackPendingSleep();
+     OSSafeReleaseNULL(firmware);
+     if (eventPublished) { eventPublished->remove(); eventPublished = nullptr; }
++    cancelAllTouches();
+     if (screen) {
+-        cancelAllTouches();
+         IOLockLock(screenLock);
+         ErhaiTouchScreenHID *old = screen;
+         screen = nullptr;
+@@ -1206,6 +1288,7 @@
+     if (injectNext) { IOFreeData(injectNext, sizeof(InjectScript)); injectNext = nullptr; }
+     if (injectPlay) { IOFreeData(injectPlay, sizeof(InjectScript)); injectPlay = nullptr; }
+     if(pen){releasePen();pen->terminate(kIOServiceSynchronous);pen->release();pen=nullptr;}
++    releaseDma();
+     if (configured) {
+         interrupt.regs[2]=interrupt.intr;
+         interrupt.regs[0]=interrupt.control;
+@@ -1232,22 +1315,15 @@
+     for (unsigned i=0; ready && i<4; ++i) ready=bus[i].open(miso+i);
+     if (ready) {
+         configured=true;
+-        // Claim the GPIO mux as inputs, preload CS inactive first, then enable outputs.
+-        for (unsigned i=0; i<4; ++i) {
+-            bus[i].configure(i%2?1:2,false);
+-            // GPIO48..51 carry SPI, never an interrupt in this driver.
+-            bus[i].regs[2] = bus[i].intr & ~0x81u;
+-        }
+-        __builtin_arm_dsb(0xf);
+-        bus[cs-miso].set(true); bus[clk-miso].set(false); bus[mosi-miso].set(false);
+-        bus[cs-miso].configure(1,true);
+-        bus[clk-miso].configure(2,true);
+-        bus[mosi-miso].configure(1,true);
++        configureBitbangPins();
+         interrupt.configure(3,false);
+         __builtin_arm_dsb(0xf);
+         ready = interrupt.hasDirection(false);
+         for (unsigned i=0; i<4; ++i) ready &= bus[i].hasDirection(i!=0);
+-        if (ready) ready=download(static_cast<const uint8_t *>(firmware->getBytesNoCopy()));
++        if (ready) {
++            if (bootArgU32("elden-touch-dma", 0) == 1) startDma();
++            ready = loadController(firmware);
++        }
+         else IOLog("ErhaiTouch: GPIO mux/direction readback failed\n");
+     }
+     if (!ready) { dumpPins(); releaseBus(); IOLog("ErhaiTouch: controller startup failed\n"); return false; }
+@@ -1324,3 +1400,5 @@
+     releaseBus();
+     IOService::stop(provider);
+ }
++
++#include "Route.inc"

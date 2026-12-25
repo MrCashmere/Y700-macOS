@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Prepare an isolated downstream tree and a KC manifest for the Elden camera."""
+import argparse
 import json
 from pathlib import Path
 import shutil
 import subprocess
-import sys
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent / "y700-macos"
 
 
-def stage(out):
+def stage(out, calibrated=False):
     out.mkdir(parents=True, exist_ok=True)
     tree = out / "src"
     tree.mkdir()  # Refuse to patch an existing tree or a symlink.
@@ -24,6 +24,12 @@ def stage(out):
     for name in ("EldenSensor.h", "EldenTables.h", "EldenFocus.h", "ErhaiCameraBoard.h"):
         shutil.copyfile(HERE / name, cam / name)
     subprocess.run(["patch", "-s", "-p1", "-F0", "-i", str(HERE / "elden.patch")], cwd=tree, check=True)
+    if calibrated:
+        candidate = HERE / "calibrated"
+        for header in candidate.glob("*.h"):
+            shutil.copyfile(header, cam / header.name)
+        subprocess.run(["patch", "-s", "-p1", "-F0", "-i", str(candidate / "stream.patch")],
+                       cwd=tree, check=True)
     spec = json.loads((cam / "Sm8750Camera.json").read_text())
     spec["libraries"]["org.erhai.driver.Backlight"] = "1.0.0"
     prefix = "/build/native-kexts/Sm8750Camera/"
@@ -37,4 +43,8 @@ def stage(out):
 
 
 if __name__ == "__main__":
-    stage(Path(sys.argv[1]).resolve())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("out", type=Path)
+    parser.add_argument("--calibrated", action="store_true")
+    args = parser.parse_args()
+    stage(args.out.resolve(), args.calibrated)

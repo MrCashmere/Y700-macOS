@@ -9,6 +9,9 @@
 #endif
 extern "C" int y700_accessory_switch(unsigned,unsigned);
 extern "C" int y700_accessory_poll(unsigned,unsigned);
+#ifdef Y700_DOCK_SLEEP
+extern "C" void y700_pan_reset(void);
+#endif
 #ifndef PORT_MODEL
 extern "C" unsigned y700_audio_mask;
 extern "C" unsigned y700_audio_epoch[2];
@@ -20,6 +23,9 @@ namespace {
 void *mutex;
 unsigned &wanted=y700_audio_mask;
 unsigned epoch, leaseEpoch, audio, dirty, disconnected;
+#ifdef Y700_DOCK_SLEEP
+unsigned altMode;
+#endif
 bool dp;
 unsigned load(unsigned &p){ return __atomic_load_n(&p,__ATOMIC_ACQUIRE); }
 bool restore(unsigned port) {
@@ -110,6 +116,14 @@ extern "C" void y700_port_status(unsigned port,unsigned flags) {
         bool blocked=!attached || accessory;
         __atomic_store_n(&disconnected,unsigned(blocked),__ATOMIC_RELEASE);
         if(blocked)__atomic_add_fetch(&epoch,1u,__ATOMIC_RELEASE);
+#ifdef Y700_DOCK_SLEEP
+        // UCSI Partner Flags bit 1. This only qualifies a missing-PAN
+        // subscription, never a DP lane or direction decision.
+        __atomic_store_n(&altMode, unsigned(!blocked && (flags & (1u<<22))), __ATOMIC_RELEASE);
+        // The sole ErhaiPower worker owns both UCSI and PAN. Forget the
+        // old orientation even if a replug beats the next framebuffer poll.
+        if(blocked)y700_pan_reset();
+#endif
     }
     if(analog)__atomic_fetch_or(&wanted,1u<<port,__ATOMIC_RELEASE);
     else {
@@ -120,6 +134,16 @@ extern "C" void y700_port_status(unsigned port,unsigned flags) {
     }
     queue();
 }
+#ifdef Y700_DOCK_SLEEP
+// Read-only admission hint for the DP worker. Acquisition must still
+// validate the UCSI epoch under the FSA lock and use a fresh PAN report.
+extern "C" int y700_dp_attached(void) {
+    return !load(disconnected);
+}
+extern "C" int y700_dp_alt_mode(void) {
+    return load(altMode) != 0;
+}
+#endif
 extern "C" int y700_dp_acquire(unsigned orientation,unsigned lanes) {
     if(orientation>1 || (lanes!=2 && lanes!=4))return 0;
     Guard g(mutex);

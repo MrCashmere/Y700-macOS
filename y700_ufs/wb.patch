@@ -1,0 +1,250 @@
+--- a/NativeUfs.cpp
++++ b/NativeUfs.cpp
+@@ -424,6 +424,7 @@
+   absolutetime_to_nanoseconds (ticks, &ns);
+   return ns / 1000;
+ }
++static void hostWbKickLocked ();
+ #include "RootCommands.h"
+
+ // The power contract's UFS side (RootPower.h: native-ufs-suspend=1, runtime Auto-Hibern8) and its port.
+@@ -446,6 +447,7 @@
+ static bool hostPowerGateClocks (const char **why, uint32_t *gatedCount);
+ static bool hostPowerRestoreClocks (const char **why);
+ static bool hostPowerClocksUp (void);
++static void hostPowerResumeWriteBooster (void);
+ #include "RootPower.h"
+
+ // ---- Completion interrupt and async queue --------------------------------------------------------------------------
+@@ -645,6 +647,8 @@
+ {
+   gAsyncEngine.checkTimeouts (mach_absolute_time ());
+ }
++
++#include "HostWriteBooster.inc"
+
+ // ---- The error handler (Linux ufshcd_err_handler; UfsReset.h has the reset) ---------------------------------------------
+ static thread_t gRecoverOwner = nullptr;
+@@ -747,6 +751,7 @@
+   }
+   const unsigned rung = gAsyncEngine.finishRecovery (ok, stopped);
+   __atomic_fetch_add (ok ? &native_ufs_recoveries : &native_ufs_recover_failures, 1, __ATOMIC_RELAXED);
++  if (ok) hostWbAfterReset ();
+   if (ok)
+     hostPowerLog ("recover: %s (IS %08x HCS %08x DB %08x UIC errors %08x/%08x/%08x/%08x/%08x): host reset in %u attempt(s), %llu us; "
+                   "%u commands rung again (%llu timeouts, %llu fatal so far)", reason, is, hcs, db, uec[0], uec[1], uec[2], uec[3], uec[4],
+@@ -1063,6 +1068,12 @@
+              unsigned (__builtin_popcount (gLinkSnapshot.localOk)), ufs_reset::kLocals, unsigned (__builtin_popcount (gLinkSnapshot.peerOk)),
+              ufs_reset::kPeers);
+       hostEnableInterrupt ();
++      hostWbConfigure ();
++      if (gHost.down || hostAsyncDown ()) {
++        gHost.ready = false;
++        *why = "WriteBooster transport failure";
++        return false;
++      }
+       // Default 150 ms runtime Auto-Hibern8 (AHIT 0xc96, Linux drivers/ufs/core/ufshcd.c).
+       hostAutoHibernateStart ();
+       return true;
+@@ -1667,7 +1678,7 @@
+   if (!fPowerJoined) return kIOPMAckImplied;
+   if (state != sm8750power::kOff) {
+     fPowerSeenOn = true;   // IOKit's initial change is to on (the root domain supplies it): nothing to undo then
+-    hostResume ();
++    if (hostResume ()) hostWbPublish ();
+   } else if (!fPowerSeenOn) {
+     IOLog ("NativeUfs: power: an off before the first on (not a system sleep): ignored\n");
+   } else if (gAbortTest && gPower.state == UfsPower::On && gPower.suspends + 1 == gAbortTest) {
+@@ -1829,6 +1840,7 @@
+     rootDiagnosticFailure ("IOService start failed");
+     return false;
+   }
++  hostWbStart (this);
+   __atomic_store_n (&gLayoutReady, true, __ATOMIC_RELEASE);
+   IOLog ("NativeUfs: system disk partition %s: LBA %llu..%llu\n", kMacosName, layout.macos.first, layout.macos.last);
+   IOLog ("NativeUfs: boot guard partition %s: LBA %llu..%llu\n", BOOT_GUARD_PART_NAME, layout.nvram.first, layout.nvram.last);
+@@ -1838,6 +1850,7 @@
+
+ void NativeUfs::stop (IOService *provider)
+ {
++  hostWbStop (this);
+   hostCpuQosQuiesce ();
+   hostAsyncDisarmTimeout ();
+   if (fPowerJoined) {
+--- a/RootCommands.h
++++ b/RootCommands.h
+@@ -411,14 +411,21 @@
+   return hostScsiDir (ufsSlot (0), lun, cdb, cdbLength, dataBytes ? 2U : 0U, dataBytes, timeoutUs, scsiStatus);
+ }
+
++#ifndef NATIVE_UFS_DATA_WRITES
++#define NATIVE_UFS_DATA_WRITES 0
++#endif
++#include "WriteBooster.h"
+ // Query request: 0x03 READ ATTRIBUTE, 0x05 READ FLAG, 0x06 SET FLAG. Returns the value field.
+ static IOReturn hostQueryOn (const UfsSlot &slot, uint8_t opcode, uint8_t idn, uint32_t *value)
+ {
++  // The reset path sets fDeviceInit. Only persistent builds may set WB flags.
++  if (opcode == 6 && idn != 1 && (!NATIVE_UFS_DATA_WRITES || !ufsWbFlagAllowed (idn))) return kIOReturnBadArgument;
+   if (!value || (opcode != 3 && opcode != 5 && opcode != 6)) return kIOReturnBadArgument;
+   if (!hostClearUcd (slot)) return kIOReturnNotReady;
+   uint8_t *ucd = slot.ucd;
+   ucd[0] = 0x16;                      // QUERY REQUEST
+-  ucd[3] = 1;
++  const uint8_t tag = static_cast<uint8_t> (slot.entry);
++  ucd[3] = tag;
+   ucd[5] = opcode == 6 ? 0x81 : 0x01; // standard write / read request (header dword 1, byte 1)
+   ucd[12] = opcode;
+   ucd[13] = idn;
+@@ -427,7 +434,7 @@
+   if (status != kIOReturnSuccess) {
+     return status;
+   }
+-  status = hostResponseHeader (slot, 0x36, 0, 1);
++  status = hostResponseHeader (slot, 0x36, 0, tag);
+   if (status != kIOReturnSuccess) return status;
+   const uint8_t *rsp = ucd + kRspOffset;
+   if (rsp[10] || rsp[11]) return hostProtocolError (4);
+@@ -440,6 +447,63 @@
+   return kIOReturnSuccess;
+ }
+ static IOReturn hostQueryRead (uint8_t opcode, uint8_t idn, uint32_t *value) { return hostQueryOn (ufsSlot (0), opcode, idn, value); }
++
++// Query request: 0x01 READ DESCRIPTOR with inline response data segment (up to 255 bytes per JEDEC bLength).
++// Strictly read-only (query function 0x01); never emits WRITE DESCRIPTOR (0x02).
++static inline IOReturn hostQueryReadDescOn (const UfsSlot &slot, uint8_t idn, uint8_t index,
++                                            uint8_t *dst, uint32_t cap, uint32_t *outLen)
++{
++  if (outLen) *outLen = 0;
++  if (!dst || !outLen || !cap || cap > 512U - 32U) return kIOReturnBadArgument;
++  if (!hostClearUcd (slot)) return kIOReturnNotReady;
++  const uint32_t reqLen = cap > 255U ? 255U : cap;
++  const uint8_t tag = static_cast<uint8_t> (slot.entry);
++  uint8_t *ucd = slot.ucd;
++  ucd[0] = 0x16;                      // QUERY REQUEST
++  ucd[3] = tag;
++  ucd[5] = 0x01;                      // standard read request
++  ucd[12] = 0x01;                     // READ DESCRIPTOR
++  ucd[13] = idn;
++  ucd[14] = index;
++  ucd[15] = 0x00;                     // selector = 0
++  ucd[18] = static_cast<uint8_t> (reqLen >> 8);
++  ucd[19] = static_cast<uint8_t> (reqLen);
++  uint32_t ocs = 0xf;
++  IOReturn status = hostSubmit (slot, 0, 0, 500000, &ocs);
++  if (status != kIOReturnSuccess) return status;
++  status = hostResponseHeader (slot, 0x36, 0, tag);
++  if (status != kIOReturnSuccess) return status;
++  const uint8_t *rsp = ucd + kRspOffset;
++  if (rsp[12] != 0x01 || rsp[13] != idn || rsp[14] != index || rsp[15]) return hostProtocolError (5);
++  if (rsp[6] != 0) {
++    gRootDiagnostic.result = static_cast<uint32_t> (kIOReturnError);
++    return kIOReturnError;
++  }
++  const uint32_t segLen = (uint32_t (rsp[10]) << 8) | rsp[11];
++  const uint32_t tsfLen = (uint32_t (rsp[18]) << 8) | rsp[19];
++  // Data Segment Length carries the inline descriptor payload after the 32-byte Query Response header.
++  // Reject empty payload or overrun beyond reqLen/cap. Some UFS 4.x devices echo reqLen (e.g. 255) in
++  // TSF LENGTH (rsp[18..19]) while setting Data Segment Length to the actual descriptor size; clamp to
++  // tsfLen only when non-zero and smaller than segLen (matching Linux ufshcd_copy_query_response).
++  if (!segLen || segLen > reqLen || segLen > cap)
++    return hostProtocolError (6);
++  const uint32_t copyLen = (tsfLen && tsfLen < segLen) ? tsfLen : segLen;
++  memcpy (dst, rsp + 32, copyLen);
++  *outLen = copyLen;
++  return kIOReturnSuccess;
++}
++static inline IOReturn hostQueryReadDesc (uint8_t idn, uint8_t index, uint8_t *dst, uint32_t cap, uint32_t *outLen)
++{
++  return hostQueryReadDescOn (ufsSlot (0), idn, index, dst, cap, outLen);
++}
++
++// Runtime-only SET FLAG restricted strictly to UFS WriteBooster flags 0x0e, 0x0f, 0x10.
++static inline IOReturn hostQuerySetWbFlagOn (const UfsSlot &slot, uint8_t idn)
++{
++  if (!NATIVE_UFS_DATA_WRITES || !ufsWbFlagAllowed (idn)) return kIOReturnBadArgument;
++  uint32_t value = 0;
++  return hostQueryOn (slot, 0x06, idn, &value);
++}
+
+ // ---- Command slots ------------------------------------------------------------------------------------------------
+ // UfsSlotPool manages the 31 normal data slots (0..30) and reserves slot 31 for the error handler's own commands.
+@@ -497,6 +561,7 @@
+     IOLockWakeup (gSlotLock, waiter, true);
+   } else {
+     gSlotPool.free (slot.index);
++    hostWbKickLocked ();
+   }
+   IOLockUnlock (gSlotLock);
+ }
+--- a/RootPower.h
++++ b/RootPower.h
+@@ -115,7 +115,10 @@
+   IOLockLock (gSlotLock);
+   gHostHeld = on;
+   if (on) gPower.held = gHoldWaits;
+-  else IOLockWakeup (gSlotLock, &gHostHeld, false);
++  else {
++    IOLockWakeup (gSlotLock, &gHostHeld, false);
++    hostWbKickLocked ();
++  }
+   IOLockUnlock (gSlotLock);
+ }
+
+@@ -397,6 +400,9 @@
+   ++gPower.resumes;
+   gPower.state = UfsPower::On;
+   hostCpuQosResume ();
++  // Re-check/restore WriteBooster runtime flags while the queue is still held (slot 0 exclusively idle);
++  // strictly non-fatal so APFS I/O always resumes even if a WB query fails (P-NEG-4).
++  hostPowerResumeWriteBooster ();
+   hostHoldSet (false);
+   hostPowerLog ("resume %u: link out of Hibern8 (TX lane 0 %x -> %x), NOP OUT answered, auto-hibernate %s, queue released (%llu "
+                 "commands had waited) in %llu us", number, gPower.txBefore, gPower.txAfter, gPower.ahitSaved ? "on again" : "off",
+--- a/tests/auto_hibern8.cpp
++++ b/tests/auto_hibern8.cpp
+@@ -121,6 +121,8 @@
+ bool gManualCmdSawIeUnmonitored = false;
+ unsigned gPowerPanics = 0;
+ unsigned gRecoverFaultCalls = 0;
++unsigned gWbResumeCalls = 0;
++bool gWbResumeSawQueueHeld = false;
+
+ uint32_t read32 (uintptr_t, unsigned off) { return gHc.read32 (off); }
+ void hostWrite (unsigned off, uint32_t v) { gHc.write32 (off, v); }
+@@ -147,6 +149,8 @@
+ bool hostPowerGateClocks (const char **, uint32_t *gated) { *gated = 9; return true; }
+ bool hostPowerRestoreClocks (const char **) { return true; }
+ bool hostPowerClocksUp () { return true; }
++void hostWbKickLocked () {}
++void hostPowerResumeWriteBooster () { ++gWbResumeCalls; gWbResumeSawQueueHeld = gHostHeld; }
+
+ uint32_t hostFatalStatusMask ()
+ {
+@@ -201,6 +205,8 @@
+   gManualCmdSawIeUnmonitored = false;
+   gPowerPanics = 0;
+   gRecoverFaultCalls = 0;
++  gWbResumeCalls = 0;
++  gWbResumeSawQueueHeld = false;
+ }
+
+ void testDefaultEncodingAndStartup ()
+@@ -368,6 +374,7 @@
+     assert (gManualCmdSawAh8Disabled && gManualCmdSawIeUnmonitored);
+     assert ((gHc.is & kUfsHibern8Status) == 0);
+     assert (gHc.ie == (kUfsIrqEnableMask | kUfsIrqHibern8));
++    assert (gWbResumeCalls == 1 && gWbResumeSawQueueHeld);
+     assert (gPowerPanics == 0);
+   }
+
+--- a/tests/coherent_dma.cpp
++++ b/tests/coherent_dma.cpp
+@@ -120,6 +120,7 @@
+   *status = kUfsAsyncOk; *ocs = 0; *live = false;
+ }
+
++void hostWbKickLocked () {}
+ #include "RootCommands.h"
+
+ unsigned storeMode () { return gStoreModeVal; }

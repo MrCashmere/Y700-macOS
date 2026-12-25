@@ -4,7 +4,14 @@ set -euo pipefail
 cd "$(dirname "$0")"
 out=$(mktemp -d /private/tmp/y700-display-test.XXXXXX)
 trap 'rm -rf "$out"' EXIT
+if [[ $# -eq 1 && $1 == --dock-sleep ]]; then
+    ../../bin/python3 -B test_host_sleep.py "$out"
+elif [[ $# -ne 0 ]]; then
+    echo "usage: bash test.sh [--dock-sleep]" >&2
+    exit 2
+fi
 ../../bin/python3 -B prepare.py "$out"
+if [[ $# -eq 1 ]]; then bash test_worker.sh "$out"; fi
 ../../bin/python3 -B test_wide.py "$out"
 ../../bin/python3 -B output_test.py "$out"
 dp="$out/drivers/soc/dp"

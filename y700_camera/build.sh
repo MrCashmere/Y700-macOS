@@ -2,12 +2,12 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-[[ $# == 1 && "$1" == /* ]] || { echo "Usage: bash build.sh /absolute/fresh/output" >&2; exit 2; }
+[[ $# -ge 1 && "$1" == /* && ( $# == 1 || ( $# == 2 && "$2" == --calibrated ) ) ]] || { echo "Usage: bash build.sh /absolute/fresh/output [--calibrated]" >&2; exit 2; }
 out="$1"
 repo="$here/../y700-macos"
 if [[ -x "$here/../../bin/python3" ]]; then python="$here/../../bin/python3"; else python=python3; fi
 export PYTHONDONTWRITEBYTECODE=1
-"$python" "$here/stage.py" "$out"
+"$python" "$here/stage.py" "$@"
 export SDK="$(xcrun --show-sdk-path)" CC="$(xcrun -f clang)" LD="$(xcrun -f ld)"
 export SIGNER="$here/sign.sh"
 d="$repo/drivers"

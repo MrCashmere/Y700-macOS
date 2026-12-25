@@ -56,6 +56,22 @@ Each entry names the upstream, the pinned revision, its licence, the files
 taken and what was changed here. Entries are added in the same commit that
 imports the code.
 
+Optional TB322FC ports from chenyuhao0628/legion-y700-gen4-macos
+  Revision 0c58a093b16317806a316ee00e1ce1d38c12a14b, patches/v0.15.0-elden.
+  Copyright (c) 2026 chenyuhao0628 and contributors. Portions derived from
+  onepluspad-2pro-macos, copyright (c) 2026 yzddMr6 and contributors.
+  See LICENSES/legion-y700-gen4-macos.txt for BSD-2-Clause-Patent terms.
+  Patch 07 supplies WriteBooster, query handling and UFS models, adapted
+  to our interrupt-mode queue and power management in y700_ufs. See also
+  y700-macos/drivers/soc/ufs/LICENSE for the original ShengUfs code.
+  The camera calibration and focus algorithms from 07 are adapted to the
+  local clients and capture session. See y700_camera/NOTICE.md.
+  y700_touch_dma stages SPI, SMMU and tests from 03 with a new interface
+  to the local touch routes. Original touch notices remain applicable.
+  The DP sleep policy follows 05 and 06 with local DP and USB ownership.
+  y700_dual adapts the input estimate and host charge model from 05.
+  Original per-file licences remain in effect.
+
 SoC-common drivers, boot arguments and sysctls use the Sm8750* / sm8750-*
 prefix, and OnePlus Pad 2 Pro board-specific drivers and userland helpers use
 the Erhai* / erhai-* prefix. Historical upstream provenance entries below

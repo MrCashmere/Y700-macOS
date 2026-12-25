@@ -33,6 +33,9 @@ obj = kext / 'Sm8750Camera.o'
 # a second PAC instruction. Also compare the vtable distances with v0.14.0:
 # iOS object platform alone would drop the macOS reserved virtual methods.
 machine = obj.read_bytes()
+calibrated = (cam / 'EldenOptics.h').is_file()
+marker = b'Y700LiveCalibration'
+require((marker in machine) == calibrated, 'camera driver calibration mismatch')
 pac = bytes.fromhex('7f2303d5')
 require(pac in machine and pac + pac not in machine, 'unexpected arm64e return signing')
 require(b'__mod_term_func' not in machine, 'kernel cannot unload static objects')
@@ -57,6 +60,7 @@ for rel in ('usr/local/bin/erhai-camera', 'Applications/ErhaiCamera.app/Contents
             'usr/local/libexec/ErhaiCameraExtension.systemextension/Contents/MacOS/ErhaiCameraExtension'):
     binary = out / 'install' / rel
     require('arm64e' in subprocess.check_output(['file', str(binary)], text=True), f'{rel}: architecture')
+    require((marker in binary.read_bytes()) == calibrated, f'{rel}: calibration mismatch with driver')
     entitlements = plistlib.loads(subprocess.check_output(
         ['/usr/bin/codesign', '-d', '--entitlements', ':-', str(binary)], stderr=subprocess.DEVNULL))
     require(entitlements.get('org.erhai.camera.client') is True, f'{rel}: entitlement')

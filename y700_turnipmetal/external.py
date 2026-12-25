@@ -74,7 +74,16 @@ bool disarmLocked()''')
         }
     }
     for (unsigned i=0;''')
-    s = once(s, '    gPair.owned=false;\n    gTouched = false;', '''    if (gScan.windows && !y700_dp_windows_retire()) {
+    s = once(s, '    gPair.owned=false;\n    gTouched = false;', '''#ifdef Y700_DOCK_SLEEP
+    // In a single-pipe mode as well, retain all mappings until both
+    // INTF0 and the CTL1 readback confirm the previous scanout has stopped.
+    if (!dual && (mmioRd(kCtl1+kCtlLayerActive) || mmioRd(kCtl1+kCtlPipeActive) ||
+                  mmioRd(kCtl1+kCtlFetchActive) || mmioRd(kCtl1+kCtlIntfActive))) {
+        note("DP single-pipe release unconfirmed, retaining ownership");
+        return false;
+    }
+#endif
+    if (gScan.windows && !y700_dp_windows_retire()) {
         note("DP mapping retirement unconfirmed, retaining ownership");
         return false;
     }
@@ -171,6 +180,8 @@ def test(work):
                 'assert(gTiming.dual || ((gTiming.doubleFrame() || gTiming.width==2560) && off/4096 == kDma1/4096));')
     mmio = 'bool dscGranted = false;\n' + once(mmio, 'assert(secondary ||',
              'assert((dscGranted && off/4096 == 0x82) || (gTiming.dual && off/4096 == 0x28) || secondary ||')
+    mmio = 'uint32_t stuckActive = UINT32_MAX;\n' + once(mmio, '    if (!(stuckMerge',
+             '    if (off == stuckActive && !v) return;\n    if (!(stuckMerge')
     mmio = once(mmio, '    ++writes;', '''    ++writes;
     if ((off == kDma0+kUbwcError || off == kDma1+kUbwcError) && (v & (1u<<31))) v = 0;''')
     mmio += '''
@@ -196,8 +207,13 @@ uint32_t mdssRead(uint32_t off) {
              '-I', common/'common/include', '-I', common/'soc/usb/Sm8750Dwc3',
              '-I', ROOT/'y700_usb3/coexist', '-I', ROOT/'y700_usb3', '-I', ROOT/'y700_usb3/dp_audio',
              '-I', ROOT/'y700_dp']
-    sp.run(['/usr/bin/clang++', *flags, HERE/'test_external.cpp', '-o', work/'test_dp'], check=True)
-    sp.run([work/'test_dp'], check=True)
+    sp.run(['/usr/bin/clang++', *flags, '-Wall', '-Wextra', '-Werror',
+            '-I', common/'common/policy/Sm8750Policy', ROOT/'y700_dp/test_dock_sleep.cpp',
+            '-o', work/'test_dock_sleep'], check=True)
+    sp.run([work/'test_dock_sleep'], check=True)
+    for variant in ([], ['-DY700_DOCK_SLEEP']):
+        sp.run(['/usr/bin/clang++', *flags, *variant, HERE/'test_external.cpp', '-o', work/'test_dp'], check=True)
+        sp.run([work/'test_dp'], check=True)
 
 
 if __name__ == '__main__':

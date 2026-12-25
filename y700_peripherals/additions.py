@@ -48,6 +48,12 @@ def check_calls(obj):
         raise ValueError(f'{obj}: missing kernel arm64e call authentication')
     return set(re.findall(r'mov\s+x17, #(\d+)\s+\w+: \w+\s+blraa',code))
 
+def dual_source(dest):
+    return derived(src/'y700_dual/dual.c',dest,[
+        ('#include "Y700Contract.h"','#include "Y700Contract.h"\nextern void y700_port_status(unsigned,unsigned);'),
+        ('    if (!ports.draining || c->stage', '    if(c->stage==Sm8750ContractStatus)y700_port_status(c->connector,flags);\n    if (!ports.draining || c->stage'),
+        ('        ports = (typeof(ports)){0};','        { ports = (typeof(ports)){0}; y700_port_status(1,0); y700_port_status(2,0); }')])
+
 def apply(w,k,base):
     def run(*a):sp.run(a,check=True)
     def py(*a):run(sys.executable,'-B',*a)
@@ -82,10 +88,7 @@ extern "C" int y700_covered();'''),
         ('    uint64_t ts=','    y700::TouchDispatch dispatch;\n    if(y700_covered())n=0;\n    uint64_t ts='),
         ('        currentMode=','        y700_feedback();\n        currentMode=')])
     cc(touch,k/'ErhaiTouch/Y700Native.o',opts+['-DY700_BUILTIN','-I',src/'y700_builtin','-I',src/'y700_native'])
-    dual=derived(src/'y700_dual/dual.c',w/'Dual.c',[
-        ('#include "Y700Contract.h"','#include "Y700Contract.h"\nextern void y700_port_status(unsigned,unsigned);'),
-        ('    if (!ports.draining || c->stage', '    if(c->stage==Sm8750ContractStatus)y700_port_status(c->connector,flags);\n    if (!ports.draining || c->stage'),
-        ('        ports = (typeof(ports)){0};','        { ports = (typeof(ports)){0}; y700_port_status(1,0); y700_port_status(2,0); }')])
+    dual=dual_source(w/'Dual.c')
     cc(dual,k/'ErhaiPower/Y700Dual.o',opts)
     import board as dual_board
     dual_board.dwc(w,k)

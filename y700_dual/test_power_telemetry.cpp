@@ -147,4 +147,104 @@ static void mapping() {
     published->free(); published->release(); published=nullptr;
     puts("PASS short-edge input, signed battery power, dual input, matching PD and stale adapter reset");
 }
-int main() { protocol(); mapping(); }
+#ifdef Y700_DIRECT_TELEMETRY
+// Fixtures from chenyuhao0628/legion-y700-gen4-macos 0c58a09, experiment 89.
+static void directCharge() {
+    PbmState b{};
+    IOService owner;
+    Sm8750ChargeContract c{};
+    ChargeView view{};
+    put(b,PbmCapacity,4400); put(b,PbmPresent,1); put(b,PbmStatus,1);
+    put(b,PbmVoltage,4166000); put(b,PbmTemperature,3200); put(b,PbmCurrent,-11898000);
+    put(b,PbmChargeCounter,3116000); put(b,PbmFull,7083000); put(b,PbmDesign,7600000);
+    put(b,PbmWlsOnline,1); put(b,PbmWlsVoltage,9112000); put(b,PbmWlsCurrent,3000);
+    put(b,PbmWlsCurrentMax,200000);
+    auto check=[&](uint64_t measured, uint64_t estimated, unsigned port) {
+        assert(publish(&owner,b,c,view,10000));
+        const auto *t=dynamic_cast<const OSDictionary *>(published->psProperty("PowerTelemetryData"));
+        assert(t);
+        auto number=[&](const char *key) { return dynamic_cast<const OSNumber *>(t->getObject(key)); };
+        assert(number("SystemPowerIn") && number("SystemPowerIn")->value()==measured);
+        auto *input=dynamic_cast<const OSNumber *>(published->psProperty("Y700InputPort"));
+        assert(input && input->value()==port);
+        auto *n=number("Y700EstimatedInputMw");
+        if (estimated) assert(n && n->value()==estimated);
+        else assert(!n);
+    };
+    check(27,49594,2);
+    auto p=mapPower(b,c,view,10000);
+    assert(p.ma==200 && p.systemCurrentInMa==3 && !p.contractKnown);
+    put(b,PbmWlsOnline,0); put(b,PbmUsbOnline,1); put(b,PbmUsbVoltage,9679000);
+    put(b,PbmUsbCurrent,12000); put(b,PbmVoltage,4212000); put(b,PbmCurrent,-12036000);
+    check(116,50812,1);
+    put(b,PbmWlsOnline,1); put(b,PbmWlsVoltage,9100000); put(b,PbmUsbVoltage,5910000);
+    put(b,PbmVoltage,4150000); put(b,PbmCurrent,-11000000);
+    check(27,45677,2);
+    // An inactive charging path cannot displace the stronger measured
+    // port, even if the last gauge status still says "charging".
+    put(b,PbmCapacity,9949); check(27,45677,2);
+    put(b,PbmCapacity,9950); check(71,0,1);
+    put(b,PbmCapacity,10000); check(71,0,1);
+    put(b,PbmCapacity,4400);
+    view.limitHeld=true; check(71,0,1);
+    view.limitHeld=false; view.enabled=false; check(71,0,1);
+    view.enabled=true; check(27,45677,2);
+    c.linked=c.status_valid=c.connected=1; c.connector=2; c.updated_ms=10000;
+    check(71,0,1);  // not a sink
+    // A UCSI notification can merely announce command completion. It
+    // suspends PD authorization, but cannot turn an OTG output into input.
+    uint8_t bell[24]{};
+    sm8750_contract_put32(bell,SM8750_CONTRACT_OWNER);
+    sm8750_contract_put32(bell+8,SM8750_CONTRACT_NOTIFY);
+    c.initialized=1;
+    assert(sm8750_contract_receive(&c,10000,bell,sizeof bell)==1 && c.notify_pending);
+    check(71,0,1);
+    assert(c.notify_pending && c.updated_ms==10000 && !c.valid);
+    for (unsigned port : {1u,2u}) {
+        c.connector=port;
+        put(b,PbmUsbOnline,port==1); put(b,PbmWlsOnline,port==2);
+        put(b,PbmUsbVoltage,9100000);
+        auto sample=[&](uint64_t now) { return mapPower(b,c,view,now); };
+        auto cutoff=c.updated_ms+SM8750_CONTRACT_FRESH_MS;
+        assert(!sample(cutoff).online && !y700EstimatedInput(sample(cutoff)));
+        assert(sample(cutoff+1).online && sample(c.updated_ms-1).online);
+        c.sink=1;
+        assert(sample(10000).online && !sample(10000).contractKnown);
+        c.sink=0;
+    }
+    puts("PASS pending UCSI notifications, OTG exclusion on both ports and original snapshot expiry");
+    c={}; put(b,PbmUsbOnline,0);
+    for (int present : {0,2,-1}) {
+        put(b,PbmPresent,present);
+        check(27,0,2);
+        assert(!published->isCharging());
+    }
+    put(b,PbmPresent,1); check(27,45677,2);
+    put(b,PbmStatus,4); check(27,0,2);
+    put(b,PbmStatus,1); put(b,PbmCurrent,1000000); check(27,0,2);
+    put(b,PbmCurrent,-11000000); put(b,PbmWlsVoltage,7499000); check(22,0,2);
+    put(b,PbmWlsVoltage,9100000); b.valid&=~pagani_bm_bit(PbmWlsCurrent); check(0,0,2);
+    put(b,PbmWlsCurrent,3000); check(27,45677,2);
+    b.valid&=~pagani_bm_bit(PbmCurrent);
+    assert(!publish(&owner,b,c,view,10001));
+    auto *t=dynamic_cast<const OSDictionary *>(published->psProperty("PowerTelemetryData"));
+    assert(t && !t->getObject("Y700EstimatedInputMw"));
+    published->free(); published->release(); published=nullptr;
+
+    // Low SOC on a weak adapter must still trigger the original reserve policy.
+    Reserve state{};
+    p.percent=2; p.charging=false; p.amperageMa=-800;
+    assert(!reserve(state,p,1).critical);
+    auto r=reserve(state,p,1+kDrainSettleMs);
+    assert(r.critical && r.warn && !r.external);
+    puts("PASS direct-charge estimate, unchanged IBUS/rating, stale data and critical reserve");
+}
+#endif
+
+int main() {
+    protocol();
+    mapping();
+#ifdef Y700_DIRECT_TELEMETRY
+    directCharge();
+#endif
+}

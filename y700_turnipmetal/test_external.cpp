@@ -311,6 +311,14 @@ int main() {
         stop();
         assert(active() && pinned[0] && pinned[1]);
         stuckFlush=stuckStop=false;
+#ifdef Y700_DOCK_SLEEP
+        // INTF0 stopped, but the retiring CTL still reports a fetcher.
+        // Neither the current nor the unconfirmed frame can be reused.
+        stuckActive=kCtl1+kCtlFetchActive;
+        stop();
+        assert(active() && pinned[0] && pinned[1] && !start(hd));
+        stuckActive=UINT32_MAX;
+#endif
         stop();
         assert(!active() && !pinned[0] && !pinned[1]);
         printf("PASS DP direct %ux%u no base copy, late latch, retry, unplug\n",width,height);

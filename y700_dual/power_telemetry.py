@@ -102,3 +102,39 @@ def prepare(w:Path):
     for name,value in files.items():
         with (w/name).open('x') as stream:
             stream.write(value)
+
+
+def direct(w):
+    """Extend only the staged, read-only I power source. Keep PBM and negotiated ratings intact."""
+    h = w/'Y700Supply.h'
+    (w/'Y700DirectPower.h').write_bytes((here/'Y700DirectPower.h').read_bytes())
+    h.write_text(once(h.read_text(), '#pragma once', '#pragma once\n#define Y700_DIRECT_TELEMETRY 1'))
+    mapper = w/'PowerSourceMap.h'
+    mapped = once(mapper.read_text(), 'y700Input(b,c,now)', 'y700Input(b,c,now,view)')
+    mapper.write_text(span(mapped, '    p.charging =', '    p.toEmpty =',
+                           '    p.charging = p.online && !p.full && y700ChargeActive(b,view);\n'))
+    source = w/'PowerSource.cpp'
+    text = once(source.read_text(), 'y700Input(b,c,now)', 'y700Input(b,c,now,view)')
+    text = once(text, 'setBatteryInstalled(v[PbmPresent] != 0);', 'setBatteryInstalled(v[PbmPresent] == 1);')
+    text = once(text, 'OSDictionary *telemetry = OSDictionary::withCapacity(5);',
+                'OSDictionary *telemetry = OSDictionary::withCapacity(6);')
+    marker = '            telemetryNumber(telemetry, "BatteryPower", p.batteryPowerMw);'
+    source.write_text(once(text, marker, marker+'''
+            if (const auto estimate = erhaipower::y700EstimatedInput(p))
+                telemetryNumber(telemetry, "Y700EstimatedInputMw", (int64_t)estimate);'''))
+
+
+def install(w, k):
+    from board import kernel
+    from energy import abi, out
+    assert w.resolve() != (here.parents[1]/'work').resolve() and k.resolve() == w/'native-kexts'
+    direct(w)
+    includes = [w, here, power/'protocol', power, power/'Sm8750Power', power.parent/'dp']
+    for stem in ('ErhaiPower', 'PowerSource'):
+        obj = k/'ErhaiPower'/(stem+'.o')
+        assert obj.resolve() == obj and obj.stat().st_nlink == 1
+        before = abi(obj)
+        kernel(w/(stem+'.cpp'), obj, includes)
+        assert before == abi(obj)
+        assert '_pagani_bm_set' not in out('llvm-nm', '-u', obj)
+    print('PASS arm64e estimated input telemetry, no PBM setter references')

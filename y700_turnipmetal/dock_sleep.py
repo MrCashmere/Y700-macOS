@@ -1,0 +1,167 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+"""Protect a live controller loan across a stale port report, after the I comparison."""
+import json
+from pathlib import Path
+import shutil
+import subprocess as sp
+from display import ROOT, once
+
+DP = ROOT/'y700_dp'
+POWER = ROOT/'y700_power'
+POLICY = ROOT/'y700-macos/drivers/common/policy/Sm8750Policy'
+
+
+def dual_source(s):
+    # A transport probe is not a detach. Each actual channel reset and
+    # UCSI relink invalidates both ports once, before draining the inbox.
+    s = once(s, '{ ports = (typeof(ports)){0}; y700_port_status(1,0); y700_port_status(2,0); }',
+             'ports = (typeof(ports)){0};')
+    # Only a validated STATUS can grant the route. A conflicting VERIFY
+    # can still revoke it before the codec reports CONTRACT_CHANGED.
+    return once(s, 'if(c->stage==Sm8750ContractStatus)y700_port_status(c->connector,flags);',
+                '''if (c->stage == Sm8750ContractStatus)
+        y700_port_status(c->connector,flags);
+    else if (c->stage == Sm8750ContractVerify && c->connector == 1 &&
+             (!(flags & (1u << 19)) || (flags >> 29) == 6))
+        y700_port_status(1,0);''')
+
+
+def power_source(s):
+    s = once(s, '#include "Y700Pan.h"', '#include "PanReconnect.h"')
+    s = once(s, 'constexpr unsigned slots = 32;', 'constexpr unsigned slots = y700pan::capacity;')
+    s = once(s, 'runtime.up && runtime.count < slots',
+             'runtime.up && y700pan::room(runtime, bytes, size)')
+    s = once(s, '    UsbcPanState port;', '    UsbcPanState port;\n    y700pan::Reconnect pan;')
+    s = once(s, '        int change = y700_receive(&c, now, f.bytes, f.size);',
+             '''        int change = y700_receive(&c, now, f.bytes, f.size);
+        session.pan.status(now);''')
+    # Roll back to the state before arming this optional request. On a
+    # refused send only mandatory enables and ACKs should remain queued.
+    s = once(s, '        const UsbcPanState saved = s.port;',
+             '''        const UsbcPanState saved = s.port;
+        if (!s.contract.quarantined && s.pan.refresh(s.port, now))
+            IOLog("Y700 PAN: awaiting port 0, requesting notifications again\\n");''')
+    # Wake can rebuild UCSI under runtime.lock. Defer port invalidation
+    # until the worker is outside that lock, before it receives new state.
+    # Move the timed UCSI-only restart before the drain. Otherwise a new
+    # PAN received in the deadline batch is published and erased next pass.
+    # The probe is still issued by pump, after old replies have drained.
+    s = once(s, '''        if (now >= relinkAt) {
+            sm8750_contract_link(&c, true);
+            c.connector = ERHAI_UCSI_CONNECTOR;
+            ++relinks; relinkAt = 0;
+        }
+''', '')
+    s = once(s, '                    sm8750_contract_link(&c, true);',
+             '''                    sm8750_contract_link(&c, true);
+                    relinkAt = 0;
+                    session.pan.relink = true;''')
+    marker = '        // Drain every queued reply before running deadline/refresh logic'
+    return once(s, marker, '''        if (ready && session.contract.quarantined && relinkAt && uptimeMs() >= relinkAt) {
+            sm8750_contract_link(&session.contract, true);
+            session.contract.connector = ERHAI_UCSI_CONNECTOR;
+            ++relinks;
+            relinkAt = 0;
+            session.pan.relink = true;
+        }
+        if (session.pan.relink) {
+            session.pan = {};
+            y700_port_status(1,0);
+            y700_port_status(2,0);
+        }
+''' + marker)
+
+
+def host_source(s):
+    # publishPort() describes today's witnesses. PortSession can still own
+    # xHCI while they are stale. Cover the actual loan from before release
+    # to confirmed device reclaim, including failed starts and held returns.
+    s = once(s, '#include "HostLoan.h"', '#include "HostLoan.h"\n#include <libkern/c++/OSBoolean.h>')
+    begin = '        note("usb-a2b loan BEGIN'
+    s = once(s, begin, '        self->setProperty("Y700HostSleepGuard", kOSBooleanTrue);\n'+begin)
+    for indent, step in ((10, 'gLoan.returned(gReturnSafe, gReturnSafe, reclaimed);'),
+                         (6, 'y700Returned(gLoan, rs, ended, stopped, reclaimed);')):
+        s = once(s, step, step+'\n'+' '*indent+'if (gLoan.phase == LoanPhase::device) '
+                 'self->setProperty("Y700HostSleepGuard", kOSBooleanFalse);')
+    return s
+
+
+def host_guard(w, k):
+    from additions import check_calls
+    from board import kernel, here, usb, soc, power, drivers
+    from host_build import host
+    dest = k/'Sm8750UsbHost/Sm8750UsbHost.o'
+    assert dest.is_file() and dest.resolve() == dest
+    assert json.loads((dest.parent/'objects.json').read_bytes()).count(
+        '/build/native-kexts/Sm8750UsbHost/Sm8750UsbHost.o') == 1
+    source = w/'DockHost.cpp'
+    source.write_text(host_source((w/'Y700Host.cpp').read_text()))
+    obj = w/'DockHost.o'
+    shutil.copyfile(dest, obj)
+    kernel(source, obj, [w, here, usb, host, ROOT/'y700_usb3', soc/'dp', power/'Sm8750Power', power,
+                         *(drivers/'common'/p for p in ('log','smmu','rpmh','spmi','irq'))])
+    check_calls(obj)
+    data = obj.read_bytes()
+    for key in (b'Y700HostSleepGuard', b'sm8750-usb-handoff', b'sm8750-usb-domain', b'yuh', b'yhh'):
+        assert data.count(b'\0'+key+b'\0') == 1, key
+    obj.replace(dest)
+
+
+def install(w, k):
+    from additions import check_calls, sdk
+    from energy import abi, out
+    from board import kernel
+    w, k = Path(w).resolve(), Path(k).resolve()
+    assert k == w/'native-kexts' and w != (ROOT.parent/'work').resolve()
+    # ErhaiPower is the single writer of both UCSI status and PAN snapshots.
+    # Rebuild only the experimental copy with detach invalidation enabled.
+    owner = k/'ErhaiPower/ports.o'
+    assert owner.resolve() == owner and owner.stat().st_nlink == 1
+    assert json.loads((owner.parent/'objects.json').read_bytes()).count(
+        '/build/native-kexts/ErhaiPower/ports.o') == 1
+    wrapper = w/'DockPorts.cpp'
+    wrapper.write_text('#define Y700_DOCK_SLEEP 1\n#include "' + str(ROOT/'y700_peripherals/ports.cpp') + '"\n')
+    replacement = w/'DockPorts.o'
+    sdk(wrapper, replacement)
+    exports, auth = abi(owner)
+    hints = {'_y700_dp_attached', '_y700_dp_alt_mode'}
+    assert not exports & hints
+    assert abi(replacement) == (exports | hints, auth)
+    assert '_y700_pan_reset' in out('llvm-nm', '-u', replacement)
+    replacement.replace(owner)
+    # The staged power source is compiled below by power_telemetry.install.
+    source = w/'ErhaiPower.cpp'
+    assert source.resolve() == source and source.stat().st_nlink == 1
+    source.write_text(power_source(source.read_text()))
+    dual = k/'ErhaiPower/Y700Dual.o'
+    assert dual.resolve() == dual and dual.stat().st_nlink == 1
+    new = w/'DockDual.c'
+    new.write_text(dual_source((w/'Dual.c').read_text()))
+    sp.run(['/usr/bin/clang', '-target', 'arm64e-apple-macosx26.0', '-mkernel', '-O2', '-ffreestanding',
+            '-ffixed-x18', '-mno-red-zone', '-fno-jump-tables', '-mgeneral-regs-only', '-fno-builtin',
+            '-Wall', '-Wextra', '-Werror', '-Wno-sign-conversion', '-Wno-shorten-64-to-32',
+            '-I', w, '-c', new, '-o', replacement], check=True)
+    assert abi(dual) == abi(replacement)
+    assert '_y700_port_status' in out('llvm-nm', '-u', replacement)
+    replacement.replace(dual)
+    print('PASS long-edge UCSI admission, Verify revocation and PAN notification owner')
+    dest = k/'Sm8750Policy/Y700Policy.o'
+    assert dest.is_file() and dest.resolve() == dest
+    assert json.loads((dest.parent/'objects.json').read_bytes()).count(
+        '/build/native-kexts/Sm8750Policy/Y700Policy.o') == 1
+    source = w/'DockPolicy.cpp'
+    source.write_text('#include "DockPolicy.inc"\n' + once(
+        (POWER/'policy.cpp').read_text(), '    perform(self, a, in, false);', '''    if (y700dp::displayOnly(a, result, docked)) {
+        IOLog("Y700 DP: docked power key, display sleep only\\n");
+        return y700power::idleDisplay;
+    }
+    perform(self, a, in, false);'''))
+    obj = w/'DockPolicy.o'
+    shutil.copyfile(dest, obj)
+    kernel(source, obj, [DP, POWER, POLICY])
+    check_calls(obj)
+    assert b'Y700DPSleepGuard' in obj.read_bytes()
+    assert b'Y700HostSleepGuard' in obj.read_bytes()
+    host_guard(w, k)
+    obj.replace(dest)
+    print('PASS arm64e docked short-press policy, original wake and undocked actions')

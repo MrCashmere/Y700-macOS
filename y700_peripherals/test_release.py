@@ -9,11 +9,61 @@ import y700_release as release
 import usb_accessories as usb
 
 
+def touch_dependency(apple):
+    prefix = 'org.erhai.driver.'
+    names = [prefix+n for n in ('ErhaiTouch', 'ARMPlatformStandIn')] + [prefix+str(i) for i in range(28)]
+    version = release.VERSION
+    rows = [dict(CFBundleIdentifier=n, CFBundleVersion=version, CFBundleShortVersionString=version,
+                 OSBundleLibraries={}) for n in names]
+    for i in range(47):
+        rows[i % 30]['OSBundleLibraries'][names[(i+2+i//30) % 30]] = version
+
+    def packed():
+        return plistlib.dumps({'_PrelinkInfoDictionary': apple+rows})
+
+    base = packed()
+    release.check_collection(base)
+    rows[0]['OSBundleLibraries'][names[1]] = version
+    release.check_collection(packed(), touch_dma_base=base)
+    # A count alone would also accept a different provider or a change
+    # to an unrelated existing edge.
+    invalid = [(packed(), None), (base, base)]
+    # A second entry with the same ID and no libraries leaves the set of
+    # names and the dependency count unchanged. Check both inputs.
+    duplicate = dict(rows[0], OSBundleLibraries={})
+    def duplicate_entry(image):
+        doc = plistlib.loads(image)
+        doc['_PrelinkInfoDictionary'].append(duplicate)
+        return plistlib.dumps(doc)
+    invalid.extend([(duplicate_entry(base), None), (duplicate_entry(packed()), base),
+                    (packed(), duplicate_entry(base))])
+    for i in (0, 1):
+        with patch.dict(rows[i]['OSBundleLibraries']):
+            del rows[i]['OSBundleLibraries'][names[1 if i == 0 else 3]]
+            rows[i]['OSBundleLibraries'][names[9]] = version
+            invalid.append((packed(), base))
+    for data, reference in invalid:
+        try:
+            release.check_collection(data, touch_dma_base=reference)
+        except AssertionError:
+            continue
+        raise AssertionError('accepted unexpected Touch DMA dependencies')
+
+
 def main():
     rows = [dict(CFBundleIdentifier=n, _PrelinkExecutableLoadAddr=1, OSBundleLibraries={usb.CLOCK: '1'})
             for n in sorted(usb.REQUIRED)]
     usb.check(rows)
     for row in rows:
+        # A duplicate with an empty load address can disappear when the
+        # next row has the same bundle identifier and a usable address.
+        duplicate = dict(row, _PrelinkExecutableLoadAddr=0)
+        for image in ([duplicate, *rows], [*rows, duplicate], [*rows, row]):
+            try:
+                usb.check(image)
+            except ValueError:
+                continue
+            raise AssertionError(f"Accepted duplicate USB executable {row['CFBundleIdentifier']}")
         for field, value in [('_PrelinkExecutableLoadAddr', 0), ('OSBundleLibraries', {})]:
             if field == 'OSBundleLibraries' and row['CFBundleIdentifier'] != usb.AUDIO:
                 continue
@@ -23,6 +73,15 @@ def main():
                 except ValueError:
                     continue
                 raise AssertionError(f"Accepted invalid {field} for {row['CFBundleIdentifier']}")
+    no_clock = [dict(row) for row in rows]
+    next(row for row in no_clock if row['CFBundleIdentifier'] == usb.AUDIO).pop('OSBundleLibraries')
+    try:
+        usb.check(no_clock)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Accepted USB audio with no library list")
+    touch_dependency(rows)
     assert release.VERSION == '0.14.9' and release.SERIES == 'I'
     assert (release.ROOT/'y700-macos/VERSION').read_text().strip() == '0.14.0'
     commit = '123456789abc'

@@ -87,4 +87,18 @@ replace("bool pll0NoLock = false,", "bool blankFirst = false, pll0NoLock = false
 replace("k, g[k]);", "k, blankFirst && frame == 1 && y + 4 >= height ? 0 : g[k]);")
 replace("unsigned gccLocks = 0,", "bool denyGcc = false;\n  unsigned gccLocks = 0,")
 replace("    (take ? gccLocks", "    if (take && denyGcc) return false;\n    (take ? gccLocks")
+if (Path(sys.argv[1]).parents[1] / "EldenOptics.h").exists():
+    replace("struct Slave {", """struct Slave {
+  const uint8_t *eeprom = nullptr;
+  bool calibration = false;
+  unsigned reads = 0, limit = 0;""")
+    replace("if (((shift >> 1) == address || lens)", """calibration = eeprom && (shift >> 1) == 0x50 && reads < limit;
+        if (((shift >> 1) == address || lens || calibration)""")
+    replace("byte = reg.count(pointer) ? reg[pointer] : 0;", """if (calibration) {
+      CHECK(pointer == reads && pointer < limit && wbytes == 2);
+      byte = eeprom[pointer];
+      ++reads;
+    } else byte = reg.count(pointer) ? reg[pointer] : 0;""")
+    replace("reg[pointer++] = shift;", "CHECK(!calibration); reg[pointer++] = shift;")
+
 Path(sys.argv[2]).write_text(t)

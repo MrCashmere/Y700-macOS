@@ -11,6 +11,11 @@
 #include "Sm8750DpBridge.h"
 #include "Sm8750DpOut.h"
 #include "LiveDock.h"
+#ifdef Y700_DOCK_SLEEP
+#include <Sm8750DisplayFollow.h>
+#include "PanelSleep.h"
+extern "C" int y700_dp_attached(void);
+#endif
 
 class Sm8750Dp : public IOService {
     OSDeclareDefaultStructors(Sm8750Dp)
@@ -28,6 +33,54 @@ class Sm8750Dp : public IOService {
     bool ready = false, awake = false, pending = false;
     bool online = false;
     bool sleepAck = false, running = false;
+#ifdef Y700_DOCK_SLEEP
+    sm8750display::Follow display;
+    y700dp::PanelSleep panel;
+    bool panLost=false, routeLost=false, admitted=false;
+    uint32_t workerSequence=0;
+    bool workerVerify=false;
+    bool record(const Sm8750PortEvent *raw) {
+        const auto cable=reports.cable;
+        if (!reports.accept(raw)) return false;
+        routeLost=false;
+        if (reports.cable!=cable) y700dock::loans.revoke();
+        if (reports.reset) __atomic_add_fetch(&epoch, 1u, __ATOMIC_RELEASE);
+        retry.clear();
+        return true;
+    }
+    // Recheck after a potentially sleeping drain, before changing AUX.
+    bool workerPortCurrent() const {
+        Sm8750PortEvent latest{};
+        return y700_dp_attached() && y700_dp_snapshot(&latest)==1 &&
+               latest.sequence==workerSequence;
+    }
+    // The producer can forget its snapshot without a detach callback on
+    // session reset or a truncated port-0 notification. Recheck under the
+    // service lock even when video is down and USB still owns the PCS.
+    bool refreshPort() {
+        Sm8750PortEvent latest{};
+        const bool seen=y700_dp_snapshot(&latest)==1;
+        // Publication precedes callbacks. Consume a newer snapshot here
+        // and let Reports reject its eventual duplicate delivery.
+        const bool changed=seen && record(&latest);
+        const bool missing=!seen || latest.sequence!=reports.sequence;
+        const bool attached=y700_dp_attached();
+        if (missing==panLost && attached==admitted) return changed;
+        panLost=missing;
+        admitted=attached;
+        invalidate();
+        return true;
+    }
+    static void displayChanged(void *ctx, int) {
+        auto *s = static_cast<Sm8750Dp *>(ctx);
+        IOLockLock(s->lock);
+        const int state = s->display.state();
+        if (state != sm8750display::kUnknown &&
+            s->panel.update(state == sm8750display::kOff,s->reports,s->retry,s->epoch))
+            s->signal();
+        IOLockUnlock(s->lock);
+    }
+#endif
 
     void signal() {
         pending = true;
@@ -43,6 +96,9 @@ class Sm8750Dp : public IOService {
     static void event(void *ctx, const Sm8750PortEvent *raw) {
         auto *s = static_cast<Sm8750Dp *>(ctx);
         IOLockLock(s->lock);
+#ifdef Y700_DOCK_SLEEP
+        if (s->record(raw)) s->signal();
+#else
         const auto cable=s->reports.cable;
         if (s->reports.accept(raw)) {
             if (s->reports.cable!=cable) y700dock::loans.revoke();
@@ -50,6 +106,7 @@ class Sm8750Dp : public IOService {
             s->retry.clear();
             s->signal();
         }
+#endif
         IOLockUnlock(s->lock);
     }
     bool stopVideo(bool retime=false) {
@@ -90,7 +147,9 @@ class Sm8750Dp : public IOService {
     bool process(const sm8750dp::PortState &p, bool enable, bool reset, bool interrupt, uint32_t cable,
                  uint32_t generation, unsigned attempt, erhaidpext::Timing choice) {
         setProperty("DPEventCount", uint64_t(p.events), 32);
+#ifndef Y700_DOCK_SLEEP
         setProperty("DPHotplugHigh", p.hpd ? kOSBooleanTrue : kOSBooleanFalse);
+#endif
         setProperty("AltMode", p.dp ? kOSBooleanTrue : kOSBooleanFalse);
         setProperty("Orientation", uint64_t(p.orientation), 32);
         setProperty("LaneCount", uint64_t(sm8750dp::plugPlan(p).lanes), 32);
@@ -110,6 +169,10 @@ class Sm8750Dp : public IOService {
             offline();
         }
         servedCable=cable;
+#ifdef Y700_DOCK_SLEEP
+        if (enable && !lease.lanes && (mixed || y700dp::route(p)) && !workerPortCurrent())
+            return false;
+#endif
         if (mixed && !p.hpd) {
             bridge.bindEpoch(&epoch,generation);
             if (!bridge.sameConnection()) return false;
@@ -134,9 +197,17 @@ class Sm8750Dp : public IOService {
         if (!lease.current(p) || !bridge.sameConnection()) {
             drop();
             setProperty("DPStatus", "route-revoked");
+#ifdef Y700_DOCK_SLEEP
+            return bridge.sameConnection() && workerPortCurrent();
+#else
             return false;
+#endif
         }
+#ifdef Y700_DOCK_SLEEP
+        const bool retrain=choice.id || ((interrupt || workerVerify) && bridge.linkUp() && !bridge.healthyIrq());
+#else
         const bool retrain=choice.id || (interrupt && bridge.linkUp() && !bridge.healthyIrq());
+#endif
         if (retrain && !stopVideo(true)) {
             draining=true;
             return true;
@@ -148,6 +219,21 @@ class Sm8750Dp : public IOService {
             }
             bridge.choose(choice,false);
             bridge.reconcile(p,true,false);
+#ifdef Y700_DOCK_SLEEP
+            // AUX and training sleep. A missed callback must not expose
+            // the old sink's catalog or start sound after HPD went low.
+            IOLockLock(lock);
+            if (refreshPort()) signal();
+            const bool stale=generation!=__atomic_load_n(&epoch,__ATOMIC_ACQUIRE);
+            IOLockUnlock(lock);
+            if (stale) {
+                next={};
+                offline();
+                // The queued state decides whether this USB loan survives.
+                if (!stopVideo()) draining=true;
+                return false;
+            }
+#endif
         }
         char status[256]{};
         bridge.formatStatus(status, sizeof status);
@@ -192,14 +278,35 @@ class Sm8750Dp : public IOService {
         for (;;) {
             IOLockLock(s->lock);
             while (!s->pending) IOLockSleep(s->lock, &s->pending, THREAD_UNINT);
+#ifdef Y700_DOCK_SLEEP
+            s->refreshPort();
+            auto state = s->reports;
+            if (s->panLost || s->routeLost) state.port={};
+            const bool hpd = state.port.hpd;
+            const bool docked = y700dp::route(state.port) || y700dp::mixed(state.port);
+            // PAN may precede the UCSI grant by more than the entire AUX
+            // retry budget. The next admission edge will wake us.
+            if (!s->admitted) state.port={};
+            state = s->panel.snapshot(state);
+            // HPD-low may have been overwritten or never reached the
+            // producer. On a new high report, verify an existing link
+            // via DPCD once. Polling the same snapshot adds no AUX work.
+            s->workerVerify=s->workerSequence!=state.sequence && !state.reset && y700dp::route(state.port);
+            s->workerSequence=state.sequence;
+#else
             const auto state = s->reports;
+#endif
             const bool ack = s->sleepAck;
             const bool awake = s->awake && !ack, ready = s->ready;
             const uint32_t generation = __atomic_load_n(&s->epoch, __ATOMIC_ACQUIRE);
             const unsigned attempt = s->retry.attempts;
             const auto *prior=s->menu.live.find(s->menu.live.activeId);
             const auto previous=prior?*prior:erhaidpext::Timing{};
+#ifdef Y700_DOCK_SLEEP
+            auto choice=s->menu.begin(state.reset || !ready || !awake);
+#else
             const auto choice=s->menu.begin(state.reset || !ready || !awake);
+#endif
             s->reports.irq = s->reports.reset = s->pending = s->sleepAck = false;
             IOLockUnlock(s->lock);
             // Let an old flip finish before touching link clocks. Never
@@ -210,6 +317,18 @@ class Sm8750Dp : public IOService {
             s->setProperty("DPSequence", uint64_t(state.sequence), 32);
             s->setProperty("DPAwake", awake ? kOSBooleanTrue : kOSBooleanFalse);
             s->setProperty("DPFramebufferReady", ready ? kOSBooleanTrue : kOSBooleanFalse);
+#ifdef Y700_DOCK_SLEEP
+            // An entire UCSI detach/replug may fit between polls. Identical
+            // PAN bytes do not make the previous FSA lease current again.
+            if (s->lease.lanes && !y700_dp_current()) {
+                state.reset=true;
+                choice={};
+            }
+            // Use the physical cable for the power guard, even while video
+            // is muted. Retain the guard until the last owner drains.
+            s->setProperty("DPHotplugHigh", hpd ? kOSBooleanTrue : kOSBooleanFalse);
+            if (docked) s->setProperty("Y700DPSleepGuard", kOSBooleanTrue);
+#endif
             bool again = s->process(state.port, ready && awake, state.reset,
                                     state.irq, state.cable, generation, attempt, choice);
             const bool fallback = choice.id && !s->next.count &&
@@ -222,7 +341,18 @@ class Sm8750Dp : public IOService {
             }
             if (s->dock.paused && !s->draining && !s->next.count && !s->dock.stopSound())
                 s->draining=true;
+#ifdef Y700_DOCK_SLEEP
+            if (!docked && !s->draining) s->setProperty("Y700DPSleepGuard", kOSBooleanFalse);
+#endif
             IOLockLock(s->lock);
+#ifdef Y700_DOCK_SLEEP
+            // A wake may have coalesced with an outstanding sleep drain.
+            // Finish the acknowledgement before trying the new link.
+            if (ack && s->awake && !s->draining) s->signal();
+            // Drain passes already have their own 25 ms wake. They must
+            // not spend the replacement sink's four training attempts.
+            if (s->draining) again=false;
+#endif
             if (generation!=__atomic_load_n(&s->epoch,__ATOMIC_ACQUIRE)) s->next={};
             const auto old=s->menu.live.activeId;
             // A link-status IRQ may have rebuilt the very same mode on
@@ -280,8 +410,25 @@ public:
     IOReturn callPlatformFunction(const OSSymbol *name, bool wait, void *a, void *b, void *c, void *d) override {
         if (name && name->isEqualTo("Y700DpFramebuffer")) {
             // Poll and copy a coherent table after mapping the shared span.
+#ifdef Y700_DOCK_SLEEP
+            // FSA reconciliation may sleep. A newer report or a worker in
+            // transition must not inherit the previous lease's revocation.
+            IOLockLock(lock);
+            const uint32_t observed=reports.sequence;
+            const bool held = !menu.busy && !pending &&
+                (__atomic_load_n(&online, __ATOMIC_ACQUIRE) || y700dock::loans.available());
+            IOLockUnlock(lock);
+            const bool revoked = held && !y700_dp_current();
+            IOLockLock(lock);
+            if (revoked && !menu.busy && !pending && reports.sequence==observed) {
+                routeLost=true;
+                invalidate();
+            }
+            if (refreshPort()) signal();
+#else
             const bool revoked = __atomic_load_n(&online, __ATOMIC_ACQUIRE) && !y700_dp_current();
             IOLockLock(lock);
+#endif
             const bool now = a != nullptr;
             if (ready != now || revoked) {
                 ready = now;
@@ -375,6 +522,10 @@ public:
         // No unregister exists. Keep the callback target resident even if the
         // kernel cannot start its thread. No route was acquired in that case.
         retain();
+#ifdef Y700_DOCK_SLEEP
+        if (!display.start(displayChanged,this))
+            IOLog("Y700 DP: panel power notifications unavailable\n");
+#endif
         thread_t thread = nullptr;
         if (kernel_thread_start(worker, this, &thread) != KERN_SUCCESS) {
             PMstop();

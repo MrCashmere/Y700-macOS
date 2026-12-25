@@ -76,11 +76,18 @@ def build(work):
 
 
 def check(rows):
-    bundles = {r['CFBundleIdentifier']: r for r in rows}
+    bundles = {}
+    for row in rows:
+        name = row['CFBundleIdentifier']
+        if name not in REQUIRED:
+            continue
+        if name in bundles:
+            raise ValueError(f'duplicate USB executable: {name}')
+        bundles[name] = row
     missing = {n for n in REQUIRED if not bundles.get(n, {}).get('_PrelinkExecutableLoadAddr')}
     if missing:
         raise ValueError(f'missing USB executables: {sorted(missing)}')
-    if CLOCK not in bundles[AUDIO]['OSBundleLibraries']:
+    if CLOCK not in bundles[AUDIO].get('OSBundleLibraries', {}):
         raise ValueError('USB audio must use the Apple clock library')
     print('PASS USB accessories, serial and USB audio with Apple clock provider')
 

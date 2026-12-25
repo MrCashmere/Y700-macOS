@@ -83,21 +83,46 @@ def read_version(path):
     return fields['commit']
 
 
-def check_collection(kc):
+def collection_rows(kc):
     key = b'<key>_PrelinkInfoDictionary</key>'
     assert kc.count(key) == 1
     i = kc.index(key)
     section = kc[kc.rindex(b'<plist', 0, i):kc.index(b'</plist>', i) + len(b'</plist>')]
-    rows = plistlib.loads(section)['_PrelinkInfoDictionary']
-    from usb_accessories import check
-    check(rows)
-    local = {row['CFBundleIdentifier']:row for row in rows
-             if row['CFBundleIdentifier'].startswith('org.erhai.driver.')}
-    assert len(local) == 30
+    return plistlib.loads(section)['_PrelinkInfoDictionary']
+
+
+def dependencies(rows, local):
+    edges = [(row['CFBundleIdentifier'], key, version)
+             for row in rows for key, version in row.get('OSBundleLibraries', {}).items() if key in local]
+    assert len(edges) == len(set(edges))
+    return set(edges)
+
+
+def local_drivers(rows):
+    entries = [row for row in rows if row['CFBundleIdentifier'].startswith('org.erhai.driver.')]
+    local = {row['CFBundleIdentifier']: row for row in entries}
+    assert len(entries) == len(local) == 30, 'missing or duplicate local driver'
     for name, row in local.items():
         assert row['CFBundleVersion'] == row['CFBundleShortVersionString'] == VERSION, name
         assert row.get('OSBundleCompatibleVersion', VERSION) == VERSION, name
-    deps = [(key, version) for row in rows for key, version in row.get('OSBundleLibraries', {}).items()
-            if key in local]
-    assert len(deps) == 47 and all(v == VERSION for _, v in deps)
+    return local
+
+
+def check_collection(kc, *, touch_dma_base=None):
+    rows = collection_rows(kc)
+    from usb_accessories import check
+    check(rows)
+    local = local_drivers(rows)
+    deps = dependencies(rows, local)
+    assert all(v == VERSION for _, _, v in deps)
+    if touch_dma_base is None:
+        assert len(deps) == 47
+    else:
+        # DMA shares the platform SMMU owner. No other local dependency can change.
+        base_rows = collection_rows(touch_dma_base)
+        assert local.keys() == local_drivers(base_rows).keys()
+        base = dependencies(base_rows, local)
+        extra = ('org.erhai.driver.ErhaiTouch', 'org.erhai.driver.ARMPlatformStandIn', VERSION)
+        assert len(base) == 47 and extra not in base
+        assert deps == base | {extra}, (deps - base, base - deps)
     print('PASS', LABEL, VERSION, len(local), 'local drivers and', len(deps), 'versioned dependencies')

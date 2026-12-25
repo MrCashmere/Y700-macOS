@@ -8,6 +8,23 @@ R3.3 在同一台平板上正反插均完成 HBR3 四通道训练，确认 1080p
 
 长边 D/F 支持[DSC 8 bpp 共存方案](../y700_usb3/coexist/qhd240/dsc8/README.md)。默认仍使用普通 RGB。只有设备能力与精确时序匹配，且 HBR3 ×2 实训成功、DCE2 预约成功，才追加 240 Hz 模式。模式切换会先排空 DP 音频。USB 控制器独立归还，原双口选择逻辑保留。此前四通道 240 Hz 实测不覆盖此路径。
 
+## TurnipMetal 接坞休眠实验
+
+参考 [chenyuhao0628 的接坞 watchdog 记录 #50](https://github.com/chenyuhao0628/legion-y700-gen4-macos/blob/0c58a093b16317806a316ee00e1ce1d38c12a14b/config/pitfall_registry.toml#L618-L627) 和同一提交的补丁 05、06。实验链接在核对原 I 内核后，使用 [dock_sleep.py](../y700_turnipmetal/dock_sleep.py) 重编电源键适配，并向 [build.sh](build.sh) 传入第三个参数 `--dock-sleep`。普通 I 和默认 TurnipMetal 构建均不启用。
+
+- [短按策略](DockPolicy.inc)读取 USB Host 的 `sm8750-usbhost-role`、`Y700HostSleepGuard` 和 DP 的 `Y700DPSleepGuard`。角色为 `host`、USB 控制器仍借出或 DP 仍持有连接时，原本要发出单条系统睡眠请求的电源键短按改走现有的显示器休眠按键路径。保留长按、唤醒和拔坞并成功归还后的原策略。菜单睡眠、自动睡眠、合盖和紧急低电量处理均不在此拦截范围内。属性读取依赖驱动已完成发布。
+- UCSI 数据暂时过期时，角色属性可能已失去 `host`，而原双口管理器仍保留上次已确认的主机会话。实验构建在生成的 `Y700Host.cpp` 内、请求 DWC3 释放前开启保护。无论主机启动失败还是正常退出，都等控制器成功归还设备模式后再清除保护。归还失败进入 `held` 时继续保护到重启。准备好本地 `y700_usb3/stock_phy.inc` 后，运行 `bash y700_dp/test.sh --dock-sleep` 可复验[交接与短按保护](test_host_sleep.py)，覆盖状态过期、角色切换、归还失败及反复拔插。
+- [内屏电源回调](Sm8750Dp.cpp)只更新状态并通知工作线程。内屏熄灭时，[工作快照](PanelSleep.h)沿用 HPD 低电平的停流流程，保留同一 D/F 扩展坞的 USB 共用通道。实际 HPD、线缆代次和方向仍由端口事件更新。亮屏时用最新端口报告重新训练。停流后，单路也要确认 CTL1 已无活动读取，才能撤销映射。原 QHD 240 Hz、UHD 双路、DSC 及默认复制策略继续生效。
+- 电源会话重置可能只清空端口快照，未必发送拔线回调。实验路径在帧缓冲轮询及工作线程内复查快照。熄屏期间仍检查 D/F 共用通道的 FSA 租约，确认失效后等新的端口通知再使用方向和引脚信息。[工作线程回归](test_worker.cpp)由 `bash y700_dp/test.sh --dock-sleep` 运行，接入真实通知分发和 FSA 仲裁逻辑，以模拟的训练结果、USB 占用和扫描状态检查重试与排空顺序。
+- 长边端口在两次轮询之间拔出又插回时，[端口仲裁](../y700_peripherals/ports.cpp)在收到断开或音频配件状态时清空旧快照。短边状态变化不影响长边。C/E 直连和 D/F 扩展坞都要收到新的 PAN 通知。即使方向和引脚与上次相同，也要重新确认通道使用权。新通知先于 UCSI 到达时，工作线程等待长边获准使用。等待授权和归还旧 USB 通道期间均不消耗链路训练重试次数。
+- [电源工作线程](../y700_turnipmetal/dock_sleep.py)在处理本批消息前完成到期的 UCSI 会话重建，清空旧快照。唤醒重建同时清除旧的重试截止时间。新探测在处理完本批回复后发出，保留本轮先到的 PAN 和未完成的应答。
+- 长边 UCSI 已报告 Alt Mode，端口 0 却一直没有有效 DP 高电平时，[补订阅逻辑](../y700_dual/PanReconnect.h)等待至少 1 秒及已有应答完成，再请求原有的 `0x10` 通知订阅。USB 模式、HPD 低或无效方向都不能确认重连完成。第一次收到回包或发送被拒后，工作线程从通道空闲起再等至少 3 秒，仍缺通知才尝试第二次。同一次接入最多两次。收到有效高电平即停止等待，重复的低电平不会重置计时。普通 USB、充电连接和 UCSI 隔离期间不发补订阅。
+- 日志 `Y700 PAN: awaiting port 0, requesting notifications again` 仅表示尝试发送。固件是否会重发当前状态，仍须实测。没有新的有效方向、DP 引脚和 HPD 时，外屏仍保持离线。`0x15` 回包没有事务号，已发送的请求若丢失回包，后续请求仍须等传输会话重建。
+- 如果同方向重插只送达最后一次高电平，工作线程对已有链路读取一次 DPCD 状态。链路健康时保留当前模式，失败才重训。轮询同一快照不会反复访问 AUX。训练结束后再核对端口，避免拔线后仍发布旧显示模式或启动音频。
+- 从仓库根目录执行 `python3 -B y700_dual/test_reconnect.py` 可在 ASan/UBSan 下运行[收包、校验和补订阅回放](../y700_dual/test_reconnect.cpp)。测试使用候选构建生成的 UCSI 代码和电源工作线程片段，模拟 GLINK 发送及 FSA 切换。在 32 个共享队列位置外，另为长边初始状态、长边有效高电平、端口 1 和 2 通知、PAN 回包、UCSI 传输回复及 UCSI 通知分别预留一个位置。仍按接收顺序处理，超出容量后仍可能丢包。
+
+运行 `python3 -B -u y700_turnipmetal/lab.py --host-only` 可复验[短按、熄屏和插拔模型](test_dock_sleep.cpp)，以及默认和实验两组[外屏缓冲回收测试](../y700_turnipmetal/test_external.cpp)。实机仍需分别验证纯 USB Host、DP 直连、D/F 接坞时短按熄屏和唤醒、熄屏中拔插及拔坞后系统睡眠。上游记录针对接坞休眠期间的 watchdog 复位，不能推断本机键鼠与触摸短暂停顿已经解决。
+
 ## F1.3 DP 如何选择显示模式
 
 1. [解析器适配](prepare.py)读取 EDID 1.3 或 1.4，解析详细时序、支持的 CTA 视频描述符及 DisplayID 时序。[板级筛选](Y700Dp.h)与[链路筛选](../y700-macos/drivers/soc/dp/DpExternalModes.h)只保留显示器声明、当前链路能传输、DPU 能按当前布局扫描的逐行 RGB 8 bpc 时序。相同的完整时序去重，最多发布 16 项。换线、改用扩展坞或改变通道数后，可选项可能变化。 CTA-861 常用逐行时序可对照 [Linux DRM 的 CTA 时序表](https://github.com/torvalds/linux/blob/master/drivers/gpu/drm/drm_edid.c)。

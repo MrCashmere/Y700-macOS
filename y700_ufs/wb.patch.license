@@ -1,0 +1,4 @@
+SPDX-License-Identifier: BSD-2-Clause-Patent
+Adapted from patch 07 of chenyuhao0628/legion-y700-gen4-macos, revision
+0c58a093b16317806a316ee00e1ce1d38c12a14b, for the local NativeUfs driver.
+See ../LICENSES/legion-y700-gen4-macos.txt and ../y700-macos/drivers/soc/ufs/LICENSE.

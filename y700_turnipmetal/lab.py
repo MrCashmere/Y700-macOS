@@ -153,11 +153,13 @@ def desktop(tmp, project, personality, expected_project=BASE_PROJECT):
     print('PASS I project copy, signed arm64e TurnipMetal, matching compiler, probe and firmware loader')
 
 
-def link(tmp, build, personality, w, kc):
+def link(tmp, build, personality, w, kc, *, ports=None):
     from additions import check_calls
     assert build.sha(kc) == BASE_KC and b'NativeAdrenoMetalDevice' in kc
     print('PASS exact I kernel collection before graphics swap')
     k = w/'native-kexts'
+    if ports:
+        ports.install(w, k, tmp/'desktop')
     (k/GPU).rename(w/'original-gpu')
     shutil.copytree(tmp/'native-kexts', k, dirs_exist_ok=True)
     board_firmware.install(w/'original-gpu', k/GPU, tmp/'desktop')
@@ -169,7 +171,7 @@ def link(tmp, build, personality, w, kc):
     assert b'___chkstk_darwin' not in flip.read_bytes()
     panel.install(tmp/'panel', k)
     refresh.install(tmp, build, k)
-    run('bash', ROOT/'y700_dp/build.sh', display, UP)
+    run('bash', ROOT/'y700_dp/build.sh', display, UP, *(['--dock-sleep'] if ports else []))
     dp = k/'Sm8750Dp'
     entries = json.loads((dp/'objects.json').read_bytes())
     for unit in ('Sm8750Dp', 'Sm8750DpBridge', 'Sm8750DpOut'):
@@ -196,12 +198,14 @@ def link(tmp, build, personality, w, kc):
         if log.exists():
             print(*log.read_text().splitlines()[-5:], sep='\n')
         raise
-    check_kernel(build.release, candidate, tmp/'desktop', personality)
+    check_kernel(build.release, candidate, tmp/'desktop', personality, touch_dma_base=kc if ports else None)
+    if ports:
+        ports.verify(candidate)
     return candidate
 
 
-def check_kernel(release, candidate, desktop, personality):
-    release.check_collection(candidate)
+def check_kernel(release, candidate, desktop, personality, *, touch_dma_base=None):
+    release.check_collection(candidate, touch_dma_base=touch_dma_base)
     board_firmware.verify(candidate, desktop)
     assert b'NativeAdrenoMetalDevice' not in candidate
     for tag in (b'TurnipMetalDevice', b'sm8750-gpu-frame', b'y700_cursor_path', b'Y700ActiveRefreshHz',
@@ -226,11 +230,17 @@ def main():
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
-    group.add_argument('--host-only', action='store_true', help='run public source tests')
+    group.add_argument('--host-only', action='store_true', help='run host tests (--ports also needs the local DP ABI input)')
     group.add_argument('--boot', type=Path, metavar='NEW_DIR', help='write a checked local candidate')
     group.add_argument('--verify', type=Path, metavar='DIR', help='independent readback without rebuilding')
     parser.add_argument('--rebuilt-i', action='store_true', help='revalidate a local factory I build')
+    parser.add_argument('--ports', action='store_true', help='test or trial-link the board ports without publishing')
     args = parser.parse_args()
+    ports = None
+    if args.ports:
+        if args.boot or args.verify:
+            parser.error('--ports is for offline tests or a trial link only')
+        import ports
     if args.rebuilt_i and args.host_only:
         parser.error('--rebuilt-i requires a local build')
     os.umask(0o077)
@@ -247,8 +257,10 @@ def main():
             refresh.prepare(tmp)
             host_tests(tmp)
         if args.host_only:
+            if ports:
+                ports.test()
             display_models(tmp)
-            print('PASS TurnipMetal host models, public sources only')
+            print('PASS TurnipMetal host models,', 'board ports and arm64e builds' if ports else 'public sources only')
             return
         sys.path.insert(0, str(ROOT/'y700_peripherals'))
         os.environ['Y700_BUILD_OUT'] = str(tmp)
@@ -270,7 +282,7 @@ def main():
         spec = importlib.util.spec_from_file_location('i_build', ROOT/'y700_peripherals/build.py')
         build = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(build)
-        kernel = build.main('combined', inspect=lambda w, kc: link(tmp, build, personality, w, kc))
+        kernel = build.main('combined', inspect=lambda w, kc: link(tmp, build, personality, w, kc, ports=ports))
         if args.boot:
             boot_image.create(tmp, BASE, build, kernel, args.boot.resolve(), personality, check_kernel, expected_boot=boot_id)
         else:
