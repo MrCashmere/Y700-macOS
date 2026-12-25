@@ -15,9 +15,9 @@
 
 ## 本地复验
 
-按[完整离线链接](README.md#完整离线链接)准备本地 I 输入、SDK 和工具链。在同级目录 `../chenyuhao0628-legion-y700` 保留 [Legion 源码 0c58a093](https://github.com/chenyuhao0628/legion-y700-gen4-macos/tree/0c58a093b16317806a316ee00e1ce1d38c12a14b)。触控构建逐次核对补丁 03 摘要。相机和 UFS 使用补丁 07 的子集，电源与 DP 参考补丁 05、06。详见[来源与许可](../NOTICE)。
+按[完整离线链接](README.md#完整离线链接)准备本地 I 输入、SDK 和工具链。用[重建流程](../y700_build/README.md#在空目录构建)的 `fetch` 准备 [CI 锁定版本](../y700_ci/baseline.toml)的 elden 源码，或把 `Y700_ELDEN_SOURCE` 设为对应检出的绝对路径。触控逐次核对该版本的补丁 03 摘要。早期移植基于 [Legion 0c58a093](https://github.com/chenyuhao0628/legion-y700-gen4-macos/tree/0c58a093b16317806a316ee00e1ce1d38c12a14b)。相机和 UFS 使用补丁 07 的子集，电源与 DP 参考补丁 05、06。详见[来源与许可](../NOTICE)。
 
-从仓库根目录执行。第一条 Python 命令运行各模块模型和 arm64e 编译检查，包括读取 `../work/driver-inputs/desktop_collection.bin` 生成本地 DP ABI，以及校验本地 `y700_usb3/stock_phy.inc` 后测试 USB 控制器交接。第二条是默认版对照，第三条执行候选试链接。
+从仓库根目录执行。第一条 Python 命令运行各模块模型和 arm64e 编译检查，包括读取 `../work/driver-inputs/desktop_collection.bin` 生成本地 DP ABI，以及校验本地 `y700_usb3/stock_phy.inc` 后测试 USB 控制器交接。第二条是默认版对照，第三条执行候选试链接。后两条按历史 I 输入编写。使用重建的 I 时，先按[重建 I 的独立终端](../y700_build/README.md#重建-i-的独立终端)准备环境，跳过下方三条 `export`，从 `bash check.sh` 开始。后两条 Python 命令都须追加 `--rebuilt-i`，第一条的 `--host-only` 不接受这个参数。
 
 ```sh
 export PATH="$PWD/../bin:$PATH"

@@ -4,14 +4,19 @@ import argparse
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
 import struct
+import subprocess as sp
+import sys
 import tempfile
+import tomllib
 import unittest
 from unittest import mock
 import zipfile
 import zlib
 
+import bootstrap
 import fetch
 import full
 import pipeline
@@ -24,6 +29,134 @@ class Workspace(unittest.TestCase):
         scratch = tempfile.TemporaryDirectory()
         self.addCleanup(scratch.cleanup)
         self.root = Path(scratch.name)
+
+    def test_explicit_board_prefetch(self):
+        self.addCleanup(os.umask, os.umask(0o077))
+        with contextlib.chdir(fetch.SRC), mock.patch.dict(os.environ, Y700_ELDEN_SOURCE=str(self.root/"gone")), \
+                mock.patch.object(pipeline, "fetch") as shared, mock.patch.object(pipeline, "environment"), \
+                mock.patch.object(pipeline, "py") as launch, mock.patch.object(pipeline.platform, "machine", return_value="arm64"), \
+                mock.patch.object(pipeline.platform, "system", return_value="Darwin"):
+            with mock.patch.object(sys, "argv", ["pipeline.py", "fetch", "--offline"]), self.assertRaises(ValueError):
+                pipeline.main()
+            shared.assert_not_called()
+            for stage in ("e", "i", "tm"):
+                with self.subTest(stage=stage), mock.patch.object(sys, "argv", ["pipeline.py", stage, "--offline"]), \
+                        mock.patch.object(pipeline, "fetch", side_effect=RuntimeError("shared dependencies")) as existing, \
+                        self.assertRaisesRegex(RuntimeError, "shared dependencies"):
+                    pipeline.main()
+                existing.assert_called_once_with(True)
+            with mock.patch.object(sys, "argv", ["pipeline.py", "verify", "--offline"]):
+                pipeline.main()
+            shared.assert_called_once_with(True)
+            self.assertIn("--verify", launch.call_args.args)
+
+    def test_exclusive_publication(self):
+        import board_source
+        staged, dest = self.root/"staged", self.root/"dest"
+        staged.mkdir()
+        dest.symlink_to(self.root/"missing")
+        with self.assertRaises(FileExistsError):
+            board_source.publish(staged, dest)
+        self.assertTrue(staged.is_dir() and dest.is_symlink())
+        dest.unlink()
+        dest.mkdir()
+        with self.assertRaises(FileExistsError):
+            board_source.publish(staged, dest)
+        self.assertTrue(staged.is_dir() and dest.is_dir())
+        dest.rmdir()
+        board_source.publish(staged, dest)
+        self.assertTrue(dest.is_dir() and not staged.exists())
+
+    def test_board_snapshot(self):
+        import board_source
+        ci = board_source.ci
+        board = self.root/"board"
+        (board/"y700_ci").mkdir(parents=True)
+        folder, remote = ci.SOURCES["elden"]
+        dest = self.root/folder
+        # Exercise the real checkout using this commit and a small public file.
+        # Git can only use file transport, even if the substitution fails.
+        rev = ci.git("rev-parse", "HEAD", root=fetch.SRC)
+        pin = board/"y700_ci/baseline.toml"
+        contents = f'elden = "{rev}"\n[elden_inputs]\n"VERSION" = "{fetch.sha(fetch.SRC/"VERSION")}"\n'
+        pin.write_text(contents)
+        with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(ci.elden, "ROOT", board), \
+                mock.patch.object(ci, "baseline",
+                                  side_effect=lambda: tomllib.loads(pin.read_text())), mock.patch.dict(os.environ, {
+                    "GIT_CONFIG_COUNT": "1", "GIT_ALLOW_PROTOCOL": "file",
+                    "GIT_CONFIG_KEY_0": f"url.{fetch.SRC.as_uri()}.insteadOf",
+                    "GIT_CONFIG_VALUE_0": "https://github.com/"+remote+".git"}):
+            os.environ.pop("Y700_ELDEN_SOURCE", None)
+            with mock.patch.object(ci, "checkout") as clone:
+                with self.assertRaises(ValueError):
+                    board_source.prepare(True)
+                dest.symlink_to(self.root/"missing")
+                with self.assertRaises(ValueError):
+                    board_source.prepare(False)
+                self.assertTrue(dest.is_symlink())
+                dest.unlink()
+                clone.assert_not_called()
+            with mock.patch.object(ci, "checkout", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+                board_source.prepare(False)
+            self.assertEqual(list(self.root.iterdir()), [board])
+            pin.write_text(contents.replace(fetch.sha(fetch.SRC/"VERSION"), "0"*64))
+            with self.assertRaises(ValueError):
+                board_source.prepare(False)
+            self.assertEqual(list(self.root.iterdir()), [board])
+            pin.write_text(contents)
+            original = ci.checkout
+
+            def concurrent(*args):
+                staged = original(*args)
+                dest.mkdir()
+                return staged
+
+            with mock.patch.object(ci, "checkout", concurrent), self.assertRaises(FileExistsError):
+                board_source.prepare(False)
+            self.assertEqual(list(dest.iterdir()), [])
+            dest.rmdir()
+            board_source.prepare(False)
+            self.assertEqual(ci.git("rev-parse", "HEAD", root=dest), rev)
+            with mock.patch.object(ci, "checkout") as clone:
+                board_source.prepare(True)
+                with mock.patch.dict(os.environ, Y700_ELDEN_SOURCE=str(dest)):
+                    board_source.prepare(False)
+                    pin.write_text(contents.split('"VERSION"')[0])
+                    with self.assertRaisesRegex(ValueError, "empty"):
+                        board_source.prepare(True)
+                    pin.write_text(contents.replace(rev, "0"*40))
+                    with self.assertRaises(ValueError):
+                        board_source.prepare(False)
+                    pin.write_text(contents)
+                    (dest/"VERSION").write_text("changed")
+                    for offline in (True, False):
+                        with self.assertRaises(ValueError):
+                            board_source.prepare(offline)
+                    self.assertEqual((dest/"VERSION").read_text(), "changed")
+                clone.assert_not_called()
+
+    def test_fresh_terminal(self):
+        # Generate the real wrappers without downloading or installing a toolchain.
+        root = self.root.resolve()
+        for name in ("latest", "host", "lib", "llvm18/bin", "llvm18/lib"):
+            (root/name).mkdir(parents=True)
+        (root/"host/python3").symlink_to(sys.executable)
+        (root/"lib/libzstd.1.dylib").touch()
+        with mock.patch.multiple(bootstrap, ROOT=root, I=root/"peripheral-build/i", CONDA={}, run=mock.Mock()), \
+                mock.patch.object(sp, "check_output", return_value=str(root)):
+            bootstrap.toolchain()
+        # The stand-in reports only the two selected arguments and local paths.
+        bootstrap.script(root/"llvm18/bin/llvm-nm-18", 'echo "$1 $Y700_LLVM $Y700_UNICORN_PYTHON"')
+        doc = (fetch.SRC/"y700_build/README.md").read_text()
+        setup = doc.split("### 重建 I 的独立终端", 1)[1].split("```sh\n", 1)[1].split("```", 1)[0]
+        probe = """python3 -B -c 'import sys, tomllib; print(sys.executable)'
+llvm-nm probe
+"""
+        lines = sp.check_output(["bash", "-euc", setup+probe], cwd=root/"latest", text=True,
+                                env={"PATH": str(root/"host")+":/usr/bin:/bin"}, timeout=10).splitlines()
+        self.assertEqual(len(lines), 2)
+        self.assertTrue(Path(lines[0]).samefile(sys.executable))
+        self.assertEqual(lines[1], f"probe {root}/latest/../llvm18 /usr/bin/python3")
 
     def test_bad_cache_is_never_trusted(self):
         blob = self.root/"sample"

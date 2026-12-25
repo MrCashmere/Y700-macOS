@@ -137,6 +137,8 @@ def main():
             parser.error("import requires --source")
         return import_files(args.source, args.offline)
     if stage == "fetch":
+        import board_source
+        board_source.prepare(args.offline)
         return fetch(args.offline)
     if stage == "host":
         run("bash", "check.sh")

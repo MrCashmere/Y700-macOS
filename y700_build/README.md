@@ -38,6 +38,7 @@ python3 -B y700_build/pipeline.py check
 python3 -B -u y700_build/pipeline.py all --offline
 ```
 
+- `fetch` 先按 [CI 输入清单](../y700_ci/baseline.toml)准备同级的 `chenyuhao0628-legion-y700`，核验 elden 提交与各输入摘要。已有目录不会被切换版本或覆盖。要使用另一份已准备的检出，可将 `Y700_ELDEN_SOURCE` 设为它的绝对路径。指定的本地目录缺失或 `--offline` 缺件时会报错。E、I 及历史回读不额外拉取该来源。
 - `fetch` 按[下载清单](fetch.py)核对 v0.14.0 和 v0.15.0 的 Git 提交，下载固定的编译对象、用户态组件、LLVM 18.1.8、7zz、Unicorn 和 Apple 锁文件指定的内核片段。下载后检查 SHA-256。失败时保留已有缓存，单独处理报错的文件。Mac 导入使用已校验的 7zz。
 - `all` 依次运行 `check.sh`、重建 E、构建 I 对照组和组合组、运行主机模型、链接 TurnipMetal 以及独立回读。可改为依次执行 `e`、`i`、`tm`，每次均可带 `--offline`。`tm` 包含回读。不要重复执行已生成输出的阶段。
 - 公开测试可单独运行 `bash check.sh`。完成 `fetch` 后在 Mac 上运行 `python3 -B y700_build/pipeline.py host` 可检查图形模型。Linux 上出现 ARM 汇编错误或进程被终止时，请保留失败记录，不能按通过计。
@@ -58,7 +59,24 @@ python3 -B -u y700_build/pipeline.py verify --offline
 
 `EFI/DARWIN/BOOT.BIN` 是 ESP 内的文件。不要直接写到 Android 的 boot 分区。旧版 `lab.py` 默认仍使用历史 I 文件摘要，重建流程自动启用 `--rebuilt-i` 并重新做内容校验。不要编辑核验记录来接受其他构建。
 
-默认 `tm` 和 `all` 构建 03 基础版。若要在本次重建的 I 上另做 PowerKit 05 四档，先准备[板级补丁和构建环境](../y700_powerkit/README.md#源码构建)，再执行以下命令。历史 I 使用另一套摘要，直接按 PowerKit 说明运行。
+### 重建 I 的独立终端
+
+`pipeline.py` 只为它启动的子进程设置工具链环境。在重建 I 后另开终端复验 [外设试链接](../y700_turnipmetal/PORTS.md#本地复验) 或 PowerKit 时，先进入仓库根目录。确保此时的 `python3` 是已安装的 Python 3.11+，再把重建生成的 `../bin` 加到路径前面。若板级检出在其他位置，沿用预取时的 `Y700_ELDEN_SOURCE`。
+
+```sh
+Y700_HOST_PYTHON="$(python3 -B -c 'import sys; assert sys.version_info >= (3,11) and __debug__; print(sys.executable)')"
+export Y700_HOST_PYTHON
+export Y700_LLVM="$PWD/../llvm18"
+export Y700_UNICORN_PYTHON=/usr/bin/python3
+export PYTHONPATH="$PWD/../peripheral-build/i/host-deps"
+export Y700_ACF="$PWD/../stock.acf" Y700_ACDB="$PWD/../stock.acdb"
+export DYLD_FALLBACK_LIBRARY_PATH=/usr/lib
+export PATH="$PWD/../bin:$PATH"
+```
+
+若第一条命令报错，先选择合适的 Python，再继续。需要[虚拟机版 Unicorn](../y700_powerkit/host/README.md)时，在上面的步骤之后设置它的两个库路径。
+
+默认 `tm` 和 `all` 构建 03 基础版。若要在本次重建的 I 上另做 PowerKit 05 四档，完成上述准备后执行以下命令。历史 I 使用另一套摘要及工具链，直接按 [PowerKit 说明](../y700_powerkit/README.md#源码构建)运行。
 
 ```sh
 profiles=../turnip-build/TB322FC-TM03-PowerKit-05
