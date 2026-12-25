@@ -37,7 +37,7 @@ python3 -B y700_touch_dma/candidate.py --kernel
 python3 -B -u y700_turnipmetal/lab.py --ports
 ```
 
-- 第一条运行 GENI、SE-DMA/SMMU、唤醒、DMA 停止与回退、源码路由、完整帧处理和固件传输七个 ASan/UBSan 模型。路由模型使用缩小且重排字段的控制器，检查 12/16 位报文、横屏键盘各模式、镜像四向直触、笔优先、边界和触点取消。[整帧回放](test_frames.cpp) 直接编译临时树中的 `report()`、`processContacts()`、`serviceStep()`、`waitWorker()` 和取消逻辑，模拟 SPI、IRQ、固件加载与 HID 接收端。覆盖真笔与横屏键盘交接、校验失败、四向镜像切换和 32 轮恢复、休眠及唤醒重试。
+- 第一条运行 GENI、SE-DMA/SMMU、唤醒、DMA 停止与回退、源码路由、完整帧处理和固件传输八个 ASan/UBSan 模型。路由模型使用缩小且重排字段的控制器，检查 12/16 位报文、横屏键盘各模式、镜像四向直触、笔优先、边界和触点取消。[整帧回放](test_frames.cpp) 直接编译临时树中的 `report()`、`processContacts()`、`serviceStep()`、`waitWorker()` 和取消逻辑，模拟 SPI、IRQ、固件加载与 HID 接收端。覆盖真笔与横屏键盘交接、校验失败、四向镜像切换和 32 轮恢复、休眠及唤醒重试。
 - 第二条还会从源码编译 `Nt36536.o` 和基础 `Y700Native.o`，核对双向调用、arm64e、静态栈、SHA-256 导入、固件路径和 8 组 HID 物理尺寸。公开 SDK 缺少的 XNU 声明见 [Kernel.h](Kernel.h)，签名参照 [XNU sha2.h](https://github.com/apple-oss-distributions/xnu/blob/main/libkern/libkern/crypto/sha2.h)。
 - 第三条改用 I 版已注入霍尔、触觉和接坞统计的 `Touch.cpp` 重编。对比两个原对象的导出符号和认证重定位，额外允许 [Route.h](Route.h) 声明的五个类型安全的接口。保留 GPU 和温控依赖，加入 `ARMPlatformStandIn` 提供的共享 SMMU 锁。原有 E、I 及发布路径不变。
 
@@ -45,7 +45,7 @@ python3 -B -u y700_turnipmetal/lab.py --ports
 
 [core.patch](core.patch) 保留本地权限检查、GPIO 读写逻辑、触控芯片识别、固件校验与休眠后重新加载。使用本地 `nt36536-xn242.bin` 的原路径和填零到 258048 字节后的摘要，SRAM 分段和 CRC 对应本地 [原固件适配](../patch_y700_touch.py)。[Route.inc](Route.inc) 通过实际成员读取笔设备及在场状态，逐字段转换触点。恢复、睡眠和卸载均从统一取消入口释放指针。GPIO 速度上限采用上游板级设定 10 MHz，DMA 目标为 9.6 MHz。未接入对方独立虚拟键盘、探测模式、手写笔协议或 FIFO 运行路径。
 
-DMA 仅映射专用收发区，睡眠前停止传输，唤醒时检查并按需重建映射。若重映射失败并要求保留缓冲区，已启用的 SE4 仍须停机。复位前清除旧中断，收发两路均须返回新的复位完成标志。无法确认停机时保留缓冲区，卸载时不重复访问失效的引擎。读触点中途切换至 GPIO 时，丢弃重读帧，释放笔并取消触点，再由唤醒状态机重载固件。
+DMA 仅映射专用收发区，睡眠前停止传输，唤醒时检查并按需重建映射。若重映射失败并要求保留缓冲区，已启用的 SE4 仍须停机。复位前清除旧中断，收发两路均须返回新的复位完成标志。[配置和传输错误回放](test_transport.cpp)检查首次复位结果。无法确认停机时保留缓冲区，回退和卸载不再重复复位，撤销休眠也不重新绑定 DMA。配置前复位成功且已重新编程时，停止仍须重新确认。读触点中途切换至 GPIO 时，丢弃重读帧，释放笔并取消触点，再由唤醒状态机重载固件。
 
 键盘模式 4–7 与真笔共用 HID 报告 ID 1。真笔进入感应区时先更新路由状态，再释放旧的模拟笔，最后提交真笔报告。GPIO 触控帧校验失败时立即释放笔并取消触点，避免最后一次抬手丢失后一直按下。候选内部的 `y7_contacts` 传递按下、移动和异常记录的触点掩码，`y7_cancel` 传递丢帧标志，必须整对重编，不能混用旧对象。
 

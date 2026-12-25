@@ -37,16 +37,20 @@ void publishDma() {
 // Retaining a mapping does not imply that the serial engine has stopped.
 // Never issue another reset after a timeout (including during release).
 bool dmaStopFailed = false;
-bool parkDma() {
-    if (dmaStopFailed) return false;
-    if (!dmaSeClocked) return true;
-    if (!geniDmaQuiesceSe()) {
+bool finishDmaStop(bool confirmed) {
+    if (geniSe) mmioWr(geniSe, erhaitouch::genispi::kSeIrqEn, 0u);
+    if (!confirmed) {
         dmaSmmuPinRetained = true;
         dmaStopFailed = true;
         return false;
     }
     dmaSeClocked = false;
     return true;
+}
+bool parkDma() {
+    if (dmaStopFailed) return false;
+    if (!dmaSeClocked) return true;
+    return finishDmaStop(geniDmaQuiesceSe());
 }
 void stopDma() {
     geniDmaActive = false;
@@ -75,7 +79,7 @@ void startDma() {
     setProperty("Y700TouchGpioControl", true);
     publishDma();
 #else
-    if (!dmaMapMmio() || !dmaInstallSmmu() || !geniDmaConfigureClockAndProbe(true)) {
+    if (dmaStopFailed || !dmaMapMmio() || !dmaInstallSmmu() || !geniDmaConfigureClockAndProbe(true)) {
         fallbackToBitbang("startup");
         return;
     }
