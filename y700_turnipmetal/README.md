@@ -119,7 +119,7 @@ python3 -B -u y700_turnipmetal/lab.py
 使用上节的本地输入和环境变量。输出目录必须是仓库外的新目录。第一条命令包括完整链接和回读，第二条命令可单独复验已有候选文件，无需重新链接。
 
 ```sh
-out=../turnip-build/TB322FC-TurnipMetal-01
+out=../turnip-build/TB322FC-TurnipMetal-02
 python3 -B -u y700_turnipmetal/lab.py --boot "$out"
 python3 -B -u y700_turnipmetal/lab.py --verify "$out"
 (cd "$out" && shasum -a 256 -c SHA256SUMS)
@@ -138,13 +138,13 @@ python3 -B -u y700_turnipmetal/lab.py --verify "$out"
 
 ## 来源与许可
 
-本分支仅提交适配源码、测试与文档。独立新增且带 `LicenseRef-MITNC-1.0` 标识的部分沿用仓库的[源码可见许可](../LICENSES/LicenseRef-MITNC-1.0.txt)，含适用主体限制。补丁上下文、上游摘录及第三方实现保留原有条款。参见 [NOTICE](../NOTICE)、[原项目许可](../LICENSE) 和[第三方许可目录](../y700-macos/LICENSES/)。
+TurnipMetal 适配仅提交适配源码、测试与文档。独立新增且带 `LicenseRef-MITNC-1.0` 标识的部分沿用仓库的[源码可见许可](../LICENSES/LicenseRef-MITNC-1.0.txt)，含适用主体限制。补丁上下文、上游摘录及第三方实现保留原有条款。参见 [NOTICE](../NOTICE)、[原项目许可](../LICENSE) 和[第三方许可目录](../y700-macos/LICENSES/)。
 
-| 来源 | 在本分支中的用途 |
+| 来源 | 在本次适配中的用途 |
 | --- | --- |
 | miaoyu114514-coder 的 [29b27ce](https://github.com/miaoyu114514-coder/Y700-macOS/commit/29b27cecc430568be41aa9b692626b3a2fd43341) | 转用其四档时序与故障恢复模型，保留 BSD-2-Clause-Patent 标识。参考其板级固件配套和镜像回读方法。对方的 TB322FU 实机数据仅供参考。 |
 | yzddmr6 与贡献者的 [I 版上游基线](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/190aa67ffd3069f0e4b33e0123f2e9b8c246e615) 和 [v0.15.0](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/c5dee36fa8637bc6b558168fc0609f5ae8750547) | 在临时目录组合显示模块、测试模型和帧布局头文件。DpuFlip、NativeGopDisplay、GpuFrame、SurfacePixels 和 DpuUbwc 沿用 BSD-2-Clause-Patent。 |
 | [DP 补丁](../y700_dp/upstream-533.patch)、[live.py](../y700_dp/live.py) 与 [DSC 适配](../y700_usb3/coexist/qhd240/dsc8/) | 复用 I 版外屏实现，保留文件级声明，包括 GPL-2.0-only 的编码器与传输配置。 |
 | [上游来源说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/c5dee36fa8637bc6b558168fc0609f5ae8750547/NOTICE) | Mesa 补丁沿用 MIT。缩放头文件 DpuScaleLut.h 由外部检出目录提供，标有 [LicenseRef-OnePlus-C34-Stock](../y700-macos/LICENSES/LicenseRef-OnePlus-C34-Stock.txt)，该记录仅说明来源。 |
 
-本分支增量未纳入上述原厂表、预编译 GPU 对象、TurnipMetal 插件、Apple 文件、个人设备数据或链接产物。完整链接只用于本地检查，请遵循仓库关于合并二进制的分发限制。
+本次合并未纳入上述原厂表、预编译 GPU 对象、TurnipMetal 插件、Apple 文件、个人设备数据或链接产物。完整链接只用于本地检查，请遵循仓库关于合并二进制的分发限制。

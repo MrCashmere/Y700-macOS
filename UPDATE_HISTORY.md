@@ -2,9 +2,17 @@
 
 [返回 README](README.md) · [H 版实机验证](README.md#h-版实机验证) · [已知问题与临时处理](README.md#已知问题与临时处理)
 
-以下按主线版本从新到旧排列。E 至 H 的实机记录来自国行 TB322FC，最早的 TB322FU 数据单独列出。启动时间从内核启动算起。外屏数据以当次接线和显示器为准。
+以下按主线版本从新到旧排列。E 至 I 的实机记录来自国行 TB322FC，最早的 TB322FU 数据单独列出。启动时间从内核启动算起。外屏数据以当次接线和显示器为准。
 
 > **请勿刷入 F 版。** 该版本的 WindowServer 启动失败。后续 F1.1 已恢复桌面图形栈。
+
+## I · v0.14.9 与 TurnipMetal 02
+
+[I 版基线](https://github.com/MrCashmere/Y700-macOS/commit/5ec89c0fac51f32ab9265ff08a7682025e01b318) · [TurnipMetal 02](https://github.com/MrCashmere/Y700-macOS/commit/7220d928793be5c17d6b52903badfc2c4cf675ee) · [实机记录](y700_turnipmetal/README.md#首次实机启动)
+
+- I 版加入 USB 外设与等时音频传输修复。默认构建保留原图形组件。
+- TurnipMetal 02 采用 v0.15.0 图形栈，保留 Y700 固件、内屏四档、DP 和外设驱动。修复窗口服务显存预留参数，实机确认预留 1536 MiB。
+- TB322FC 16 GB / 512 GB 从 H 升级后进入桌面，内屏首次 UBWC 翻转和触摸通过验收。其余容量组合、全新安装、DP 压缩输出和持续渲染性能仍待实测。
 
 ## H · v0.14.8
 

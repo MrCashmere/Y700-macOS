@@ -2,11 +2,13 @@
 
 联想拯救者 Y700 第四代（elden / Snapdragon 8 Elite）的实验性 macOS 移植。当前主线为 **[I 版 · v0.14.9](VERSION)**，目标机型为国行 TB322FC。
 
-> **`turnipmetal` 实验分支** 在 I 版上适配上游 v0.15.0 图形栈、内屏与 DP 的 UBWC 扫描。QHD / 4K 外屏默认复制，可选 IOSurface 直扫。支持本地构建与回读启动候选文件，尚未在 TB322FC 实机验收。仓库仅发布源码。[构建和复验步骤](y700_turnipmetal/README.md#本地构建和回读启动候选文件) · [显存预算、DPU 映射和许可说明](y700_turnipmetal/README.md)
+> **[TurnipMetal 02](y700_turnipmetal/README.md#首次实机启动)** 已合入主线。在一台 TB322FC（16 GB / 512 GB）上，Adreno 830 启动成功，内屏确认 1904 × 3040 UBWC 压缩帧，机主确认桌面和触摸正常。DP 压缩路径仍待实测，QHD / 4K 默认复制，直扫需单独开启。
+>
+> I 版默认构建仍使用 NativeAdrenoMetal。要构建 TurnipMetal v0.15.0 预览图形栈，请按[本地构建和回读说明](y700_turnipmetal/README.md#本地构建和回读启动候选文件)运行 `y700_turnipmetal/lab.py --boot`。仓库不提供启动镜像。
 
 [构建指南](y700_peripherals/README.md#构建和检查) · [外设验收](y700_peripherals/PACKAGE.md#外设验收) · [显示验收](y700_peripherals/PACKAGE.md#显示与待机验收) · [原厂校准](#原厂校准数据对照表) · [Update History](UPDATE_HISTORY.md) · [致谢与许可](#致谢与许可)
 
-**I 版待实机验证。** 此版加入有线妙控板、蓝牙妙控键盘、USB 连接的 iPhone / iPad、CDC ACM 串口和 USB 数字音频支持。已引入上游等时传输修复，针对 USB 声卡播放约一秒就停止的问题。实机验收须分别检查音频持续播放、录音及拔插恢复。[移植与测试](y700_peripherals/README.md#usb-外设)
+**I 版新增外设仍待实机验证。** 此版加入有线妙控板、蓝牙妙控键盘、USB 连接的 iPhone / iPad、CDC ACM 串口和 USB 数字音频支持。已引入上游等时传输修复，针对 USB 声卡播放约一秒就停止的问题。实机验收须分别检查音频持续播放、录音及拔插恢复。[移植与测试](y700_peripherals/README.md#usb-外设)
 
 此前 H 版已在一台 TB322FC 上正常进入桌面。长边 USB-C 的 2K240（DSC 8 bpp）、DP 音频与 USB 3.2 Gen 2 共存已集成，**三项同时运行和双口切换仍待实机验证**。
 
