@@ -1,6 +1,28 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 // Included in ErhaiTouchHID. All hardware transitions run on its existing
 // serialized path, before worker startup or after worker shutdown.
+#ifdef Y700_TOUCH_DMA_BURST
+static constexpr unsigned kFirmwareBurst = 4096;
+// The GPIO writer retries a single failing command. Never do that for a
+// burst: only loadController() may retry from the controller reset.
+bool writeFirmwareBurst(uint32_t address, const uint8_t *data, unsigned remaining) {
+    static_assert(kFirmwareBurst + 1 <= erhaitouch::dmasmmu::kDmaBufBytes);
+    auto cancelled = [&] { return shouldSleep() || __atomic_load_n(&stopping, __ATOMIC_ACQUIRE); };
+    while (remaining) {
+        const unsigned room = kFirmwareBurst - address % kFirmwareBurst;
+        const unsigned length = remaining < room ? remaining : room;
+        const uint8_t page[] = {0xff, uint8_t(address >> 15), uint8_t(address >> 7)};
+        const uint8_t header = uint8_t(0x80u | (address & 0x7fu));
+        if (cancelled() || !geniDmaXfer(page, sizeof(page), nullptr, 0, nullptr, 0, 0) ||
+            cancelled() || !geniDmaXfer(&header, 1, data, length, nullptr, 0, 0))
+            return false;
+        address += length;
+        data += length;
+        remaining -= length;
+    }
+    return !cancelled();
+}
+#endif
 void publishDma() {
     setProperty("TouchSpiMode", geniDmaActive ? "geni-se4-dma" : "bitbang-fallback");
     setProperty("TouchSpiClockHz", uint64_t(geniDmaActive ? geniClockHz : 0), 32);
@@ -8,6 +30,9 @@ void publishDma() {
     setProperty("TouchDmaFails", uint64_t(dmaFailCount), 32);
     setProperty("TouchDmaWakeRebinds", uint64_t(dmaWakeRebinds), 32);
     setProperty("TouchDmaPinned", dmaSmmuPinRetained);
+#ifdef Y700_TOUCH_DMA_BURST
+    setProperty("Y700TouchDmaBurstBytes", uint64_t(geniDmaActive ? kFirmwareBurst : 0), 32);
+#endif
 }
 // Retaining a mapping does not imply that the serial engine has stopped.
 // Never issue another reset after a timeout (including during release).
@@ -45,6 +70,11 @@ void fallbackToBitbang(const char *why) {
     IOLog("ErhaiTouch: SE4 -> GPIO (%s), retained=%u\n", why, unsigned(dmaSmmuPinRetained));
 }
 void startDma() {
+#ifdef Y700_TOUCH_GPIO_CONTROL
+    // Preserve the audited boot command and cold-resume policy for A/B.
+    setProperty("Y700TouchGpioControl", true);
+    publishDma();
+#else
     if (!dmaMapMmio() || !dmaInstallSmmu() || !geniDmaConfigureClockAndProbe(true)) {
         fallbackToBitbang("startup");
         return;
@@ -52,6 +82,7 @@ void startDma() {
     configureGeniDmaPins();
     geniDmaActive = true;
     publishDma();
+#endif
 }
 bool loadController(IOBufferMemoryDescriptor *image) {
     auto *bytes = static_cast<const uint8_t *>(image->getBytesNoCopy());

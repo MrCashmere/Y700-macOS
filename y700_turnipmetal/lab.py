@@ -264,7 +264,16 @@ def main():
     experiments = parser.add_mutually_exclusive_group()
     experiments.add_argument('--panel-144', action='store_true',
                              help='add the TB322FC 144 Hz timing to the TM03 panel candidate')
+    experiments.add_argument('--touch-dma-burst', action='store_true',
+                             help='try bounded 4 KiB DMA firmware writes on the TM03 touch pair')
+    experiments.add_argument('--touch-gpio-control', action='store_true',
+                             help='keep GPIO with the same TM03 panel/full sleep policy for comparison')
     args = parser.parse_args()
+    os.environ.pop('Y700_TOUCH_VARIANT', None)
+    if args.touch_dma_burst or args.touch_gpio_control:
+        if not args.tm03 or args.tools or not (args.powerkit in ('panel', 'full') or (args.ports and args.host_only)):
+            parser.error('touch experiments require --tm03 and either --powerkit panel/full or --ports --host-only')
+        os.environ['Y700_TOUCH_VARIANT'] = 'burst' if args.touch_dma_burst else 'gpio'
     os.environ.pop('Y700_TM03_PANEL_144', None)
     if args.panel_144:
         if not args.tm03 or args.tools:

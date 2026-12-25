@@ -4,6 +4,7 @@ import argparse
 from collections import Counter
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -20,6 +21,13 @@ DONOR = ROOT.parent/'chenyuhao0628-legion-y700/patches/v0.15.0-elden/03-touch-pe
 DONOR_SHA = '787640cc12a12430dd94535aababf35518845013e87a0eb21c79ec6ba5cb5007'
 FIRMWARE = bytes.fromhex('3524108c1ca287341828c287f3470220bfc78df3f0dba96507a4b2f03492ec40')
 BRIDGE = ('contacts', 'deliver', 'rotation', 'device', 'penBusy')
+VARIANTS = {'burst': ('-DY700_TOUCH_DMA_BURST', b'Y700TouchDmaBurstBytes'),
+            'gpio': ('-DY700_TOUCH_GPIO_CONTROL', b'Y700TouchGpioControl')}
+
+
+def touch_flags():
+    variant = os.environ.get('Y700_TOUCH_VARIANT')
+    return [VARIANTS[variant][0]] if variant is not None else []
 
 
 def require(condition, message):
@@ -162,7 +170,7 @@ def build(work, d, router):
              '-fno-builtin', '-fstack-protector-strong', '-Wall', '-Wextra', '-Werror', '-Wno-unused-parameter',
              '-Wno-sign-conversion', '-Wno-shorten-64-to-32', '-Wframe-larger-than=4096', '-fstack-usage',
              '-I', work, '-I', d, '-I', NATIVE, '-I', ROOT/'y700_builtin', '-I', ROOT/'y700_peripherals', '-I', HERE]
-    kernel = ['-DKERNEL', '-DKERNEL_PRIVATE', '-DKERNEL_BUILD', '-D__APPLE_API_PRIVATE',
+    kernel = [*touch_flags(), '-DKERNEL', '-DKERNEL_PRIVATE', '-DKERNEL_BUILD', '-D__APPLE_API_PRIVATE',
               '-D__APPLE_API_UNSTABLE', '-D__APPLE_API_OBSOLETE', '-isystem', sdk,
               '-include', ROOT/'y700_dp/KernelTarget.h', '-include', HERE/'Kernel.h']
     for folder in ('smmu', 'tlmm', 'irq', 'include'):
@@ -202,6 +210,8 @@ def check_image(data):
     require(data.count(FIRMWARE) == 1 and b'/Library/Firmware/novatek/nt36536-xn242.bin' in data,
             'padded board firmware')
     require(b'elden-touch-dma' in data and b'geni-se4-dma' in data, 'DMA path')
+    for flag, marker in VARIANTS.values():
+        require((marker in data) == (flag in touch_flags()), 'wrong touch experiment')
     require(data.count(bytes.fromhex('469c0409308102466c0709318102')) == 8, 'portrait HID slots')
 
 
@@ -249,6 +259,8 @@ def host(work, d):
     (d/'Y700Native.cpp').write_text(route((NATIVE/'driver.cpp').read_text()))
     # Use the staged worker and its actual HID dispatch order in the frame replay.
     core = (d/'Nt36536.cpp').read_text()
+    (d/'Download.inc').write_text(span(core, 'bool ErhaiTouchHID::download(', 'bool ErhaiTouchHID::report()'))
+    (d/'Write.inc').write_text(span(core, '    void selectPage(', '    void word('))
     (d/'ReleasePen.inc').write_text(span(core, '    bool releasePen()', '    void sendPen()'))
     (d/'WaitWorker.inc').write_text(
         span(core, 'void ErhaiTouchHID::waitWorker(', '// The shared primary handler'))
@@ -260,9 +272,10 @@ def host(work, d):
     require(fixture.count('instance[0x20f]') == 2, 'pen fixture')
     (d/'TestTouchMap.h').write_text(fixture.replace('instance[0x20f]', 'core.penReport[1]'))
     for src in (d/'tests/geni_spi_host.cpp', d/'tests/touch_dma_host.cpp', d/'tests/wake.cpp',
-                HERE/'test_lifecycle.cpp', HERE/'test_route.cpp', HERE/'test_frames.cpp'):
+                HERE/'test_lifecycle.cpp', HERE/'test_route.cpp', HERE/'test_frames.cpp', HERE/'test_firmware.cpp'):
         exe = work/src.stem
         sp.run(['c++', '-std=c++17', '-O1', '-Wall', '-Wextra', '-Werror',
+                *(touch_flags() if src.name == 'test_firmware.cpp' else []),
                 '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
                 '-DY700_BUILTIN', '-I', d, '-I', HERE, '-I', DRIVERS/'common/include', '-I', ROOT/'y700_builtin', '-I', NATIVE,
                 src, '-o', exe], check=True)
@@ -272,7 +285,12 @@ def host(work, d):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--kernel', action='store_true', help='also compile the arm64e pair on macOS')
+    experiments = parser.add_mutually_exclusive_group()
+    experiments.add_argument('--touch-dma-burst', dest='variant', action='store_const', const='burst')
+    experiments.add_argument('--touch-gpio-control', dest='variant', action='store_const', const='gpio')
     args = parser.parse_args()
+    if args.variant:
+        os.environ['Y700_TOUCH_VARIANT'] = args.variant
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         src = stage(work)

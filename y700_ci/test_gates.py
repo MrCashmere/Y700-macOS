@@ -34,6 +34,24 @@ def generated(tm03, profile):
 
 
 class Gates(unittest.TestCase):
+    def test_isolated_candidates(self):
+        for flags in (
+            "--panel-144",
+            "--powerkit panel --touch-dma-burst",
+            "--tm03 --touch-gpio-control",
+            "--tm03 --powerkit safe --touch-dma-burst",
+            "--tm03 --powerkit charge --touch-gpio-control",
+            "--tm03 --ports --touch-gpio-control --touch-dma-burst",
+            "--tm03 --powerkit full --panel-144 --touch-dma-burst",
+            "--tm03 --powerkit panel --panel-144 --touch-gpio-control",
+        ):
+            with self.subTest(flags=flags):
+                result = sp.run([sys.executable, "-B", ROOT/"y700_turnipmetal/lab.py",
+                                 "--host-only", *flags.split()], text=True, capture_output=True)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn("lab.py: error:", result.stderr)
+                self.assertNotIn("unrecognized arguments", result.stderr)
+
     def test_wrong_image(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder).resolve()
