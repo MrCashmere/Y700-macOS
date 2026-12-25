@@ -40,6 +40,16 @@ def write_tool(directory: Path, name: str, source: str) -> Path:
     return path
 
 
+def checksum_check() -> list[str] | None:
+    shasum = shutil.which("shasum")
+    if shasum:
+        return [shasum, "-a", "256", "-c", "SHA256SUMS"]
+    sha256sum = shutil.which("sha256sum")
+    if sha256sum:
+        return [sha256sum, "-c", "SHA256SUMS"]
+    return None
+
+
 def dir_block(entries: list[tuple[int, int, str]]) -> bytes:
     data = bytearray()
     for inode, kind, name in entries:
@@ -787,20 +797,15 @@ class ReleaseTests(unittest.TestCase):
                     self.assertEqual(sha256(z.read(name)), digest, name)
                 extract = Path(folder) / "extract"
                 z.extractall(extract)
-            verified = subprocess.run(
-                ["shasum", "-a", "256", "-c", "SHA256SUMS"],
-                cwd=extract,
-                capture_output=True,
-                text=True,
-            )
-            self.assertEqual(verified.returncode, 0, verified.stdout + verified.stderr)
-            inner_verified = subprocess.run(
-                ["shasum", "-a", "256", "-c", "SHA256SUMS"],
-                cwd=extract / "UniToolKit",
-                capture_output=True,
-                text=True,
-            )
-            self.assertEqual(inner_verified.returncode, 0, inner_verified.stdout + inner_verified.stderr)
+            check = checksum_check()
+            if check is not None:
+                for directory in (extract, extract / "UniToolKit"):
+                    verified = subprocess.run(
+                        check, cwd=directory, capture_output=True, text=True
+                    )
+                    self.assertEqual(
+                        verified.returncode, 0, verified.stdout + verified.stderr
+                    )
             run = subprocess.run(
                 [sys.executable, "-B", "-m", "unitoolkit", "version"],
                 cwd=extract / "UniToolKit",
