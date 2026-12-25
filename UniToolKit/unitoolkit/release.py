@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.1
 # Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
-"""Build the self-contained UniToolKit release archive for a GitHub Release."""
+"""Build the self-contained UniToolKit source release archive."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -33,13 +33,14 @@ def _release_notes(version: str, tag: str | None, digest: str, archive: str) -> 
     tag_line = f"- 标签：`{tag}`\n" if tag else ""
     return f"""## UniToolKit {version}
 
-{tag_line}- 发布资产：`{archive}`
+{tag_line}- 归档文件：`{archive}`
 - SHA-256：`{digest}`
 
 UniToolKit 是 TB322FC（Lenovo Legion Y700 Gen 4，SM8750）的本地工具箱，仅包含源码与脚本，
 **不包含** Apple 系统镜像、联想/高通固件、本机传感器参数或构建产物。
 新增代码按 MIT + No Capture License (MITNC-1.1) 提供，全文见包内
 `LICENSES/LicenseRef-MITNC-1.1.txt`；引用的既有生成器保持原许可。
+可在 Windows / macOS / Linux 本机运行，无需 GitHub 或网络。
 
 ### 功能
 
@@ -62,14 +63,17 @@ python3 -m unitoolkit sensors --out ../sensors-local
 python3 -m unitoolkit pack ota --candidate ../turnip-build/TB322FC-TurnipMetal-03 --out ../ota.zip
 ```
 
-需要 Python 3.11+。ADB 路径需要 `adb`；Fastboot -> 9008 路径需要 `fastboot`、`qdl`（v2.9+）
+需要 Python 3.11+（仅标准库）。ADB 路径需要 `adb`；Fastboot -> 9008 路径需要 `fastboot`、`qdl`（v2.9+）
 与本地原厂 Firehose 维护程序；解析 `vendor.img` 还需要 7-Zip。详见包内 `README.md`。
 
 ### 校验
 
 ```sh
-shasum -a 256 -c SHA256SUMS
+shasum -a 256 -c SHA256SUMS     # macOS
+sha256sum -c SHA256SUMS         # Linux
 ```
+
+Windows PowerShell：`Get-FileHash UniToolKit-*.zip -Algorithm SHA256`，与 `.zip.sha256` 比对。
 """
 
 

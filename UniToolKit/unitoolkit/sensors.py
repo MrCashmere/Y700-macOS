@@ -72,6 +72,8 @@ class Adb:
                 self._base() + args,
                 capture_output=True,
                 text=not binary,
+                encoding="utf-8" if not binary else None,
+                errors="replace" if not binary else None,
                 timeout=timeout,
             )
         except FileNotFoundError as error:
@@ -239,6 +241,8 @@ def extract_vendor_image(
         cwd=destination,
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
     )
     if result.returncode != 0:
         raise SensorError(

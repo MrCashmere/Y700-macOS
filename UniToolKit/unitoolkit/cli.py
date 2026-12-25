@@ -303,7 +303,7 @@ def build_parser() -> argparse.ArgumentParser:
     rel = sub.add_parser("release", help="打包 UniToolKit 发布归档")
     rel.add_argument("--out", type=Path, required=True, help="输出目录")
     rel.add_argument("--version", help="归档版本（默认 UniToolKit/VERSION）")
-    rel.add_argument("--tag", help="GitHub Release 标签（写入发布说明）")
+    rel.add_argument("--tag", help="发布标签（写入发布说明）")
     rel.add_argument("--repo-root", type=Path)
     rel.add_argument("--json", action="store_true")
     rel.set_defaults(func=cmd_release)

@@ -34,6 +34,12 @@ def sha256(data: bytes) -> str:
 
 
 def write_tool(directory: Path, name: str, source: str) -> Path:
+    if os.name == "nt":
+        script = directory / (name + ".py")
+        script.write_text(source)
+        wrapper = directory / (name + ".cmd")
+        wrapper.write_text(f'@echo off\r\n"{sys.executable}" "{script}" %*\r\n')
+        return wrapper
     path = directory / name
     path.write_text(f"#!{sys.executable}\n" + source)
     path.chmod(0o755)
@@ -483,7 +489,8 @@ class AcquisitionTests(unittest.TestCase):
         self.assertEqual(pack["/sys/devices/soc0/soc_id"], b"618\n")
         self.assertTrue((out / "vendor/etc/sensors/config/json.lst").is_file())
         self.assertTrue((out / "persist/sensors/registry/registry/group_00.json").is_file())
-        self.assertEqual(oct((out / "erhai-sensors.pack").stat().st_mode & 0o777), "0o600")
+        if os.name != "nt":
+            self.assertEqual(oct((out / "erhai-sensors.pack").stat().st_mode & 0o777), "0o600")
 
     def test_adb_acquisition_uses_su(self):
         adb = write_tool(self.bin, "adb", FAKE_ADB)

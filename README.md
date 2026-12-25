@@ -12,7 +12,7 @@
 
 > **[从 GitHub 重建 TurnipMetal 03](y700_build/README.md)**　持有原版 v4 Darwin 文件和匹配的 TB322FC 厂包后，可以从空目录构建 E、I 和 TurnipMetal。无需原作者的 E/I 工作目录。已解锁设备从原厂 Android 全量安装的 9008 流程尚未验证，暂无通用刷机包。
 >
-> **[UniToolKit](UniToolKit/README.md)**　随 GitHub Release 发布的 TB322FC 工具箱：自动从已连接的 ADB 或 Fastboot 自动进入 9008 获取传感器参数并生成 `erhai-sensors.pack`，自动打包从0刷全量包与 OTA 包。发布归档只含源码和脚本，不含固件或构建产物。
+> **[UniToolKit](UniToolKit/README.md)**　TB322FC 本地工具箱（Windows / macOS / Linux）：自动从已连接的 ADB 或 Fastboot 自动进入 9008 获取传感器参数并生成 `erhai-sensors.pack`，自动打包从0刷全量包与 OTA 包。可用 `unitoolkit release` 在本机生成只含源码和脚本的发布归档，不含固件或构建产物。
 
 [本机打包教程](#本机打包教程) · [官方解锁](#y700-gen4-官方解锁) · [构建指南](y700_peripherals/README.md#构建和检查) · [外设验收](y700_peripherals/PACKAGE.md#外设验收) · [显示验收](y700_peripherals/PACKAGE.md#显示与待机验收) · [原厂校准](#原厂校准数据对照表) · [Update History](UPDATE_HISTORY.md) · [致谢与许可](#致谢与许可)
 
@@ -75,7 +75,7 @@
 
 - **构建 I 版**　先读[构建说明](BUILD.md)，再按[组合构建指南](y700_peripherals/README.md#构建和检查)生成本机专用包。
 - **离线检查**　在 Linux 或 WSL 安装 Python 3.11+、Clang、GCC 和 G++，运行 `bash check.sh`。无需连接平板。
-- **采集与打包**　[UniToolKit](UniToolKit/README.md) 从已连接设备获取传感器参数，并自动打包 OTA 与从0刷全量包；可直接使用 Release 的 `UniToolKit-<版本>.zip`。
+- **采集与打包**　[UniToolKit](UniToolKit/README.md) 从已连接设备获取传感器参数，并自动打包 OTA 与从0刷全量包；Windows / macOS / Linux 本地均可运行。
 - **单独使用键盘**　[Y700 Keyboard](Y700Keyboard/README.md) 支持简体拼音和 ABC，可单独构建。
 - **调试环境**　调试构建可开启 USB Shell 和 HID 输入。只连接可信电脑，勿在此类配置上处理敏感数据。
 

@@ -38,6 +38,8 @@ def _run(argv, timeout: float, log=None):
             [str(item) for item in argv],
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=timeout,
         )
     except FileNotFoundError as error:

@@ -44,6 +44,8 @@ def _run(argv, timeout: float = 20.0):
             [str(item) for item in argv],
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=timeout,
         )
     except (FileNotFoundError, subprocess.TimeoutExpired, OSError):

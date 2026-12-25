@@ -1,29 +1,45 @@
 <!-- SPDX-License-Identifier: LicenseRef-MITNC-1.1 -->
 # UniToolKit · TB322FC 传感器参数采集与打包工具
 
-UniToolKit 是联想拯救者 Y700 第四代（TB322FC / SM8750）的本地工具箱。它把「从已连接设备自动获取传感器参数」和「自动打包从0刷全量包 / OTA 包」放进同一套命令行工具，并作为 `UniToolKit-<版本>.zip` 发布在 GitHub Release。
+UniToolKit 是联想拯救者 Y700 第四代（TB322FC / SM8750）的本地工具箱。它把「从已连接设备自动获取传感器参数」和「自动打包从0刷全量包 / OTA 包」放进同一套命令行工具；Windows / macOS / Linux 本地均可运行。
 
 **只含源码与脚本。** 发布归档不包含 Apple 系统镜像、联想/高通固件、本机传感器参数或任何构建产物；这些内容只在本机生成和使用，请遵守 [NOTICE](../NOTICE) 与 `y700_build/README.md` 的分发限制。
 
 ## 获取与运行
 
-从 Release 下载 `UniToolKit-<版本>.zip` 后：
+在仓库检出中（或解压 `unitoolkit release` 生成的 `UniToolKit-<版本>.zip` 后进入 `UniToolKit/`）直接运行：
 
 ```sh
-shasum -a 256 -c SHA256SUMS
-unzip UniToolKit-<版本>.zip
-cd UniToolKit
-python3 -m unitoolkit --help
+# macOS / Linux
+python3 -B -m unitoolkit --help
+
+# Windows（PowerShell / CMD）
+py -3 -B -m unitoolkit --help
 ```
 
-在仓库检出中直接运行：
+需要 Python 3.11+（仅用标准库），Windows / macOS / Linux 均可运行。也可在任何本机生成发布归档（不需要 GitHub 或网络）：
+
+```sh
+python3 -B -m unitoolkit release --out dist --version 0.14.9
+```
+
+输出为 `UniToolKit-<版本>.zip` 及校验文件；解压后：
 
 ```sh
 cd UniToolKit
-python3 -B -m unitoolkit detect
+python3 -m unitoolkit detect
 ```
 
-需要 Python 3.11+（仅用标准库）。可选外部工具：
+校验归档（macOS / Linux / Windows 任选其一）：
+
+```sh
+shasum -a 256 -c SHA256SUMS        # macOS
+sha256sum -c SHA256SUMS            # Linux
+```
+
+Windows PowerShell：`Get-FileHash UniToolKit-*.zip -Algorithm SHA256`，与 `.zip.sha256` 中的摘要比对。
+
+可选外部工具（按本机 PATH 查找，也可用 `--adb` / `--fastboot` / `--qdl` / `--sevenz` 指定完整路径；Windows 下为 `adb.exe`、`fastboot.exe`、`qdl.exe`、`7z.exe` 等）：
 
 | 工具 | 用途 |
 | --- | --- |
@@ -102,7 +118,7 @@ persist.img                       # 仅 --keep-persist 时保留
 
 ## 3. 自动打包
 
-以下命令在仓库根目录执行（`PYTHONPATH=UniToolKit` 让 `python3 -m unitoolkit` 找到模块）；在解压的发布归档里可改为进入 `UniToolKit/` 目录后直接运行 `python3 -m unitoolkit`。`CANDIDATE` 是构建输出目录（含 `EFI/DARWIN/BOOT.BIN`、`EFI/DARWIN/erhai-sensors.pack`、可选 `boot-args.txt` 与 `SHA256SUMS`），例如 `../turnip-build/TB322FC-TurnipMetal-03` 或 `../turnip-build/TB322FC-TM03-PowerKit-05/safe`。
+以下命令在仓库根目录执行（`PYTHONPATH=UniToolKit` 让 `python3 -m unitoolkit` 找到模块）；在解压的发布归档里可改为进入 `UniToolKit/` 目录后直接运行 `python3 -m unitoolkit`。Windows PowerShell 下把 `PYTHONPATH=UniToolKit python3 -B` 换成 `$env:PYTHONPATH='UniToolKit'; py -3 -B`（或进入 `UniToolKit` 目录运行 `py -3 -B -m unitoolkit`）。`CANDIDATE` 是构建输出目录（含 `EFI/DARWIN/BOOT.BIN`、`EFI/DARWIN/erhai-sensors.pack`、可选 `boot-args.txt` 与 `SHA256SUMS`），例如 `../turnip-build/TB322FC-TurnipMetal-03` 或 `../turnip-build/TB322FC-TM03-PowerKit-05/safe`。
 
 ### OTA 更新包
 
@@ -150,10 +166,10 @@ PYTHONPATH=UniToolKit python3 -B -m unitoolkit pack all \
 ## 4. 打包 UniToolKit 发布归档
 
 ```sh
-PYTHONPATH=UniToolKit python3 -B -m unitoolkit release --out ../dist --version v0.14.9 --tag v0.14.9
+PYTHONPATH=UniToolKit python3 -B -m unitoolkit release --out ../dist --version 0.14.9
 ```
 
-输出 `UniToolKit-<版本>.zip`、`UniToolKit-<版本>.zip.sha256`、`SHA256SUMS` 与 `RELEASE_NOTES.md`。归档内是 `UniToolKit/` 自包含源码（含本测试文件与 `SHA256SUMS`）。[.github/workflows/release.yml](../.github/workflows/release.yml) 会在 GitHub Release 发布时自动运行测试、构建归档并上传到对应 Release；`workflow_dispatch` 只上传为工作流制品。
+在任意 Windows / macOS / Linux 机器本地运行。输出 `UniToolKit-<版本>.zip`、`UniToolKit-<版本>.zip.sha256`、`SHA256SUMS` 与 `RELEASE_NOTES.md`。归档内是 `UniToolKit/` 自包含源码（含本测试文件与 `SHA256SUMS`），解压即可使用，不依赖 GitHub 或网络。
 
 ## 离线测试
 
@@ -161,7 +177,7 @@ PYTHONPATH=UniToolKit python3 -B -m unitoolkit release --out ../dist --version v
 python3 -B UniToolKit/test_unitoolkit.py
 ```
 
-测试不连接任何设备：用纯 Python 构造最小 ext4 `persist` 镜像与 GPT，用假 `adb` / `fastboot` / `qdl` 脚本覆盖 ADB、Fastboot→9008→qdl 两条采集链路，并覆盖打包、校验、拒绝路径与发布归档。仓库 `check.sh` 与 `y700_ci` 的 gates 组也会运行它。
+测试不连接任何设备：用纯 Python 构造最小 ext4 `persist` 镜像与 GPT，用假 `adb` / `fastboot` / `qdl` 脚本覆盖 ADB、Fastboot→9008→qdl 两条采集链路，并覆盖打包、校验、拒绝路径与发布归档。测试在 POSIX 上使用可执行脚本（Windows 上自动改用 `.cmd` 包装）；仓库 `check.sh` 与 `y700_ci` 的 gates 组也会运行它。
 
 ## 来源与许可
 
