@@ -458,5 +458,27 @@ int main() {
         assert(dp.online && dp.bridge.starts==failedAt+7);
     }
     puts("PASS missed HPD low/high, delayed callback, mid-training loss, USB ticket and bounded retries");
+    // A nonzero, conflicting payload SVID cannot confirm HPD, even if the
+    // header, pin and mux match a live route. Test both delivery paths.
+    for (unsigned pin : {3u,4u,5u,6u}) {
+        selectPin(pin);
+        publish(); dp.run();
+        assert(dp.online && y700_dp_current());
+        const auto starts=dp.bridge.starts;
+        omitCallback=pin>=5;
+        pan[18]=2;
+        pan[20]|=0x80; // an IRQ cannot rescue an inconsistent report
+        publish(); dp.poll(); dp.run();
+        assert(!dp.online && !dp.lease.lanes && !loans.available() && !dp.retry.ticks);
+        assert(!dp.reports.port.hpd && !dp.reports.port.dp && dp.bridge.starts==starts);
+        // An absent copy is allowed, as in the PAN resubscription policy.
+        pan[18]=pan[19]=0;
+        selectPin(pin);
+        publish(); dp.poll(); dp.run();
+        assert(dp.online && dp.bridge.starts==starts+1 && y700_dp_current());
+        pan[18]=1; pan[19]=0xff;
+        omitCallback=false;
+    }
+    puts("PASS conflicting and absent payload SVID on C/D/E/F, callback and snapshot");
     puts("PASS DP worker IRQ, retry, sleeping hub, silent PAN reset, replug and delayed drain");
 }

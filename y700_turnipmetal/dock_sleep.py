@@ -29,18 +29,45 @@ def dual_source(s):
 def power_source(s):
     s = once(s, '#include "Y700Pan.h"', '#include "PanReconnect.h"')
     s = once(s, 'constexpr unsigned slots = 32;', 'constexpr unsigned slots = y700pan::capacity;')
-    s = once(s, 'runtime.up && runtime.count < slots',
-             'runtime.up && y700pan::room(runtime, bytes, size)')
-    s = once(s, '    UsbcPanState port;', '    UsbcPanState port;\n    y700pan::Reconnect pan;')
+    # These messages would be discarded by dispatch anyway. Keep them
+    # from occupying the new session's notification/reply reservations.
+    s = once(s, '    if (runtime.up != bool(up)) { runtime.up = up; ++runtime.epoch; }',
+             '''    if (runtime.up != bool(up)) {
+        runtime.up = up;
+        ++runtime.epoch;
+        runtime.count = runtime.head = 0;
+    }''')
+    s = once(s, '    if (runtime.up && runtime.count < slots) {',
+             '''    if (runtime.count && runtime.inbox[runtime.head].pd != generation)
+        runtime.count = runtime.head = 0;
+    if (runtime.up && y700pan::room(runtime, bytes, size)) {''')
+    s = once(s, '    UsbcPanState port;', '''    UsbcPanState port;
+    y700pan::Reconnect pan;
+    y700pan::Wire wire;''')
+    s = once(s, 'usbc_pan_receive(&session.port, f.bytes, f.size)',
+             'session.wire.receive(session.port, f.bytes, f.size, now)')
     s = once(s, '        int change = y700_receive(&c, now, f.bytes, f.size);',
-             '''        int change = y700_receive(&c, now, f.bytes, f.size);
+             '''        const bool checkingStatus = session.wire.checking(c, now);
+        int change = y700_receive(&c, now, f.bytes, f.size);
+        session.wire.checked(checkingStatus, change, c, now);
         session.pan.status(now);''')
-    # Roll back to the state before arming this optional request. On a
-    # refused send only mandatory enables and ACKs should remain queued.
-    s = once(s, '        const UsbcPanState saved = s.port;',
-             '''        const UsbcPanState saved = s.port;
-        if (!s.contract.quarantined && s.pan.refresh(s.port, now))
-            IOLog("Y700 PAN: awaiting port 0, requesting notifications again\\n");''')
+    # Channel state can change after the worker sampled ready, even
+    # during drain. Never hold runtime.lock across an ADSP call.
+    s = once(s, '''        const UsbcPanState saved = s.port;
+        unsigned n = usbc_pan_next(&s.port, bytes);
+        if (n && sm8750_adsp_send(runtime.channel, bytes, n)) {
+            s.port = saved;
+        }''', '''        uint32_t generation;
+        const bool live = sm8750_qrtr_charger_pd(&generation) == pdUp && generation == s.pd;
+        IOLockLock(runtime.lock);
+        const bool current = live && runtime.up && runtime.epoch == s.epoch && s.ready;
+        IOLockUnlock(runtime.lock);
+        if (!current) return;
+        const auto action = y700pan::pump(s, runtime.channel, bytes, now);
+        if (action == y700pan::Action::subscribe)
+            IOLog("Y700 PAN: awaiting port 0, requesting notifications again\\n");
+        if (action == y700pan::Action::recovering)
+            IOLog("Y700 PAN: recovery after fresh UCSI status, two replies outstanding\\n");''')
     # Wake can rebuild UCSI under runtime.lock. Defer port invalidation
     # until the worker is outside that lock, before it receives new state.
     # Move the timed UCSI-only restart before the drain. Otherwise a new
@@ -52,6 +79,9 @@ def power_source(s):
             ++relinks; relinkAt = 0;
         }
 ''', '')
+    s = once(s, '                if (ready && c.quarantined) {',
+             '''                session.wire.invalidate(wokeAt);
+                if (ready && c.quarantined) {''')
     s = once(s, '                    sm8750_contract_link(&c, true);',
              '''                    sm8750_contract_link(&c, true);
                     relinkAt = 0;
@@ -66,6 +96,7 @@ def power_source(s):
         }
         if (session.pan.relink) {
             session.pan = {};
+            session.wire.invalidate(uptimeMs());
             y700_port_status(1,0);
             y700_port_status(2,0);
         }

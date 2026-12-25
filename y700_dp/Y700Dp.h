@@ -29,15 +29,22 @@ struct Reports {
     bool reset = false, irq = false;
     bool accept(const Sm8750PortEvent *raw) {
         if (!raw || raw->length != kNotifyBytes) return false;
-        const auto e = decodePortEvent(raw->data, raw->length);
+        auto e = decodePortEvent(raw->data, raw->length);
         const uint32_t delta = raw->sequence - sequence;
         if (!e.valid || e.port != 0 || (port.seen && (!delta || delta >= 0x80000000u)))
             return false;
         sequence = raw->sequence;
+#ifdef Y700_DOCK_SLEEP
+        // Match y700pan::displayReady on all pins. Consume a conflicting
+        // report as a DP exit so neither an old route nor its IRQ survives.
+        if (e.svidPayload && e.svidPayload!=e.svid) e.dp=false;
+#endif
         const auto step = portStep(port, e);
         // Keep a D/F hub alive across monitor HPD, but reject even a
         // coalesced detach/reattach with the same pin and orientation.
+#ifndef Y700_DOCK_SLEEP
         if (e.svidPayload && e.svidPayload!=e.svid && mixed(port)) port.dp=false;
+#endif
         if (mixed(port)!=mixed(step.before) ||
             (mixed(port) && (step.changes & (kChOrientation | kChPin | kChMux)))) ++cable;
         if (!route(port) || (step.changes & (kChOrientation | kChPin | kChMux))) {

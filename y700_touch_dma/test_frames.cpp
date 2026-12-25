@@ -43,7 +43,10 @@ static void sm8750_gpu_input_boost() {}
 static uint64_t nowMs() { return 1; }
 
 struct ErhaiTouchHID {
-    unsigned burst = 0;
+    unsigned burst = 0, stopAfter = 0, sleepAfter = 0;
+    uint32_t stopping = 0, injectPending = 0;
+    bool injectEnabled = false, fastDrainUsed = false;
+    void waitWorker(volatile uint32_t *, uint32_t, uint32_t);
     uint8_t rapid[2][120]{};
     uint8_t wire[120]{}, penReport[10]{1}, penApplied = 1;
     uint32_t penWanted = 1, penAngle = 0;
@@ -61,11 +64,25 @@ struct ErhaiTouchHID {
     TouchWakeMachine wakeState{};
     struct {
         bool ok = true, armed = true, pending = false;
-        void arm() { armed = true; }
+        unsigned clears = 0;
+        bool afterEmpty = false, onArm = false, afterClear = false, enabled = true;
+        void arm() {
+            armed = true;
+            if (onArm) { onArm = false; pending = true; }
+        }
         void mask() { armed = false; }
-        void clear() { pending = false; }
-        bool latched() { return pending; }
-        bool live() { return true; }
+        void clear() {
+            assert(!armed);
+            ++clears;
+            pending = afterClear;
+            afterClear = false;
+        }
+        bool latched() {
+            const bool value = pending;
+            if (!value && afterEmpty) { pending = true; afterEmpty = false; }
+            return value;
+        }
+        bool live() { return enabled; }
     } irqPin;
     void setProperty(const char *, uint64_t, unsigned = 0) {}
     void nativeDeferred(uint64_t) {}
@@ -80,7 +97,10 @@ struct ErhaiTouchHID {
     int requestRotation(uint64_t angle) { return angle ? -1 : 0; }
     bool readTouchFrame(uint8_t *out, unsigned n) {
         assert(n == 65 || n == 120);
+        assert(!irqPin.armed && irqPin.clears >= edges);
         memcpy(out, wire, n);
+        if (stopAfter == edges) stopping = 1;
+        if (sleepAfter == edges) asleep = true;
         // One edge arrives after the previous latch clear and SPI read.
         // The pin is one bit, never a count of unread packets.
         if (burst && --burst) {
@@ -132,6 +152,8 @@ static void finger(ErhaiTouchHID &d, unsigned id = 1, Event event = Down, unsign
     }
     checksum(d.wire, 65);
 }
+#include "test_irq.inc"
+
 static void lostLift(ErhaiTouchHID &d) {
     finger(d, 1, Up);
     d.wire[64] ^= 1;
@@ -433,6 +455,7 @@ static void rapidTaps(bool wide, bool scanPen) {
     }
 }
 int main() {
+    irqTests();
     for (unsigned i = 0; i < 4; ++i) {
         rapidTaps(i & 1, i & 2);
         turnover(i & 1, i & 2);

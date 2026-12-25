@@ -250,6 +250,8 @@ def host(work, d):
     # Use the staged worker and its actual HID dispatch order in the frame replay.
     core = (d/'Nt36536.cpp').read_text()
     (d/'ReleasePen.inc').write_text(span(core, '    bool releasePen()', '    void sendPen()'))
+    (d/'WaitWorker.inc').write_text(
+        span(core, 'void ErhaiTouchHID::waitWorker(', '// The shared primary handler'))
     (d/'Worker.inc').write_text(
         span(core, 'void ErhaiTouchHID::cancelAllTouches()', 'void ErhaiTouchHID::playInject()') +
         span(core, 'bool ErhaiTouchHID::report()', 'void ErhaiTouchHID::displayPowerChanged(') +

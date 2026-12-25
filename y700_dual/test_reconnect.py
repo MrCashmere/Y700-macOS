@@ -34,15 +34,17 @@ def run(w):
         return source[i:source.index(end, i+len(start))]
 
     (w/'inbox.inc').write_text(section('constexpr unsigned slots', '// Low 32 bits') +
-                               section('static void receive(', 'struct Session {'))
+                               section('static void link(', 'struct Session {'))
     (w/'dequeue.inc').write_text(section('            packet = runtime.inbox', '            IOLockUnlock(runtime.lock);'))
-    (w/'route.inc').write_text(section('        int change = y700_receive(&c, now, f.bytes, f.size);',
+    (w/'dispatch.inc').write_text(section('static void dispatch(const Frame &f, uint64_t now) {',
+                                          '    if (pbat_le32(f.bytes) == SM8750_CONTRACT_OWNER)') + '}\n')
+    (w/'route.inc').write_text(section('        const bool checkingStatus = session.wire.checking(c, now);',
                                        '        if (change == 2 && c.valid'))
-    (w/'pump.inc').write_text(section('    if (portEvents) {\n        const UsbcPanState saved',
+    (w/'pump.inc').write_text(section('    if (portEvents) {\n        uint32_t generation;',
                                       '    if (s.subscribe) {'))
     (w/'relink.inc').write_text(section('        if (ready && session.contract.quarantined && relinkAt',
                                         '        // Drain every queued reply'))
-    (w/'wake.inc').write_text(section('                if (ready && c.quarantined) {',
+    (w/'wake.inc').write_text(section('                session.wire.invalidate(wokeAt);',
                                       '                session.refresh = 0;'))
     flags = ['-O1', '-Wall', '-Wextra', '-Werror', '-fsanitize=address,undefined',
              '-fno-sanitize-recover=all', '-I', w, '-I', HERE, '-I', board.drivers/'common/include',

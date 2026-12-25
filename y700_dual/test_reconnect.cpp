@@ -25,29 +25,48 @@ using IOLock=void;
 constexpr unsigned pdUp=0x1fffffff, PBM_OWNER=0x800a, kPenHboostOwner=0x800e;
 static uint32_t pbat_le32(const uint8_t *p) {return usbc_pan_read(p);}
 static void signal() {}
-extern "C" uint32_t sm8750_qrtr_charger_pd(uint32_t *g) {*g=31; return pdUp;}
+static unsigned pdGeneration=31;
+extern "C" uint32_t sm8750_qrtr_charger_pd(uint32_t *g) {*g=pdGeneration; return pdUp;}
+#define link channelLink
 #include "inbox.inc"
+#undef link
 static struct {
     UsbcPanState port;
     y700pan::Reconnect pan;
+    y700pan::Wire wire;
     Sm8750ChargeContract contract;
+    uint32_t epoch=22,pd=31;
+    uint64_t refresh=0;
+    bool ready=true;
 } session;
-static unsigned attempts, command, connector;
+static unsigned attempts, command, connector, wakes, queueUsed;
 static bool refuse;
-static int sendModel(void *, const uint8_t *bytes, unsigned n) {
+extern "C" void sm8750_adsp_wake() {++wakes;}
+extern "C" int sm8750_adsp_send(Sm8750AdspChannel *, const void *data, uint32_t n) {
+    const auto *bytes=static_cast<const uint8_t *>(data);
     assert(n==24 && usbc_pan_read(bytes)==USBC_PAN_OWNER && usbc_pan_read(bytes+8)==0x15);
     ++attempts;
     command=usbc_pan_read(bytes+12);
     connector=usbc_pan_read(bytes+16);
-    return refuse;
+    return refuse || queueUsed>=16;
 }
-static void IOLog(const char *) {}
+extern "C" int sm8750_adsp_send_keep(Sm8750AdspChannel *ch, const void *data, uint32_t n, uint32_t keep) {
+    assert(keep==3);
+    return sm8750_adsp_send(ch,data,n) || queueUsed+keep>=16;
+}
+static void IOLog(const char *,...) {}
+static void dispatchPen(const Frame &) {assert(false);}
+#include "dispatch.inc"
+static void incoming(const uint8_t *bytes,unsigned size,uint64_t now,unsigned epoch=22,unsigned pd=31) {
+    Frame f{};
+    f.size=size; f.epoch=epoch; f.pd=pd;
+    memcpy(f.bytes,bytes,size);
+    dispatch(f,now);
+}
 static void pump(uint64_t now) {
     auto &s=session;
     uint8_t bytes[SM8750_CONTRACT_REQUEST_MAX]{};
-#define sm8750_adsp_send sendModel
 #include "pump.inc"
-#undef sm8750_adsp_send
 }
 static uint64_t relinkAt, clockMs;
 static unsigned relinks;
@@ -58,6 +77,7 @@ static void relink(bool ready=true) {
 }
 static void wake(bool ready=true) {
     auto &c=session.contract;
+    const auto wokeAt=clockMs;
 #include "wake.inc"
 }
 
@@ -147,8 +167,8 @@ static void inbox() {
     pan[20]=0x44; receive(nullptr,pan,32);
     expect(runtime.count==35,"preliminary HPD-low starved the UCSI status or HPD-high");
     runtime.count=0;
-    static_assert(slots==39);
-    unsigned order[]={0,1,2,3,4,5,6};
+    static_assert(slots==40);
+    unsigned order[]={0,1,2,3,3,4,5,6};
     do {
         for(unsigned head=0;head<slots;++head) {
             runtime.head=head;
@@ -164,7 +184,7 @@ static void inbox() {
                 }
             }
             assert(runtime.count==slots);
-            for(unsigned i=0;i<7;++i) {
+            for(unsigned i=0;i<8;++i) {
                 const auto &f=runtime.inbox[(head+32+i)%slots];
                 if(order[i]==3) assert(f.size==12 && f.bytes[8]==0x15);
                 else if(order[i]==4) assert(f.size==32 && f.bytes[12]==0 && f.bytes[20]==4);
@@ -174,25 +194,24 @@ static void inbox() {
             }
             runtime.count=0;
         }
-    } while(std::next_permutation(order,order+7));
+    } while(std::next_permutation(order,order+8));
     pan[12]=0;
     pan[20]=0x44;
 }
 
-static int readReply(Sm8750ChargeContract &c,unsigned stage,unsigned flags) {
+static int readReply(Sm8750ChargeContract &c,unsigned stage,unsigned flags,uint64_t now=100,unsigned changeBits=0) {
     uint8_t wire[544]={11,128,0,0,1,0,0,0,0x11};
     wire[12]=uint8_t(c.version);
     wire[13]=uint8_t(c.version>>8);
     c.stage=stage;
     c.in_flight=SM8750_CONTRACT_READ;
     if(stage!=Sm8750ContractProbe) {
-        sm8750_contract_put32(wire+16,(1u<<31)|(9u<<8));
+        sm8750_contract_put32(wire+16,(1u<<31)|(9u<<8)|changeBits);
         sm8750_contract_put32(wire+28,flags);
     }
     Frame f{};
     f.size=c.version<0x200 ? 64 : 544;
     memcpy(f.bytes,wire,f.size);
-    const uint64_t now=100;
 #include "route.inc"
     return change;
 }
@@ -438,6 +457,206 @@ static void timedRecovery() {
     relink();
     assert(!y700_dp_snapshot(&snapshot) && session.port.in_flight);
 }
+static void startMissingReply(unsigned version=0x110) {
+    session={}; attempts=wakes=queueUsed=0;
+    refuse=false;
+    auto &c=session.contract;
+    sm8750_contract_init(&c);
+    sm8750_contract_link(&c,1);
+    c.version=version; c.initialized=1;
+    y700_port_status(1,0);
+    assert(readReply(c,Sm8750ContractStatus,0x807b0800u)==1);
+    pump(1100);
+    assert(attempts==1 && session.port.in_flight);
+    c.stage=Sm8750ContractIdle; c.wire=0; c.wanted=0;
+}
+static void confirmCurrent(unsigned now) {
+    // Exercise the codec's actual GET_CONNECTOR_STATUS, transport response
+    // and mailbox read. No fabricated command or send timestamps.
+    auto &c=session.contract;
+    uint8_t commandBytes[SM8750_CONTRACT_REQUEST_MAX]{};
+    assert(c.wanted && !c.in_flight && c.stage==Sm8750ContractIdle);
+    assert(sm8750_contract_next(&c,now,commandBytes)==(c.version<0x200 ? 64u : 544u));
+    assert(c.stage==Sm8750ContractStatus);
+    assert((c.command&0xff)==0x12 && c.connector==1);
+    uint8_t transport[16]{11,128,0,0,1,0,0,0,0x12};
+    assert(y700_receive(&c,now+1,transport,16)==1);
+    assert(sm8750_contract_next(&c,now+2,commandBytes)==12 && c.in_flight==SM8750_CONTRACT_READ);
+    assert(readReply(c,Sm8750ContractStatus,0x807b0800u,now+3)==1);
+}
+static void blockedChannel() {
+    startMissingReply();
+    // HPD-low needs its own ACK before the firmware can deliver HPD-high.
+    pan[20]=4;
+    incoming(pan,32,1200);
+    pump(2599);
+    assert(!wakes && attempts==1);
+    pump(2600); pump(4099);
+    assert(wakes==1 && !session.wire.probe && attempts==1);
+    pump(4100);
+    confirmCurrent(4150);
+    pump(4250);
+    expect(attempts==2 && command==0x11 && !session.port.pending && session.port.in_flight==2,
+           "a missing enable reply blocked a real HPD-low ACK despite fresh UCSI progress");
+    pan[20]=0x44;
+    // Real video reports are published immediately despite both missing
+    // replies. No third request, even after wake, until a real reply.
+    incoming(pan,32,4300);
+    Sm8750PortEvent live{};
+    assert(y700_dp_snapshot(&live)==1 && y700pan::displayReady(live.data,live.length));
+    assert(session.port.pending==1);
+    for(unsigned i=0;i<50;++i) pump(5000+i*1000);
+    assert(wakes==2 && attempts==2 && session.port.in_flight==2);
+    uint8_t reply[12]{12,128,0,0,1,0,0,0,0x15};
+    incoming(reply,12,55000,21);
+    incoming(reply,12,55000,22,30);
+    incoming(reply,11,55000);
+    assert(session.port.in_flight==2);
+    incoming(reply,12,55001);
+    pump(55002);
+    assert(session.port.in_flight==1 && session.port.pending==1 && attempts==2);
+    session.pan.relink=true;
+    relink();
+    pump(60000);
+    assert(session.port.in_flight==1 && session.port.pending==1 && attempts==2);
+    incoming(reply,12,60001);
+    pump(60002);
+    assert(attempts==3 && command==0x11 && connector==0 && !session.port.pending);
+    incoming(reply,12,60003);
+    assert(!session.port.in_flight);
+}
+static void recoveryControls() {
+    uint8_t reply[12]{12,128,0,0,1,0,0,0,0x15};
+    startMissingReply();
+    pump(2600);
+    incoming(reply,12,2650);
+    pump(2651);
+    assert(!session.port.in_flight && attempts==1 && wakes==1);
+    for(unsigned variant=0;variant<12;++variant) {
+        startMissingReply();
+        auto &c=session.contract;
+        pump(2600); pump(4100);
+        assert(session.wire.probe && c.wanted);
+        c.wire=2;
+        if(variant!=8) ++c.writes; // timestamps alone may have been shifted over sleep
+        c.command_ms=variant==0 ? 4099 : 4101;
+        c.sent_ms=4120;
+        if(variant==1) c.connector=2;
+        c.command=variant==9 ? 0x20012 : 0x10012;
+        if(variant==10) c.wire=0;
+        unsigned flags=variant==2 ? 0 : variant==3 ? 0x803b0004u : 0x807b0800u;
+        assert(readReply(c,Sm8750ContractStatus,flags,variant==4 ? 6000 : 4200,variant==11 ? 2 : 0)==1);
+        if(variant==5) c.quarantined=1;
+        if(variant==6) c.notify_pending=1;
+        pump(variant==4 || variant==7 ? 6100 : 4300);
+        expect(attempts==1 && session.port.in_flight==1,"old or changing UCSI state released recovery");
+    }
+    for(unsigned used : {12u,13u,15u,16u}) {
+        startMissingReply();
+        pump(2600); pump(4100);
+        confirmCurrent(4200);
+        queueUsed=used;
+        pump(4300);
+        assert(attempts==2 && command==0x10);
+        assert(session.port.in_flight==(used<=12 ? 2 : 1));
+        for(unsigned i=1;i<30;++i) pump(4300+i*1000);
+        assert(attempts==2);
+    }
+    startMissingReply();
+    pan[20]=4;
+    incoming(pan,32,1200);
+    pump(2600); pump(4100);
+    confirmCurrent(4200);
+    const auto saved=session.port;
+    refuse=true; pump(4300);
+    assert(command==0x11 && attempts==2 && session.port.in_flight==1);
+    assert(session.port.pending==saved.pending && session.port.head==saved.head);
+    pump(4301); pump(7299);
+    expect(!session.wire.probe && wakes==1,"refusal immediately reissued a UCSI probe");
+    pump(7300);
+    assert(session.wire.probe && attempts==2);
+    refuse=false;
+    incoming(reply,12,7350);
+    pump(7400);
+    assert(command==0x11 && attempts==3 && !session.port.pending);
+    pan[20]=0x44;
+}
+static void lostAck() {
+    uint8_t reply[12]{12,128,0,0,1,0,0,0,0x15};
+    for(unsigned version : {0x110u,0x200u,0x210u}) {
+        startMissingReply(version);
+        incoming(reply,12,1101);
+        // The first genuine port-0 ACK goes unanswered. A second port
+        // reports, and its own ACK must not be replaced with the first.
+        pan[20]=4;
+        incoming(pan,32,1200);
+        pump(1200);
+        assert(attempts==2 && command==0x11 && connector==0);
+        pan[12]=2;
+        incoming(pan,32,1300);
+        pan[12]=0; pan[20]=0x44;
+        pump(2700); pump(4200);
+        assert(session.port.pending==1 && attempts==2 && wakes==1);
+        confirmCurrent(4300);
+        pump(4310);
+        assert(attempts==3 && command==0x11 && connector==2 && session.port.in_flight==2);
+        incoming(reply,12,4400);
+        incoming(reply,12,4400);
+        assert(!session.port.in_flight && !session.port.pending);
+        incoming(pan,32,4500);
+        pump(4501);
+        assert(attempts==4 && command==0x11 && connector==0);
+        incoming(reply,12,4502);
+        pump(15000);
+        assert(!session.port.in_flight && !session.port.pending && attempts==4);
+    }
+    // A wake between a verified STATUS and the send invalidates proof.
+    startMissingReply();
+    pump(2600); pump(4100);
+    confirmCurrent(4200);
+    assert(session.wire.confirmed);
+    clockMs=4300;
+    wake();
+    pump(4300);
+    assert(attempts==1 && !session.wire.confirmed && session.port.in_flight==1);
+    // A non-quarantining error also observes the recovery backoff.
+    pump(7300);
+    auto &c=session.contract;
+    assert(session.wire.probe==7300);
+    c.in_flight=SM8750_CONTRACT_READ;
+    c.stage=Sm8750ContractStatus;
+    Frame f{};
+    f.size=64;
+    const uint8_t failed[]={11,128,0,0,1,0,0,0,0x11,0,0,0,0x10,1};
+    memcpy(f.bytes,failed,sizeof failed);
+    f.bytes[60]=1;
+    const uint64_t now=7400;
+#include "route.inc"
+    assert(change<0 && !c.quarantined && !session.wire.probe);
+    pump(7401); pump(10399);
+    assert(!session.wire.probe && attempts==1 && wakes==1);
+}
+static void channelBoundary() {
+    startMissingReply();
+    uint8_t ordinary[12]{10,128};
+    for(unsigned i=0;i<32;++i) receive(nullptr,ordinary,12);
+    receive(nullptr,pan,32);
+    const auto count=runtime.count;
+    channelLink(nullptr,1);
+    assert(runtime.count==count);
+    channelLink(nullptr,0); channelLink(nullptr,1);
+    receive(nullptr,pan,32);
+    expect(runtime.count==1 && runtime.inbox[runtime.head].epoch==runtime.epoch,
+           "old channel pressure discarded the new generation's only HPD-high");
+    pump(6000);
+    assert(!wakes && attempts==1);
+    session.epoch=runtime.epoch;
+    ++pdGeneration;
+    receive(nullptr,pan,32);
+    assert(runtime.count==1 && runtime.inbox[runtime.head].pd==pdGeneration);
+    pump(7000);
+    assert(!wakes && attempts==1);
+}
 int main() {
     ordering();
     inbox();
@@ -445,6 +664,11 @@ int main() {
     missingHigh();
     recoveryBudget();
     timedRecovery();
+    blockedChannel();
+    recoveryControls();
+    lostAck();
+    channelBoundary();
     if(errors) return 1;
-    puts("PASS UCSI 1.1/2.0/2.1 probe and verify, 65 full inbox cycles, 196560 PAN arrival cases, missing HPD and relink");
+    puts("PASS UCSI 1.1/2.0/2.1 probe and verify, 65 full inbox cycles, 806400 PAN arrival cases, missing HPD and relink");
+    puts("PASS missing PAN replies, single wake, independent UCSI progress, bounded recovery, late replies and channel changes");
 }

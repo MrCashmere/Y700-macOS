@@ -90,6 +90,7 @@ def verify(kc):
                 b'R3.3 keyboard and mirror viewport', b'Y700 DP: docked power key',
                 b'Y700HostSleepGuard', b'Y700DPSleepGuard', b'Y700 DP: panel power notifications unavailable',
                 b'Y700 PAN: awaiting port 0, requesting notifications again',
+                b'Y700 PAN: recovery after fresh UCSI status, two replies outstanding',
                 b'DP single-pipe release unconfirmed',
                 b'DPU DSC8 FEC', b'2ppc/LM4+5', b'Y700EstimatedInputMw', b'Y700FirmwareManagedPower'):
         assert tag in kc, tag
