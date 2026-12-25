@@ -112,11 +112,11 @@ R3.3 在 DisplayID 1.2 单节、首块为 Type I 时允许这种产品类型，�
 - [复制优化](DisplayCopy.h)只对同尺寸、无缩放、无需混合光标的 BGRA 行直接复制。较大模式的单缓冲路径默认允许局部更新，要求 GPU 栅栏已确认、内容连续、脏区有效、没有缩放或光标变化。保留周期性整帧更新和抽样复核，发现不一致时立即重绘并停用局部更新。G7 的用户态 Metal 渲染与外屏内核复制是两条独立路径。
 - 切档后即使桌面静止，也会请求刷新完整画面。该次刷新仍须等待 GPU 完成，翻页或等待垂直消隐暂时失败时保留重试请求，不开启定时强制刷新。
 
-### 双像素输出和 4K 内存布局
+### 双像素输出、4K 双 mixer 和内存布局
 
-- [时钟与传输](wide_patch.py) 参考 Linux 的 [DP 控制器](https://codebrowser.dev/linux/linux/drivers/gpu/drm/msm/dp/dp_ctrl.c.html#2464)、[P0 宽总线设置](https://codebrowser.dev/linux/linux/drivers/gpu/drm/msm/dp/dp_panel.c.html#594)及[水平时序折算](https://codebrowser.dev/linux/linux/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_vid.c.html#105)。本机模型对 QHD 200/240 Hz 和 CTA 4K60 分别使用 402.83、486.34、297 MHz 内部像素时钟，MSA 和传输预算仍按完整像素时钟核算。TU 沿用整数填充。未实现 DSC 和 FEC，260 Hz 样例未开放。
+- [时钟与传输](wide_patch.py) 参考 Linux 的 [DP 控制器](https://codebrowser.dev/linux/linux/drivers/gpu/drm/msm/dp/dp_ctrl.c.html#2464)、[P0 宽总线设置](https://codebrowser.dev/linux/linux/drivers/gpu/drm/msm/dp/dp_panel.c.html#594)及[水平时序折算](https://codebrowser.dev/linux/linux/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_vid.c.html#105)。I 基线保留原有 4K 2ppc 路径；TurnipMetal 03 的 `external.py` 在临时构建树中覆盖 `DpExt.h`、`SplitPlan.h` 和输出策略，使 QHD 200/240 Hz 使用 2ppc（内部像素时钟 402.83/486.34 MHz），4K 24–60 Hz 与上游真机验证路径一致，使用 1ppc 加双 mixer，CTA 4K60 为 594 MHz，4K60 缩减消隐为 533.25 MHz；`DATABUS_WIDEN` 只在超过 600 MHz 的模式启用。MSA 和传输预算仍按完整像素时钟核算，TU 沿用整数填充。未实现 DSC 和 FEC，260 Hz 样例未开放。
 
-- [DPU 路由](output_patch.py) 依据 [SM8750 DPU 资源表](https://github.com/torvalds/linux/blob/master/drivers/gpu/drm/msm/disp/dpu1/catalog/dpu_12_0_sm8750.h) 配置 DMA0/1、LM4/5、PP4/5，经 MERGE_3D_2 合至 INTF0。双路使用相同帧基址与整帧行长，左右各取半幅。检查占用、关键寄存器读回、CTL 提交、帧号前进和欠载。冲突或启动失败时拒绝该档并尝试默认模式。
+- [DPU 路由](output_patch.py) 依据 [SM8750 DPU 资源表](https://github.com/torvalds/linux/blob/master/drivers/gpu/drm/msm/disp/dpu1/catalog/dpu_12_0_sm8750.h) 配置 DMA0/1、LM4/5、PP4/5，经 MERGE_3D_2 合至 INTF0。双路使用相同帧基址与整帧行长，左右各取半幅。TurnipMetal 覆盖层让 `INTF_CFG2` 的宽总线位只跟随 2ppc，4K 的 1ppc 双 mixer 保持关闭；I 基线文件不改动。检查占用、关键寄存器读回、CTL 提交、帧号前进和欠载。冲突或启动失败时拒绝该档并尝试默认模式。
 
 - [4K 单缓冲](DisplayCopy.h) 将桌面合成结果转换为 RGB565。行长 7,680 字节，单帧 16,588,800 字节，映射内剩余 24,576 字节。DP 线缆仍发送 RGB 8 bpc，但渐变可能出现色带。单缓冲可能撕裂，切换格式时可能短暂看到旧帧。没有扩展物理地址范围。另保留[双 32 位帧缓冲容量模拟](SplitPlanTest.h)，仅用于主机测试。
 

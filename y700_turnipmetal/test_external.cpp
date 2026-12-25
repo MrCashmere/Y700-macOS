@@ -312,7 +312,10 @@ int main() {
         assert(gFrontPhys==win::first && screen.fExtPending.poll);
         badLatch=0;
         assert(screen.extFlipPresent(screen.fExtPending) && gFrontPhys==win::base(1));
+        const unsigned beforePlain[2]={formatWrites[0],formatWrites[1]};
         assert(plain() && !screen.fExtTiled && gFrontPhys==A);
+        assert(formatWrites[0]>beforePlain[0] && lastFormatOrder[0]>lastSrc0Order[0]);
+        if (dual) assert(formatWrites[1]>beforePlain[1] && lastFormatOrder[1]>lastSrc0Order[1]);
         assert(reg(kCtl1+kCtlPipeActive)==pipes(dual));
         for (unsigned i=0; i<(dual?2u:1u); ++i) {
             const auto dma=i?kDma1:kDma0;

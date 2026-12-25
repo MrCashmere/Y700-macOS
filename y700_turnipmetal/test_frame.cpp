@@ -46,6 +46,16 @@ int main() {
         p.compressionType = SurfaceCompressionUniversal;
         assert(!y700frame::rows(p));
     }
+    // Universal compression describes 16x16 tiles in IOSurface. SurfacePixels
+    // still resolves the same 4-byte-per-pixel UBWC layout as AGX.
+    const SurfacePlane universal{0,3840,2160,217088,1024,256,SurfaceCompressionUniversal,1,33554432};
+    const auto universalLayout=classify(universal);
+    assert(universalLayout.tiled() && universalLayout.pitch==15360 &&
+           universalLayout.flagsPitch==256 && universalLayout.flagsBytes==139264 &&
+           universalLayout.bytes==33316864);
+    auto tight=universal;
+    tight.surfaceBytes=universalLayout.bytes-1;
+    assert(!classify(tight).tiled() && !y700frame::rows(tight));
     int base, cursor;
     GpuFrame frame{{&base, &cursor}, 100, 120, 16, 0, 0};
     int reads = 0, waits = 0;

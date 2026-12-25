@@ -15,20 +15,33 @@ struct Image {
     bool tiled() const { return layout == Layout::ubwc; }
 };
 
-// Match Texture.mm exactly for the one compressed format accepted by this
-// board. Test all arithmetic bounds before calling the shared layout helper.
+// Match the shared SurfacePixels contract. A compressed plane may describe
+// whole tiles (Universal: 16x16 elements) or individual pixels (AGX); the
+// helper decides whether the allocation holds UBWC or plain rows. Test all
+// arithmetic bounds before calling it.
 inline Image classify(const SurfacePlane &p) {
     if (!p.compressionType) return {Layout::linear};
-    if (p.compressionType != SurfaceCompressionAgx || p.planes != 1 ||
-        p.bytesPerElement != 4 || p.elementPixels != 1 ||
+    if (p.planes != 1 || !p.bytesPerElement || !p.elementPixels ||
         !p.width || !p.height || p.width > 8192 || p.height > 8192 ||
-        p.bytesPerRow < 4*p.width || p.offset > p.surfaceBytes ||
-        p.surfaceBytes > UINT32_MAX || p.height > (p.surfaceBytes - p.offset) / p.bytesPerRow)
+        p.offset > p.surfaceBytes || p.surfaceBytes > UINT32_MAX)
+        return {};
+    if (p.compressionType == SurfaceCompressionAgx &&
+        (!p.bytesPerRow || p.bytesPerRow > UINT32_MAX))
         return {};
     const auto pixels = surfacePixels(p);
-    if (!pixels.flagsBytesPerRow) return {Layout::linear};
+    if (!pixels.flagsBytesPerRow) {
+        // Only AGX's non-tiled fallback is a plain row surface this driver
+        // can copy. A Universal/HTPC tile description without enough room
+        // for UBWC is not a plain CPU-readable frame.
+        if (p.compressionType != SurfaceCompressionAgx || p.bytesPerElement != 4 ||
+            p.elementPixels != 1 || !p.bytesPerRow || p.bytesPerRow < 4*p.width ||
+            p.height > (p.surfaceBytes - p.offset) / p.bytesPerRow)
+            return {};
+        return {Layout::linear};
+    }
     const auto bytes = pixels.flagsBytes + surfaceAlign(pixels.bytesPerRow * surfaceAlign(p.height, 16), 4096);
-    if (bytes > p.surfaceBytes - p.offset || pixels.offset != p.offset + pixels.flagsBytes)
+    if (pixels.bytesPerPixel != 4 || bytes > p.surfaceBytes - p.offset ||
+        pixels.offset != p.offset + pixels.flagsBytes)
         return {};
     return {Layout::ubwc, uint32_t(p.width), uint32_t(p.height), uint32_t(pixels.bytesPerRow),
             pixels.flagsBytesPerRow, p.offset, pixels.flagsBytes, bytes};

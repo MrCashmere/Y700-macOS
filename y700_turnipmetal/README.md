@@ -77,6 +77,8 @@ python3 -B y700_turnipmetal/lab.py --tm03 --tools ../turnip-build/TB322FC-TM03-t
 
 [external.py](external.py) 仅修改临时目录内的外屏驱动。[ExtPresent.inc](ExtPresent.inc) 在 GPU 完成后检查映射范围。[Dma.inc](Dma.inc) 在锁内核对代次、时序、槽位、管线占用及共享 MDSS 配置。默认路径按原始字节复制一次底图，包括标志区和补齐的图块。光标单独裁切到槽尾，最大 512 × 512。管线和寄存器位置对照 [Linux SM8750 DPU 目录](https://github.com/torvalds/linux/blob/master/drivers/gpu/drm/msm/disp/dpu1/catalog/dpu_12_0_sm8750.h#L83-L96)及 [SSPP 定义](https://github.com/torvalds/linux/blob/master/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_sspp.c)。DP 只读共享配置，内屏尚未设置且现有配置不匹配时拒绝压缩翻转。UBWC 是帧缓冲压缩，DP 链路的 DSC 保持原有逻辑。
 
+4K 使用 1ppc 加双 DMA / 双 mixer，与上游真机验证的 594 MHz CTA 4K60 路径一致；RGB565 只是线性回退的存储格式，不再触发宽总线。QHD 200/240 Hz 继续使用 2ppc，`DATABUS_WIDEN` 只随 2ppc 启用。压缩布局同时接受 AGX 和 Universal 图块描述，统一由 `SurfacePixels.h` 判定 UBWC。上述差异由 [external.py](external.py) 在临时构建树中覆盖 [DpExtTm03.h](DpExtTm03.h)、[SplitPlanTm03.h](SplitPlanTm03.h) 和 [DpOutputPolicyTm03.h](DpOutputPolicyTm03.h) 实现，I 基线源码保持不变。
+
 1080p 压缩帧需 8,392,704 字节，比紧凑 BGRA 多 98,304 字节。仅实验编译启用 `Y700_TURNIP_DP`，将 [DpExt.h](../y700_dp/DpExt.h) 的两个槽位起点调整为 `0xfe0f8000` 和 `0xfe9fc000`，每槽 `0x904000` 字节。槽位都在内屏末尾 `0xfde14800` 与保留区末尾 `0xff300000` 之间。普通 I 版仍使用 `0xfe328000` 和 `0xfeb14000`。**实机前仍须核对新增区域的 DPU SMMU 恒等映射及固件占用。**
 
 CTL1 翻转超时后，禁止写入两个槽位，直到确认延迟生效或旧输出停稳。DMA0 报解码错误时，下次提交恢复线性配置。若输入仍压缩，先切到清零的线性帧，重新设定模式前拒绝继续解压。停稳后清理旧压缩数据。[test_external.cpp](test_external.cpp) 同时运行复制线程的提交方法与 DP 输出代码，模拟 IOSurface、时钟、内存和寄存器，覆盖缓冲区边界、过期提交、光标冲突、延迟生效、停机失败、拔线和回退。

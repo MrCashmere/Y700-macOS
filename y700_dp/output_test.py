@@ -196,17 +196,24 @@ int main() {
         assert(start(q) && active() && frameCount() && !flipTo(B));
         const auto &h=q.horizontal,&v=q.vertical;
         const bool packed=h.active==3840;
-        const unsigned half=h.active/2, total=h.total/2, sync=h.syncWidth/2;
-        const unsigned left=total-half, top=(v.total-v.active)*total+left;
+        const bool wide=gTiming.pixelHz==q.pixelHz/2;
+        const unsigned half=h.active/2;
+        const unsigned total=wide?h.total/2:h.total;
+        const unsigned sync=wide?h.syncWidth/2:h.syncWidth;
+        const unsigned intfWidth=wide?half:h.active;
+        const unsigned left=wide ? (h.syncWidth+h.backPorch+h.frontPorch)/2
+                                 : h.syncWidth+h.backPorch;
+        const unsigned top=(v.syncWidth+v.backPorch+(wide?v.frontPorch:0))*total+left;
         const unsigned size=(unsigned(v.active)<<16)|half;
-        assert(gTiming.pixelHz==q.pixelHz/2 && gTiming.hTotal==total && !gTiming.hfp && !gTiming.vfp);
-        assert(reg(kIntf0+kIntfConfig2)==0x11 && reg(kIntf0+kIntfPanelFormat)==0x213f);
+        assert(gTiming.pixelHz==q.pixelHz/(wide?2:1) && gTiming.hTotal==total);
+        assert(gTiming.hfp==(wide?0u:h.frontPorch) && gTiming.vfp==(wide?0u:v.frontPorch));
+        assert(reg(kIntf0+kIntfConfig2)==(wide?0x11u:0x10u) && reg(kIntf0+kIntfPanelFormat)==0x213f);
         assert(reg(kIntf0+kIntfHsyncCtl)==((total<<16)|sync));
         assert(reg(kIntf0+kIntfVsyncPeriod)==v.total*total && reg(kIntf0+kIntfVsyncWidth)==v.syncWidth*total);
         for (auto off : {kIntfDataHctl,kIntfActHctl,kIntfDispHctl})
-            assert(reg(kIntf0+off)==(((total-1)<<16)|left));
+            assert(reg(kIntf0+off)==(((left+intfWidth-1)<<16)|left));
         assert(reg(kIntf0+kIntfDispVStart)==top && reg(kIntf0+kIntfActVStart)==top);
-        assert(reg(kIntf0+kIntfDispVEnd)==total*v.total-1);
+        assert(reg(kIntf0+kIntfDispVEnd)==total*(v.total-(wide?0u:v.frontPorch))-1-(wide?0u:h.frontPorch));
         assert(reg(kIntf0+kIntfActVEnd)==top+unsigned(v.active)*total-1);
         assert((reg(kIntf0+kIntfMux)&15)==4 && reg(kMerge2+kMergeMode)==3);
         assert(reg(kCtl1+kMergeActive)==4 && reg(kCtl1+kCtlLayerActive)==0x30);
@@ -257,7 +264,7 @@ int main() {
     assert(start(q240) && start(hd) && reg(kIntf0+kIntfConfig2)==0x10);
     assert(reg(kDma0+kSrcFormat)==0x236ff && reg(kLm4+lmStage(0)+kLmFgSrcSel)==0xc000);
     assert(!reg(kMerge2+kMergeMode) && reg(kCtl1+kCtlLayerActive)==16 && lastFlush==0x80020c00);
-    puts("DP dual-pixel MMIO: QHD 200/240, UHD RGB565 24/30/60, ownership, readback, underrun and recovery OK");
+    puts("DP MMIO: QHD 200/240 two-pixel, UHD RGB565 one/two-pixel dual-mixer, ownership, readback, underrun and recovery OK");
     // A narrow raster taller than FHD still runs with a single A page.
     assert(start(mode({154000,1920,160,48,32,1200,35,3,6,true,false})));
     assert(reg(kDma0+kYStride0) == 7680 && !flipTo(B));

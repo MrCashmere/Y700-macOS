@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Compile the generated streaming path with RAM-backed MMIO and a mock DPU."""
 from pathlib import Path
+import os
 import subprocess
 import sys
 
@@ -140,6 +141,17 @@ int main(){
     puts("Y700 DP bridge: full MSA/TU, pixel0 MND, P0 1/2ppc, fallback and fault injection passed");
 }
 '''
+if os.environ.get('Y700_TM03'):
+    old = '''    verify(b,edid_detail::vicTiming(93),148500,11,100,12015,11,40,40);
+    verify(b,edid_detail::vicTiming(97),297000,11,50,24030,22,40,24);
+'''
+    new = '''    constexpr DpTiming uhd60{594000,3840,560,176,88,2160,90,8,10,true,true};
+    constexpr DpTiming uhd30{297000,3840,560,176,88,2160,90,8,10,true,true};
+    verify(b,uhd30,297000,11,50,12015,11,40,40);
+    verify(b,uhd60,594000,11,25,24030,22,40,24);
+'''
+    assert test.count(old) == 1
+    test = test.replace(old, new, 1)
 source = out / 'wide.cpp'
 source.write_text(test)
 subprocess.run(['xcrun', 'clang++', '-std=c++20', '-Wall', '-Wextra', '-Werror', '-O1',

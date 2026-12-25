@@ -185,6 +185,11 @@ void stagePipe(uint32_t dma, uint32_t addr, const y700frame::Image &image) {
         // Both halves have a common metadata base and full-frame stride.
         // programDma0 already set source X to 0 / laneWidth at modeset.
         mmioWr(dma+kSrc0Addr,addr);
+        // Commit the format after the address and stride on every frame, as
+        // upstream does for both UBWC and plain rows. This keeps a format
+        // latch from retaining the previous layout after a UBWC transition.
+        mmioWr(dma+kYStride0,gTiming.stride());
+        mmioWr(dma+kSrcFormat,gTiming.packed()?kFormat565:kFormatBgra);
     }
 }
 

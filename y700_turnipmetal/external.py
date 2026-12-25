@@ -3,6 +3,7 @@
 from pathlib import Path
 import runpy
 import os
+import shutil
 import subprocess as sp
 import sys
 from display import GOP, HERE, ROOT, once, span
@@ -112,6 +113,30 @@ constexpr uint32_t kIntfProgFetch = 0x170u;''')
     if (early) mmioWr(kIntf0 + kIntfProgFetch, (t.vTotal - early) * t.hTotal + 1u);
     const uint32_t cfg = (mmioRd(kIntf0 + kIntfConfig) & ~kIntfCfgProgFetch) |
                          kIntfCfgActiveH | kIntfCfgActiveV | (early ? kIntfCfgProgFetch : 0u);''')
+    # The upstream hardware-verified UHD path uses two mixers at one pixel
+    # per clock. The I baseline keeps its original 4K timing; only the
+    # TurnipMetal external driver gets this decoupling from RGB565 storage.
+    s = once(s, 'constexpr uint32_t config2(bool dual) { return kIntfCfg2DataHctl | (dual ? kIntfWide : 0); }',
+             '''constexpr uint32_t config2(bool wide) {
+    return kIntfCfg2DataHctl | (wide ? kIntfWide : 0);
+}
+constexpr uint32_t config2(const IntfTiming &t) { return config2(t.wide); }''')
+    s = once(s, '    return a.width == b.width && a.height == b.height && a.wireHz == b.wireHz &&\n'
+                '           a.dual == b.dual && a.hTotal == b.hTotal && a.hSync == b.hSync && a.hbp == b.hbp && a.hfp == b.hfp &&',
+             '    return a.width == b.width && a.height == b.height && a.wireHz == b.wireHz &&\n'
+             '           a.wide == b.wide && a.dual == b.dual && a.hTotal == b.hTotal && a.hSync == b.hSync && a.hbp == b.hbp && a.hfp == b.hfp &&')
+    s = once(s, '    const uint32_t dataHctl = ((hStart + t.laneWidth() - 1u) << 16) | hStart;   // data window = active width',
+             '    const uint32_t dataHctl = ((hStart + t.intfWidth() - 1u) << 16) | hStart;   // data window = active width')
+    s = once(s, '    mmioWr(kIntf0 + kIntfConfig2, gPair.owned ? kDscConfig : config2(t.dual));',
+             '    mmioWr(kIntf0 + kIntfConfig2, gPair.owned ? kDscConfig : config2(t));')
+    s = once(s, '         mmioRd(kIntf0+kIntfConfig2)!=config2(true))) return false;',
+             '         mmioRd(kIntf0+kIntfConfig2)!=config2(t))) return false;')
+    s = once(s, '         (hEnd << 16) | hStart, compressed ? kDscWindow : ((hStart+t.laneWidth()-1u)<<16)|hStart,\n'
+                '         compressed ? kDscConfig : config2(t.dual), t.polarity,\n'
+                '         compressed ? "2ppc/DSC4+5" : t.dual ? "2ppc/LM4+5" : "opd-legacy");',
+             '         (hEnd << 16) | hStart, compressed ? kDscWindow : ((hStart+t.intfWidth()-1u)<<16)|hStart,\n'
+             '         compressed ? kDscConfig : config2(t), t.polarity,\n'
+             '         compressed ? "2ppc/DSC4+5" : t.wide ? "2ppc/LM4+5" : t.dual ? "1ppc/LM4+5" : "opd-legacy");')
     return span(s, '// fix6 double buffer: stage DMA0', '// fix6 single-buffer mitigation:', '''bool present(uint32_t addr, y700frame::Present &request)
 {
     if (!gLock) return false;
@@ -178,6 +203,15 @@ def prepare(work):
     s = once(fn.read_text(), '#include <stdint.h>', '#include <stdint.h>\n#include "DpFrame.h"')
     fn.write_text(span(s, '// Double buffer (fix6)', '// Single-buffer mitigation',
                        'bool present(uint32_t addr, y700frame::Present &request);\n\n'))
+    # Keep the I baseline's DP sources byte-for-byte intact. These copies
+    # are used only for the TurnipMetal external driver built in this tree.
+    for source, target in (
+        (HERE/'DpExtTm03.h', work/GOP.parent/'DpExt.h'),
+        (HERE/'SplitPlanTm03.h', dp/'SplitPlan.h'),
+        (HERE/'DpOutputPolicyTm03.h', dp/'Y700Dp.h'),
+        (HERE/'DpOutputPolicyTm03.h', dp/'Y700Dp.h'),
+    ):
+        shutil.copyfile(source, target)
     for path, rewrite in [(dp/'Sm8750DpOut.cpp',output), (dp/'Sm8750Dp.cpp',service), (work/GOP,display)]:
         path.write_text(rewrite(path.read_text()))
 
@@ -211,10 +245,11 @@ def test(work):
         lastSrc0Order[off == kDma1+kSrc0Addr] = writes;
     if (off == kDma0+kSrcFormat || off == kDma1+kSrcFormat) {
         const int pipe = off == kDma1+kSrcFormat;
+        ++formatWrites[pipe];
         if (v & sm8750dpu::ubwc::kFormatFrameUbwc) ++ubwcFormatWrites[pipe];
         lastFormatOrder[pipe] = writes;
     }''')
-    mmio = 'static unsigned ubwcFormatWrites[2], lastSrc0Order[2], lastFormatOrder[2];\n' + mmio
+    mmio = 'static unsigned formatWrites[2], ubwcFormatWrites[2], lastSrc0Order[2], lastFormatOrder[2];\n' + mmio
     mmio += '''
 bool layoutReady = true, mapped = false;
 std::vector<uint8_t> slots(erhaidpext::kMappingBytes+32,0xa5);
@@ -257,6 +292,17 @@ extern "C" bool y700_bw_dp(uint32_t width, uint32_t vt, uint32_t hz) {
             '-I', common/'common/policy/Sm8750Policy', ROOT/'y700_dp/test_dock_sleep.cpp',
             '-o', work/'test_dock_sleep'], check=True)
     sp.run([work/'test_dock_sleep'], check=True)
+    # The generated bridge in the main tree includes the DSC overlay. Build
+    # a separate clean DP tree for the controller model, then overlay only
+    # the TurnipMetal headers so the I baseline's own test stays unchanged.
+    wide = work/'wide-check'
+    wide.mkdir()
+    sp.run([sys.executable, '-B', ROOT/'y700_dp/prepare.py', wide], check=True)
+    shutil.copyfile(HERE/'DpExtTm03.h', wide/GOP.parent/'DpExt.h')
+    shutil.copyfile(HERE/'DpOutputPolicyTm03.h', wide/'drivers/soc/dp/Y700Dp.h')
+    shutil.copyfile(HERE/'SplitPlanTm03.h', wide/'drivers/soc/dp/SplitPlan.h')
+    sp.run([sys.executable, '-B', ROOT/'y700_dp/test_wide.py', wide],
+           env=dict(os.environ, Y700_TM03='1'), check=True)
     for variant in ([], ['-DY700_DOCK_SLEEP']):
         sp.run(['/usr/bin/clang++', *flags, *variant, HERE/'test_external.cpp', '-o', work/'test_dp'], check=True)
         sp.run([work/'test_dp'], check=True)
