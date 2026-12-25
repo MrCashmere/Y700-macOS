@@ -56,6 +56,8 @@ F1.1 隔离保留的 [G7 集成](native_metal.py) 使用 [Native Metal v2](https
 
 ## 私有输入
 
+首次构建可按[从原版 v4 和厂包重建 E、I 与 TurnipMetal 02](../y700_build/README.md)操作。下列目录和校准备份用于旧版手工打包。
+
 使用 macOS、Xcode Command Line Tools、macOS 26.5 Kernel.framework 头、Python 3.11+、7zz 和项目的 LLVM 工具链。构建依赖已经复现的 E 工作目录。公开仓库不提供这些二进制文件。以下相对路径从仓库根目录开始。
 
 - `../work/{builder,native-kexts,persistent-kexts,driver-inputs}` 对应 E 的工作树。构建在一次性副本中先重建 E，内核必须与基线逐字节相同。
@@ -64,7 +66,7 @@ F1.1 隔离保留的 [G7 集成](native_metal.py) 使用 [Native Metal v2](https
 - `../project.img` 为匹配 E 的项目镜像，用于取得状态栏应用的资源和元数据。通过环境变量 `Y700_E_BOOT` 指定 E 的 BOOT.BIN，通过 `Y700_E_SHA256` 指定已确认的 SHA-256。也可使用 `../settings/candidate/E-dual-settings.BOOT.BIN` 和 `../peripheral-build/private/E.sha256`。
 - 需要本机的 persist 备份、匹配的 vendor 目录及其中的固件。传感器和波形仅在本地生成，不能混用别的设备的注册表。
 - 需要本机厂包的 `vendor_boot.img`、`dtbo.img` 和已提取的 SKU2 `../stock.acdb`。USB PHY 表在本地生成并校验，音频图只生成到临时目录。
-- `../integration/native-metal/g3-g5` 下还需提供与 [prepare.py](../y700_perf/prepare.py) 中的摘要相符的 `power-v2` 与 `soc-performance` 源文件。可用 `Y700_G3_G5` 指向本地副本。
+- 调度策略和测试已放在 [y700_perf/policy](../y700_perf/policy)。仅在复验旧版来源时使用 `Y700_G3_G5` 指向通过 [prepare.py](../y700_perf/prepare.py) 摘要检查的原目录。
 
 ## 构建和检查
 

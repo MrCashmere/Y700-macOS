@@ -97,6 +97,8 @@ python3 -B -u y700_turnipmetal/lab.py --host-only
 
 ## 完整离线链接
 
+**首次构建请用[独立重建流程](../y700_build/README.md)**。它从原始 v4 和厂包生成 E、I，再用 `--rebuilt-i` 回读本次构建的内容。以下手工流程仍按历史 I 文件的固定摘要检查。
+
 在本仓库所在目录的上一级准备以下输入，全部留在 Git 之外。
 
 1. 按 I 版构建说明准备 `bin`、`work`、私有输入及当前树的 `y700_usb3/stock_phy.inc`。保留 I 版 `peripheral-build/i` 下的完整工作目录，包括 `combined/EFI/DARWIN`、`combined/project.packed`、`combined/project.trustcache`、`apps-exp/VERSION` 和 `host-deps`。实验锁定此次 I 构建的哈希。

@@ -4,7 +4,7 @@
 
 > **[TurnipMetal 02](y700_turnipmetal/README.md#首次实机启动)** 已合入主线。在一台 TB322FC（16 GB / 512 GB）上，Adreno 830 启动成功，内屏确认 1904 × 3040 UBWC 压缩帧，机主确认桌面和触摸正常。DP 压缩路径仍待实测，QHD / 4K 默认复制，直扫需单独开启。
 >
-> I 版默认构建仍使用 NativeAdrenoMetal。要构建 TurnipMetal v0.15.0 预览图形栈，请按[本地构建和回读说明](y700_turnipmetal/README.md#本地构建和回读启动候选文件)运行 `y700_turnipmetal/lab.py --boot`。仓库不提供启动镜像。
+> **[从 GitHub 重建 TurnipMetal 02](y700_build/README.md)**　持有原版 v4 Darwin 文件和匹配的 TB322FC 厂包后，可以从空目录构建 E、I 和 TurnipMetal。无需原作者的 E/I 工作目录。已解锁设备从原厂 Android 全量安装的 9008 流程尚未验证，暂无通用刷机包。
 
 [本机打包教程](#本机打包教程) · [官方解锁](#y700-gen4-官方解锁) · [构建指南](y700_peripherals/README.md#构建和检查) · [外设验收](y700_peripherals/PACKAGE.md#外设验收) · [显示验收](y700_peripherals/PACKAGE.md#显示与待机验收) · [原厂校准](#原厂校准数据对照表) · [Update History](UPDATE_HISTORY.md) · [致谢与许可](#致谢与许可)
 
@@ -72,15 +72,35 @@
 
 ## 本机打包教程
 
-只做编译、打包和回读时，**无需连接或解锁平板**。以下步骤适用于国行 TB322FC。按手头已有的输入选择终点。
+### 新工作目录构建 TurnipMetal 02
+
+在 Apple Silicon Mac 上准备[本地输入和工具](y700_build/README.md#本地输入)，从空父目录运行。完整流程无需连接平板。Debian x64 可运行源码检查和首装数据检查。
+
+```bash
+set -euo pipefail
+umask 077
+git clone --single-branch --branch main https://github.com/MrCashmere/Y700-macOS.git latest
+cd latest
+python3 -B y700_build/test_build.py
+python3 -B -u y700_build/pipeline.py fetch
+python3 -B -u y700_build/pipeline.py import --source /path/to/local-inputs --offline
+python3 -B -u y700_build/pipeline.py all --offline
+python3 -B y700_build/full.py matrix
+```
+
+构建输出位于 `../turnip-build/TB322FC-TurnipMetal-02/`。从原厂 Android 首装还须检查独立引导、系统盘及实际分区表。容量表只显示空间预算，六种组合均待首装验证。详见[首装数据检查和归档](y700_build/README.md#原厂首装检查)及[给 Dots 的任务说明](y700_build/DOTS.md)。
+
+### 历史 I 工作目录的文件更新流程
+
+以下第 1 至 5 步用于复现旧版文件更新。已有原版 v4 和厂包的新构建请使用上面的入口。
 
 | 已有输入 | 可以完成的工作 |
 | --- | --- |
-| 两份公开源码 | 第 1 步的主机测试。缺少私有基线时在此停止 |
+| 两份公开源码 | 第 1 步的主机测试 |
 | 匹配的 E 基线、工具链和本机备份 | 第 2、3 步生成 I v0.14.9 文件更新包，使用 NativeAdrenoMetal |
 | 通过固定摘要检查的完整 I 工作目录及上游 v0.15.0 文件 | 第 4、5 步生成 TurnipMetal 02 候选文件和本地 ZIP，并在原构建环境回读 |
 
-**仓库没有生成全盘 9008 安装包的入口。** 两种 ZIP 都含本机数据，不能跨设备通用。不要把 `BOOT.BIN` 当作分区镜像。按 [NOTICE](NOTICE) 将合并二进制、固件、校准文件和归档留在本地，不上传到 Git、Release 或公开日志。
+**下文两种历史 ZIP 都含本机数据，仅适用于文件更新。** 不要把 `BOOT.BIN` 当作分区镜像。按 [NOTICE](NOTICE) 将合并二进制、固件、校准文件和归档留在本地，不上传到 Git、Release 或公开日志。
 
 ### 1. 从 GitHub 拉取并检查源码
 
