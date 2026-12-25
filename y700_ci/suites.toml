@@ -32,6 +32,7 @@ repository = "bash check.sh"
 factory = "python3 -B y700_build/test_build.py"
 
 [groups.control]
+thermal = 'Y700_BUILD_OUT="$OUT" bash y700_perf/build.sh'
 tm02 = "python3 -Bu y700_turnipmetal/lab.py --host-only"
 cold02 = "python3 -B y700_ci/models.py cold02"
 

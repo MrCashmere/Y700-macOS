@@ -2,6 +2,8 @@
 
 **TM03 离线基线** [5ba37e3](https://github.com/MrCashmere/Y700-macOS/commit/5ba37e3d12d7f3119c71f4730e8dea6fef308fc7) · [验收记录](y700_turnipmetal/RECOVERY-03.md#第六轮复验) · [公开源码测试](y700_ci/README.md)
 
+[TB322FC 独立实验](y700_ci/README.md#独立候选与对照)提供 144 Hz 内屏与触控 DMA 的离线构建和回读方法，默认构建保留四档刷新率。视频跳转、UFS 和 Wi-Fi 的主机测试不代表实机性能。
+
 联想拯救者 Y700 第四代（elden / Snapdragon 8 Elite）的实验性 macOS 移植。当前主线为 **[I 版 · v0.14.9](VERSION)**，目标机型为国行 TB322FC。
 
 > **[TurnipMetal 03](y700_turnipmetal/README.md#turnipmetal-03)** 是主线构建流程的默认版本。已接入编码前 GPU 等待、CPU 与双屏带宽申报、视频解码整页分配和内屏 UBWC 截图，可与 [PowerKit 05](y700_powerkit/README.md) 四种配置一起构建。03 已通过[离线核验](y700_turnipmetal/RECOVERY-03.md#第六轮复验)，仍待实机验收。

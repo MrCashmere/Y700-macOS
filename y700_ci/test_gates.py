@@ -12,7 +12,7 @@ import unittest
 import evidence
 from evidence import ROOT
 from run import complete, exercise, phase, plan
-from readback import images
+from readback import candidates, images
 
 sys.path[:0] = [str(ROOT), str(ROOT/"y700_turnipmetal")]
 import boot_policy
@@ -66,6 +66,37 @@ class Gates(unittest.TestCase):
             files[2].write_bytes(files[1].read_bytes())
             with self.assertRaisesRegex(ValueError, "charge"):
                 images(root, digests)
+
+    def test_experiment_controls(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            controls, expected = [], {}
+            for prefix in ("original", "panel-144", "touch-gpio", "touch-burst"):
+                for profile in (("panel",) if prefix.startswith("touch") else ("base", *integration.PROFILES)):
+                    directory = root/prefix
+                    if not prefix.startswith("touch"):
+                        directory /= "base" if profile == "base" else "PowerKit-05/"+profile
+                    boot = directory/"EFI/DARWIN/BOOT.BIN"
+                    boot.parent.mkdir(parents=True)
+                    boot.write_text(prefix+profile)
+                    (directory/"boot-args.txt").write_text(profile)
+                    (boot.parent/"erhai-sensors.pack").write_bytes(b"pack")
+                    if prefix == "original":
+                        controls.append(boot)
+                    else:
+                        expected[str(directory.relative_to(root))] = hashlib.sha256(boot.read_bytes()).hexdigest()
+            files, hashes = candidates(root, controls)
+            self.assertEqual(hashes, expected)
+            self.assertEqual(len(files), 7)
+            files[-1].write_bytes(files[-2].read_bytes())
+            with self.assertRaisesRegex(ValueError, "duplicate candidate"):
+                candidates(root, controls)
+            (root/"touch-gpio/boot-args.txt").write_text("safe")
+            with self.assertRaisesRegex(ValueError, "boot-args"):
+                candidates(root, controls)
+            (root/"panel-144/base/EFI/DARWIN/erhai-sensors.pack").write_bytes(b"different")
+            with self.assertRaisesRegex(ValueError, "sensors"):
+                candidates(root, controls)
 
     def test_acceptance(self):
         meta = evidence.baseline()
