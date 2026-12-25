@@ -9,6 +9,11 @@ acceptance = "y700_turnipmetal/RECOVERY-03.md#第六轮复验"
 evidence = "offline-readback"
 hardware = "pending"
 
+[elden_inputs]
+"boards/elden/board.toml" = "ea7631ca4c39386992ecded831ff08261e70a3884704bc0ba9e0f27bd8c76cb6"
+"boards/elden/gop.toml" = "97aea0ae814e8a3b953496966f7bee19d53d566740d714fe5b980efcc6ad3e88"
+"patches/v0.15.0-elden/02-display-dpu-backlight.patch" = "470e50b118ebe986ffaff9a9690b9d405dc641a55abeebd9d331109625149c87"
+
 [boot_sha256]
 base = "a1ab4d09b9eaf2120cad3904b1e64d562978fdd39d2a2af775d38a52693c6702"
 safe = "e786bd022f7ae1fc3f67c851592120e6c2bee4ff5de0d9d145e70d2a951fded3"

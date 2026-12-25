@@ -16,11 +16,13 @@ import tempfile
 import time
 import tomllib
 
+import elden
 from evidence import ROOT, baseline, git, verify
 
 SOURCES = {
+    # Resolve an explicit local board source before any upstream download.
+    "elden": (elden.FOLDER, "chenyuhao0628/legion-y700-gen4-macos"),
     "upstream": ("turnip-upstream-015", "yzddmr6/onepluspad-2pro-macos"),
-    "elden": ("chenyuhao0628-legion-y700", "chenyuhao0628/legion-y700-gen4-macos"),
 }
 GROUPS = {"gates", "control", "tm03", "ports", "powerkit", "candidates"}
 
@@ -30,7 +32,9 @@ def checkout(parent, folder, rev, remote=None):
         raise ValueError("full commit required")
     dst = parent/folder
     src = ROOT if remote is None else ROOT.parent/folder
-    if src.exists():
+    if remote and folder == elden.FOLDER:
+        src = elden.source()
+    if not remote or (folder == elden.FOLDER and "Y700_ELDEN_SOURCE" in os.environ) or src.exists():
         sp.run(["git", "clone", "-q", "--no-hardlinks", "--no-checkout", src, dst], check=True)
     else:
         sp.run(["git", "init", "-q", dst], check=True)
@@ -119,6 +123,11 @@ def save(dest, report):
     (dest/"report.json").write_text(json.dumps(report, indent=2)+"\n")
 
 
+def child_environment():
+    return {k: v for k, v in os.environ.items() if not k.startswith(
+        ("PYTHON", "Y700_", "ASAN_", "LSAN_", "UBSAN_", "DYLD_"))}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="new report directory outside the checkout")
@@ -151,8 +160,7 @@ def main():
             checkout(tmp, name, meta[key], repo)
         up = tmp/SOURCES["upstream"][0]
         recipes = tomllib.loads((up/"tests/host-tests.toml").read_text())["test"]
-        env = {k: v for k, v in os.environ.items() if not k.startswith(
-            ("PYTHON", "Y700_", "ASAN_", "LSAN_", "UBSAN_", "DYLD_"))}
+        env = child_environment()
         tools = tmp/"bin"
         tools.mkdir()
         # A symlink outside an active venv loses its pyvenv.cfg and installed packages.

@@ -1,37 +1,29 @@
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 """Build only the sleep slice against the TB322FC board, leaving the TM flip path intact."""
 from pathlib import Path
-import hashlib
 import os
 import shutil
 import subprocess as sp
 import sys
+from y700_ci import elden
 from . import patch_display
 from .patch_display import once
 
 ROOT = Path(__file__).resolve().parents[1]
 COMMON = ROOT/'y700-macos/drivers/common'
 DPU = ROOT/'y700-macos/drivers/soc/display/Sm8750Dpu'
-DONOR = ROOT.parent/'chenyuhao0628-legion-y700'
 
 
 def prepare(out):
     out.mkdir()
-    board = DONOR/'boards/elden/board.toml'
-    patch = DONOR/'patches/v0.15.0-elden/02-display-dpu-backlight.patch'
-    for path, sha in (
-        (board, 'ea7631ca4c39386992ecded831ff08261e70a3884704bc0ba9e0f27bd8c76cb6'),
-        (board.with_name('gop.toml'), '97aea0ae814e8a3b953496966f7bee19d53d566740d714fe5b980efcc6ad3e88'),
-        (patch, '470e50b118ebe986ffaff9a9690b9d405dc641a55abeebd9d331109625149c87'),
-    ):
-        if hashlib.sha256(path.read_bytes()).hexdigest() != sha:
-            raise ValueError(path)
+    board = elden.panel(out)
+    patch = elden.read('patches/v0.15.0-elden/02-display-dpu-backlight.patch')
     sp.run([sys.executable, '-B', DPU.parent/'dpu/board-header.py', board, out/'ErhaiDpuBoard.h'], check=True)
     shutil.copyfile(DPU/'DpuCold.h', out/'DpuCold.h')
     (out/'SleepScanout.h').write_text(patch_display.scanout((DPU.parent/'dpu/SleepScanout.h').read_text()))
     shutil.copyfile(patch_display.HERE/'ScanoutCycle.h', out/'ScanoutCycle.h')
     # chenyuhao0628/legion-y700-gen4-macos, patch 02. Stop before the refresh-rate changes.
-    edits = patch.read_text().split('diff --git a/drivers/soc/display/Sm8750Dpu/DpuCold.h ', 1)[1]
+    edits = patch.decode().split('diff --git a/drivers/soc/display/Sm8750Dpu/DpuCold.h ', 1)[1]
     edits = edits[edits.index('--- a/'):edits.index('@@ -944,')]
     sp.run(['git', 'apply', '-p5', '-'], cwd=out, input=edits, text=True, check=True)
     # Avoid placing an entire register snapshot on XNU's interrupt stack.

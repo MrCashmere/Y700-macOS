@@ -8,7 +8,7 @@ python3 -m pip install --only-binary=:all: --no-deps imageio-ffmpeg==0.6.0
 python3 -Bu y700_ci/run.py ../tm03-host-results
 ```
 
-[工作流](../.github/workflows/tm03-host.yml)只授予仓库读取权限。程序在临时目录按当前提交检出本项目，并按[锁定记录](baseline.toml)检出 v0.15.0 与既有 elden 板级源。优先使用仓库同级的 `turnip-upstream-015`、`chenyuhao0628-legion-y700`，不存在时仅向 GitHub 取对应的公开提交。已有目录缺少固定提交会失败。保留板级补丁摘要验证。未使用外部 Toolkit 或整套补丁。
+[工作流](../.github/workflows/tm03-host.yml)只授予仓库读取权限。程序在临时目录按当前提交检出本项目，并按[锁定记录](baseline.toml)检出 v0.15.0 与既有 elden 板级源。优先使用仓库同级的 `turnip-upstream-015`、`chenyuhao0628-legion-y700`，不存在时仅向 GitHub 取对应的公开提交。已有目录缺少固定提交会失败。保留板级补丁摘要验证。可用环境变量 `Y700_ELDEN_SOURCE` 指定已有本地 elden 检出的绝对目录。指定目录缺失时直接报错。CI 从该目录克隆并检出固定提交，测试子进程只读隔离副本。单独生成冷启动切片时，来源 HEAD 和三份输入摘要均须与清单匹配。未使用外部 Toolkit 或整套补丁。
 
 [套件清单](suites.toml)是执行入口。每次重新生成所需板级头文件，分组运行上游原版、仓库检查、02 对照、03 基础版、外设、PowerKit。上游条目在独立空目录中编译并执行，使用 ASan 和 UBSan。已有组合脚本继续按原顺序自行编译并运行模型，按一次集成检查记账，报告中标记为 `integrated`。保留原脚本的 sanitizer 选项，其中 GPU device 模型关闭 leak 检测。Swift、Python 和部分旧版检查不适用双 sanitizer。
 

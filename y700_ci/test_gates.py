@@ -8,7 +8,9 @@ import subprocess as sp
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
+import run
 import evidence
 from evidence import ROOT
 from run import complete, exercise, phase, plan
@@ -16,7 +18,7 @@ from readback import candidates, images
 
 sys.path[:0] = [str(ROOT), str(ROOT/"y700_turnipmetal")]
 import boot_policy
-from y700_powerkit import integration
+from y700_powerkit import cold, integration
 
 
 def generated(tm03, profile):
@@ -34,6 +36,98 @@ def generated(tm03, profile):
 
 
 class Gates(unittest.TestCase):
+    def test_elden_checkout(self):
+        folder, remote = run.SOURCES["elden"]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            with patch.dict(os.environ, Y700_ELDEN_SOURCE=str(root/"missing")), patch("run.git") as git:
+                with self.assertRaises(ValueError):
+                    run.checkout(root, folder, evidence.baseline()["elden"], remote)
+                git.assert_not_called()
+            # A missing default cache still selects the pinned public fetch.
+            with patch.object(run.elden, "ROOT", root/"board"), patch.dict(os.environ), patch("run.git") as git:
+                os.environ.pop("Y700_ELDEN_SOURCE", None)
+                git.side_effect = RuntimeError("mock fetch")
+                rev = evidence.baseline()["elden"]
+                with self.assertRaisesRegex(RuntimeError, "mock fetch"):
+                    run.checkout(root, folder, rev, remote)
+                git.assert_called_once_with("fetch", "-q", "--depth=1",
+                                            "https://github.com/"+remote+".git", rev, root=root/folder)
+            with patch.dict(os.environ, Y700_ELDEN_SOURCE=str(ROOT)):
+                out = root/"check"
+                out.mkdir()
+                tip = evidence.git("rev-parse", "HEAD")
+                rev = evidence.git("rev-parse", "HEAD^")
+                staged = run.checkout(out, folder, rev, remote)
+                self.assertEqual(evidence.git("rev-parse", "HEAD", root=staged), rev)
+                self.assertEqual(evidence.git("rev-parse", "HEAD"), tip)
+                self.assertNotIn("Y700_ELDEN_SOURCE", run.child_environment())
+
+    def test_explicit_source_failures(self):
+        folder, remote = run.SOURCES["elden"]
+        pins = evidence.baseline()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            with patch.dict(os.environ, Y700_ELDEN_SOURCE=str(root/"missing")), patch("run.git") as git:
+                git.side_effect = AssertionError("unexpected fetch")
+                with self.subTest(case="both caches missing"), patch.object(run, "ROOT", root/"board"):
+                    with self.assertRaises(ValueError):
+                        for key, (name, repo) in run.SOURCES.items():
+                            run.checkout(root, name, pins[key], repo)
+                    git.assert_not_called()
+                with self.subTest(case="unmounted"), patch.object(run.elden, "source", return_value=root/"gone"):
+                    with patch.object(sp, "run") as invoke:
+                        invoke.side_effect = sp.CalledProcessError(128, ["git", "clone"])
+                        with self.assertRaises(sp.CalledProcessError):
+                            run.checkout(root, folder, pins["elden"], remote)
+                        invoke.assert_called_once_with(["git", "clone", "-q", "--no-hardlinks",
+                                                        "--no-checkout", root/"gone", root/folder], check=True)
+                    git.assert_not_called()
+
+    def test_cold_inputs(self):
+        folder, remote = run.SOURCES["elden"]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            source = run.elden.source()
+            self.assertTrue(source.is_dir(), "a local elden checkout is required")
+            donor = run.checkout(root, folder, evidence.baseline()["elden"], remote)
+            board = donor/"boards/elden/board.toml"
+            gop = board.with_name("gop.toml")
+            display = donor/"patches/v0.15.0-elden/02-display-dpu-backlight.patch"
+            expected = root/"good"
+            with patch.dict(os.environ, Y700_ELDEN_SOURCE=str(donor)):
+                cold.prepare(expected)
+                files = (board, gop, display)
+                for i, path in enumerate(files):
+                    original = path.read_bytes()
+                    path.write_bytes(original+b"\n")
+                    with self.subTest(path=path.name), self.assertRaises(ValueError):
+                        cold.prepare(root/("bad"+str(i)))
+                    path.write_bytes(original)
+                # Reuse exactly the same bytes under a different revision.
+                wrong = root/"other"
+                sp.run(["git", "clone", "--no-checkout", "--no-hardlinks", "-q", ROOT, wrong], check=True)
+                for path in files:
+                    target = wrong/path.relative_to(donor)
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(path.read_bytes())
+                with patch.dict(os.environ, Y700_ELDEN_SOURCE=str(wrong)), self.assertRaises(ValueError):
+                    cold.prepare(root/"wrong")
+
+                invoke = sp.run
+
+                def after_validation(argv, **kwargs):
+                    if any(Path(str(arg)).name == "board-header.py" for arg in argv):
+                        for path in files:
+                            path.write_bytes(b"changed after validation")
+                    return invoke(argv, **kwargs)
+
+                with patch.object(sp, "run", after_validation):
+                    cold.prepare(root/"actual")
+                self.assertEqual(display.read_bytes(), b"changed after validation")
+                for name in ("ErhaiDpuBoard.h", "DpuCold.h", "DpuSlices.cpp"):
+                    self.assertEqual((expected/name).read_bytes(), (root/"actual"/name).read_bytes())
+
     def test_isolated_candidates(self):
         for flags in (
             "--panel-144",
