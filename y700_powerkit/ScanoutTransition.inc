@@ -51,7 +51,17 @@ inline bool confirm(Rd rd, DelayUs delayUs, uint32_t active, uint32_t counted, O
   if (!sample(out.after) || !settled(out.after)) return false;
   for (int i = 0; i < 2; ++i) {
     if (!(a.cen[i] & 1u)) continue;
-    if (!(out.after.cen[i] & 1u) || ((a.f[i] != out.after.f[i]) != bool(active & (1u << i)))) return false;
+    if (!(out.after.cen[i] & 1u)) return false;
+    const uint32_t delta = out.after.f[i] - a.f[i];
+#ifdef Y700_TM03
+    // A counter reset or stale read can look like a moving link. Use
+    // unsigned distance so a real UINT32_MAX -> 0 rollover still counts.
+    if ((active & (1u << i)) && delta >= 0x80000000u) {
+      out.why = "scanout-counter-regressed";
+      return false;
+    }
+#endif
+    if (bool(delta) != bool(active & (1u << i))) return false;
   }
   return true;
 }

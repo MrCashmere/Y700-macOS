@@ -134,6 +134,8 @@ def compile_slice(out):
         -fstack-usage -ffreestanding -fno-exceptions -fno-rtti -mno-red-zone -ffixed-x18 -fno-jump-tables
         -mgeneral-regs-only -fno-builtin -DKERNEL -DKERNEL_BUILD -D__APPLE_API_PRIVATE -D__APPLE_API_UNSTABLE
         -D__APPLE_API_OBSOLETE -D__APPLE_API_EVOLVING -O2'''.split()
+    if os.environ.get('Y700_TM03'):
+        flags.append('-DY700_TM03')
     inc = [out, DPU, DPU.parent/'dpu', *(COMMON/d for d in ('include','irq','log','smmu'))]
     sp.run(['/usr/bin/clang++', *flags, '-isystem', sdk/'System/Library/Frameworks/Kernel.framework/Headers',
             '-include', ROOT/'y700_dp/KernelTarget.h', *['-I'+str(p) for p in inc],

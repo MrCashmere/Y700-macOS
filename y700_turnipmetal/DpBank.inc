@@ -4,10 +4,31 @@
 bool dpHeld = false, dpDeferredStop = false;
 unsigned dpPages = 0;
 
+#ifdef Y700_TM03
+// Keep the selected stream-match and routing words from the original survey.
+// The same context bank number alone does not identify the same stream set.
+uint32_t dpSmr = 0, dpS2cr = 0, dpSctlr = 0;
+
+bool dpRememberRoute(const SmmuSurvey &survey) {
+    for (unsigned i=0; i<survey.count; ++i) {
+        const auto &entry = survey.found[i];
+        if (entry.group != plan.group) continue;
+        dpSmr = entry.smr;
+        dpS2cr = entry.s2cr;
+        return hw.smmuRd(smmu::smrOffset(plan.group)) == dpSmr &&
+               hw.smmuRd(smmu::s2crOffset(plan.group)) == dpS2cr;
+    }
+    return false;
+}
+#endif
+
 bool dpBankRouted() {
     if (!smmuOn || !plan.ok || !tables.cpu || !pages) return false;
     const auto smr = hw.smmuRd(smmu::smrOffset(plan.group));
     const auto route = hw.smmuRd(smmu::s2crOffset(plan.group));
+#ifdef Y700_TM03
+    if (smr != dpSmr || route != dpS2cr) return false;
+#endif
     if (!(smr & (1u<<31)) || !smrCovers(smr,kStreamDpu) ||
         !smrCovers(smr,kStreamDpu | kStreamDpuMask) ||
         smrCovers(smr,kStreamDpuSecure) || ((route >> 16) & 3u) || (route & 255u) != plan.bank)
@@ -20,6 +41,9 @@ bool dpBankLive() {
     SmmuIo io{hw};
     const auto have = smmu::readBank(io,plan.cb);
     const auto want = smmu::wantRegs(plan,found,tables.pa);
+#ifdef Y700_TM03
+    if (have.sctlr != dpSctlr) return false;
+#endif
     return (have.sctlr & smmu::kSctlrM) && have.tcr == want.tcr &&
            have.ttbr0lo == want.ttbr0lo && have.ttbr0hi == want.ttbr0hi &&
            (plan.stage != smmu::Stage::s1 ||
@@ -73,7 +97,7 @@ bool dpRestoreBank() {
     const auto want = smmu::wantRegs(plan,found,tables.pa);
     const auto off = found.sctlr & ~smmu::kSctlrM;
     const bool s1 = plan.stage == smmu::Stage::s1;
-    if ((before.sctlr != want.sctlr && before.sctlr != found.sctlr && before.sctlr != off) ||
+    if ((before.sctlr != dpSctlr && before.sctlr != found.sctlr && before.sctlr != off) ||
         (before.ttbr0lo != want.ttbr0lo && before.ttbr0lo != found.ttbr0lo) ||
         (before.ttbr0hi != want.ttbr0hi && before.ttbr0hi != found.ttbr0hi) ||
         (before.tcr != want.tcr && before.tcr != found.tcr) ||

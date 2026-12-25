@@ -330,6 +330,7 @@ def verify(kc):
                            ('Sm8750Dp', b'DP single-pipe release unconfirmed'),
                            ('Sm8750Video', b'IOSurfaceAllocSize'),
                            ('NativeGopDisplay', b'Y700 TM03 UBWC'),
+                           ('Sm8750Dpu', b'Y700 DPU: SMMU route changed since survey'),
                            ('Sm8750Dpu', b'DP bank restore unconfirmed'),
                            ('Sm8750Dpu', b'Y700 TM03 bandwidth:')):
         assert marker in parts[module, b'__TEXT'][1], (module, marker)

@@ -9,7 +9,7 @@ using namespace sm8750dpu::sleep_scanout;
 
 struct Panel {
     State state;
-    unsigned te = 3, active = 3, count = 3, frozen = 0;
+    unsigned te = 3, active = 3, count = 3, frozen = 0, resetCounter = 0;
     unsigned stuckOn = 0, ignoreOff = 0, ignoreOn = 0;
     unsigned now = 0, lostAt = ~0u, writes = 0, badWrites = 0, startDelay = 0;
     uint32_t frames[2] = {0xfffffffeu, 0};
@@ -41,8 +41,10 @@ struct Panel {
     void tick(unsigned us) {
         now += us;
         if (startDelay && now >= startDelay) active |= te;
-        for (unsigned i=0;i<2;++i)
-            if ((active & count & ~frozen) & (1u<<i)) ++frames[i];
+        for (unsigned i=0;i<2;++i) {
+            if (us==kConfirmWindowUs && (resetCounter & (1u<<i))) frames[i]=0;
+            else if ((active & count & ~frozen) & (1u<<i)) ++frames[i];
+        }
     }
     Outcome step(bool wake) {
         auto rd=[this](unsigned off){return read(off);};
@@ -90,6 +92,26 @@ int main() {
         assert(p.step(false).ok);
         p.frozen=side;
         check(!p.step(true).ok,"frozen after cold wake");
+#ifdef Y700_TM03
+        p=Panel{};
+        assert(p.step(false).ok);
+        p.frames[0]=p.frames[1]=120;
+        p.resetCounter=side;
+        auto reset=p.step(true);
+        check(!reset.ok && reset.unsafe,"reset is not progress on wake");
+        p=Panel{};
+        assert(p.step(false).ok);
+        const unsigned link=side==1 ? 0 : 1;
+        p.frames[link]=UINT32_MAX-1;
+        p.frames[1-link]=120;
+        check(p.step(true).ok && !p.frames[link] && p.frames[1-link]==122,"wrap on one live link");
+        p=Panel{};
+        p.frames[0]=p.frames[1]=120;
+        p.stuckOn=side;
+        p.resetCounter=3u^side;
+        auto rollback=p.step(false);
+        check(!rollback.ok && rollback.unsafe,"reset is not progress on undo");
+#endif
     }
     for (unsigned when : {0u, 1000u, 12000u}) {
         Panel p;

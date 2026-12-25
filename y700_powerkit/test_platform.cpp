@@ -23,7 +23,7 @@ struct Hardware {
     Service svc;
     DisplayPolicy policy{true,true,false,false};
     bool bandwidthStopped = false;
-    unsigned rejectWake = 0, restoreAttempts = 0;
+    unsigned rejectWake = 0, restoreAttempts = 0, resetLink = 2;
     bool paused = false, collapse = true, powerOK = true, freeze = false, lost = false, stopStuck = false;
     unsigned begins = 0, ends = 0, cold = 0, wakes = 0, probes = 0, irqs = 0;
 };
@@ -69,11 +69,12 @@ bool coldWake(unsigned, bool *rebuilt, bool bandwidthReady = true) {
     return hw.powerOK;
 }
 uint32_t &reg(unsigned link, unsigned offset) { return hw.intf.words[(link*kIntfStride+offset)/4]; }
-void IODelay(unsigned) {
+void IODelay(unsigned us) {
     for (unsigned i=0;i<2;++i) {
         bool on = reg(i,kIntfTe) & 1;
         reg(i,kIntfStatus) = hw.lost ? ~0u : unsigned(on || (i && hw.stopStuck));
-        if (on && !(i && hw.freeze)) ++reg(i,kIntfFrames);
+        if (on && us==kConfirmWindowUs && hw.resetLink==i) reg(i,kIntfFrames)=0;
+        else if (on && !(i && hw.freeze)) ++reg(i,kIntfFrames);
     }
 }
 #include "PlatformActions.inc"
@@ -137,6 +138,16 @@ int main() {
         checkBlocked();
     }
 #ifdef Y700_TM03
+    for (unsigned link : {0u,1u}) {
+        setup();
+        sleepScanoutPreSleep();
+        reg(link,kIntfFrames)=120;
+        hw.resetLink=link;
+        sleepScanoutPostResume();
+        checkBlocked();
+        assert(hw.wakes==1 && !y7Cycle.rebuilds && hw.restoreAttempts==1);
+    }
+    puts("PASS counter rollback on either link blocks IRQ restore, flips and duplicate wake");
     for (unsigned errors : {1u,2u}) {
         setup();
         hw.rejectWake = errors;

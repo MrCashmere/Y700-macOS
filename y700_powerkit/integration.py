@@ -65,6 +65,7 @@ def verify(kc):
         assert marker in kc, marker
     if os.environ.get('Y700_TM03'):
         assert b'Y700 DPU: wake bandwidth unconfirmed after MMCX restore' in kc
+        assert b'scanout-counter-regressed' in kc
     print('PASS PowerKit 05 kernel features')
 
 

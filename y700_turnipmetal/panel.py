@@ -109,6 +109,13 @@ def flip(old, new):
         Sm8750DpuFlipRequest boot{};
         toBoot(boot);
       }''')
+    if os.environ.get('Y700_TM03'):
+        s = once(s, '    const smmu::EnableResult r = smmu::enableBank(', '''    if (!dpRememberRoute(m)) {
+      hw.note("Y700 DPU: SMMU route changed since survey");
+      return false;
+    }
+    const smmu::EnableResult r = smmu::enableBank(''')
+        s = once(s, '    smmuOn = true;', '    dpSctlr = now.sctlr;\n    smmuOn = true;')
     s = once(s, '    if (!smmuOn) return true;', '''    if (!smmuOn) return true;
     if (dpHeld || dpPinned()) {
       dpDeferredStop = true;

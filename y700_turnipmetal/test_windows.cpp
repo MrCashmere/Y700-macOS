@@ -89,6 +89,14 @@ static void exercise(bool second) {
                 CHECK(r.smmu.translate(win::direct(i)+4096*j,&pa) && pa==want);
             }
             CHECK(!sm::lookup(f.tables,win::direct(i)+(pixels+sm::kGuardPages)*4096).ok);
+#ifdef Y700_TM03
+            const auto writes=r.smmu.writes.size();
+            auto &route=r.smmu.regs[sm::s2crOffset(f.plan.group)];
+            route^=1u<<24;
+            CHECK(!f.dpUnpin(i) && producer.uses==2-int(i) && producer.refs==producer.uses);
+            CHECK(r.smmu.writes.size()==writes && sm::lookup(f.tables,win::direct(i)).ok);
+            route^=1u<<24;
+#endif
             r.smmu.syncStuck=true;
             CHECK(!f.dpUnpin(i) && producer.uses==2-int(i) && producer.refs==producer.uses);
             r.smmu.syncStuck=false;
@@ -106,6 +114,23 @@ static void exercise(bool second) {
         CHECK(!f.dpOpen(pool,3840,2160) && !pool.pinned);
         cb[reg]^=4;
     }
+#ifdef Y700_TM03
+    // The same CB index can still cover a different set of streams.
+    for (unsigned fault=0; fault<3; ++fault) {
+        const uint32_t reg = fault==0 ? smr : fault==1 ? sm::s2crOffset(f.plan.group) : r.smmu.cb()+sm::kSctlr;
+        const uint32_t change = fault==0 ? 4u<<16 : fault==1 ? 1u<<24 : sm::kSctlrCfie;
+        CHECK(f.dpOpen(pool,2560,1440));
+        const auto writes=r.smmu.writes.size();
+        const auto releases=pool.releases;
+        cb[reg]^=change;
+        CHECK(!f.dpBankLive() && !f.dpOpen(pool,2560,1440));
+        CHECK(!f.dpClose(pool) && f.dpHeld && pool.pinned && pool.releases==releases);
+        CHECK(r.smmu.writes.size()==writes && sm::lookup(f.tables,win::first).ok);
+        cb[reg]^=change;
+        CHECK(f.dpClose(pool) && pool.releases==releases+1 && !pool.pinned);
+    }
+    printf("PASS DP S%u same bank, changed SMR/S2CR/SCTLR rejected, leases retained until retry\n",second?2:1);
+#endif
     pool.invalid=true;
     CHECK(!f.dpOpen(pool,3840,2160) && !pool.pinned);
     pool.invalid=false;
@@ -130,6 +155,10 @@ static void exercise(bool second) {
     r.smmu.ignoreTtbr=true;
     CHECK(!f.dpUnpin(0) && !borrowed.uses && !borrowed.refs && f.smmuOn);
     CHECK(f.dpDeferredStop && !f.dpUnpin(0) && !f.dpClose(pool));
+    const auto pendingWrites=r.smmu.writes.size();
+    cb[smr]^=4u<<16;
+    CHECK(!f.dpClose(pool) && f.dpDeferredStop && r.smmu.writes.size()==pendingWrites);
+    cb[smr]^=4u<<16;
     r.smmu.ignoreTtbr=false;
     const auto writes=r.smmu.writes.size();
     for (auto offset : {root,smr,sm::s2crOffset(f.plan.group)}) {
@@ -185,6 +214,12 @@ static void restoreEnabled() {
 #endif
 int main() {
 #ifdef Y700_TM03
+    for (auto reg : {sm::smrOffset(5),sm::s2crOffset(5)}) {
+        Rig r;
+        const auto mask = reg==sm::smrOffset(5) ? 4u<<16 : 1u<<24;
+        r.smmu.regs[reg]^=mask;
+        CHECK(!r.ready() && r.smmu.writes.empty() && r.hw.said("route changed since survey"));
+    }
     restoreEnabled();
 #endif
     exercise(false);
