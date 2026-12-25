@@ -6,7 +6,7 @@
 >
 > I 版默认构建仍使用 NativeAdrenoMetal。要构建 TurnipMetal v0.15.0 预览图形栈，请按[本地构建和回读说明](y700_turnipmetal/README.md#本地构建和回读启动候选文件)运行 `y700_turnipmetal/lab.py --boot`。仓库不提供启动镜像。
 
-[构建指南](y700_peripherals/README.md#构建和检查) · [外设验收](y700_peripherals/PACKAGE.md#外设验收) · [显示验收](y700_peripherals/PACKAGE.md#显示与待机验收) · [原厂校准](#原厂校准数据对照表) · [Update History](UPDATE_HISTORY.md) · [致谢与许可](#致谢与许可)
+[本机打包教程](#本机打包教程) · [官方解锁](#y700-gen4-官方解锁) · [构建指南](y700_peripherals/README.md#构建和检查) · [外设验收](y700_peripherals/PACKAGE.md#外设验收) · [显示验收](y700_peripherals/PACKAGE.md#显示与待机验收) · [原厂校准](#原厂校准数据对照表) · [Update History](UPDATE_HISTORY.md) · [致谢与许可](#致谢与许可)
 
 **I 版新增外设仍待实机验证。** 此版加入有线妙控板、蓝牙妙控键盘、USB 连接的 iPhone / iPad、CDC ACM 串口和 USB 数字音频支持。已引入上游等时传输修复，针对 USB 声卡播放约一秒就停止的问题。实机验收须分别检查音频持续播放、录音及拔插恢复。[移植与测试](y700_peripherals/README.md#usb-外设)
 
@@ -69,6 +69,208 @@
 - **离线检查**　在 Linux 或 WSL 安装 Python 3.11+、Clang、GCC 和 G++，运行 `bash check.sh`。无需连接平板。
 - **单独使用键盘**　[Y700 Keyboard](Y700Keyboard/README.md) 支持简体拼音和 ABC，可单独构建。
 - **调试环境**　调试构建可开启 USB Shell 和 HID 输入。只连接可信电脑，勿在此类配置上处理敏感数据。
+
+## 本机打包教程
+
+只做编译、打包和回读时，**无需连接或解锁平板**。以下步骤适用于国行 TB322FC。按手头已有的输入选择终点。
+
+| 已有输入 | 可以完成的工作 |
+| --- | --- |
+| 两份公开源码 | 第 1 步的主机测试。缺少私有基线时在此停止 |
+| 匹配的 E 基线、工具链和本机备份 | 第 2、3 步生成 I v0.14.9 文件更新包，使用 NativeAdrenoMetal |
+| 通过固定摘要检查的完整 I 工作目录及上游 v0.15.0 文件 | 第 4、5 步生成 TurnipMetal 02 候选文件和本地 ZIP，并在原构建环境回读 |
+
+**仓库没有生成全盘 9008 安装包的入口。** 两种 ZIP 都含本机数据，不能跨设备通用。不要把 `BOOT.BIN` 当作分区镜像。按 [NOTICE](NOTICE) 将合并二进制、固件、校准文件和归档留在本地，不上传到 Git、Release 或公开日志。
+
+### 1. 从 GitHub 拉取并检查源码
+
+基础检查需 Git、Python 3.11+、Clang 和 C/C++ 工具链，Linux / WSL 可运行。在空工作目录中打开独立的 Bash 会话，按顺序执行。命令报错时该会话会退出，请先处理错误。
+
+主仓库保留完整历史，E 复验会读取旧版 `dual.c`。[调度服务构建脚本](y700_perf/build.sh) 按 `latest/` 查找头文件，请保留这个目录名。已有检出时跳过克隆，进入主仓库根目录核对版本。
+
+```bash
+set -euo pipefail
+umask 077
+git clone --branch main --single-branch https://github.com/MrCashmere/Y700-macOS.git latest
+git clone --branch v0.15.0 --depth 1 https://github.com/yzddmr6/onepluspad-2pro-macos.git turnip-upstream-015
+cd latest
+python3 -B -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) and __debug__ else "需要 Python 3.11+ 并开启断言")'
+git rev-parse HEAD
+git cat-file -e 91302eaf9eb7cca902a1af8ba29ef7fc96952405:y700_dual/dual.c
+test "$(git -C ../turnip-upstream-015 rev-parse HEAD)" = c5dee36fa8637bc6b558168fc0609f5ae8750547
+test -z "$(git -C ../turnip-upstream-015 status --porcelain)"
+bash check.sh
+```
+
+完整 [TurnipMetal 主机测试](y700_turnipmetal/README.md#仅用公开源码复验) 请在 Apple Silicon Mac 上使用命令行开发工具、patch 和支持 ASan / UBSan 的 Apple Clang。若 x86_64 主机报 ARM 指令错误或进程被系统终止，请保留失败日志，在上述 Mac 环境中复测。
+
+```bash
+python3 -B -u y700_turnipmetal/lab.py --host-only
+```
+
+最后应看到 `PASS TurnipMetal host models, public sources only`。此时还没有生成镜像。
+
+### 2. 准备本机工作目录
+
+余下步骤从 `latest/` 执行。完整构建使用 Apple Silicon Mac、macOS 26.5 Kernel.framework 头文件、Apple 命令行开发工具、Python 3.11+、LLVM 18、7zz、`fdtget` 和 `fdtoverlay`。需要可用的 `codesign`、`hdiutil` 和 APFS 文件镜像挂载环境。详见[私有输入](y700_peripherals/README.md#私有输入)。
+
+| 位置 | 内容 |
+| --- | --- |
+| `../bin/`、`../work/` | 复现 E 所用的编译器包装器、Python、7zz、LLVM 工具及完整工作树，含 `builder`、`native-kexts`、`persistent-kexts`、`driver-inputs` |
+| `../project.img`、`../settings/candidate/E-dual-settings.BOOT.BIN` | 同一次 E 构建的 Project 卷和启动文件。后者可用 `Y700_E_BOOT` 指定绝对路径 |
+| `../peripheral-build/private/E.sha256` | 来自已核验 E 基线的 SHA-256（64 个小写十六进制字符），文件内仅放摘要。也可设置 `Y700_E_SHA256` |
+| `../integration/native-metal/g3-g5/` | [prepare.py](y700_perf/prepare.py) 校验的 `power-v2`、`soc-performance` 源文件，可改用 `Y700_G3_G5` |
+| `../../stock/images/`、`../stock.acdb` | 匹配的 `vendor_boot.img`、`dtbo.img` 和 SKU2 音频数据 |
+| `../device/vendor/`、`../device/persist.img` | 本文的示例路径。使用匹配的 vendor 目录和[本机原始 ext4 校准备份](#原厂校准数据对照表)，两者都放在仓库外 |
+
+E 的工作树和原始文件没有随 Git 发布。`build.py` 会在副本中重新链接 E 并逐字节比较内核，缺少基线时无法跳过这一步。以下环境设置也适用于已有 I 工作目录的读者。
+
+```bash
+export PATH="$PWD/../bin:$PATH"
+out="$(cd .. && pwd)/peripheral-build/i"
+export Y700_BUILD_OUT="$out"
+export PYTHONPATH="$out/host-deps"
+export Y700_UNICORN_PYTHON=/usr/bin/python3
+```
+
+### 3. 生成 I 版 ZIP
+
+已有匹配的完整 I 工作目录时直接去第 4 步。新建时使用独立的工作目录，保留已有的 I 和 `private/` 备份。替换示例中的两个设备输入路径。`inputs.py` 会在 `../peripheral-build/private/` 写入本机传感器包和马达波形。
+
+下面的命令在全新检出中暂时切换到 I 版提交，使用提交日期生成版本记录，完成后回到主线。若在本地阅读 README，请先保留本页副本，切换提交时文档也会跟着切换。
+
+<details>
+<summary>展开 I v0.14.9 构建和打包命令</summary>
+
+```bash
+test -z "$(git status --porcelain)"
+git switch --detach 5ec89c0fac51f32ab9265ff08a7682025e01b318
+export SOURCE_DATE_EPOCH="$(git show -s --format=%ct HEAD)"
+mkdir -p ../peripheral-build
+mkdir "$out"
+"$Y700_UNICORN_PYTHON" -m pip install --target "$PYTHONPATH" 'unicorn==2.1.4'
+python3 -B y700_peripherals/inputs.py --vendor ../device/vendor --persist ../device/persist.img
+ln -s ../private "$out/private"
+python3 -B y700_usb3/stock_phy.py
+bash y700_usb3/test.sh
+bash y700_usb3/dp_audio/test.sh
+bash y700_usb3/coexist/qhd240/dsc8/test.sh
+bash y700_perf/build.sh
+bash y700_idle/test.sh
+python3 -B y700_refresh/test_f11.py --objects
+python3 -B y700_refresh/test_cursor_probe.py
+bash check.sh
+python3 -B y700_dual/test_handoff.py
+for check in loan ptn pan power_telemetry
+do
+    bash "y700_dual/test_${check}.sh"
+done
+for part in peripherals camera dp haptics headset
+do
+    bash "y700_$part/test.sh"
+done
+bash y700_camera/build.sh "$out/camera"
+python3 -B y700_camera/audit.py "$out/camera"
+python3 -B y700_peripherals/desktop.py "$out/apps"
+python3 -B y700_peripherals/desktop.py "$out/apps-exp" --experimental
+python3 -B y700_peripherals/project.py "$out/upstream" "$out/apps"
+python3 -B y700_peripherals/project.py "$out/combined" "$out/apps-exp" "$out/camera/install"
+python3 -B y700_peripherals/build.py upstream
+python3 -B y700_peripherals/build.py combined
+python3 -B y700_peripherals/bundle.py
+unset SOURCE_DATE_EPOCH
+git switch main
+```
+
+</details>
+
+若 USB 等时传输测试报 `SIGILL`，可在本机终端检查 Unicorn 能否初始化。构建中断后用 `git status` 检查当前提交，解决错误并完成 I 版校验后再继续。不要在已有的 `camera/` 目录上重复构建。
+
+[打包脚本](y700_peripherals/bundle.py) 会复验对照组和组合版，再将组合版封装为 `Y700-Gen4-I-v0.14.9.zip`。看到 `PASS archive` 后检查外层摘要、压缩数据和目录。应当只有 `README.md`、`SHA256SUMS`、`EFI/DARWIN/BOOT.BIN` 和 `EFI/DARWIN/erhai-sensors.pack`。
+
+```bash
+(
+    cd "$out"
+    pkg=Y700-Gen4-I-v0.14.9.zip
+    shasum -a 256 -c "$pkg.sha256"
+    unzip -t "$pkg"
+    unzip -Z1 "$pkg"
+)
+```
+
+### 4. 构建 TurnipMetal 02 候选文件
+
+保留 `$out` 下的 `combined/`、`apps-exp/VERSION`、`host-deps/`、`camera/`、`perf/`、`private/` 及链接目标。I 版 ZIP 缺少这些中间文件。已有 I 工作目录时，还要在当前检出中用 `python3 -B y700_usb3/stock_phy.py` 生成本地 PHY 表。
+
+本次测试固定到 [I 版提交 5ec89c0](https://github.com/MrCashmere/Y700-macOS/commit/5ec89c0fac51f32ab9265ff08a7682025e01b318) 的一次具体构建。新构建会写入版本、日期等信息，即使同为 v0.14.9，文件也可能不同。先核对 [BASE_BOOT](y700_turnipmetal/boot_image.py) 和 [BASE_PROJECT](y700_turnipmetal/lab.py)。**任一项不符就停在 I 版**，保留现有包，检查基线和工具链。不要修改脚本里的预期摘要。
+
+```bash
+(
+    cd "$out/combined"
+    shasum -a 256 -c - <<'SUMS'
+915d343fe1fb84841cf59318d70ea4401b4c5f749a89261b09a4466b5a593eee  EFI/DARWIN/BOOT.BIN
+5b0f9d9cf5bbd826524b65bc11e7a0fc57a0f580dc66efa0291bb6ec80d2a957  project.packed
+SUMS
+)
+```
+
+首次构建时从[上游 v0.15.0 发布页](https://github.com/yzddmr6/onepluspad-2pro-macos/releases/tag/v0.15.0)下载以下三份文件。已有完整的 `../turnip-inputs/` 可跳过下载。`lab.py` 会先核对清单摘要，再按清单核对两个归档的长度与 SHA-256。
+
+```bash
+mkdir ../turnip-inputs
+release=https://github.com/yzddmr6/onepluspad-2pro-macos/releases/download/v0.15.0
+for file in prebuilt-manifest.json erhai-prebuilt-kernel.tar.zst erhai-prebuilt-userland.tar.zst
+do
+    curl -fL --retry 3 "$release/$file" -o "../turnip-inputs/$file"
+done
+```
+
+选择一个仓库外、尚不存在的候选目录。`--boot` 会链接、构建并回读，成功时输出 `PASS verified local candidate`。已有候选目录时跳过 `--boot`，将 `tm` 指向它。单独运行 `--verify` 仍需原工作目录和工具链。
+
+```bash
+tm=../turnip-build/TB322FC-TurnipMetal-02
+python3 -B -u y700_turnipmetal/lab.py --boot "$tm"
+python3 -B -u y700_turnipmetal/lab.py --verify "$tm"
+```
+
+### 5. 打包并从 ZIP 回读
+
+I 版的 `bundle.py` 会检查 NativeAdrenoMetal。TurnipMetal 使用下列独立归档，保留 `boot-args.txt` 供回读。只收录四个指定文件，每次在新目录中创建 ZIP，避免带入旧条目。
+
+```bash
+dest=$(mktemp -d "$(cd .. && pwd)/tm02-XXXXXXXX")
+pkg=TB322FC-TurnipMetal-02-readback.zip
+(
+    cd "$tm"
+    shasum -a 256 -c SHA256SUMS
+    zip -X -MM "$dest/$pkg" SHA256SUMS boot-args.txt \
+        EFI/DARWIN/BOOT.BIN EFI/DARWIN/erhai-sensors.pack
+)
+(
+    cd "$dest"
+    shasum -a 256 "$pkg" > "$pkg.sha256"
+    shasum -a 256 -c "$pkg.sha256"
+    unzip -t "$pkg"
+    unzip -q "$pkg" -d readback
+    cd readback
+    shasum -a 256 -c SHA256SUMS
+)
+python3 -B -u y700_turnipmetal/lab.py --verify "$dest/readback"
+printf '归档目录 %s\n' "$dest"
+```
+
+两个 EFI 文件均应显示 `OK`，最后一次回读应输出 `PASS BOOT.BIN`。外层 `.zip.sha256` 用于日后检查归档是否损坏。包内 `SHA256SUMS` 只覆盖两个 EFI 文件，`--verify` 还检查启动参数、Project 卷、代码签名和板级组件。实机显示、触摸和外设需要[另行验收](y700_turnipmetal/README.md#真机验收顺序)。
+
+## Y700 Gen4 官方解锁
+
+这是可选的设备操作。[联想第四代 FAQ](https://iknow.lenovo.com.cn/detail/429459) 已说明开放 Bootloader 解锁。**[ZUI 官网](https://www.zui.com/iunlock) 提示解锁会清空数据、无法回锁，设备将失去联想保修、FOTA 更新和 AI 功能。** 先将重要数据备份到平板之外并验证能恢复。仅为构建或校验 ZIP 时请停在上节。
+
+1. 确认型号为 TB322FC。电脑安装 [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools?hl=zh-cn)，只连接目标平板。若已在 Fastboot 界面看到 `DEVICE STATE - unlocked`，无需再次解锁。
+2. 在原厂系统的开发者选项中开启 USB 调试并授权自己的电脑。若有 [OEM 解锁选项](https://source.android.com/docs/core/architecture/bootloader/locking_unlocking?hl=zh-cn)，按设备提示启用。用 `adb shell getprop ro.boot.bootload_sn` 读取本机 `Bootloader_SN`。已在 Fastboot 时可在本地查看 `fastboot getvar all`，依次拼接 `Bootloader_SN_Part1` 和 `Bootloader_SN_Part2`。普通序列号与此项分开填写，勿公开命令输出。
+3. 登录 [ZUI 解锁页](https://www.zui.com/iunlock)，选择「拯救者 Y700 第四代 & 小新平板 Pro GT」，按页面提示获取本机的 `sn.img`。若页面提示当前系统版本不支持，停止操作，按提示联系指定服务站升级。不要混用其他设备的文件。
+4. 进入官方邮件附件所在目录。若仍在 Android，运行 `adb reboot bootloader`。运行 `fastboot devices`，确认只列出目标机，并在平板上确认处于 Fastboot 且状态为 `locked`。目标不明或设备未识别时停止。
+5. **下一步会改变设备状态并擦除用户数据。** 以本机收到的官方指引为准。若指引与官网「Lenovo 平板」教程一致，先执行 `fastboot flash unlock sn.img`。只有返回 `OKAY`、设备仍在等待下一步且官方指引要求时，再执行 `fastboot oem unlock-go`。按屏幕提示确认，等待重置完成。若报错或指引不一致，请停止操作。
+6. 重启后再次进入 Fastboot，核对 `DEVICE STATE - unlocked`。解锁成功后仍需单独验证候选文件能否启动。`sn.img` 仅供本机使用，勿放入项目、归档或日志。
 
 ## 原厂校准数据对照表
 
