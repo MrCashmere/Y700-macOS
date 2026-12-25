@@ -344,4 +344,6 @@ python3 -B y700_sdhc/make_y700_sensor_pack.py \
 
 MrCashmere 独立新增的板级适配、构建工具和测试中，文件头标有 `SPDX-License-Identifier: LicenseRef-MITNC-1.0` 的代码按 [MITNC 1.0](LICENSES/LicenseRef-MITNC-1.0.txt) 提供。该许可含针对 Anthropic 等特定主体的限制，属于[源码可见许可](https://github.com/the-shop/mitnc#readme)。可运行 `git grep -l 'SPDX-License-Identifier: LicenseRef-MITNC-1.0' -- 'y700_*'` 查看文件范围。
 
+新加入的 [UniToolKit](UniToolKit/README.md) 中，文件头标有 `SPDX-License-Identifier: LicenseRef-MITNC-1.1` 的代码按 [MITNC 1.1](LICENSES/LicenseRef-MITNC-1.1.txt)（MIT + No Capture License）提供，其限制针对“对公开成果做非对称研究限制或 VIP 门控”的主体，并明确保留文本与数据挖掘权利；此前的 `LicenseRef-MITNC-1.0` 文件保持不变。
+
 上游代码、补丁引用的原文、第三方实现和寄存器表沿用原版权及条款，详见 [LICENSE](LICENSE)、[NOTICE](NOTICE)、[第三方许可](y700-macos/LICENSES/) 和各文件标识。独立键盘使用 [MIT 许可证](Y700Keyboard/LICENSE)。本许可不授予分发系统镜像、固件、校准数据或合并二进制的权利。本项目与 Apple、Lenovo、Qualcomm 和 OnePlus 无官方关联。

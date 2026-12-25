@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
 """Offline host tests for UniToolKit. No device, network, root or 7-Zip required."""
 from __future__ import annotations
 
@@ -764,8 +765,14 @@ class ReleaseTests(unittest.TestCase):
                 self.assertIn("UniToolKit/README.md", names)
                 self.assertIn("UniToolKit/VERSION", names)
                 self.assertIn("UniToolKit/SHA256SUMS", names)
+                self.assertIn("UniToolKit/LICENSES/LicenseRef-MITNC-1.1.txt", names)
                 self.assertIn("SHA256SUMS", names)
                 self.assertEqual(z.read("UniToolKit/VERSION"), b"v0.14.9-test\n")
+                self.assertTrue(
+                    z.read("UniToolKit/LICENSES/LicenseRef-MITNC-1.1.txt").startswith(
+                        b"MIT + No Capture License (MITNC-1.1)\n"
+                    )
+                )
                 inner = {}
                 for line in z.read("UniToolKit/SHA256SUMS").decode().splitlines():
                     digest, name = line.split("  ", 1)

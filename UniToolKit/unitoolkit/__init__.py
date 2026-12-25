@@ -1,4 +1,5 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
 """UniToolKit: TB322FC sensor parameter acquisition and package builder.
 
 UniToolKit reads the sensor registry of a connected TB322FC (ADB or through

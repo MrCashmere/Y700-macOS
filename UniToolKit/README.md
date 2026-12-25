@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
+<!-- SPDX-License-Identifier: LicenseRef-MITNC-1.1 -->
 # UniToolKit · TB322FC 传感器参数采集与打包工具
 
 UniToolKit 是联想拯救者 Y700 第四代（TB322FC / SM8750）的本地工具箱。它把「从已连接设备自动获取传感器参数」和「自动打包从0刷全量包 / OTA 包」放进同一套命令行工具，并作为 `UniToolKit-<版本>.zip` 发布在 GitHub Release。
@@ -165,4 +165,4 @@ python3 -B UniToolKit/test_unitoolkit.py
 
 ## 来源与许可
 
-SSCPACK1 格式与 ext4 解析规则来自本仓库既有实现：[make-erhai-sensor-pack.py](../y700-macos/drivers/soc/sensors/make-erhai-sensor-pack.py)（BSD-2-Clause-Patent，UniXNU contributors 与 Leo Zhang）和 [make_y700_sensor_pack.py](../y700_sdhc/make_y700_sensor_pack.py)（BSD-2-Clause-Patent）。UniToolKit 新增代码使用 [MITNC 1.0](../LICENSES/LicenseRef-MITNC-1.0.txt)。
+SSCPACK1 格式与 ext4 解析规则来自本仓库既有实现：[make-erhai-sensor-pack.py](../y700-macos/drivers/soc/sensors/make-erhai-sensor-pack.py)（BSD-2-Clause-Patent，UniXNU contributors 与 Leo Zhang）和 [make_y700_sensor_pack.py](../y700_sdhc/make_y700_sensor_pack.py)（BSD-2-Clause-Patent）。UniToolKit 新增代码使用 [MITNC 1.1](../LICENSES/LicenseRef-MITNC-1.1.txt)（MIT + No Capture License，源码可见许可）；发布归档随附该许可全文。

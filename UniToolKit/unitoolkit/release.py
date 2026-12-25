@@ -1,4 +1,5 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
 """Build the self-contained UniToolKit release archive for a GitHub Release."""
 from __future__ import annotations
 
@@ -21,7 +22,7 @@ def sanitize_version(version: str) -> str:
 def find_repo_root() -> Path | None:
     here = Path(__file__).resolve()
     for parent in here.parents:
-        if (parent / "LICENSES/LicenseRef-MITNC-1.0.txt").is_file() and (
+        if (parent / "LICENSES/LicenseRef-MITNC-1.1.txt").is_file() and (
             parent / "VERSION"
         ).is_file():
             return parent
@@ -37,6 +38,8 @@ def _release_notes(version: str, tag: str | None, digest: str, archive: str) -> 
 
 UniToolKit 是 TB322FC（Lenovo Legion Y700 Gen 4，SM8750）的本地工具箱，仅包含源码与脚本，
 **不包含** Apple 系统镜像、联想/高通固件、本机传感器参数或构建产物。
+新增代码按 MIT + No Capture License (MITNC-1.1) 提供，全文见包内
+`LICENSES/LicenseRef-MITNC-1.1.txt`；引用的既有生成器保持原许可。
 
 ### 功能
 
@@ -98,7 +101,7 @@ def build_release(
     payload["UniToolKit/VERSION"] = (clean_version.encode() + b"\n", 0o644)
     if root is not None:
         for relative, target in (
-            ("LICENSES/LicenseRef-MITNC-1.0.txt", "UniToolKit/LICENSES/LicenseRef-MITNC-1.0.txt"),
+            ("LICENSES/LicenseRef-MITNC-1.1.txt", "UniToolKit/LICENSES/LicenseRef-MITNC-1.1.txt"),
             ("NOTICE", "UniToolKit/NOTICE"),
         ):
             source = root / relative
