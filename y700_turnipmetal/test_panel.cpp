@@ -2,6 +2,13 @@
 // Use I's actual flip engine and a model of the CTL, timing and memory path.
 #include "panel_model.inc"
 
+static_assert(kPanelVspGpio == 72 && kPanelVsnGpio == 73 && kPanelResetGpio == 98);
+static_assert(kDscBpc == 10 && kSliceWidth == 476 && kPanelOnCount == 37);
+static_assert(kPanelWidth == 1904 && kPanelHeight == 3040 && kSplashStride == 7616);
+static_assert(kRenderMaxWidth == 2560 && kRenderMaxHeight == 4096 && kSmmuSlotBytes == (64u << 20));
+static_assert(sizeof(kModes) / sizeof(kModes[0]) == 5 && kModes[0].hz == 120 &&
+              kModes[1].hz == 165 && kModes[2].hz == 144 && kModes[3].hz == 90 && kModes[4].hz == 60);
+
 int main() {
     const auto image = y700frame::native(1904, 3040);
 #ifdef Y700_TM03

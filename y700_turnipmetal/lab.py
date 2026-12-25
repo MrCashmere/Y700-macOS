@@ -46,6 +46,7 @@ def digest(path):
 def host_tests(tmp):
     # Run only the host models in the pinned, unmodified v0.15 checkout.
     run(sys.executable, '-B', HERE/'test_board_firmware.py')
+    run(sys.executable, '-B', HERE/'test_panel_board.py')
     if os.environ.get('Y700_TM03'):
         tm03.video_tests(tmp/'tm03')
         tm03.model_tests(tmp)
@@ -87,8 +88,9 @@ def display_models(tmp):
     for script in (ROOT/'y700_usb3/coexist/qhd240/dsc8/prepare.py', ROOT/'y700_dp/live.py'):
         run(sys.executable, '-B', script, work, cwd=script.parent)
     run(sys.executable, '-B', HERE/'display.py', work, UP)
+    panel.check_headers(out, work)
     for src in (UP/'drivers/soc/gpu/GpuFrame.h', out/'SurfacePixels.h',
-                out/'DpuUbwc.h', panel.I/'DpuHw.h', out/'ErhaiDpuBoard.h'):
+                out/'DpuUbwc.h', panel.I/'DpuHw.h'):
         shutil.copyfile(src, work/src.name)
     external.prepare(work)
     external.test(work)
@@ -162,7 +164,7 @@ def desktop(tmp, project, personality, expected_project=BASE_PROJECT):
     print('PASS I project copy, signed arm64e TurnipMetal, matching compiler, probe and firmware loader')
 
 
-def link(tmp, build, personality, w, kc, *, ports=None):
+def link(tmp, build, personality, w, kc, *, ports, powerkit):
     from additions import check_calls
     assert build.sha(kc) == BASE_KC and b'NativeAdrenoMetalDevice' in kc
     print('PASS exact I kernel collection before graphics swap')
@@ -181,9 +183,11 @@ def link(tmp, build, personality, w, kc, *, ports=None):
     flip = tmp/'panel/DpuFlip.o'
     check_calls(flip)
     assert b'___chkstk_darwin' not in flip.read_bytes()
+    run('bash', ROOT/'y700_dp/build.sh', display, UP, *(['--dock-sleep'] if ports else []))
+    cold = [w/'cold-panel'] if powerkit else []
+    panel.check_headers(tmp/'panel', display, *cold)
     panel.install(tmp/'panel', k)
     refresh.install(tmp, build, k)
-    run('bash', ROOT/'y700_dp/build.sh', display, UP, *(['--dock-sleep'] if ports else []))
     dp = k/'Sm8750Dp'
     entries = json.loads((dp/'objects.json').read_bytes())
     for unit in ('Sm8750Dp', 'Sm8750DpBridge', 'Sm8750DpOut'):
@@ -344,7 +348,8 @@ def main():
         spec = importlib.util.spec_from_file_location('i_build', ROOT/'y700_peripherals/build.py')
         build = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(build)
-        kernel = build.main('combined', inspect=lambda w, kc: link(tmp, build, personality, w, kc, ports=ports))
+        kernel = build.main('combined', inspect=lambda w, kc: link(
+            tmp, build, personality, w, kc, ports=ports, powerkit=args.powerkit))
         if args.boot:
             boot_image.create(tmp, BASE, build, kernel, args.boot.resolve(), personality, check_kernel,
                               expected_boot=boot_id, powerkit=args.powerkit)

@@ -122,11 +122,13 @@ CTL1 翻转超时后，禁止写入两个槽位，直到确认延迟生效或旧
 
 ## 仅用公开源码复验
 
-在 Apple Silicon Mac 安装命令行开发工具，使用 Python 3.11 或更新版、Git、patch 和支持 ASan / UBSan 的 Apple Clang。在本仓库根目录执行以下命令。上游检出目录应保持干净。若已有同版本源码，跳过前两行。
+在 Apple Silicon Mac 安装命令行开发工具，使用 Python 3.11 或更新版、Git、patch 和支持 ASan / UBSan 的 Apple Clang。在本仓库根目录执行以下命令。上游检出目录应保持干净。02 和 03 在 I 核验之后都用 [CI 锁定的 elden 版本](../y700_ci/baseline.toml)生成翻页和 GOP 板头，PowerKit 还与冷恢复的头逐字节比较。仅复验公开源码时，可在新目录中按下列命令准备两个检出。已有对应版本时跳过下载和检出。若同级已有其他版本的 elden，请用 `Y700_ELDEN_SOURCE` 指定正确检出的绝对路径，保留原目录。
 
 ```sh
 git clone --branch v0.15.0 --depth 1 https://github.com/yzddmr6/onepluspad-2pro-macos.git ../turnip-upstream-015
 git -C ../turnip-upstream-015 rev-parse HEAD
+git clone --no-checkout https://github.com/chenyuhao0628/legion-y700-gen4-macos.git ../chenyuhao0628-legion-y700 &&
+  git -C ../chenyuhao0628-legion-y700 checkout --detach 7852d821cf7c3cbd8ce0e70f8d89fdf22c5aaf76
 python3 -B -u y700_turnipmetal/lab.py --tm03 --host-only
 ```
 
@@ -139,7 +141,7 @@ python3 -B -u y700_turnipmetal/lab.py --tm03 --host-only
 在本仓库所在目录的上一级准备以下输入，全部留在 Git 之外。
 
 1. 按 I 版构建说明准备 `bin`、`work`、私有输入及当前树的 `y700_usb3/stock_phy.inc`。保留 I 版 `peripheral-build/i` 下的完整工作目录，包括 `combined/EFI/DARWIN`、`combined/project.packed`、`combined/project.trustcache`、`apps-exp/VERSION` 和 `host-deps`。实验锁定此次 I 构建的哈希。
-2. 将上游 v0.15.0 源码检出到 `turnip-upstream-015`。从同一发布下载 `prebuilt-manifest.json`、`erhai-prebuilt-kernel.tar.zst` 和 `erhai-prebuilt-userland.tar.zst`，放在 `turnip-inputs`。
+2. 按上节准备 elden 板级源码，并将上游 v0.15.0 源码检出到 `turnip-upstream-015`。从同一发布下载 `prebuilt-manifest.json`、`erhai-prebuilt-kernel.tar.zst` 和 `erhai-prebuilt-userland.tar.zst`，放在 `turnip-inputs`。
 3. 在仓库根目录执行下列命令。使用 I 版同一台 Mac 的 SDK 和 Unicorn 2.1.4。
 
 ```sh

@@ -3,11 +3,20 @@
 from pathlib import Path
 import os
 import re
+import subprocess as sp
 import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
+sys.path.insert(0, str(ROOT))
+from y700_ci import elden
+
 GOP = Path("drivers/soc/display/NativeGopDisplay/NativeGopDisplay.cpp")
+
+
+def board_header(out):
+    generator = ROOT/'y700-macos/drivers/soc/display/dpu/board-header.py'
+    sp.run([sys.executable, '-B', generator, elden.panel(out), out/'ErhaiDpuBoard.h'], check=True)
 
 
 def once(s, old, new):
@@ -163,6 +172,7 @@ extern "C" bool y700_cursor_flip(void *, void *, Sm8750DpuFlipRequest *, bool,
 
 if __name__ == '__main__':
     work, upstream = map(Path, sys.argv[1:])
+    board_header(work)
     src = (upstream/GOP).read_text().splitlines(keepends=True)
     decl = ''.join(line for line in src if re.match(r'uint(32|64)_t ioSurface(PlaneElementWidth|PlaneElementHeight|CompressionTypeOfPlane|AllocSize)\(', line))
     if decl.count('__asm(') != 4:

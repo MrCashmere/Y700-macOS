@@ -5,8 +5,7 @@ import json
 import shutil
 import os
 import subprocess as sp
-import sys
-from display import HERE, ROOT, once, span
+from display import HERE, ROOT, board_header, once, span
 
 SOC = Path('drivers/soc/display/Sm8750Dpu')
 I = ROOT/'y700-macos'/SOC
@@ -170,14 +169,21 @@ extern "C" void y700_register_idle_counts(struct sysctl_oid *);''')
     return s + '\n' + counts + '\n#include "DpMemory.inc"\n'
 
 
+def check_headers(flip, *stages):
+    name = 'ErhaiDpuBoard.h'
+    header = (flip/name).read_bytes()
+    for stage in stages:
+        if not header or (stage/name).read_bytes() != header:
+            raise ValueError('inconsistent display board header in ' + stage.name)
+
+
 def prepare(out, up):
     out.mkdir()
     src = up/SOC
     for name in ('DpuUbwc.h', 'DpuScaleLut.h'):
         shutil.copyfile(src/name, out/name)
     shutil.copyfile(up/'drivers/common/include/SurfacePixels.h', out/'SurfacePixels.h')
-    sp.run([sys.executable, '-B', I.parent/'dpu/board-header.py', ROOT/'y700-macos/boards/erhai/board.toml',
-            out/'ErhaiDpuBoard.h'], check=True)
+    board_header(out)
     staged = flip((I/'DpuFlip.h').read_text(), (src/'DpuFlip.h').read_text())
     if os.environ.get('Y700_TM03'):
         staged = '#define Y700_TM03 1\n' + staged
