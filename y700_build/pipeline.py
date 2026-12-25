@@ -14,7 +14,7 @@ from fetch import fetch, archive_tool
 import factory
 
 HERE = Path(__file__).resolve().parent
-TM = ROOT/"turnip-build/TB322FC-TurnipMetal-02"
+TM = ROOT/"turnip-build/TB322FC-TurnipMetal-03"
 ASSETS = {
     "BOOT.BIN": V4,
     "vendor_boot.img": "6d976a9c766848eaaedd24ccb068b0ac7e413da8290515fa55e34ff743c1933c",
@@ -140,7 +140,7 @@ def main():
         return fetch(args.offline)
     if stage == "host":
         run("bash", "check.sh")
-        py("y700_turnipmetal/lab.py", "--host-only")
+        py("y700_turnipmetal/lab.py", "--tm03", "--host-only")
         return
     check(platform.system() == "Darwin" and platform.machine() == "arm64",
           "image builds need Apple Silicon macOS, see README")
@@ -157,9 +157,9 @@ def main():
     if stage in ("i", "all"):
         combined(inputs)
     if stage in ("tm", "all"):
-        py("y700_turnipmetal/lab.py", "--rebuilt-i", "--boot", TM)
+        py("y700_turnipmetal/lab.py", "--tm03", "--rebuilt-i", "--boot", TM)
     if stage in ("tm", "verify", "all"):
-        py("y700_turnipmetal/lab.py", "--rebuilt-i", "--verify", TM)
+        py("y700_turnipmetal/lab.py", "--tm03", "--rebuilt-i", "--verify", TM)
 
 
 if __name__ == "__main__":

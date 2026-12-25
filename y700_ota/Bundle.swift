@@ -92,7 +92,7 @@ func checkArguments(_ command: String, ota: Bool) throws {
     """
     var required = Set(stable.split(whereSeparator: { $0.isWhitespace }).map(String.init))
     var values: [String:String] = [:]
-    let extras = ["sm8750-sleep-state":["2","3"], "sm8750-dpu-cold":["0","3"],
+    let extras = ["native-gop-display-shot":["1"], "sm8750-sleep-state":["2","3"], "sm8750-dpu-cold":["0","3"],
                   "sm8750-sleep-wake":["1"], "sm8750-gpu-suspend-rails":["0"],
                   "sm8750-sleep-cancel":["1"], "native-ufs-suspend-cancel":["1"],
                   "sm8750-sleep-poll":["250"], "elden-touch-dma":["0","1"], "elden-charge-ctrl":["0","1"]]

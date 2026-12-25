@@ -3,6 +3,7 @@
 to the source-built TB322FC panel and its Display I3 idle policy."""
 import json
 import runpy
+import os
 import subprocess as sp
 from display import ROOT, HERE, once, span
 
@@ -70,13 +71,24 @@ def prepare(tmp, *, powerkit=False):
     if powerkit:
         from y700_powerkit import patch_display
         body = patch_display.refresh(body)
+    if os.environ.get('Y700_TM03'):
+        body = '''extern "C" bool y700_bw_mode(unsigned, unsigned, bool);
+''' + body
+        body = once(body, 'void publishRate(uint32_t hz) {', '''void publishRate(uint32_t hz) {
+    y700_bw_mode(y700refresh::findByHz(hz)->vtotal(), hz, true);''')
+        body = once(body, '    timingUnconfirmed = true;', '''    if (!y700_bw_mode(m->vtotal(), hz, false)) {
+        IOLockUnlock(lock);
+        return kIOReturnNotReady;
+    }
+    timingUnconfirmed = true;''')
     dpu.write_text(body)
     gop = tmp/'gop.cpp'
     gop.write_text(panel_modes((REFRESH/'gop_refresh.cpp').read_text()))
     test = tmp/'test_modes'
     sp.run(['/usr/bin/clang++', '-std=c++20', '-O1', '-Wall', '-Wextra', '-Werror',
             '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-I', tmp, '-I', REFRESH,
-            *(['-DY700_POWERKIT'] if powerkit else []), HERE/'test_modes.cpp', '-o', test], check=True)
+            *(['-DY700_POWERKIT'] if powerkit else []),
+            *(['-DY700_TM03'] if os.environ.get('Y700_TM03') else []), HERE/'test_modes.cpp', '-o', test], check=True)
     sp.run([test], check=True)
 
 

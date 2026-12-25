@@ -3,6 +3,7 @@
 from pathlib import Path
 import json
 import shutil
+import os
 import subprocess as sp
 import sys
 from display import HERE, ROOT, once, span
@@ -167,7 +168,15 @@ def prepare(out, up):
     (out/'DpuFlip.h').write_text(flip((I/'DpuFlip.h').read_text(), (src/'DpuFlip.h').read_text()))
     (out/'DpuSmmu.h').write_text(smmu((I/'DpuSmmu.h').read_text()))
     gop = (src.parent/'NativeGopDisplay/NativeGopDisplay.cpp').read_text()
-    (out/'DpuFlip.cpp').write_text(kernel((I/'DpuFlip.cpp').read_text(), gop))
+    body = kernel((I/'DpuFlip.cpp').read_text(), gop)
+    if os.environ.get('Y700_TM03'):
+        import shot
+        body = shot.dpu(body)
+        shutil.copyfile(up/'drivers/common/include/Sm8750Bandwidth.h', out/'Sm8750Bandwidth.h')
+        body = once(body, '  gOwner = owner;', '''  gOwner = owner;
+  y700_bw_sleep(false);''')
+        body = '#include "Bandwidth.h"\n' + body + '\n#include "Bandwidth.inc"\n'
+    (out/'DpuFlip.cpp').write_text(body)
     cursor = once((I/'DpuCursor.h').read_text(), 'int32_t(kPanelWidth / 2)', 'int32_t(kPanelWidth)')
     cursor = once(cursor, '(c.layerActive & 0xfu) != 0xfu', 'c.layerActive != 3')
     cursor = once(cursor, 'unsigned m = 0; m < 4;', 'unsigned m = 0; m < 2;')
@@ -214,7 +223,12 @@ def test(out):
     model = model.replace('2400u << 16 | 1696', '3040u << 16 | 952').replace('6784', '3808')
     model = once(once(model, 'r.width = 3392;', 'r.width = 1904;'), 'r.height = 2400;', 'r.height = 3040;')
     (out/'panel_model.inc').write_text(model)
-    for name in ('test_panel', 'test_windows'):
+    tests = ['test_panel', 'test_windows']
+    if os.environ.get('Y700_TM03'):
+        body = (out/'DpuFlip.cpp').read_text()
+        (out/'ScanoutRead.inc').write_text(section(body, 'IOReturn scanoutRead(', '// The flip and slice workers'))
+        tests.append('test_readout')
+    for name in tests:
         sp.run(['/usr/bin/clang++', '-std=c++20', '-Wall', '-Wextra', '-Werror', '-fsanitize=address,undefined',
                 '-fno-sanitize-recover=all', '-I', out, '-I', HERE, '-I', I, '-I', I/'tests',
                 HERE/(name+'.cpp'), '-o', out/name], check=True)

@@ -4,7 +4,9 @@
 
 > **[TurnipMetal 02](y700_turnipmetal/README.md#首次实机启动)** 已合入主线。在一台 TB322FC（16 GB / 512 GB）上，Adreno 830 启动成功，内屏确认 1904 × 3040 UBWC 压缩帧，机主确认桌面和触摸正常。DP 压缩路径仍待实测，QHD / 4K 默认复制，直扫需单独开启。
 >
-> **[从 GitHub 重建 TurnipMetal 02](y700_build/README.md)**　持有原版 v4 Darwin 文件和匹配的 TB322FC 厂包后，可以从空目录构建 E、I 和 TurnipMetal。无需原作者的 E/I 工作目录。已解锁设备从原厂 Android 全量安装的 9008 流程尚未验证，暂无通用刷机包。
+> **[TurnipMetal 03 候选](y700_turnipmetal/README.md#turnipmetal-03)** 已接入编码前 GPU 等待、CPU 与双屏带宽申报、视频解码整页分配和内屏 UBWC 截图。可与 [PowerKit 05](y700_powerkit/README.md) 的四种配置一起构建。03 仍待实机验收。
+
+> **[从 GitHub 重建 TurnipMetal 03](y700_build/README.md)**　持有原版 v4 Darwin 文件和匹配的 TB322FC 厂包后，可以从空目录构建 E、I 和 TurnipMetal。无需原作者的 E/I 工作目录。已解锁设备从原厂 Android 全量安装的 9008 流程尚未验证，暂无通用刷机包。
 
 [本机打包教程](#本机打包教程) · [官方解锁](#y700-gen4-官方解锁) · [构建指南](y700_peripherals/README.md#构建和检查) · [外设验收](y700_peripherals/PACKAGE.md#外设验收) · [显示验收](y700_peripherals/PACKAGE.md#显示与待机验收) · [原厂校准](#原厂校准数据对照表) · [Update History](UPDATE_HISTORY.md) · [致谢与许可](#致谢与许可)
 
@@ -72,7 +74,7 @@
 
 ## 本机打包教程
 
-### 新工作目录构建 TurnipMetal 02
+### 新工作目录构建 TurnipMetal 03
 
 在 Apple Silicon Mac 上准备[本地输入和工具](y700_build/README.md#本地输入)，从空父目录运行。完整流程无需连接平板。Debian x64 可运行源码检查和首装数据检查。
 
@@ -88,7 +90,7 @@ python3 -B -u y700_build/pipeline.py all --offline
 python3 -B y700_build/full.py matrix
 ```
 
-构建输出位于 `../turnip-build/TB322FC-TurnipMetal-02/`。从原厂 Android 首装还须检查独立引导、系统盘及实际分区表。容量表只显示空间预算，六种组合均待首装验证。详见[首装数据检查和归档](y700_build/README.md#原厂首装检查)及[给 Dots 的任务说明](y700_build/DOTS.md)。
+构建输出位于 `../turnip-build/TB322FC-TurnipMetal-03/`。从原厂 Android 首装还须检查独立引导、系统盘及实际分区表。容量表只显示空间预算，六种组合均待首装验证。详见[首装数据检查和归档](y700_build/README.md#原厂首装检查)及[给 Dots 的任务说明](y700_build/DOTS.md)。
 
 ### 历史 I 工作目录的文件更新流程
 
@@ -98,7 +100,7 @@ python3 -B y700_build/full.py matrix
 | --- | --- |
 | 两份公开源码 | 第 1 步的主机测试 |
 | 匹配的 E 基线、工具链和本机备份 | 第 2、3 步生成 I v0.14.9 文件更新包，使用 NativeAdrenoMetal |
-| 通过固定摘要检查的完整 I 工作目录及上游 v0.15.0 文件 | 第 4、5 步生成 TurnipMetal 02 候选文件和本地 ZIP，并在原构建环境回读 |
+| 通过固定摘要检查的完整 I 工作目录及上游 v0.15.0 文件 | 第 4、5 步生成 TurnipMetal 03 候选文件和本地 ZIP，并在原构建环境回读 |
 
 **下文两种历史 ZIP 都含本机数据，仅适用于文件更新。** 不要把 `BOOT.BIN` 当作分区镜像。按 [NOTICE](NOTICE) 将合并二进制、固件、校准文件和归档留在本地，不上传到 Git、Release 或公开日志。
 
@@ -125,7 +127,7 @@ bash check.sh
 完整 [TurnipMetal 主机测试](y700_turnipmetal/README.md#仅用公开源码复验) 请在 Apple Silicon Mac 上使用命令行开发工具、patch 和支持 ASan / UBSan 的 Apple Clang。若 x86_64 主机报 ARM 指令错误或进程被系统终止，请保留失败日志，在上述 Mac 环境中复测。
 
 ```bash
-python3 -B -u y700_turnipmetal/lab.py --host-only
+python3 -B -u y700_turnipmetal/lab.py --tm03 --host-only
 ```
 
 最后应看到 `PASS TurnipMetal host models, public sources only`。此时还没有生成镜像。
@@ -218,7 +220,7 @@ git switch main
 )
 ```
 
-### 4. 构建 TurnipMetal 02 候选文件
+### 4. 构建 TurnipMetal 03 候选文件
 
 保留 `$out` 下的 `combined/`、`apps-exp/VERSION`、`host-deps/`、`camera/`、`perf/`、`private/` 及链接目标。I 版 ZIP 缺少这些中间文件。已有 I 工作目录时，还要在当前检出中用 `python3 -B y700_usb3/stock_phy.py` 生成本地 PHY 表。
 
@@ -248,9 +250,9 @@ done
 选择一个仓库外、尚不存在的候选目录。`--boot` 会链接、构建并回读，成功时输出 `PASS verified local candidate`。已有候选目录时跳过 `--boot`，将 `tm` 指向它。单独运行 `--verify` 仍需原工作目录和工具链。
 
 ```bash
-tm=../turnip-build/TB322FC-TurnipMetal-02
-python3 -B -u y700_turnipmetal/lab.py --boot "$tm"
-python3 -B -u y700_turnipmetal/lab.py --verify "$tm"
+tm=../turnip-build/TB322FC-TurnipMetal-03
+python3 -B -u y700_turnipmetal/lab.py --tm03 --boot "$tm"
+python3 -B -u y700_turnipmetal/lab.py --tm03 --verify "$tm"
 ```
 
 ### 5. 打包并从 ZIP 回读
@@ -258,8 +260,8 @@ python3 -B -u y700_turnipmetal/lab.py --verify "$tm"
 I 版的 `bundle.py` 会检查 NativeAdrenoMetal。TurnipMetal 使用下列独立归档，保留 `boot-args.txt` 供回读。只收录四个指定文件，每次在新目录中创建 ZIP，避免带入旧条目。
 
 ```bash
-dest=$(mktemp -d "$(cd .. && pwd)/tm02-XXXXXXXX")
-pkg=TB322FC-TurnipMetal-02-readback.zip
+dest=$(mktemp -d "$(cd .. && pwd)/tm03-XXXXXXXX")
+pkg=TB322FC-TurnipMetal-03-readback.zip
 (
     cd "$tm"
     shasum -a 256 -c SHA256SUMS
@@ -275,7 +277,7 @@ pkg=TB322FC-TurnipMetal-02-readback.zip
     cd readback
     shasum -a 256 -c SHA256SUMS
 )
-python3 -B -u y700_turnipmetal/lab.py --verify "$dest/readback"
+python3 -B -u y700_turnipmetal/lab.py --tm03 --verify "$dest/readback"
 printf '归档目录 %s\n' "$dest"
 ```
 

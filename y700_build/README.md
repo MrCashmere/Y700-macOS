@@ -1,4 +1,4 @@
-# TB322FC 从空目录重建 TurnipMetal 02
+# TB322FC 从空目录重建 TurnipMetal 03
 
 **构建的终点是通过回读的 Darwin 启动文件。** 首装验收目标为已解锁 BL 的国行 TB322FC 从原厂 Android 全量安装 macOS。下文另列系统盘、原厂分区表和独立引导的检查。当前缺少两档内存的首装引导验证和两档容量的原厂 GPT 样本，尚无可直接交给 9008 工具刷入的通用包。
 
@@ -49,14 +49,23 @@ python3 -B -u y700_build/pipeline.py all --offline
 | --- | --- |
 | E | 从 Git 历史的 `e1020c3`、`b938cc8`、`91302ea` 和 v0.14.0 对象还原驱动。重新链接的内核 SHA-256 必须为 `80216e05e1360dead2aa896c4c300987b4eb428ffa38a4eeabdd517585cd3df7`。中间容器保留 v4 桌面，只供重建使用。 |
 | I | 再次逐字节比对 E。组合内核 SHA-256 必须为 `49e30c5d3d449efc82d7a8f986f31cf6df34065bec7c62cf25780f7a42f624bf`。回读 Project、代码签名、系统层、USB、触控和传感器，记录至 `../peripheral-build/i/verified-i.json`。 |
-| TurnipMetal 02 | 重读并核对本次 I 构建的实际文件，替换图形组件、链接、回读设备树、内核、Data、DP 及外设。最后应输出 `PASS BOOT.BIN`。不同提交和 APFS 元数据会改变完整文件摘要。 |
+| TurnipMetal 03 | 重读并核对本次 I 构建的实际文件，替换图形和视频对象，接入 CPU 与显示带宽申报，核对设备树、内核、Data、DP 及外设。最后应输出 `PASS BOOT.BIN`。不同提交和 APFS 元数据会改变完整文件摘要。 |
 
 ```bash
 python3 -B -u y700_build/pipeline.py verify --offline
-(cd ../turnip-build/TB322FC-TurnipMetal-02 && shasum -a 256 -c SHA256SUMS)
+(cd ../turnip-build/TB322FC-TurnipMetal-03 && shasum -a 256 -c SHA256SUMS)
 ```
 
 `EFI/DARWIN/BOOT.BIN` 是 ESP 内的文件。不要直接写到 Android 的 boot 分区。旧版 `lab.py` 默认仍使用历史 I 文件摘要，重建流程自动启用 `--rebuilt-i` 并重新做内容校验。不要编辑核验记录来接受其他构建。
+
+默认 `tm` 和 `all` 构建 03 基础版。若要在本次重建的 I 上另做 PowerKit 05 四档，先准备[板级补丁和构建环境](../y700_powerkit/README.md#源码构建)，再执行以下命令。历史 I 使用另一套摘要，直接按 PowerKit 说明运行。
+
+```sh
+profiles=../turnip-build/TB322FC-TM03-PowerKit-05
+python3 -Bu y700_turnipmetal/lab.py --tm03 --rebuilt-i --powerkit all --boot "$profiles"
+python3 -Bu y700_turnipmetal/lab.py --tm03 --rebuilt-i --powerkit all --verify "$profiles"
+(cd "$profiles" && shasum -a 256 -c SHA256SUMS)
+```
 
 ## 原厂首装检查
 

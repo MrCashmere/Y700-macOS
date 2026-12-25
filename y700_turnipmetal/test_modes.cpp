@@ -8,6 +8,12 @@
 #include <map>
 #include <string>
 #include <vector>
+static bool bandwidthReady = true;
+extern "C" bool y700_bw_mode(unsigned lines, unsigned hz, bool confirmed) {
+    assert((hz == 60 && lines == 6800) || (hz == 120 && lines == 3400) ||
+           ((hz == 90 || hz == 165) && lines == 3120));
+    return confirmed || bandwidthReady;
+}
 #define Y700_REFRESH_HOST_TEST 1
 #include "gop.cpp"
 // Avoid duplicate local constants when both driver files share a test unit.
@@ -139,6 +145,14 @@ int main(){
     field<uint32_t>(ctx,kOffRefreshHz)=73;
     assert(!y700_setup_timings(nullptr,nullptr,ctx));
     setup(kModes[0]);
+#ifdef Y700_TM03
+    bandwidthReady=false;
+    assert(y700_set_digital_out_mode(ctx,kColorID,1003)==kIOReturnNotReady);
+    assert(!writes && !timingUnconfirmed && timingMatches(kModes[0]));
+    expectMode(kModes[0]);
+    bandwidthReady=true;
+    puts("PASS failed DRAM settlement leaves current mode and timing registers intact");
+#endif
     fault=NoEdge;
     assert(y700_set_digital_out_mode(ctx,kColorID,1003)==kIOReturnNotReady);
     writes=0;

@@ -18,7 +18,7 @@ from storage import (RAM, MODELS, PAGES, BLOCK, LOGICAL, MAP, BLANK, LAYOUT, che
                      regular, disk, stock, capacity, matrix, seed, system_disk)
 
 TOOLS = SRC/"y700-macos/tools"
-TM = SRC.parent/"turnip-build/TB322FC-TurnipMetal-02"
+TM = SRC.parent/"turnip-build/TB322FC-TurnipMetal-03"
 PROGRAMMER = "xbl_s_devprg_ns.melf"
 PROGRAMMER_SHA = "8cc88ed5aab39bd7301205eeef07692625e9d8a72f449c43b477885861e968d6"
 
@@ -98,7 +98,7 @@ def inventory(args):
         files.update(candidate())
         print("PASS candidate digests, factory defaults and empty seed", LOGICAL)
     else:
-        missing.append("TurnipMetal 02 candidate")
+        missing.append("TurnipMetal 03 candidate")
     if args.disk:
         meta = disk(args.disk)
         for name, digest in [("layout.json", LAYOUT), ("pages.bin", MAP), ("macos_nvram.bin", BLANK)]:

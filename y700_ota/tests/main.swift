@@ -600,6 +600,12 @@ func testImage(_ file: String) throws {
     try refuses("cross-capacity image") { _ = try checkRamdisk(rd,liveSize:seed == 208_718_004_224 ? 464_630_317_056 : 208_718_004_224) }
     try refuses("duplicate option") { try checkArguments(cmd+" erhai-boot-guard=360",ota:false) }
     try refuses("short watchdog") { try checkArguments(cmd.replacingOccurrences(of:"guard=360",with:"guard=15"),ota:false) }
+    let clean = cmd.split(separator:" ").filter { !$0.hasPrefix("native-gop-display-shot=") }.joined(separator:" ")
+    try checkArguments(clean,ota:false)
+    try checkArguments(clean+" native-gop-display-shot=1",ota:false)
+    for value in ["0","2","1 native-gop-display-shot=1"] {
+        try refuses("invalid panel readout switch") { try checkArguments(clean+" native-gop-display-shot="+value,ota:false) }
+    }
     try refuses("unknown flag") { try checkArguments(cmd+" unknown=1",ota:false) }
     try refuses("wrong port policy") { try checkArguments(cmd.replacingOccurrences(of:"yhh=6",with:"yhh=0"),ota:false) }
     try refuses("missing host ID") { try checkArguments(cmd.replacingOccurrences(of:"yha=1",with:""),ota:false) }

@@ -21,6 +21,7 @@ struct Hardware {
     Mapping gcc, cc, intf;
     Service svc;
     DisplayPolicy policy{true,true,false,false};
+    bool bandwidthStopped = false;
     bool paused = false, collapse = true, powerOK = true, freeze = false, lost = false, stopStuck = false;
     unsigned begins = 0, ends = 0, cold = 0, wakes = 0, probes = 0, irqs = 0;
 };
@@ -43,8 +44,21 @@ bool flipTransactionLock() { return true; }
 void flipPanelBegin() { assert(y7Cycle.paused()); ++hw.begins; hw.paused = true; }
 void flipPanelEnd(bool paused) { ++hw.ends; hw.paused = paused; }
 void sleepProbeEnqueue(unsigned *) { assert(!hw.paused); ++hw.probes; }
-void coldSleep(unsigned) { assert(hw.paused && gSleepScanoutStopped); ++hw.cold; }
+#ifdef Y700_TM03
+void y700_bw_sleep(bool stopped) {
+    assert(hw.paused && (!stopped || (gSleepScanoutStopped && y7Cycle.dualStop(gSleepState))));
+    hw.bandwidthStopped = stopped;
+}
+#endif
+void coldSleep(unsigned) {
+    assert(hw.paused && gSleepScanoutStopped);
+#ifdef Y700_TM03
+    assert(hw.bandwidthStopped);
+#endif
+    ++hw.cold;
+}
 bool coldWake(unsigned, bool *rebuilt) {
+    assert(!hw.bandwidthStopped);
     ++hw.wakes;
     *rebuilt = hw.collapse && hw.powerOK;
     return hw.powerOK;

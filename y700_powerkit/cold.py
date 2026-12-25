@@ -2,6 +2,7 @@
 """Build only the sleep slice against the TB322FC board, leaving the TM flip path intact."""
 from pathlib import Path
 import hashlib
+import os
 import shutil
 import subprocess as sp
 import sys
@@ -46,7 +47,18 @@ static_assert(sm8750dpu::kPanelVspGpio == 72 && sm8750dpu::kPanelVsnGpio == 73 &
               sm8750dpu::kPanelResetGpio == 98 && sm8750dpu::kPanelOnCount == 37);''')
     s = once(s, '"sm8750-dpu-sleep-scanout"', '"ys"')
     s = once(s, 'uint32_t n = cold::kMdssDepth;', 'uint32_t n = 0;')
-    (out/'DpuSlices.cpp').write_text(patch_display.slices(s))
+    s = patch_display.slices(s)
+    if os.environ.get('Y700_TM03'):
+        s = once(s, 'if (out.ok && y7Cycle.dualStop(gSleepState)) coldSleep(gSleepState.seq);',
+                 '''if (out.ok && y7Cycle.dualStop(gSleepState)) {
+    y700_bw_sleep(true);
+    coldSleep(gSleepState.seq);
+  }''')
+        s = once(s, '    const bool powered = !y7Cycle.unsafe && coldWake',
+                 '''    y700_bw_sleep(false);
+    const bool powered = !y7Cycle.unsafe && coldWake''')
+        s = ('extern "C" void y700_bw_sleep(bool);\n' + s)
+    (out/'DpuSlices.cpp').write_text(s)
 
 
 def test(out):
@@ -61,10 +73,12 @@ def test(out):
                       patch_display.HERE/'test_transition.cpp', patch_display.HERE/'test_platform.cpp'):
         sp.run(['/usr/bin/clang++', '-std=c++20', '-Wall', '-Wextra', '-Werror', '-fsanitize=address,undefined',
                 '-fno-sanitize-recover=all', '-I', out, '-I', ROOT/'y700_refresh',
-                test_file, '-o', out/test_file.stem], check=True)
+                *(['-DY700_TM03'] if os.environ.get('Y700_TM03') else []), test_file, '-o', out/test_file.stem], check=True)
         sp.run([out/test_file.stem], check=True)
     power = staged[staged.index('void coldSleep(unsigned seq)'):staged.index('void coldDsiNote(')]
     wake = staged[staged.index('bool coldWake(unsigned seq,'):staged.index('void publishY700Ready(')]
+    if os.environ.get('Y700_TM03'):
+        wake += '\nvoid y700_bw_sleep(bool stopped) { CHECK(!stopped); }\n'
     (out/'ColdActions.inc').write_text(power + wake + actions[actions.index('void sleepScanoutPostResume()'):])
     src = (DPU.parent/'tests/cold-path.cpp').read_text()
     for edge, old, new in ((3,10000,11000), (4,10000,1000), (5,5000,3000)):

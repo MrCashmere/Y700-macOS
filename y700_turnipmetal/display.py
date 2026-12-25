@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Prepare I display sources against the v0.15 GPU frame and surface contracts."""
 from pathlib import Path
+import os
 import re
 import sys
 
@@ -166,4 +167,8 @@ if __name__ == '__main__':
         raise ValueError('unexpected IOSurface ABI')
     internal = (ROOT/'y700-macos'/GOP).read_text()
     (work/GOP).write_text(adapt((work/GOP).read_text(), decl))
-    (work/'Internal.cpp').write_text(panel(adapt(internal, decl)))
+    body = panel(adapt(internal, decl))
+    if os.environ.get('Y700_TM03'):
+        import shot
+        body = shot.gop(body, work, upstream)
+    (work/'Internal.cpp').write_text(body)

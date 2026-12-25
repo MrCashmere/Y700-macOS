@@ -14,6 +14,8 @@ import tempfile
 import tomllib
 import board_firmware
 import refresh
+import tm03
+import shot
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -44,8 +46,13 @@ def digest(path):
 def host_tests(tmp):
     # Run only the host models in the pinned, unmodified v0.15 checkout.
     run(sys.executable, '-B', HERE/'test_board_firmware.py')
+    if os.environ.get('Y700_TM03'):
+        tm03.video_tests(tmp/'tm03')
+        tm03.model_tests(tmp)
+        shot.test(UP, tmp/'shot')
     tests = tomllib.loads((UP/'tests/host-tests.toml').read_text())['test']
-    for name in ('metal-hazards', 'metal-retirement', 'metal-notifications', 'metal-coded-variants',
+    extra = ('thermal-envelope-governor', 'metal-conformance') if os.environ.get('Y700_TM03') else ()
+    for name in (*extra, 'metal-hazards', 'metal-retirement', 'metal-notifications', 'metal-coded-variants',
                  'gpu-device', 'gpu-bandwidth-votes', 'gpu-opp-policy', 'gpu-hang-recovery'):
         recipe, = [t['run'] for t in tests if t['name'] == name]
         out = tmp/name
@@ -97,6 +104,8 @@ def inputs(tmp):
         meta = release['archives'][name]
         path = INPUT/meta['filename']
         assert path.stat().st_size == meta['bytes'] and digest(path) == meta['sha256']
+        if name == 'kernel' and os.environ.get('Y700_TM03'):
+            members += ['native-kexts/Sm8750Thermal.json', 'native-kexts/Sm8750Thermal']
         run('tar', '-xf', path, *members, cwd=tmp)
     spec = json.loads((tmp/'native-kexts/Sm8750Gpu.json').read_bytes())
     source = json.loads((UP/'drivers/soc/gpu/Sm8750Gpu.json').read_bytes())
@@ -161,7 +170,10 @@ def link(tmp, build, personality, w, kc, *, ports=None):
     if ports:
         ports.install(w, k, tmp/'desktop')
     (k/GPU).rename(w/'original-gpu')
-    shutil.copytree(tmp/'native-kexts', k, dirs_exist_ok=True)
+    if os.environ.get('Y700_TM03'):
+        tm03.install(tmp/'tm03', k)
+    shutil.copytree(tmp/'native-kexts'/GPU, k/GPU)
+    shutil.copyfile(tmp/'native-kexts/Sm8750Gpu.json', k/'Sm8750Gpu.json')
     board_firmware.install(w/'original-gpu', k/GPU, tmp/'desktop')
     display = tmp/'display'
     import panel
@@ -176,6 +188,8 @@ def link(tmp, build, personality, w, kc, *, ports=None):
     entries = json.loads((dp/'objects.json').read_bytes())
     for unit in ('Sm8750Dp', 'Sm8750DpBridge', 'Sm8750DpOut'):
         obj = display/(unit+'.o')
+        if unit == 'Sm8750DpOut' and os.environ.get('Y700_TM03'):
+            assert '_y700_bw_dp' in output('llvm-nm', '-u', obj).split()
         assert entries.count('/build/native-kexts/Sm8750Dp/'+obj.name) == 1
         check_calls(obj)
         assert b'___chkstk_darwin' not in obj.read_bytes()
@@ -221,6 +235,8 @@ def check_kernel(release, candidate, desktop, personality, *, touch_dma_base=Non
             if row['CFBundleIdentifier'] == personality['CFBundleIdentifier']]
     assert gpu['_PrelinkExecutableLoadAddr'] and 'com.apple.iokit.IOSurface' in gpu['OSBundleLibraries']
     assert gpu['IOKitPersonalities']['AGXAccelerator'] == personality
+    if os.environ.get('Y700_TM03'):
+        tm03.verify(candidate)
     print('PASS paired GPU, both displays and I peripherals')
 
 
@@ -230,6 +246,7 @@ def main():
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
+    group.add_argument('--tools', type=Path, metavar='NEW_DIR', help='build the TM03 panel PNG utility only')
     group.add_argument('--host-only', action='store_true', help='run host tests (--ports also needs the local DP ABI input)')
     group.add_argument('--boot', type=Path, metavar='NEW_DIR', help='write a checked local candidate')
     group.add_argument('--verify', type=Path, metavar='DIR', help='read back without a KC rebuild (PowerKit rebuilds its menu and OTA tool)')
@@ -237,7 +254,11 @@ def main():
     parser.add_argument('--ports', action='store_true', help='test or trial-link the board ports without publishing')
     parser.add_argument('--powerkit', choices=('safe', 'charge', 'panel', 'full', 'all'),
                         help='build TB322FC sleep, charging and local OTA under the chosen boot policy')
+    parser.add_argument('--tm03', action='store_true', help='enable TM03 video, display/CPU bandwidth and panel diagnostics')
     args = parser.parse_args()
+    os.environ.pop('Y700_TM03', None)
+    if args.tm03:
+        os.environ['Y700_TM03'] = '1'
     ports = None
     if args.powerkit:
         if args.ports:
@@ -261,6 +282,13 @@ def main():
     assert not output('git', '-C', UP, 'status', '--porcelain')
     with tempfile.TemporaryDirectory(prefix='y700-turnip-') as folder:
         tmp = Path(folder).resolve()
+        if args.tools:
+            if not args.tm03 or args.powerkit or args.ports or args.rebuilt_i or ROOT in args.tools.resolve().parents:
+                parser.error('--tools requires --tm03 alone and a new directory outside this repository')
+            app = shot.tool(UP, tmp/'shot')
+            args.tools.mkdir()
+            shutil.copy2(app, args.tools/app.name)
+            return
         if not args.verify:
             refresh.prepare(tmp, powerkit=bool(args.powerkit))
             host_tests(tmp)

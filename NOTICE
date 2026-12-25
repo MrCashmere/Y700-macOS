@@ -6,6 +6,11 @@ Y700 fork, R3 licensing update
   available under the MIT + NO CLAUDE License (MITNC-1.0).
   See LICENSES/LicenseRef-MITNC-1.0.txt. Upstream code, third-party
   excerpts, other file licences and earlier grants remain unchanged.
+  The TurnipMetal 03 build stages video and display sources, host tests,
+  the thermal object and the gop-shot tool from yzddmr6 and contributors,
+  onepluspad-2pro-macos c5dee36fa8637bc6b558168fc0609f5ae8750547
+  (BSD-2-Clause-Patent, including gop-shot contributions from UniXNU).
+  Their original notices remain in the staged files.
   The original upstream notice follows.
 
 onepluspad-2pro-macos: native macOS on the OnePlus Pad 2 Pro

@@ -69,6 +69,8 @@ def graphics_head(head):
     assert all(tokens.count(t) == 1 for t in retired | {reserve})
     result = b' '.join(b'sm8750-gpu-mem-ws-reserve-mib=1536' if t == reserve else t
                        for t in tokens if t not in retired)
+    if os.environ.get('Y700_TM03'):
+        result += b' native-gop-display-shot=1'
     assert len(result) < len(head) == 1024
     return result.ljust(1024, b'\0')
 
@@ -221,6 +223,7 @@ def readback(tmp, base, path, personality, check_kernel, expected=None, *, expec
     flags = command_line(head, dt).encode().split()
     keys = [f.partition(b'=')[0] for f in flags]
     assert len(keys) == len(set(keys))
+    assert (b'native-gop-display-shot=1' in flags) == bool(os.environ.get('Y700_TM03'))
     assert b'sm8750-gpu-mem-ws-reserve-mib=1536' in flags
     assert b'\0sm8750-gpu-mem-ws-reserve-mib\0' in kc
     for old in (b'ygw', b'ygu', b'sm8750-gpu-mem', b'sm8750-gpu-idle', b'ygd', b'sm8750-gpu-cohtest'):

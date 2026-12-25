@@ -271,6 +271,9 @@ int main() {
         failRelease=true;
         stop();
         assert(active() && !windows[0].empty() && !start(hd));
+#ifdef TM03_MODEL
+        assert(bwWidth==width && bwHz==gTiming.refreshHz);
+#endif
         failRelease=false;
         stop();
         assert(!active() && !mapped && windows[0].empty() && windows[1].empty());
@@ -337,6 +340,9 @@ int main() {
         return ok;
     };
     assert(reservePair(7) && start(qhd8::target,true) && dscActive());
+#ifdef TM03_MODEL
+    assert(bwWidth==2560 && bwHz==240);
+#endif
     dscGranted=false;
     const auto qImage=y700frame::native(2560,1440);
     Present qFrame{2560,1440,true};
@@ -356,5 +362,14 @@ int main() {
     assert(!tiled());
     stop();
     assert(!mapped && !active() && !lock.held);
+#ifdef TM03_MODEL
+    assert(!bwWidth && !bwHz);
+    connected = true;
+    const auto callsBefore=bwCalls;
+    rejectBw = true;
+    assert(!start(hd) && !bwWidth && !bwHz && !active() && !lock.held);
+    assert(bwCalls == callsBefore+2);
+    rejectBw = false;
+#endif
     printf("PASS DP UBWC 720p/1080p slots %#x/%#x, guarded copy, cursor, late latch, decoder rollback, QHD/4K linear, disconnect\n",A,B);
 }

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
-"""Add opt-in TB322FC sleep, charge and local OTA to the TM02 candidate."""
+"""Add opt-in TB322FC sleep, charge and local OTA to the TurnipMetal candidate."""
 from pathlib import Path
+import os
 import subprocess as sp
 import sys
 import struct
@@ -62,7 +63,7 @@ def verify(kc):
                    b'Y700HostSleepGuard', b'Y700DPSleepGuard', b'Y700 DP: docked power key',
                    b'Y700EstimatedInputMw', b'Y700FirmwareManagedPower', b'UfsWbResumeChecks'):
         assert marker in kc, marker
-    print('PASS TM02 PowerKit kernel features')
+    print('PASS PowerKit 05 kernel features')
 
 
 def boot_tree(head, tree, profile):
@@ -172,6 +173,14 @@ def check_set(tmp, path):
     # A self-consistent manifest alone cannot identify a replacement CLI.
     assert tool.read_bytes() == (tmp/'ota/y700-ota').read_bytes(), 'OTA tool differs from local build'
     assert (tool.parent/'y700-ota-LICENSE.txt').read_bytes() == (ROOT/'LICENSES/legion-y700-gen4-macos.txt').read_bytes()
+    if os.environ.get('Y700_TM03'):
+        import shot
+        app = tool.parent/'gop-shot'
+        built = tmp/'shot/gop-shot'
+        if not built.exists():
+            shot.tool(ROOT.parent/'turnip-upstream-015', built.parent)
+        assert app.read_bytes() == built.read_bytes(), 'gop-shot differs from local build'
+        sp.run(['codesign', '--verify', '--strict', app], check=True)
     assert checksums(path) == (path/'SHA256SUMS').read_text()
     sp.run(['codesign', '--verify', '--strict', tool], check=True)
     identities = set()
@@ -185,6 +194,8 @@ def check_set(tmp, path):
 
 def finish_set(tmp, path):
     shutil.copytree(tmp/'ota', path/'tools')
+    if os.environ.get('Y700_TM03'):
+        shutil.copy2(tmp/'shot/gop-shot', path/'tools/gop-shot')
     shutil.copyfile(ROOT/'y700_ota/README.md', path/'tools/README.md')
     shutil.copyfile(ROOT/'y700_powerkit/README.md', path/'README.md')
     (path/'SHA256SUMS').write_text(checksums(path))

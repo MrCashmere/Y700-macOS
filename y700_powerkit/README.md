@@ -1,5 +1,7 @@
 <!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
-# TB322FC · TurnipMetal 02 PowerKit 05
+# TB322FC · TurnipMetal 与 PowerKit 05
+
+TurnipMetal 03 的四档候选保留 05 的策略，新增显示带宽管理和内屏抓取。请配套使用同一输出目录的 `tools/y700-ota`，旧工具会拒绝新增的 `native-gop-display-shot=1` 参数。仅在目标机需要截图时运行 `sudo tools/gop-shot --stdout > panel.png`，请保护好生成的文件。工具通过 Metal 解压原始帧，抓取时切帧会返回忙，静止画面后重试。
 
 目标为国行 Y700 四代 16+512 GB、本地 v4 布局、macOS 27.3。四组本地候选使用相同的内核、Project、传感器包和空 Data 种子，只改变设备树中的启动参数。**尚无平板实测。** 先核对硬件、系统逻辑容量、启动器与同机恢复材料。旧内核没有 ESP 接口，首次部署仍依赖现有维护路径。保留原有启动包、传感器包、同机 ESP 与 9008 救援条件。
 
@@ -62,9 +64,9 @@ Y700ColdPanelReady 表示最近一次初始化或唤醒后的冷恢复可用状�
 export PATH="$PWD/../bin:$PATH"
 export PYTHONPATH="$PWD/../peripheral-build/i/host-deps"
 export Y700_UNICORN_PYTHON=/usr/bin/python3
-python3 -B y700_turnipmetal/lab.py --powerkit full --host-only
-python3 -B y700_turnipmetal/lab.py --powerkit all --boot ../turnip-build/TB322FC-TM02-PowerKit-05
-python3 -B y700_turnipmetal/lab.py --powerkit all --verify ../turnip-build/TB322FC-TM02-PowerKit-05
+python3 -B y700_turnipmetal/lab.py --tm03 --powerkit full --host-only
+python3 -B y700_turnipmetal/lab.py --tm03 --powerkit all --boot ../turnip-build/TB322FC-TM03-PowerKit-05
+python3 -B y700_turnipmetal/lab.py --tm03 --powerkit all --verify ../turnip-build/TB322FC-TM03-PowerKit-05
 ~~~
 
-构建输出须为新目录。面板时序与重试来自 [Legion elden 补丁 02](https://github.com/chenyuhao0628/legion-y700-gen4-macos/tree/0c58a093b16317806a316ee00e1ce1d38c12a14b)，充电与 OTA 参考 [63bb0b66](https://github.com/chenyuhao0628/legion-y700-gen4-macos/tree/63bb0b66a2f1f1f79bfaabeb2343041295171468)。上游版权归 chenyuhao0628、yzddMr6 及贡献者，保留 BSD-2-Clause-Patent 和逐文件许可。仅供本机测试，不包含公开分发授权。
+构建输出须为新目录。复现 02 图形路径时去掉 `--tm03`，另选输出目录。旧包的工具逐字节验证需使用构建时的提交与工具链。面板时序与重试来自 [Legion elden 补丁 02](https://github.com/chenyuhao0628/legion-y700-gen4-macos/tree/0c58a093b16317806a316ee00e1ce1d38c12a14b)，充电与 OTA 参考 [63bb0b66](https://github.com/chenyuhao0628/legion-y700-gen4-macos/tree/63bb0b66a2f1f1f79bfaabeb2343041295171468)。上游版权归 chenyuhao0628、yzddMr6 及贡献者，保留 BSD-2-Clause-Patent 和逐文件许可。仅供本机测试，不包含公开分发授权。

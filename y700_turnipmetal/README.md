@@ -2,11 +2,40 @@
 
 基线为 [Y700 I v0.14.9](https://github.com/MrCashmere/Y700-macOS/commit/5ec89c0fac51f32ab9265ff08a7682025e01b318)，图形栈固定到[一加 v0.15.0 预览版](https://github.com/yzddmr6/onepluspad-2pro-macos/releases/tag/v0.15.0) 的 [c5dee36](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/c5dee36fa8637bc6b558168fc0609f5ae8750547)。
 
-**TB322FC 已实测进入桌面，机主确认内屏画面和触摸正常。** TurnipMetal 02 已记录内屏首个 UBWC 压缩帧。DP 720p、1080p、QHD 和 UHD 的压缩路径目前只通过主机模拟，QHD / UHD 直扫默认关闭。脚本不连接平板，默认只做离线链接，显式指定 `--boot` 才生成本地候选文件。主线打包仍要求原来的 NativeAdrenoMetal。[仅用公开源码复验](#仅用公开源码复验) · [本地构建和回读](#本地构建和回读启动候选文件) · [来源与许可](#来源与许可)
+**TurnipMetal 02 曾在 TB322FC 上进入桌面，机主确认内屏画面和触摸正常。** TurnipMetal 02 已记录内屏首个 UBWC 压缩帧。DP 720p、1080p、QHD 和 UHD 的压缩路径目前只通过主机模拟，QHD / UHD 直扫默认关闭。脚本不连接平板，默认只做离线链接，显式指定 `--boot` 才生成本地候选文件。主线打包仍要求原来的 NativeAdrenoMetal。[仅用公开源码复验](#仅用公开源码复验) · [本地构建和回读](#本地构建和回读启动候选文件) · [来源与许可](#来源与许可)
 
 **深睡、充电与机内更新**　[PowerKit 候选和验证步骤](../y700_powerkit/README.md) 使用独立的 `--powerkit` 入口，提供 safe、charge、panel 和 full 四种配置。完成离线回读后仍需实机验收。原来的 `--ports` 继续用于单独的外设试链接。
 
 **外设离线候选**　[五项移植和复验记录](PORTS.md)涵盖 UFS、相机、触控 DMA、DP 接坞休眠和只读充电遥测。仅在加上 `--ports` 时接入临时构建。下文的实机记录均来自原版。
+
+## TurnipMetal 03
+
+[离线验收记录、五份启动镜像的摘要和复验命令](VALIDATION-03.md)
+
+本版基于 PowerKit 05 提交 `a6a9498`，上游固定在 v0.15.0 的 `c5dee36`。先校验 I 的内核和 Project，再在临时目录替换组件。直接运行 [lab.py](lab.py) 时显式传 `--tm03`，省略此参数保留 02 路径。[从空目录构建](../y700_build/README.md) 的 `pipeline.py` 默认选 03。
+
+| 项目 | 实现与检查 |
+| --- | --- |
+| P0 编码同步 | [tm03.py](tm03.py) 在读取 IOSurface 前等待 GPU 完成，失败时释放引用并放弃读取。会话模型覆盖 AVC、HEVC 8/10 位、分片、忙碌回退、非本任务表面和等待失败。 |
+| P1 DRAM 带宽 | CPU 两簇沿用 v0.15.0 已校验发行包的 Thermal 对象。构建前核对板级热管理配置、头文件、模块清单和依赖。内屏与 DP 共用一个显示客户端，按全宽、垂直总行数、刷新率、每像素 4 字节与 20% 余量相加。DSC 不减计显存流量。升档申请失败时退出，锁存未确认保留较高值，DP 仅在确认停流后释放。PowerKit 在内屏双路停稳后撤销内屏申请，冷恢复前重新申请。 |
+| P1 解码分配 | NV12 / P010 使用整页分配的 `IOSurfaceAllocSize`，保留原有复制回退。854 × 480 样例的有效布局为 645,120 字节，分配为 647,168 字节。 |
+| P2 内屏截图 | [shot.py](shot.py) 校验 1904 × 3040 的实际显示槽、标志区地址、平面、偏移和映射长度。持有 IOSurface 使用计数及窗口引用。只读接口仅允许 root，压缩帧导出 98,304 字节元数据和 23,347,200 字节像素块。发生切帧时返回忙。独立的 arm64 工具通过 Metal 解压并生成 PNG。 |
+
+回读直接检查内核集合内各模块的代码段，确认编码等待、CPU 与显示带宽调用均指向配套 GPU 模块。四档构建还会对比内核、Project、Data 种子与信任缓存，核对本机重建的 OTA 工具和截图工具。外屏保留原来的复制、直扫开关、DSC、音频和断连处理。
+
+### 抓取内屏
+
+`--powerkit all` 在输出的 `tools/` 中提供 `gop-shot`。基础版可在开发机单独构建工具，输出到新目录。
+
+```sh
+python3 -B y700_turnipmetal/lab.py --tm03 --tools ../turnip-build/TB322FC-TM03-tools
+```
+
+把工具复制到已运行 03 的平板。在目标机上用 `sudo ./gop-shot panel.png` 写入新的本地文件。工具会检查显示布局和 Metal 纹理大小，尺寸不符、命令执行失败或表面繁忙时拒绝生成压缩帧截图。不要上传含私人信息的画面。此接口只读取内屏基础图层，未合成硬件光标或 DP 独立桌面。
+
+### 03 实机待验
+
+优先检查内屏、触摸、录屏及 AVC / HEVC 导出，再验证 854 × 480 和高分辨率解码、刷新率切换、接坞与休眠恢复。对比压缩和线性画面的颜色、方向与边界，记录带宽、欠载、掉帧和实际功耗。下节实机记录只适用于 02。
 
 ## 首次实机启动
 
@@ -94,7 +123,7 @@ CTL1 翻转超时后，禁止写入两个槽位，直到确认延迟生效或旧
 ```sh
 git clone --branch v0.15.0 --depth 1 https://github.com/yzddmr6/onepluspad-2pro-macos.git ../turnip-upstream-015
 git -C ../turnip-upstream-015 rev-parse HEAD
-python3 -B -u y700_turnipmetal/lab.py --host-only
+python3 -B -u y700_turnipmetal/lab.py --tm03 --host-only
 ```
 
 脚本核对上游提交，运行 GPU、Metal、帧布局、内屏、SMMU 和 DP 模型，结束时输出 `PASS TurnipMetal host models, public sources only`。不需要可启动镜像、私有输入、预编译包或本机校准数据。此模式不编译内核模块。
@@ -115,7 +144,7 @@ export PYTHONPATH="$PWD/../peripheral-build/i/host-deps"
 export Y700_UNICORN_PYTHON=/usr/bin/python3
 bash check.sh
 bash y700_dp/test.sh
-python3 -B -u y700_turnipmetal/lab.py
+python3 -B -u y700_turnipmetal/lab.py --tm03
 ```
 
 主机测试覆盖 GPU 设备模型、Metal 资源依赖、回收、通知、编码变体、五种分辨率的布局边界、光标、超时与空画面。Apple Clang 下，GPU 测试仅在临时副本初始化一个占位变量并给模拟方法改名，避免 Mach-O 汇编别名重名。保留原断言、地址检查和未定义行为检查。测试没有执行真机着色器或实际显示扫描。
@@ -125,9 +154,9 @@ python3 -B -u y700_turnipmetal/lab.py
 使用上节的本地输入和环境变量。输出目录必须是仓库外的新目录。第一条命令包括完整链接和回读，第二条命令可单独复验已有候选文件，无需重新链接。
 
 ```sh
-out=../turnip-build/TB322FC-TurnipMetal-02
-python3 -B -u y700_turnipmetal/lab.py --boot "$out"
-python3 -B -u y700_turnipmetal/lab.py --verify "$out"
+out=../turnip-build/TB322FC-TurnipMetal-03
+python3 -B -u y700_turnipmetal/lab.py --tm03 --boot "$out"
+python3 -B -u y700_turnipmetal/lab.py --tm03 --verify "$out"
 (cd "$out" && shasum -a 256 -c SHA256SUMS)
 ```
 

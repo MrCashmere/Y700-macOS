@@ -2,6 +2,7 @@
 """Add bounded, double-buffered UBWC to the generated external driver only."""
 from pathlib import Path
 import runpy
+import os
 import subprocess as sp
 import sys
 from display import GOP, HERE, ROOT, once, span
@@ -19,6 +20,13 @@ def service(s):
 
 
 def output(s):
+    if os.environ.get('Y700_TM03'):
+        s = '#include "Bandwidth.h"\n' + s
+        s = once(s, '    gTiming=t;   // stop', '''    if (!y700_bw_dp(t.width,t.vTotal,t.refreshHz)) {
+        y700_bw_dp(0,0,0);
+        return false;
+    }
+    gTiming=t;   // stop''')
     s = once(s, '#include "Transport.h"', '#include "Transport.h"\n#include "DpuUbwc.h"')
     s = once(s, 'IODeviceMemory::withRange(kMdp, kMdpBytes)', 'IODeviceMemory::withRange(kMdp-0x1000, kMdpBytes+0x1000)')
     s = once(s, '    gMdp = va;', '    gMdp = va+0x1000;')
@@ -91,6 +99,8 @@ bool disarmLocked()''')
     gScan = {};
     gPair.owned=false;
     gTouched = false;''')
+    if os.environ.get('Y700_TM03'):
+        s = once(s, '    retireStores();', '    retireStores();\n    y700_bw_dp(0,0,0);')
     s = once(s, '!gTiming.validFrame(gFrontPhys)', '!validFront()')
     return span(s, '// fix6 double buffer: stage DMA0', '// fix6 single-buffer mitigation:', '''bool present(uint32_t addr, y700frame::Present &request)
 {
@@ -200,6 +210,18 @@ uint32_t mdssRead(uint32_t off) {
 }
 '''
     body = span(body, '__attribute__((noinline)) uint32_t mmioRd', '#include "Encoder.inc"', mmio)
+    if os.environ.get('Y700_TM03'):
+        stubs += '''
+#define TM03_MODEL 1
+static bool rejectBw;
+static unsigned bwWidth, bwHz, bwCalls;
+extern "C" bool y700_bw_dp(uint32_t width, uint32_t vt, uint32_t hz) {
+    assert((!width && !vt && !hz) || (width && vt && hz));
+    ++bwCalls;
+    bwWidth=width; bwHz=hz;
+    return !rejectBw;
+}
+'''
     (work/'dp_model.inc').write_text(stubs+body)
     common = ROOT/'y700-macos/drivers'
     flags = ['-std=c++20', '-O1', '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
