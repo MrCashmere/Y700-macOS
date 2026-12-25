@@ -46,10 +46,42 @@ static void exercise(bool second) {
         const auto image=y700frame::native(width,height);
         CHECK(image.bytes==(width==2560 ? 14819328 : 33316864));
         const unsigned n=unsigned((image.bytes+win::cursorBytes)/4096);
+#ifdef Y700_TM03
+        // Fail setup and its rollback. The same pool must be remappable
+        // after sync recovers, but never on a different route or raster.
+        for (unsigned fault=0; fault<5; ++fault) {
+            const auto released=pool.releases;
+            pool.invalid=fault==1;
+            pool.failSecond=fault==2;
+            r.smmu.syncStuck=fault<3;
+            r.smmu.dropReg=fault==3 ? r.smmu.cb()+sm::kTlbiAll :
+                            fault==4 ? r.smmu.cb()+sm::kTlbSync : ~0u;
+            for (unsigned retry=0; retry<3; ++retry)
+                CHECK(!f.dpOpen(pool,width,height) && f.dpHeld && pool.pinned &&
+                      !f.dpPages && pool.releases==released);
+            pool.invalid=pool.failSecond=r.smmu.syncStuck=false;
+            r.smmu.dropReg=~0u;
+            auto &s2cr=r.smmu.regs[sm::s2crOffset(f.plan.group)];
+            const auto writes=r.smmu.writes.size();
+            CHECK(!f.dpOpen(pool,width==2560?3840:2560,width==2560?2160:1440));
+            s2cr^=1u<<24;
+            CHECK(!f.dpOpen(pool,width,height) && pool.pinned && r.smmu.writes.size()==writes);
+            s2cr^=1u<<24;
+            CHECK(f.dpOpen(pool,width,height) && f.dpPages==n && pool.releases==released);
+            if (f.dpPages!=n) return;
+            for (unsigned i=0; i<2; ++i) {
+                uint64_t pa=0;
+                CHECK(r.smmu.translate(win::base(i),&pa) && pa==pool.pa(i,0));
+                CHECK(!sm::lookup(f.tables,win::base(i)+(n+sm::kGuardPages)*4096).ok);
+            }
+            CHECK(f.dpClose(pool) && pool.releases==released+1 && !pool.pinned && !f.dpHeld);
+        }
+        printf("PASS DP S%u %ux%u copy pool retry after five setup and TLB failures\n",
+               second?2:1,width,height);
+#endif
         const auto alloc=pool.allocations;
         CHECK(f.dpOpen(pool,width,height) && f.dpHeld && pool.pinned && f.dpPages==n);
         CHECK(f.dpOpen(pool,width,height) && pool.allocations==alloc+2);
-        CHECK(!f.dpOpen(pool,width==2560?3840:2560,width==2560?2160:1440));
         CHECK(r.ram.coherent() && sameTarget(scan,f.current));
         CHECK(std::equal(previous.begin(),previous.end(),r.ram.cpu.begin()));
         for (unsigned i=0; i<2; ++i) {
@@ -76,6 +108,16 @@ static void exercise(bool second) {
         CHECK(f.dpPin(width,height,0,src)==Pin::copy);
         r.hw.failCleanBytes=0;
         CHECK(!producer.refs && !producer.uses && !f.dpPinned());
+#ifdef Y700_TM03
+        r.smmu.syncStuck=true;
+        CHECK(f.dpPin(width,height,0,src)==Pin::retained);
+        CHECK(producer.refs==1 && producer.uses==1 && f.dpPinned());
+        CHECK(f.dpPin(width,height,0,src)==Pin::blocked);
+        CHECK(!f.dpUnpin(0) && producer.refs==1 && producer.uses==1);
+        r.smmu.syncStuck=false;
+        CHECK(f.dpUnpin(0) && !f.dpPinned() && !producer.refs && !producer.uses);
+        CHECK(!sm::lookup(f.tables,win::direct(0)).ok && r.ram.coherent());
+#endif
         CHECK(f.dpPin(width,height,0,src)==Pin::ready && !pool.pinned);
         CHECK(f.dpPin(width,height,0,src)==Pin::blocked);
         CHECK(f.dpPin(width,height,1,src)==Pin::ready && producer.refs==2 && producer.uses==2);
@@ -127,6 +169,8 @@ static void exercise(bool second) {
         CHECK(!f.dpClose(pool) && f.dpHeld && pool.pinned && pool.releases==releases);
         CHECK(r.smmu.writes.size()==writes && sm::lookup(f.tables,win::first).ok);
         cb[reg]^=change;
+        // Explicit close is terminal even if its first attempt failed.
+        CHECK(!f.dpOpen(pool,2560,1440) && pool.pinned && r.smmu.writes.size()==writes);
         CHECK(f.dpClose(pool) && pool.releases==releases+1 && !pool.pinned);
     }
     printf("PASS DP S%u same bank, changed SMR/S2CR/SCTLR rejected, leases retained until retry\n",second?2:1);
@@ -197,6 +241,13 @@ static void restoreEnabled() {
     auto &f=r.f;
     CHECK(f.dpOpen(pool,2560,1440));
     CHECK(!f.smmuStop("test") && f.dpDeferredStop);
+    FakeSurface late(0x960000000ull,14819328);
+    const auto beforePin=r.smmu.writes.size();
+    CHECK(!f.dpOpen(pool,2560,1440));
+    CHECK(f.dpPin(2560,1440,0,{&late,&late,0})==win::Pin::blocked);
+    CHECK(!late.uses && !late.refs && r.smmu.writes.size()==beforePin);
+    if (f.dpPinned()) return;
+    puts("PASS DP deferred bank stop refuses new direct and copy mappings without writes");
     r.smmu.dropReg=cb+sm::kTtbr0Hi;
     CHECK(!f.dpClose(pool) && !f.dpHeld && f.dpDeferredStop && pool.releases==1);
     CHECK(!(regs[cb]&sm::kSctlrM) && regs[cb+sm::kTtbr0Hi]!=f.found.ttbr0hi);

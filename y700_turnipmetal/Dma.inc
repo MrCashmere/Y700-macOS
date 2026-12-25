@@ -10,6 +10,7 @@ struct Scan {
 #ifdef Y700_TM03
     y700frame::Cursor pendingCursor{};
     bool warned = false;
+    uint32_t retiring = 0;
 #endif
 } gScan;
 
@@ -85,6 +86,20 @@ uint32_t cursorAddress(uint32_t addr,const y700frame::Image &image) {
     return slot < 0 ? addr+uint32_t(y700frame::cursorOffset(image)) : directCursor(unsigned(slot));
 }
 
+#ifdef Y700_TM03
+// Only never-submitted slots and confirmed former fronts may enter this
+// mask. An unresolved CTL flush keeps both slots out of this retry path.
+void retireSlot(unsigned i) {
+    if (y700_dp_unpin(i)) {
+        gScan.retiring &= ~(1u << i);
+        return;
+    }
+    if (!(gScan.retiring & (1u << i)))
+        note("DP IOSurface retirement failed, retrying before reuse");
+    gScan.retiring |= 1u << i;
+}
+#endif
+
 bool stagePayload(uint32_t addr, y700frame::Present &r, const y700frame::Image &image)
 {
     const auto &src = r.source;
@@ -104,6 +119,9 @@ bool stagePayload(uint32_t addr, y700frame::Present &r, const y700frame::Image &
             dst = stores+(directCursor(unsigned(borrowed))-erhaidpext::kFramebufferPhys);
         }
         const auto pin = y700_dp_pin(r.width,r.height,unsigned(borrowed),&src.direct);
+#ifdef Y700_TM03
+        if (pin == y700window::Pin::retained) gScan.retiring |= 1u << unsigned(borrowed);
+#endif
         r.retryCopy = pin == y700window::Pin::copy;
         if (pin != y700window::Pin::ready) return false;
     } else if (slot >= 0) {
@@ -124,17 +142,25 @@ bool stagePayload(uint32_t addr, y700frame::Present &r, const y700frame::Image &
     return slot < 0 || y700_dp_window_publish(unsigned(slot));
 }
 
-bool decoderFailed() {
-    bool error = false;
-    for (unsigned i=0; i<(gTiming.dual?2u:1u); ++i) {
-        const uint32_t reg = (i?kDma1:kDma0)+kUbwcError;
-        if (mmioRd(reg) & ~ub::kErrorClear) {
-            mmioWr(reg,ub::kErrorClear);
-            note("UBWC error on DMA%u, refusing compressed frames until modeset",i);
-            error = true;
-        }
+enum class DecoderStatus { ok, fault, unreadable };
+DecoderStatus decoderStatus() {
+    const unsigned lanes = gTiming.dual ? 2u : 1u;
+    unsigned faults = 0;
+    // Sample both halves before acknowledging either. A transient lost
+    // read must not discard the other half's real fault or blank the frame.
+    for (unsigned i=0; i<lanes; ++i) {
+        const uint32_t status = mmioRd((i?kDma1:kDma0)+kUbwcError);
+#ifdef Y700_TM03
+        if (status == UINT32_MAX) return DecoderStatus::unreadable;
+#endif
+        if (status & ~ub::kErrorClear) faults |= 1u << i;
     }
-    return error;
+    for (unsigned i=0; i<lanes; ++i) {
+        if (!(faults & (1u << i))) continue;
+        mmioWr((i?kDma1:kDma0)+kUbwcError,ub::kErrorClear);
+        note("UBWC error on DMA%u, refusing compressed frames until modeset",i);
+    }
+    return faults ? DecoderStatus::fault : DecoderStatus::ok;
 }
 
 void stagePipe(uint32_t dma, uint32_t addr, const y700frame::Image &image) {
@@ -172,7 +198,9 @@ bool stageFrame(uint32_t token, y700frame::Present &r)
     const uint32_t blend = kCtlFlushCtl | kLm4FlushBit | (dual ? kLm5FlushBit : 0u);
     const uint32_t mask = dmaFlush(dual) | (r.cursor.width || gScan.cursor ? blend : 0u);
     if (mmioRd(kCtl1+kCtlFlush) & (mask | (r.cursor.width ? cursorFlush : 0u))) return false;
-    if (gScan.tiled && decoderFailed()) {
+    const auto status = gScan.tiled ? decoderStatus() : DecoderStatus::ok;
+    if (status == DecoderStatus::unreadable) return false;
+    if (status == DecoderStatus::fault) {
         gScan.disabled = r.decoderFault = true;
         if (r.tiled) {
             auto *stores = frameStores();
@@ -182,6 +210,14 @@ bool stageFrame(uint32_t token, y700frame::Present &r)
             r.tiled = false;
         }
     }
+#ifdef Y700_TM03
+    if (gScan.retiring) {
+        for (unsigned i=0; i<y700window::count; ++i)
+            if ((gScan.retiring & (1u << i)) && y700window::direct(i) != gFrontPhys) retireSlot(i);
+        // A linear fallback does not use the direct windows.
+        if (gScan.retiring && r.tiled) return false;
+    }
+#endif
     const auto image = r.tiled ? y700frame::native(r.width,r.height) : y700frame::Image{};
     if (r.tiled && (gScan.disabled || !sharedLayout() || !y700frame::backing(image,r.source.bytes))) {
         r.decoderFault = gScan.disabled;
@@ -195,7 +231,11 @@ bool stageFrame(uint32_t token, y700frame::Present &r)
     if (addr == gFrontPhys || (r.tiled && !stagePayload(addr,r,image))) return false;
     if (!runningLocked() || (r.tiled && !sharedLayout())) {
         const int slot = y700window::directIndex(addr);
+#ifdef Y700_TM03
+        if (slot >= 0) retireSlot(unsigned(slot));
+#else
         if (slot >= 0) y700_dp_unpin(unsigned(slot));
+#endif
         return false;
     }
     __asm__ volatile("dsb sy" ::: "memory");
@@ -318,10 +358,14 @@ bool presentLocked(uint32_t addr, y700frame::Present &r)
             gScan.cursor = gScan.nextCursor;
             gScan.pending = 0;
             r.queued = false;
+#ifdef Y700_TM03
+            if (old >= 0) retireSlot(unsigned(old));
+#else
             if (old >= 0 && !y700_dp_unpin(unsigned(old))) {
                 gScan.disabled = true;
                 note("DP IOSurface retirement failed, holding mapping until stop");
             }
+#endif
             return true;
         }
         if (r.poll || r.latchUs >= gTiming.waitLimitUs()) break;

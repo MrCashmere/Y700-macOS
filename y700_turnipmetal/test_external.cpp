@@ -9,6 +9,10 @@ namespace win = y700window;
 static std::vector<uint8_t> windows[2];
 static bool failMap, failPublish, failRelease;
 static bool pinned[2];
+#ifdef Y700_TM03
+static bool loseLayoutOnPin;
+static unsigned releases[2];
+#endif
 static win::Pin pinResult=win::Pin::ready;
 extern "C" uint64_t y700_dp_pool_bytes() {
     assert(lock.held);
@@ -18,12 +22,19 @@ extern "C" win::Pin y700_dp_pin(uint32_t w,uint32_t h,unsigned i,const win::Sour
     assert(win::supported(w,h) && i<2 && lock.held && !pinned[i]);
     assert(src && src->surface && src->surface==src->memory && !src->offset);
     pinned[i]=pinResult==win::Pin::ready;
+#ifdef Y700_TM03
+    if (pinResult==win::Pin::retained) pinned[i]=true;
+    if (loseLayoutOnPin) sm8750dpout::layoutReady=false;
+#endif
     return pinResult;
 }
 extern "C" bool y700_dp_unpin(unsigned i) {
     assert(lock.held && i<2 && pinned[i]);
     assert(sm8750dpout::gFrontPhys!=win::direct(i));
     if (failRelease) return false;
+#ifdef Y700_TM03
+    ++releases[i];
+#endif
     pinned[i]=false;
     return true;
 }
@@ -259,6 +270,23 @@ int main() {
             assert(reg(dma+kSrcFormat)==(kFormatBgra|ub::kFormatFrameUbwc));
             assert(reg(lm+lmStage(1)+kLmFgSrcSel)==(dual?0xc002u:0xc001u));
         }
+#ifdef Y700_TM03
+        // An all-ones decoder status is not evidence of an actual decode fault.
+        const auto beforeError=writes;
+        for (unsigned i=0; i<(dual?2u:1u); ++i) {
+            const auto addr=(i?kDma1:kDma0)+kUbwcError;
+            reg(addr)=UINT32_MAX;
+            assert(!show() && writes==beforeError && !gScan.disabled && gFrontPhys==win::first);
+            assert(!gScan.pending && !screen.fExtPending.poll && reg(addr)==UINT32_MAX);
+            reg(addr)=0;
+        }
+        if (dual) {
+            reg(kDma0+kUbwcError)=1;
+            reg(kDma1+kUbwcError)=UINT32_MAX;
+            assert(!show() && writes==beforeError && !gScan.disabled && reg(kDma0+kUbwcError)==1);
+            reg(kDma0+kUbwcError)=reg(kDma1+kUbwcError)=0;
+        }
+#endif
         src.data[0]=0x11;
         stuckFlush=true;
         assert(!show() && screen.fExtPending.poll && gScan.pending==win::base(1));
@@ -299,8 +327,30 @@ int main() {
         invalidated=0;
         pinResult=win::Pin::blocked;
         assert(!show() && !invalidated && gFrontPhys==A && !screen.fExtPending.poll);
+#ifdef Y700_TM03
+        const auto rollbackWrites=writes, released=releases[0];
+        assert(!gScan.retiring); // blocked is not permission to unpin
+        pinResult=win::Pin::retained;
+        assert(!show() && pinned[0] && gScan.retiring==1 && !screen.fExtPending.poll);
+        pinResult=win::Pin::ready;
+        failRelease=true;
+        assert(!show() && pinned[0] && gScan.retiring==1 && writes==rollbackWrites);
+        failRelease=false;
+        pinResult=win::Pin::blocked;
+        assert(!show() && !pinned[0] && !gScan.retiring && releases[0]==released+1);
+        // Mapping succeeded but the post-pin layout check failed.
+        pinResult=win::Pin::ready;
+        loseLayoutOnPin=failRelease=true;
+        assert(!show() && pinned[0] && !gScan.pending && gScan.retiring==1);
+        loseLayoutOnPin=failRelease=false;
+        layoutReady=true;
+        assert(writes==rollbackWrites && gFrontPhys==A);
+#endif
         pinResult=win::Pin::ready;
         assert(show() && gFrontPhys==win::direct(0) && pinned[0] && !pinned[1]);
+#ifdef Y700_TM03
+        assert(!gScan.retiring && releases[0]==released+2);
+#endif
         assert(screen.direct && !screen.poolBytes && screen.frameBytes==layout.bytes);
         assert(reg(cursorPipe+kSrc0Addr)==directCursor(0));
         assert(!memcmp(frameStores()+(directCursor(0)-A),cursor.data.data(),32));
@@ -352,7 +402,31 @@ int main() {
         badLatch=(dual?kDma1:kDma0)+kUnpack;
         assert(!screen.extFlipPresent(screen.fExtPending) && pinned[0] && pinned[1]);
         badLatch=0;
+#ifdef Y700_TM03
+        // A confirmed latch can still lose the TLB ack for the old surface.
+        failRelease=true;
+        assert(screen.extFlipPresent(screen.fExtPending) && pinned[0] && pinned[1]);
+        assert(gScan.retiring==1 && !gScan.disabled && !screen.fExtPending.poll);
+        const auto heldWrites=writes;
+        assert(!show() && pinned[0] && pinned[1] && writes==heldWrites && gFrontPhys==win::direct(1));
+        failRelease=false;
+        assert(show() && pinned[0] && !pinned[1] && gFrontPhys==win::direct(0));
+        assert(show() && !pinned[0] && pinned[1]);
+        // Fall back to linear while both direct mappings are quarantined.
+        const auto done0=releases[0], done1=releases[1];
+        failRelease=true;
+        assert(show() && gScan.retiring==2 && gFrontPhys==win::direct(0));
+        assert(plain() && gFrontPhys==A && pinned[0] && pinned[1] && gScan.retiring==3);
+        assert(!show() && gScan.retiring==3 && !screen.fExtPending.poll);
+        failRelease=false;
+        assert(show() && !gScan.retiring && pinned[0] && !pinned[1]);
+        assert(releases[0]==done0+1 && releases[1]==done1+1);
+        assert(show() && !pinned[0] && pinned[1]);
+        printf("PASS DP %ux%u %s transient decoder reads, unsubmitted and retired direct slots, linear recovery\n",
+               width,height,dual?"split":"single");
+#else
         assert(screen.extFlipPresent(screen.fExtPending) && !pinned[0] && pinned[1]);
+#endif
         assert(gFrontPhys==win::direct(1) && !invalidated && windows[0].empty() && windows[1].empty());
         pinResult=win::Pin::copy;
         assert(show() && !pinned[1] && gFrontPhys==win::first && invalidated==layout.bytes);

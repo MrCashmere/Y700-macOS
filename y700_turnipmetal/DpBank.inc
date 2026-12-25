@@ -8,6 +8,8 @@ unsigned dpPages = 0;
 // Keep the selected stream-match and routing words from the original survey.
 // The same context bank number alone does not identify the same stream set.
 uint32_t dpSmr = 0, dpS2cr = 0, dpSctlr = 0;
+// Only a failed initial install may retry with the same reserved descriptors.
+unsigned dpRetryPages = 0;
 
 bool dpRememberRoute(const SmmuSurvey &survey) {
     for (unsigned i=0; i<survey.count; ++i) {
@@ -157,6 +159,9 @@ bool dpUnpin(unsigned i) {
 
 y700window::Pin dpPin(uint32_t w,uint32_t h,unsigned i,const y700window::Source &src) {
     using y700window::Pin;
+#ifdef Y700_TM03
+    if (dpDeferredStop) return Pin::blocked;
+#endif
     if (i >= y700window::count || dpPins[i].cookie || !y700window::supported(w,h) ||
         state != State::ready || !ubwcReady || !dpBankLive() || (fsr() & smmu::kFsrFaults))
         return Pin::blocked;
@@ -188,21 +193,34 @@ y700window::Pin dpPin(uint32_t w,uint32_t h,unsigned i,const y700window::Source 
         if (dpInstall(slot,n) && hw.surfaceCleanPhysical(dpPtes(slot),0,image.bytes) &&
             dpSync() && dpBankLive() && !(fsr() & smmu::kFsrFaults)) return Pin::ready;
     }
-    return dpUnpin(i) && !(fsr() & smmu::kFsrFaults) ? Pin::copy : Pin::blocked;
+    if (!dpUnpin(i)) {
+#ifdef Y700_TM03
+        if (dpPins[i].cookie) return Pin::retained;
+#endif
+        return Pin::blocked;
+    }
+    return (fsr() & smmu::kFsrFaults) ? Pin::blocked : Pin::copy;
 }
 
-template<class Pool>
-bool dpClose(Pool &pool) {
-    if (!dpHeld) return dpFinishStop();
-    dpPages = 0;
-    // A failed sync quarantines the backing. Retrying is safe, recycling the
-    // pages while the old translations might be cached is not.
+bool dpClearCopy() {
+    // A failed sync quarantines the backing. Do not recycle or reinstall
+    // pages while the old translations might still be cached.
     if (!dpBankLive()) return false;
     auto *first = dpPtes(0);
     const size_t bytes = y700window::count*y700window::ptes*sizeof(*first);
     for (size_t j=0; j<bytes/sizeof(*first); ++j) first[j]=0;
     hw.clean(first,bytes);
-    if (!dpSync() || !dpBankLive()) return false;
+    return dpSync() && dpBankLive();
+}
+
+template<class Pool>
+bool dpClose(Pool &pool) {
+#ifdef Y700_TM03
+    dpRetryPages = 0;
+#endif
+    if (!dpHeld) return dpFinishStop();
+    dpPages = 0;
+    if (!dpClearCopy()) return false;
     pool.release();
     dpHeld = false;
     return dpFinishStop();
@@ -217,21 +235,35 @@ bool dpOpen(Pool &pool, uint32_t w, uint32_t h) {
     if (!image.tiled() || (bytes & 4095) || bytes+4096*smmu::kGuardPages > y700window::span)
         return false;
     const unsigned n = unsigned(bytes/4096);
-    if (dpHeld) return dpPages == n;
+#ifdef Y700_TM03
+    if (dpDeferredStop) return false;
+#endif
+    if (dpHeld) {
+        if (dpPages) return dpPages == n;
+#ifdef Y700_TM03
+        if (dpRetryPages != n || !dpClearCopy() || (fsr() & smmu::kFsrFaults)) return false;
+        dpRetryPages = 0;
+#else
+        return false;
+#endif
+    }
     // These are the only entries this lease can modify.
     for (unsigned j=0; j<y700window::count*y700window::ptes; ++j)
         if (dpPtes(0)[j]) return false;
     dpHeld = true;
-    for (unsigned i=0; i<y700window::count; ++i) {
-        if (!pool.allocate(i,n,pages) || !dpInstall(i,n)) {
-            dpClose(pool);
-            return false;
-        }
-    }
-    if (!dpSync() || !dpBankLive() || (fsr() & smmu::kFsrFaults)) {
+    auto rollback = [&] {
         dpClose(pool);
+#ifdef Y700_TM03
+        if (dpHeld) {
+            dpRetryPages = n;
+            hw.note("DP copy pool cleanup pending after failed install");
+        }
+#endif
         return false;
-    }
+    };
+    for (unsigned i=0; i<y700window::count; ++i)
+        if (!pool.allocate(i,n,pages) || !dpInstall(i,n)) return rollback();
+    if (!dpSync() || !dpBankLive() || (fsr() & smmu::kFsrFaults)) return rollback();
     dpPages = n;
     hw.note("Y700 DP UBWC %ux%u bank %u IOVAs %#x/%#x verified %u pages per slot + %u guard",
             w,h,plan.bank,y700window::first,y700window::base(1),n,smmu::kGuardPages);

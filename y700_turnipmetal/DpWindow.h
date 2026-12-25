@@ -20,7 +20,9 @@ struct Source {
     void *surface = nullptr, *memory = nullptr;
     uint64_t offset = 0;
 };
-enum class Pin : uint32_t { ready, copy, blocked };
+// retained means this new, never-submitted mapping still needs unpin.
+// blocked alone never authorizes a caller to release an existing slot.
+enum class Pin : uint32_t { ready, copy, blocked, retained };
 }
 
 // Called only by Sm8750DpOut under its scanout lock. The provider owns the
