@@ -2,9 +2,9 @@
 
 联想拯救者 Y700 第四代（elden / Snapdragon 8 Elite）的实验性 macOS 移植。当前主线为 **[I 版 · v0.14.9](VERSION)**，目标机型为国行 TB322FC。
 
-> **[TurnipMetal 02](y700_turnipmetal/README.md#首次实机启动)** 已合入主线。在一台 TB322FC（16 GB / 512 GB）上，Adreno 830 启动成功，内屏确认 1904 × 3040 UBWC 压缩帧，机主确认桌面和触摸正常。DP 压缩路径仍待实测，QHD / 4K 默认复制，直扫需单独开启。
+> **[TurnipMetal 03](y700_turnipmetal/README.md#turnipmetal-03)** 是主线构建流程的默认版本。已接入编码前 GPU 等待、CPU 与双屏带宽申报、视频解码整页分配和内屏 UBWC 截图，可与 [PowerKit 05](y700_powerkit/README.md) 四种配置一起构建。03 已通过[离线核验](y700_turnipmetal/RECOVERY-03.md#第六轮复验)，仍待实机验收。
 >
-> **[TurnipMetal 03 候选](y700_turnipmetal/README.md#turnipmetal-03)** 已接入编码前 GPU 等待、CPU 与双屏带宽申报、视频解码整页分配和内屏 UBWC 截图。可与 [PowerKit 05](y700_powerkit/README.md) 的四种配置一起构建。03 仍待实机验收。
+> **[TurnipMetal 02 实机记录](y700_turnipmetal/README.md#首次实机启动)** 来自一台 TB322FC（16 GB / 512 GB）。Adreno 830 启动成功，内屏确认 1904 × 3040 UBWC 压缩帧，机主确认桌面和触摸正常。DP 压缩路径仍待实测，QHD / 4K 默认复制，直扫需单独开启。
 
 > **[从 GitHub 重建 TurnipMetal 03](y700_build/README.md)**　持有原版 v4 Darwin 文件和匹配的 TB322FC 厂包后，可以从空目录构建 E、I 和 TurnipMetal。无需原作者的 E/I 工作目录。已解锁设备从原厂 Android 全量安装的 9008 流程尚未验证，暂无通用刷机包。
 

@@ -332,6 +332,8 @@ def verify(kc):
                            ('Sm8750Dp', b'DP IOSurface retirement failed, retrying before reuse'),
                            ('Sm8750Video', b'IOSurfaceAllocSize'),
                            ('NativeGopDisplay', b'Y700 TM03 UBWC'),
+                           ('Sm8750Dpu', b'Y700 UBWC panel status unavailable'),
+                           ('Sm8750Dpu', b'Y700 TM03 dual refresh unconfirmed'),
                            ('Sm8750Dpu', b'Y700 DPU: SMMU route changed since survey'),
                            ('Sm8750Dpu', b'DP bank restore unconfirmed'),
                            ('Sm8750Dpu', b'DP copy pool cleanup pending after failed install'),

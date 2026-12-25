@@ -64,6 +64,42 @@ IOReturn applyRefreshHz(uint32_t hz) {''')
     timingUnconfirmed = !confirmed;''')
 
 
+def confirm_dual(s):
+    s = span(s, 'bool timingMatches(', 'IOReturn applyRefreshHz(',
+             (HERE/'RefreshCheck.inc').read_text() + '\n')
+    s = span(s, '    const uint32_t gdsc = rd32(gRegs.gdsc);', '    const uint64_t t0 = nowUs();',
+             '''    if (!refreshActive()) {
+        IOLockUnlock(lock);
+        return kIOReturnNotReady;
+    }
+''')
+    s = span(s, '    const uint32_t startLine =', '    const uint32_t dsiActV =', '''    uint32_t curLine = 0;
+    unsigned tries = 0;
+    while (tries < 400 && !activeWindow(curLine)) {
+        ++tries;
+        IODelay(50);
+    }
+    // The DP worker can hold the bandwidth lock across an RPMh settlement.
+    // Recheck both links, CTL and scan lines before the first timing write.
+    if (tries == 400 || !y700_bw_mode(m->vtotal(), hz, false) ||
+        !refreshActive() || rd32(gRegs.ctl0+kCtlFlush) || !activeWindow(curLine)) {
+        IOLockUnlock(lock);
+        return kIOReturnNotReady;
+    }
+
+    timingUnconfirmed = true;
+''')
+    s = once(s, '    wr32(gRegs.ctl0 + kCtlIntfFlush, kIntf12Mask);',
+             '''    const uint32_t peerBefore = rd32(gRegs.intf[1] + kIntfFrameCount);
+    wr32(gRegs.ctl0 + kCtlIntfFlush, kIntf12Mask);''')
+    s = span(s, '    uint32_t frameAfter =', '    IODelay(500);', '''    uint32_t frameAfter = frameBefore;
+    const bool advanced = latched && waitForBothFrames(frameBefore,peerBefore,frameAfter);
+''')
+    return once(s, 'latched && frameAfter != frameBefore && timingMatches(*m);',
+                '''advanced && refreshActive() && timingMatches(*m);
+    if (!confirmed) IOLog("Y700 TM03 dual refresh unconfirmed at %u Hz\\n", hz);''')
+
+
 def prepare(tmp, *, powerkit=False):
     f11 = runpy.run_path(str(REFRESH/'f11.py'))
     dpu = f11['derive'](tmp)
@@ -76,11 +112,7 @@ def prepare(tmp, *, powerkit=False):
 ''' + body
         body = once(body, 'void publishRate(uint32_t hz) {', '''void publishRate(uint32_t hz) {
     y700_bw_mode(y700refresh::findByHz(hz)->vtotal(), hz, true);''')
-        body = once(body, '    timingUnconfirmed = true;', '''    if (!y700_bw_mode(m->vtotal(), hz, false)) {
-        IOLockUnlock(lock);
-        return kIOReturnNotReady;
-    }
-    timingUnconfirmed = true;''')
+        body = confirm_dual(body)
     dpu.write_text(body)
     gop = tmp/'gop.cpp'
     gop.write_text(panel_modes((REFRESH/'gop_refresh.cpp').read_text()))

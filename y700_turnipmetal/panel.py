@@ -64,8 +64,15 @@ def flip(old, new):
     # V5 uses the two source-split pipes, without the 4-pipe QSEED mode.
     program = once(program, 'scale::kPixelExtension', '(1u << 31)')
     s = span(s, '  void programBase(', '  void program(const Target', program)
-    s = once(s, '  void noteLatchTimeout(', section(new, '  void noteDecodeErrors()', '  void noteLatchTimeout(')
-             + '  void noteLatchTimeout(')
+    if os.environ.get('Y700_TM03'):
+        decoder = '#include "PanelDecoder.inc"\n'
+        before_flip = 'if (!noteDecodeErrors()) return refuse(r, kSm8750DpuFlipLatch);'
+        during_watch = 'if (noteDecodeErrors() && current.flagsStride && st.decodeErrors)'
+    else:
+        decoder = section(new, '  void noteDecodeErrors()', '  void noteLatchTimeout(')
+        before_flip = 'noteDecodeErrors();'
+        during_watch = 'noteDecodeErrors();\n      if (current.flagsStride && st.decodeErrors)'
+    s = once(s, '  void noteLatchTimeout(', decoder + '  void noteLatchTimeout(')
     s = once(s, '    if (scaleReady) {\n      programmed = Target{};', '''    static_assert(kPanelWidth == 1904 && kPanelHeight == 3040 && kSplashStride == 7616);
     ubwcReady = path.ctl == 0 && path.count == 2 && path.flushMask == 3 &&
                 s.ctls[0].layerActive == 3 && s.ctls[0].pipeActive == 0x30000;
@@ -96,7 +103,7 @@ def flip(old, new):
     if (baseChanged) ++st.flips;''')
     s = once(s, '    if (state == State::ready) settle();', '''    if (state == State::ready) {
       settle();
-      noteDecodeErrors();
+      ''' + before_flip + '''
       if (current.flagsStride && st.decodeErrors) {
         Sm8750DpuFlipRequest boot{};
         if (toBoot(boot) != kSm8750DpuFlipShown) return refuse(r, kSm8750DpuFlipLatch);
@@ -104,8 +111,7 @@ def flip(old, new):
     }''')
     s = once(s, '    if (state == State::ready && (slots.shown >= 0 || cursorSlots.shown >= 0)) {', '''    if (state == State::ready && (slots.shown >= 0 || cursorSlots.shown >= 0)) {
       settle();
-      noteDecodeErrors();
-      if (current.flagsStride && st.decodeErrors) {
+      ''' + during_watch + ''' {
         Sm8750DpuFlipRequest boot{};
         toBoot(boot);
       }''')

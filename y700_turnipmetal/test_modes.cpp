@@ -9,9 +9,17 @@
 #include <string>
 #include <vector>
 static bool bandwidthReady = true;
+#ifdef Y700_TM03
+namespace { void settled(); }
+static unsigned published;
+#endif
 extern "C" bool y700_bw_mode(unsigned lines, unsigned hz, bool confirmed) {
     assert((hz == 60 && lines == 6800) || (hz == 120 && lines == 3400) ||
            ((hz == 90 || hz == 165) && lines == 3120));
+#ifdef Y700_TM03
+    if (confirmed) ++published;
+    else if (bandwidthReady) settled();
+#endif
     return confirmed || bandwidthReady;
 }
 #define Y700_REFRESH_HOST_TEST 1
@@ -33,6 +41,20 @@ std::map<std::string,uint64_t> props;
 int locks, writes, allocated, failAppend=-1;
 enum Fault { OK, NoLatch, NoEdge, BrokenRight, MissingInterface, NoService, NoClock, Busy, Blank };
 Fault fault;
+#ifdef Y700_TM03
+constexpr uint32_t countEnable=0xa8, linkStatus=0x26c;
+enum class Change { None, FreezeRight, ResetLeft, ResetRight, CountLost, Stopped, DsiLost,
+                    Fetch, Start, End, Width, ActiveV, ActiveH, LateRight,
+                    LateBlank, PeerBlank, LostClock, PendingFlush };
+Change change;
+unsigned delayTicks;
+void settled() {
+    if (change==Change::LateBlank) regs[kIntf1Pa+kIntfLineCount]=0;
+    if (change==Change::PeerBlank) regs[kIntf2Pa+kIntfLineCount]=0;
+    if (change==Change::LostClock) regs[kDispCcGdscPage]=~0u;
+    if (change==Change::PendingFlush) regs[kCtl0Pa+kCtlFlush]=1;
+}
+#endif
 bool paused = false;
 uint32_t rd32(uintptr_t addr){assert(!paused); return regs[addr];}
 void wr32(uintptr_t addr,uint32_t val){
@@ -44,11 +66,33 @@ void wr32(uintptr_t addr,uint32_t val){
         if (fault!=NoLatch) regs[addr]=0;
         if (fault!=NoEdge) ++regs[kIntf1Pa+kIntfFrameCount];
         if (fault==BrokenRight) regs[kDsi1Pa+kDsiTotal]^=1;
+#ifdef Y700_TM03
+        if (change!=Change::FreezeRight && change!=Change::LateRight)
+            ++regs[kIntf2Pa+kIntfFrameCount];
+        if (change==Change::ResetLeft) regs[kIntf1Pa+kIntfFrameCount]=0;
+        if (change==Change::ResetRight) regs[kIntf2Pa+kIntfFrameCount]=0;
+        if (change==Change::CountLost) regs[kIntf2Pa+countEnable]=0;
+        if (change==Change::Stopped) regs[kIntf2Pa+linkStatus]=0;
+        if (change==Change::DsiLost) regs[kDsi0Pa+kDsiCtrl]=~0u;
+        if (change==Change::Fetch) regs[kIntf2Pa+kIntfProgFetch]^=1;
+        if (change==Change::Start) regs[kIntf1Pa+kIntfDispVStart]^=1;
+        if (change==Change::End) regs[kIntf2Pa+kIntfDispVEnd]^=1;
+        if (change==Change::Width) regs[kIntf1Pa+kIntfVsyncWidth]^=1;
+        if (change==Change::ActiveV) regs[kDsi1Pa+kDsiActiveV]^=1;
+        if (change==Change::ActiveH) regs[kDsi0Pa+kDsiActiveH]^=1;
+#endif
     }
 }
 extern "C" {
 void IOLog(const char *, ...){}
+#ifdef Y700_TM03
+void IODelay(unsigned us){
+    if (change==Change::LateRight && us==250 && ++delayTicks==60)
+        ++regs[kIntf2Pa+kIntfFrameCount];
+}
+#else
 void IODelay(unsigned){}
+#endif
 void IOSleep(unsigned){}
 void IOLockLock(void *){assert(locks++==0);}
 void IOLockUnlock(void *){assert(--locks==0);}
@@ -98,6 +142,10 @@ alignas(16) std::array<unsigned char,16384> object;
 void *ctx=object.data();
 void setup(const HardwareMode &a){
     object.fill(0); props.clear(); modes.clear();regs.clear();fault=OK;writes=0;
+#ifdef Y700_TM03
+    change=Change::None;
+    delayTicks=0;
+#endif
     field<uint32_t>(ctx,kOffRefreshHz)=a.hz;
     field<uint64_t>(ctx,kOffVideoWidth)=1904;
     field<uint64_t>(ctx,kOffVideoHeight)=3040;
@@ -113,12 +161,29 @@ void setup(const HardwareMode &a){
     regs[kDispCcGdscPage]=0x80000000;
     for(uintptr_t base:{kIntf1Pa,kIntf2Pa}){
         regs[base+kIntfEn]=1;
+#ifdef Y700_TM03
+        regs[base+countEnable]=3;
+        regs[base+linkStatus]=1;
+        regs[base+kIntfFrameCount]=120;
+        regs[base+kIntfDispVStart]=a.intfDispVStart();
+        regs[base+kIntfDispVEnd]=a.intfDispVEnd();
+        regs[base+kIntfVsyncWidth]=a.intfVsyncWidth();
+        regs[base+kIntfProgFetch]=a.intfProgFetch();
+        regs[base+kIntfConfig]=0x80000000u;
+#endif
         regs[base+kIntfVsyncPeriod]=a.intfVsyncPeriod();
         regs[base+kIntfHsyncCtl]=a.intfHsyncCtl();
         regs[base+kIntfLineCount]=500;
     }
     for(uintptr_t base:{kDsi0Pa,kDsi1Pa}){
         regs[base+kDsiCtrl]=1;
+#ifdef Y700_TM03
+        regs[base+kDsiActiveH]=y700refresh::kDsiActiveH;
+        regs[base+kDsiActiveV]=a.dsiActiveV();
+        regs[base+kDsiActiveHsync]=y700refresh::kDsiActiveHsync;
+        regs[base+kDsiVsyncHpos]=y700refresh::kDsiVsyncHpos;
+        regs[base+kDsiVsyncVpos]=y700refresh::kDsiVsyncVpos;
+#endif
         regs[base+kDsiTotal]=a.dsiTotal();
     }
     assert(!y700_set_digital_out_mode(ctx,100,a.timingId));
@@ -184,6 +249,56 @@ int main(){
         }
     }
     puts("PASS no timing register access while asleep, 80 invalid GDSC/INTF/DSI cases blocked");
+#endif
+#ifdef Y700_TM03
+    unsigned mismatches=0, unsafe=0, late=0, cases=0;
+    for (const auto &a:kModes) for (const auto &b:kModes) {
+        if (a.hz==b.hz) continue;
+        for (Change inject : {Change::FreezeRight,Change::ResetLeft,Change::ResetRight,
+                              Change::CountLost,Change::Stopped,Change::DsiLost,
+                              Change::Fetch,Change::Start,Change::End,Change::Width,
+                              Change::ActiveV,Change::ActiveH,Change::LateBlank,
+                              Change::PeerBlank,Change::LostClock,Change::PendingFlush}) {
+            setup(a);
+            assert(!applyRefreshHz(a.hz));
+            const auto previous=published;
+            writes=0;
+            change=inject;
+            const auto ret=y700_set_digital_out_mode(ctx,kColorID,b.timingId);
+            const bool preflight=inject>=Change::LateBlank;
+            ++cases;
+            if (preflight && writes) ++unsafe;
+            if (ret!=kIOReturnNotReady || published!=previous || gRegs.currentHz!=a.hz) {
+                ++mismatches;
+                continue;
+            }
+            expectMode(a);
+            assert(timingUnconfirmed==!preflight);
+            change=Change::None;
+            regs[kDispCcGdscPage]=0x80000000;
+            regs[kIntf1Pa+kIntfLineCount]=regs[kIntf2Pa+kIntfLineCount]=500;
+            regs[kIntf2Pa+countEnable]=3;
+            regs[kIntf2Pa+linkStatus]=regs[kDsi0Pa+kDsiCtrl]=1;
+            regs[kCtl0Pa+kCtlFlush]=0;
+            assert(!y700_set_digital_out_mode(ctx,kColorID,a.timingId));
+            assert(timingMatches(a) && !timingUnconfirmed);
+            expectMode(a);
+        }
+        setup(a);
+        change=Change::LateRight;
+        assert(!y700_set_digital_out_mode(ctx,kColorID,b.timingId));
+        if (delayTicks!=60) ++late;
+        expectMode(b);
+        setup(a);
+        regs[kIntf1Pa+kIntfFrameCount]=regs[kIntf2Pa+kIntfFrameCount]=UINT32_MAX;
+        assert(!y700_set_digital_out_mode(ctx,kColorID,b.timingId));
+        expectMode(b);
+    }
+    printf("TM03 refresh %u injected, %u false confirmations, %u unsafe writes, %u premature returns\n",
+           cases,mismatches,unsafe,late);
+    fflush(stdout);
+    assert(cases==192 && !mismatches && !unsafe && !late);
+    puts("PASS TM03 refresh dual counters, rollover, delayed peer, timing readback and post-vote window");
 #endif
     unsigned failcases=0;
     for(const auto &a:kModes) for(const auto &b:kModes){

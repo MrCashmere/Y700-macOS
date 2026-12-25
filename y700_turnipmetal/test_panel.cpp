@@ -4,6 +4,37 @@
 
 int main() {
     const auto image = y700frame::native(1904, 3040);
+#ifdef Y700_TM03
+    // A status bus failure must neither acknowledge a real error on the
+    // other half nor permanently poison compression for future requests.
+    for (unsigned lane : {0u,1u}) for (bool watch : {false,true}) for (bool fault : {false,true}) {
+        Rig p;
+        FakeSurface surface(0x8d0000000ull,image.bytes);
+        auto frame=req(&surface,image.pitch,y700frame::kUbwc);
+        frame.planes=1;
+        CHECK(p.ready() && p.f.request(frame,true)==kSm8750DpuFlipShown);
+        const auto shown=p.f.slots.shown;
+        const auto writes=p.dpu.writes.size();
+        const auto lost=kMdp+kPipes[lane].base+kUbwcError;
+        const auto peer=kMdp+kPipes[lane^1].base+kUbwcError;
+        p.dpu.regs[lost]=UINT32_MAX;
+        p.dpu.regs[peer]=unsigned(fault);
+        if (watch) p.f.watch();
+        else CHECK(p.f.request(frame,true)==kSm8750DpuFlipLatch && !frame.latched);
+        CHECK(!p.f.st.decodeErrors && p.f.slots.shown==shown && p.f.current.flagsStride);
+        CHECK(p.dpu.writes.size()==writes && p.dpu.regs[lost]==UINT32_MAX && p.dpu.regs[peer]==unsigned(fault));
+        p.dpu.regs[lost]=0;
+        if (fault) {
+            p.f.watch();
+            CHECK(p.f.st.decodeErrors==1 && p.f.slots.shown<0 && !p.f.current.surface);
+        } else {
+            CHECK(p.f.request(frame,true)==kSm8750DpuFlipShown && p.f.slots.shown==shown);
+            CHECK(!p.f.st.decodeErrors && p.dpu.writes.size()==writes);
+        }
+    }
+    if (failures) return 1;
+    puts("PASS panel UBWC eight transient VIG status faults, peer errors preserved on flip and watch");
+#endif
     CHECK(image.tiled() && image.flagsPitch == 128 && image.flagsBytes == 98304);
     CHECK(image.pitch == 7680 && image.bytes == 23445504);
     constexpr uint32_t off = 4096;
