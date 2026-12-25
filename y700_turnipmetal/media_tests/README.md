@@ -1,0 +1,25 @@
+<!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
+# TM03 媒体回归
+
+03 的解码会话已启用 Open-GOP 准入。这里复用 [tm03.stage](../tm03.py) 生成的解码器、原有 [HEVC 状态测试](../../y700-macos/drivers/soc/video/tests/hevc_random_access_host.cpp) 和实际的 `Session`、`admit()`。不改生产解码器、编码前 GPU 等待、表面释放或 UBWC 截图。
+
+## 离线复验
+
+按[公开主机测试](../../y700_ci/README.md)准备 Python 3.11+、Clang 和固定的 `../turnip-upstream-015`。在仓库根目录运行，需开启 Python 断言。使用 Python 虚拟环境安装 FFmpeg，也可通过 `IMAGEIO_FFMPEG_EXE` 提供有 libx264、libx265 Main10 的 FFmpeg 可执行文件绝对路径。
+
+~~~sh
+python3 -m pip install --only-binary=:all: --no-deps imageio-ffmpeg==0.6.0
+python3 -Bu y700_turnipmetal/media_tests/run.py
+~~~
+
+可加 `--samples ../tm03-media` 将本次验证的四份静音 MP4 留在仓库外的新目录。默认在临时目录生成并清理。脚本打印 FFmpeg 版本、可执行文件和每份视频的 SHA-256。不同构建的编码输出可能不同，逐帧对照均取同一次生成的样片。
+
+- 每份视频含 24 帧自制测试图，8 fps。使用 FFmpeg 软件解码连续播放，再从 1、2、1 秒分别跳转，逐帧比对 SHA-256。854 × 480 的 AVC 8 位、HEVC 8 位应通过 03 格式准入。AVC High 10 是负例，03 需拒绝该配置。
+- 3840 × 2160 HEVC Main10 使用开放 GOP。由 FFmpeg 提供每个压缩包的时间戳与长度，按解码顺序送入 03 准入函数。连续播放时两个 CRA 后的 6 个 RASL 均保留。分别在第 8、16、8 帧重新打开会话时，每次都仅跳过初始 CRA 的 3 个 RASL，不分配输入。把 03 输出的 Annex B 数据交给 FFmpeg 解码，逐帧对照连续播放的对应区间。
+- 使用 ASan 和 UBSan。检查截断包、重复令牌、首次分配失败与重试、跳过帧的空图像和唯一回执。原有人工模型另测 BLA、RADL、POC 回绕、取消与会话重开。缺工具、样片不含预期跳转点、断言失败或解码异常都会导致流程失败。
+
+## 实机验收边界
+
+该测试用主机内存和锁替代内核，模拟回执，使用软件解码，不涉及 VPU、真实 DMA、应用播放时钟或屏幕输出。与 `lab.py --tm03 --host-only` 中的 GPU 等待、异常收尾、读回和翻帧模型共同使用。
+
+目标机获准测试后，记录源码与 BOOT.BIN 摘要、样片摘要、播放器、实际解码路径、内外屏模式和电源状态。按连续播放、往返跳转、暂停恢复、快进、录屏停止、GPU 等待超时、截图时翻帧分别记录掉帧、错色、花屏、退出时间、未释放的引用和峰值内存。压缩和线性路径使用相同静帧核对颜色、方向与边界。检查切帧读回是否拒绝混合帧，确认忙状态解除后可再次截图。以上短片仅作兼容性检查，吞吐、功耗和长时间稳定性需另用真实负载验收。

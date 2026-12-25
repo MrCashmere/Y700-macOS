@@ -4,10 +4,35 @@ to the source-built TB322FC panel and its Display I3 idle policy."""
 import json
 import runpy
 import os
+import struct
 import subprocess as sp
 from display import ROOT, HERE, once, span
 
 REFRESH = ROOT/'y700_refresh'
+
+
+def panel_flags():
+    if not os.environ.get('Y700_TM03_PANEL_144'):
+        return ()
+    if not os.environ.get('Y700_TM03'):
+        raise ValueError('144 Hz is a TM03-only panel candidate')
+    return ('-DY700_TM03_PANEL_144',)
+
+
+def verify_table(data, module):
+    # Both consumers embed the complete array of six-u32 hardware records.
+    # Require the same adjacent extension in each, never just a diagnostic string.
+    base = struct.pack('<24I', 120,1000,1000,26,330,138, 60,1001,990,3426,330,138,
+                       90,1002,995,26,50,330, 165,1003,998,26,50,50)
+    extra = struct.pack('<6I', 144,1004,997,481,50,50)
+    if data.count(base) != 1:
+        raise ValueError(f'{module}: missing or ambiguous refresh table')
+    end = data.index(base)+len(base)
+    if panel_flags():
+        if not data.startswith(extra, end):
+            raise ValueError(f'{module}: missing or incorrect 144 Hz timing')
+    elif data.startswith(extra[:4], end) or data.startswith(extra[4:8], end+4):
+        raise ValueError(f'{module}: unexpected fifth timing')
 
 
 def panel_modes(s):
@@ -120,7 +145,8 @@ def prepare(tmp, *, powerkit=False):
     sp.run(['/usr/bin/clang++', '-std=c++20', '-O1', '-Wall', '-Wextra', '-Werror',
             '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-I', tmp, '-I', REFRESH,
             *(['-DY700_POWERKIT'] if powerkit else []),
-            *(['-DY700_TM03'] if os.environ.get('Y700_TM03') else []), HERE/'test_modes.cpp', '-o', test], check=True)
+            *(['-DY700_TM03'] if os.environ.get('Y700_TM03') else []),
+            *panel_flags(), HERE/'test_modes.cpp', '-o', test], check=True)
     sp.run([test], check=True)
 
 
@@ -131,6 +157,7 @@ def install(tmp, build, k):
         assert entries.count('/build/native-kexts/'+module+'/'+name) == 1
         dest = k/module/name
         assert dest.is_file()
-        build.board.av.cc(tmp/source, dest, ('-I', REFRESH, '-mgeneral-regs-only', '-fno-builtin'))
+        build.board.av.cc(tmp/source, dest, ('-I', REFRESH, '-mgeneral-regs-only', '-fno-builtin', *panel_flags()))
         build.board.refresh_build.verify_no_indirect_calls(dest)
+        verify_table(dest.read_bytes(), module)
     print('PASS active-first panel timings and dual-interface confirmation with Display I3')

@@ -2,6 +2,9 @@
 // Exercise the production caller as well as powerOff/powerOn. Preserve the
 // simulated controller and its registers over successive power collapses.
 #include "ScanoutCycle.h"
+#ifdef Y700_TM03_PANEL_144
+#include "refresh_table.h"
+#endif
 namespace repeated {
 struct Display : Model {
   bool loseDownAck = false;
@@ -115,21 +118,70 @@ void lostFeedback(uint32_t parent) {
     CHECK(gColdIo.failedRead && !gColdIo.badWrites && paused && !y7Cycle.rebuilds);
   }
   for (auto bad : {kDsi[0]+kDsiCtrl,kDsi[1]+kDsiCtrl,kDsi[0]+kDsiTotal,kDsi[1]+kDsiTotal,
+#ifdef Y700_TM03_PANEL_144
+                   kMdp+kIntfBase+kIntfStride+kIntfVsyncPeriod,kMdp+kIntfBase+2*kIntfStride+kIntfVsyncPeriod,
+                   kMdp+kIntfBase+kIntfStride+kIntfHsyncCtl,kMdp+kIntfBase+2*kIntfStride+kIntfProgFetch,
+#endif
                    kDsi[0]+kDsiActiveH,kDsi[1]+kDsiActiveV,kMdp+kTopIntrEn,kMdp+kTopIntr2En}) {
     reset(parent);
     enter(13);
     gColdIo.collapseMmcx();
     gColdIo.lostStore = bad;
     sleepScanoutPostResume();
-    CHECK(paused && y7Cycle.unsafe && gColdFailed && !y7Cycle.rebuilds);
+    CHECK(paused && y7Cycle.unsafe && gColdFailed && !y7Cycle.rebuilds && !irqs(13));
     auto writes = gColdIo.stored.size();
     sleepScanoutPostResume();
     CHECK(gColdIo.stored.size() == writes);
     noViolations(gColdIo);
   }
 }
+#ifdef Y700_TM03_PANEL_144
+void restoreRates(uint32_t parent) {
+  reset(parent);
+  unsigned seq = 0;
+  for (const auto &m : y700refresh::kModes) {
+    // The generated board header expresses horizontal porches across both links.
+    unsigned matches = 0;
+    for (const auto &spec : sm8750dpu::kModes) {
+      if (spec.hz != m.hz) continue;
+      ++matches;
+      CHECK(spec.hfp == 2*m.hfp && spec.hsync == 2*y700refresh::kLinkHsync && spec.hbp == 2*y700refresh::kLinkHbp);
+      CHECK(spec.vfp == m.vfp && spec.vsync == y700refresh::kLinkVsync && spec.vbp == m.vbp);
+    }
+    CHECK(matches == 1);
+    std::map<uint64_t, uint32_t> timing;
+    for (unsigned i = 0; i < 2; ++i) {
+      const auto base = kMdp + kIntfBase + kIntfStride*(i+1);
+      timing[base+kIntfHsyncCtl] = m.intfHsyncCtl();
+      timing[base+kIntfVsyncPeriod] = m.intfVsyncPeriod();
+      timing[base+kIntfVsyncWidth] = m.intfVsyncWidth();
+      timing[base+kIntfDispVStart] = m.intfDispVStart();
+      timing[base+kIntfDispVEnd] = m.intfDispVEnd();
+      timing[base+kIntfProgFetch] = m.intfProgFetch();
+      timing[kDsi[i]+kDsiActiveH] = y700refresh::kDsiActiveH;
+      timing[kDsi[i]+kDsiActiveV] = m.dsiActiveV();
+      timing[kDsi[i]+kDsiTotal] = m.dsiTotal();
+    }
+    for (auto [pa, value] : timing) gColdIo.reg[pa] = value;
+    // The second sleep captures what the first recovery actually restored.
+    for (unsigned repeat=0; repeat<2; ++repeat) {
+      enter(++seq);
+      CHECK(gColdOff && gColdSleepVote && !gColdFailed);
+      gColdIo.collapseMmcx();
+      sleepScanoutPostResume();
+      CHECK(!paused && !gColdOff && !gColdFailed && irqs(seq) && y7Cycle.rebuilds == seq);
+      for (auto [pa, value] : timing) CHECK(gColdIo.get(pa) == value);
+    }
+  }
+  noViolations(gColdIo);
+  CHECK(seq == 10);
+}
+#endif
 void exercise() {
   for (auto parent : {kAhbOnXo,kAhbOnPll1}) {
+#ifdef Y700_TM03_PANEL_144
+    restoreRates(parent);
+#endif
     lostFeedback(parent);
 #ifdef Y700_TM03
     for (auto status : {Sm8750MmOk, Sm8750MmBusy, Sm8750MmNoLevel}) {
@@ -184,6 +236,9 @@ void exercise() {
       noViolations(gColdIo);
     }
     for (uint64_t bad : {kDsi[0]+kDsiCtrl, kDsi[1]+kDsiCtrl, kDsiPhy[0]+kPhyCtrl0,
+#ifdef Y700_TM03_PANEL_144
+                         kMdp+kIntfBase+kIntfStride+kIntfVsyncPeriod, kMdp+kIntfBase+2*kIntfStride+kIntfVsyncPeriod,
+#endif
                          kDsiPhy[1]+kPhyCtrl0, kDsiPll[0]+kPllStatusOne, kDispCc+kCcMdssGdsc}) {
       reset(parent);
       gColdIo.reg[bad] = ~0u;

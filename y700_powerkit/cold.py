@@ -38,6 +38,28 @@ def prepare(out):
     header = out/'DpuCold.h'
     header.write_text(once(patch_display.capture(header.read_text()), 's = Snapshot();',
                            'static constexpr Snapshot clean{}; s = clean;'))
+    if os.environ.get('Y700_TM03_PANEL_144'):
+        if not os.environ.get('Y700_TM03'):
+            raise ValueError('144 Hz requires TM03')
+        # Losing one posted write can leave a wrong period despite advancing
+        # counters. Use the same six stable fields on entry and after start.
+        end = '  s.valid = true;\n  return true;'
+        body = once(header.read_text(), 'struct Snapshot {', '''constexpr bool panelTiming(unsigned k) {
+  constexpr uint64_t first = kMdp + kIntfBase + kIntfStride;
+  const uint64_t pa = kMdss + kDpu.off[k];
+  if (pa < first || pa >= first + 2*kIntfStride) return false;
+  const auto off = (pa-first) % kIntfStride;
+  return off == kIntfHsyncCtl || off == kIntfVsyncPeriod || off == kIntfVsyncWidth ||
+         off == kIntfDispVStart || off == kIntfDispVEnd || off == kIntfProgFetch;
+}
+struct Snapshot {''')
+        body = once(body, end, '''  if (depth >= kMdssDepth)
+    for (unsigned k = 0; k < kDpu.n; ++k)
+      if (panelTiming(k) && s.dpu[k] == ~0u) return *why = "INTF timing unreadable", false;
+''' + end)
+        header.write_text(once(body, '  if (!io.wr(kMdp + kTopIntr2En,', '''  for (unsigned k = 0; k < kDpu.n; ++k)
+    if (panelTiming(k) && io.rd(kMdss + kDpu.off[k]) != s.dpu[k]) return false;
+  if (!io.wr(kMdp + kTopIntr2En,'''))
     s = (DPU/'DpuSlices.cpp').read_text()
     s = once(s, '#include "DpuCold.h"', '''#include "DpuCold.h"
 #include "Sm8750PowerContract.h"
@@ -77,6 +99,9 @@ static_assert(sm8750dpu::kPanelVspGpio == 72 && sm8750dpu::kPanelVsnGpio == 73 &
 
 def test(out):
     prepare(out)
+    flags = ['-DY700_TM03'] if os.environ.get('Y700_TM03') else []
+    if os.environ.get('Y700_TM03_PANEL_144'):
+        flags.append('-DY700_TM03_PANEL_144')
     # Run the actual policy, entry and wake functions with host-backed pages.
     staged = (out/'DpuSlices.cpp').read_text()
     gate = staged[staged.index('bool sleepClockOpen('):staged.index('void sleepProbeEnqueue(')]
@@ -87,7 +112,7 @@ def test(out):
                       patch_display.HERE/'test_transition.cpp', patch_display.HERE/'test_platform.cpp'):
         sp.run(['/usr/bin/clang++', '-std=c++20', '-Wall', '-Wextra', '-Werror', '-fsanitize=address,undefined',
                 '-fno-sanitize-recover=all', '-I', out, '-I', ROOT/'y700_refresh',
-                *(['-DY700_TM03'] if os.environ.get('Y700_TM03') else []), test_file, '-o', out/test_file.stem], check=True)
+                *flags, test_file, '-o', out/test_file.stem], check=True)
         sp.run([out/test_file.stem], check=True)
     power = staged[staged.index('void coldSleep(unsigned seq)'):staged.index('void coldDsiNote(')]
     wake = staged[staged.index('bool coldWake(unsigned seq,'):staged.index('void publishY700Ready(')]
@@ -121,7 +146,7 @@ int main()''')
     shutil.copyfile(patch_display.HERE/'test_repeated.inc', out/'test_repeated.inc')
     (out/'test.cpp').write_text(src)
     sp.run(['/usr/bin/clang++', '-std=c++20', '-fsanitize=address,undefined', '-I', out, '-I', DPU,
-            *(['-DY700_TM03'] if os.environ.get('Y700_TM03') else []),
+            '-fno-sanitize-recover=all', '-I', ROOT/'y700_refresh', *flags,
             out/'test.cpp', '-o', out/'test'], check=True)
     sp.run([out/'test'], check=True)
 

@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+name: TM03 public host tests
+on:
+  push:
+    branches: [main, turnipmetal-03]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  host:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Install the software decoder for generated test clips
+        run: python3 -m pip install --only-binary=:all: --no-deps imageio-ffmpeg==0.6.0
+      - name: Test board and pinned public sources
+        run: python3 -Bu y700_ci/run.py "$RUNNER_TEMP/tm03-report"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: tm03-host
+          path: ${{ runner.temp }}/tm03-report
+          if-no-files-found: error

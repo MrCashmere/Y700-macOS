@@ -1,7 +1,29 @@
 <!-- SPDX-License-Identifier: BSD-2-Clause-Patent -->
 # TB322FC 触控 SE-DMA 离线候选
 
-沿用 Y700 的 NT36536、原触控固件、笔端点、软键盘和屏幕旋转服务。只有 [TurnipMetal 实验入口](../y700_turnipmetal/lab.py) 的 `--ports` 会在 E、I 校验后将两份重编对象装入临时树。该入口只试链接，不生成可刷写包。候选代码仅在 `elden-touch-dma=1` 时尝试 SE4 DMA，缺省保持 GPIO。实验未在平板上启用该参数。
+沿用 Y700 的 NT36536、原触控固件、笔端点、软键盘和屏幕旋转服务。[TurnipMetal 实验入口](../y700_turnipmetal/lab.py) 的 `--ports` 只试链接，[PowerKit 05](../y700_powerkit/README.md) 也会在 E、I 校验后将两份重编对象装入临时树。缺省保持 GPIO，只有 `elden-touch-dma=1` 时才尝试 SE4 DMA。以下候选未在平板上验证。
+
+## TM03 固件传输对照
+
+固定同一台 TB322FC、同一份 I 输入、同档 `--tm03 --powerkit panel`，按表中三种方式分别生成和回读。需要全功能策略时另做一组 `full`，不要把 safe 和 panel 当成同一策略。实验开关互斥，不能和 `--panel-144` 同用。普通四档和 02 不接受触控实验的标记。回读时必须重用构建时的开关。
+
+| 附加编译选项 | 固件 SRAM 写入 | 运行时辨别 |
+| --- | --- | --- |
+| `--touch-gpio-control` | GPIO，1 KiB | 保留原档参数，驱动跳过 DMA 初始化，发布 `Y700TouchGpioControl=true` |
+| 无 | 原 SE4 DMA，1 KiB | `TouchSpiMode=geni-se4-dma`，没有实验标记 |
+| `--touch-dma-burst` | SE4 DMA，最多 4 KiB | `Y700TouchDmaBurstBytes=4096`，回退后为 0 |
+
+只有第三组改变 SRAM 分块。[传输逻辑](DmaLifecycle.inc) 在 4 KiB 边界和每段末尾截断，逐块重选页。将地址头计入后，最大 4,097 字节，小于原来的 16 KiB DMA 缓冲。四段的地址、源偏移、CRC、时钟、缓存处理、固件校验、触点读取、IRQ、笔与键盘路由不变。选页或数据失败后中止整轮，在既有停机和映射保留逻辑后，走一次从控制器复位开始的 GPIO 完整重载。若请求休眠或停止，则取消后续写入和重试。
+
+```bash
+python3 -B y700_touch_dma/candidate.py --touch-gpio-control
+python3 -B y700_touch_dma/candidate.py
+python3 -B y700_touch_dma/candidate.py --touch-dma-burst
+```
+
+三条命令都可加 `--kernel` 复核 arm64e 对象。[固件模型](test_firmware.cpp) 将合成字节交给临时树的 `download()`、SPI 写入及 GENI 传输函数，按设备端协议重组并核对 218,860 字节。单次成功加载的 SRAM 写块从 217 个降到 56 个，含选页的命令从 434 条降到 112 条，仅计 SRAM 阶段。逐一注入 112 个传输故障、224 个休眠或停机请求，另测两轮均未收到 SRAM 确认时拒绝加载。控制器能否接受长写、实际耗时和功耗仍待实测。
+
+按 GPIO、原 DMA、分块 DMA 的顺序比较。每次记录编译提交、启动镜像摘要、策略、刷新率、供电、温度、`TouchSpiMode`、`TouchDmaFails` 和 `TouchDmaPinned`。回退会话单列。分别记录总线读 P50/P95、固件重载、首个可用触点和触控到画面的时间，均值和最大值不能代替分位数。日志中的固件计时从既有 500 ms 等待后起算，不含后续笔扫描设置。复核快速连点、拖动、多指、笔、横屏键盘、镜像、接坞及睡醒。异常时退回同档无实验开关的已核验版本。
 
 ## 离线复验
 
@@ -15,7 +37,7 @@ python3 -B y700_touch_dma/candidate.py --kernel
 python3 -B -u y700_turnipmetal/lab.py --ports
 ```
 
-- 第一条运行 GENI、SE-DMA/SMMU、唤醒、DMA 停止与回退、源码路由及完整帧处理六个 ASan/UBSan 模型。路由模型使用缩小且重排字段的控制器，检查 12/16 位报文、横屏键盘各模式、镜像四向直触、笔优先、边界和触点取消。[整帧回放](test_frames.cpp) 直接编译临时树中的 `report()`、`processContacts()`、`serviceStep()`、`waitWorker()` 和取消逻辑，模拟 SPI、IRQ、固件加载与 HID 接收端。覆盖真笔与横屏键盘交接、校验失败、四向镜像切换和 32 轮恢复、休眠及唤醒重试。
+- 第一条运行 GENI、SE-DMA/SMMU、唤醒、DMA 停止与回退、源码路由、完整帧处理和固件传输七个 ASan/UBSan 模型。路由模型使用缩小且重排字段的控制器，检查 12/16 位报文、横屏键盘各模式、镜像四向直触、笔优先、边界和触点取消。[整帧回放](test_frames.cpp) 直接编译临时树中的 `report()`、`processContacts()`、`serviceStep()`、`waitWorker()` 和取消逻辑，模拟 SPI、IRQ、固件加载与 HID 接收端。覆盖真笔与横屏键盘交接、校验失败、四向镜像切换和 32 轮恢复、休眠及唤醒重试。
 - 第二条还会从源码编译 `Nt36536.o` 和基础 `Y700Native.o`，核对双向调用、arm64e、静态栈、SHA-256 导入、固件路径和 8 组 HID 物理尺寸。公开 SDK 缺少的 XNU 声明见 [Kernel.h](Kernel.h)，签名参照 [XNU sha2.h](https://github.com/apple-oss-distributions/xnu/blob/main/libkern/libkern/crypto/sha2.h)。
 - 第三条改用 I 版已注入霍尔、触觉和接坞统计的 `Touch.cpp` 重编。对比两个原对象的导出符号和认证重定位，额外允许 [Route.h](Route.h) 声明的五个类型安全的接口。保留 GPU 和温控依赖，加入 `ARMPlatformStandIn` 提供的共享 SMMU 锁。原有 E、I 及发布路径不变。
 

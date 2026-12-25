@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# Last audited image set. The host report records the exact checkout under test separately.
+board = "TB322FC"
+stable_source = "5ba37e3d12d7f3119c71f4730e8dea6fef308fc7"
+upstream = "c5dee36fa8637bc6b558168fc0609f5ae8750547"
+elden = "0c58a093b16317806a316ee00e1ce1d38c12a14b"
+toolkit_tag = ""  # No external toolkit is used to build these images.
+acceptance = "y700_turnipmetal/RECOVERY-03.md#第六轮复验"
+evidence = "offline-readback"
+hardware = "pending"
+
+[boot_sha256]
+base = "a1ab4d09b9eaf2120cad3904b1e64d562978fdd39d2a2af775d38a52693c6702"
+safe = "e786bd022f7ae1fc3f67c851592120e6c2bee4ff5de0d9d145e70d2a951fded3"
+charge = "cb169272adea7bbb62039948cc347c3fe3ab9d66719211087f11984ec595fc1f"
+panel = "54be2545e58d476db6487bce25e18ef5995760d2e2571137adf30be78a1fe947"
+full = "5118012059241b2c8d310e6cf0594e4667ddc839581e300d0ac4996834700d97"

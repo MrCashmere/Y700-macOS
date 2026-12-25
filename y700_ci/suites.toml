@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# Each name resolves to exactly one public compile + executable in the pinned upstream.
+upstream = [
+    "keyboard-cover-state", "keyboard-gestures", "keyboard-native-trackpad",
+    "keyboard-layout", "keyboard-touchpad-wire", "touch-stylus", "touch-native", "touch-irq",
+    "touch-wake", "touch-display-sync", "touch-spi-timing", "input-buttons", "pmic-irq",
+    "sm8750-policy", "bluetooth-uart-irq", "bluetooth-h4-decoder-replay", "bluetooth-h4-att-mtu-replay",
+    "camera-extension-isp", "audio-data-source", "audio-output-volume", "audio-speaker-route",
+    "audio-driver-host", "audio-device-controls", "audio-gpr", "audio-audioreach", "audio-sequence",
+    "audio-control-wire", "audio-device-timing", "audio-aw88261-sysst",
+    "dp-d0", "dp-d6-handoff", "dp-edid-aux-stress", "dp-wcd-port",
+    "gpu-sm8750-power", "gpu-sm8750-rpmh", "gpu-bin-selection", "gpu-idle", "gpu-ceiling",
+    "power-battmgr", "power-wire", "power-charge", "power-controls", "power-smc",
+    "power-reserve", "power-telemetry", "power-source", "power-seam", "power-ucsi-contract",
+    "power-ucsi-init", "adsp-glink-return", "power-pen-link", "sensors-lifecycle", "sensors-als-stream",
+    "sensors-condition-watch", "thermal-channels", "torch-core", "wifi-pcie-sleep",
+    "ufs-root-publication", "ufs-sleep-clocks", "ufs-smmu-takeover",
+    "usb-acm-rx", "usb-ncm", "usb-smmu-stream", "usb-handoff", "usb-idle",
+    "usb-host-lifecycle", "usb-host-dock-power", "usb-host-session", "usb-host-lpm-ucsi",
+    "smmu-dram-stage1", "thermald-notify-map", "gop-shot", "display-swap-timeline",
+    "metal-hazards", "metal-retirement", "metal-notifications", "metal-coded-variants",
+    "ufs-async-queue", "ufs-reset", "ufs-auto-hibern8", "ufs-coherent-dma",
+    "video-irq", "block-barrier", "usb-hid-input", "usb-host-common-irq", "usb-host-ucsi",
+    "usb-host-smmu-identity", "usb-host-xhci-reg64",
+]
+
+# Compound checks keep the project's own build and run sequence. No --kernel,
+# --ports or full PowerKit link here: those have additional local prerequisites.
+[groups.gates]
+policy = "python3 -B y700_ci/test_gates.py"
+repository = "bash check.sh"
+factory = "python3 -B y700_build/test_build.py"
+
+[groups.control]
+thermal = 'Y700_BUILD_OUT="$OUT" bash y700_perf/build.sh'
+tm02 = "python3 -Bu y700_turnipmetal/lab.py --host-only"
+cold02 = "python3 -B y700_ci/models.py cold02"
+
+[groups.tm03]
+base = "python3 -Bu y700_turnipmetal/lab.py --tm03 --host-only"
+open-gop = "python3 -B y700_turnipmetal/media_tests/run.py"
+
+[groups.ports]
+ufs = "python3 -B y700_ufs/write_booster.py"
+touch = "python3 -B y700_touch_dma/candidate.py"
+pan = "bash y700_dual/test_pan.sh"
+reconnect = "python3 -B y700_dual/test_reconnect.py"
+telemetry = "bash y700_dual/test_power_telemetry.sh --estimates"
+camera = "python3 -B y700_ci/models.py camera"
+wifi = "python3 -B y700_ci/models.py wifi"
+
+[groups.powerkit]
+cold03 = "python3 -B y700_ci/models.py cold03"
+refresh = "python3 -B y700_ci/models.py refresh"
+menu = "python3 -B y700_ci/models.py menu"
+charge = "python3 -B y700_charge/test.py"
+esp = "python3 -B y700_esp/build.py"
+ota = "bash y700_ota/test.sh"
+
+[groups.candidates]
+panel144 = "python3 -B y700_ci/models.py panel144"
+cold144 = "python3 -B y700_ci/models.py cold144"
+burst = "python3 -B y700_touch_dma/candidate.py --touch-dma-burst"
+gpio = "python3 -B y700_touch_dma/candidate.py --touch-gpio-control"
+ufs-read = "python3 -B y700_perf/ufs_read/test.py"
+ufs-delivery = "python3 -B y700_perf/ufs_delivery/test.py"
+wifi-tx = "python3 -B y700_perf/wifi/test.py"

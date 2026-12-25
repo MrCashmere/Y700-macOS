@@ -1,0 +1,62 @@
+<!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
+# TB322FC 公开源码复验
+
+从干净的完整 Git 检出运行。使用 Apple Silicon Mac、Xcode 命令行工具、Python 3.11+、Git、Bash 和 patch。输出目录须为仓库外的新目录。建议使用虚拟环境安装[视频测试](../y700_turnipmetal/media_tests/README.md)依赖。已有兼容的 FFmpeg 时，可设置 `IMAGEIO_FFMPEG_EXE` 指向其绝对路径并跳过安装。
+
+```bash
+python3 -m pip install --only-binary=:all: --no-deps imageio-ffmpeg==0.6.0
+python3 -Bu y700_ci/run.py ../tm03-host-results
+```
+
+[工作流](../.github/workflows/tm03-host.yml)只授予仓库读取权限。程序在临时目录按当前提交检出本项目，并按[锁定记录](baseline.toml)检出 v0.15.0 与既有 elden 板级源。优先使用仓库同级的 `turnip-upstream-015`、`chenyuhao0628-legion-y700`，不存在时仅向 GitHub 取对应的公开提交。已有目录缺少固定提交会失败。保留板级补丁摘要验证。未使用外部 Toolkit 或整套补丁。
+
+[套件清单](suites.toml)是执行入口。每次重新生成所需板级头文件，分组运行上游原版、仓库检查、02 对照、03 基础版、外设、PowerKit。上游条目在独立空目录中编译并执行，使用 ASan 和 UBSan。已有组合脚本继续按原顺序自行编译并运行模型，按一次集成检查记账，报告中标记为 `integrated`。保留原脚本的 sanitizer 选项，其中 GPU device 模型关闭 leak 检测。Swift、Python 和部分旧版检查不适用双 sanitizer。
+
+查看输出目录中的 `report.json` 和同名日志。报告记录实际源码提交、工具链、清单摘要、各项耗时和状态。编译失败的测试不会启动。缺失、超时、跳过、失败、空会话或记录不全均不能通过。测试数以本次执行清单为准，不能从文档或其他项目的套件数推断。
+
+[故障测试](test_gates.py)构造错误源码、失败进程、超时、缺少测试和错配镜像，检查过期稳定字段与证据等级。用 02、03 两条路径生成基础版和 PowerKit 四档参数，分别送入 Python 构建校验和 Swift OTA 解析器。原 `check.sh`、模块与签名验证继续独立执行。
+
+## 本地第六轮镜像
+
+具备 [I 工作目录和本地依赖](../y700_turnipmetal/README.md#完整离线链接)时，可在同一仓库单独执行以下命令。日志留在本机。
+
+```bash
+python3 -Bu y700_ci/readback.py ../turnip-build/TB322FC-TM03-offline-06
+```
+
+先按已记录的五份 BOOT.BIN 摘要识别正确的档位，再使用原回读入口核对镜像、内核、Project、传感器与签名，并对这五份文件执行离线 OTA 测试。新构建的 APFS 元数据和哈希可能变化，请使用[对应构建的回读命令](../y700_build/README.md#如何确认重建结果)。公开测试不读取这些文件，不连接平板。主机、离线回读、实机启动与各功能实测分别留证。
+
+## 独立候选与对照
+
+在具备原版 I 和完整离线工具链的 Mac 上使用以下命令。每个目标都需要新目录。基线使用第六轮五份原文件。显示实验保持原触控实现，触控实验保持四档刷新率。选择原 `panel` 策略作为两组触控实验的共同对照。
+
+```bash
+lab=y700_turnipmetal/lab.py
+out=../turnip-build/TB322FC-TM03-experiments
+python3 -Bu "$lab" --tm03 --panel-144 --boot "$out/panel-144/base"
+python3 -Bu "$lab" --tm03 --panel-144 --powerkit all --boot "$out/panel-144/PowerKit-05"
+python3 -Bu "$lab" --tm03 --touch-gpio-control --powerkit panel --boot "$out/touch-gpio"
+python3 -Bu "$lab" --tm03 --touch-dma-burst --powerkit panel --boot "$out/touch-burst"
+python3 -Bu y700_ci/readback.py ../turnip-build/TB322FC-TM03-offline-06 --candidates "$out"
+```
+
+回读先核对五份基线，再逐份比对七份候选的启动参数和传感器包，按构建开关核对两处内屏时序表、触控标记及 138 个原模块。两组分别执行本地 OTA 测试。末行 JSON 分开列出两组摘要。候选的摘要仅记录本次构建，不能替换基线。去掉各自实验开关即可重建默认配置。
+
+| 范围 | 主机或离线检查 | 同机验收需补充的数据 |
+| --- | --- | --- |
+| [内屏](../y700_turnipmetal/PANEL-144.md) | 五档切换、双路失步、故障回滚、睡醒时序、双屏带宽 | 实际双路刷新率、欠载、掉帧、接坞、短睡和长睡后的档位与功耗 |
+| [触控](../y700_touch_dma/README.md) | GPIO、原 DMA、分块 DMA 的固件和路由，超时及取消回退 | 冷启动、固件重载和首触延迟，连续滑动、笔、键盘、旋转与 IRQ 错误 |
+| [视频](../y700_turnipmetal/media_tests/README.md) | 4K Main10 开放 GOP 反复跳转、逐帧摘要、编码前等待和 UBWC 读回 | 硬解路径、花屏、丢帧、录屏停止与截图翻帧竞争 |
+| [UFS 投递](../y700_perf/ufs_delivery/README.md) | 临时队列副本、回调重入和多线程投递 | [只读文件 Q1/Q16](../y700_perf/ufs_read/README.md) 的 IOPS、p95/p99、CPU、错误、寿命与休眠恢复 |
+| [Wi-Fi](../y700_perf/wifi/README.md) | 比较 TX 分段帧复制、过滤、队列背压和所有权 | 固定 AP、信道和距离，比较上下行吞吐、丢包、重传、CPU 与能耗 |
+| [功耗](../y700_perf/build.sh) | 在临时目录构建并测试原 V2/P1，覆盖温控、外部供电、传感器缺失、空闲与休眠回退 | 交互、持续 CPU/GPU、桌面空闲、息屏的频率驻留、温升、能耗和唤醒时间 |
+
+UFS 投递与 Wi-Fi 只在临时主机副本中运行。没有修改 WriteBooster、频率上限、温控阈值、深睡策略或固件充电保护。主机测试不安装或启动性能服务。
+
+实机记录应包含设备、源码提交、镜像摘要、策略、供电、起始温度、亮度、显示档位、接坞状态和负载。一次只改一项，交替测 A/B/B/A，保留错误及每轮数据。确认同机结果前保持原默认值。
+
+DP、USB、音频、充电和 OTA 沿用本仓库实现及原故障测试。按[外设验收](../y700_peripherals/PACKAGE.md#外设验收)分别核对双口切换、外屏模式与音频续播、USB 并发及拔插恢复。再按[电源策略](../y700_powerkit/README.md)核对供电变化、温控保护和睡醒，单独保留升级回退记录。主机测试与文件回读不写入 ESP 或设备。
+
+## 来源
+
+测试组织参考 [Legion ea8fc7f](https://github.com/chenyuhao0628/legion-y700-gen4-macos/commit/ea8fc7f7f26f92e9675e813bb4f8d2db271a5e48)。本仓库直接调用固定提交的 `tests/host-tests.toml` 和已有 overlay，未复制其运行脚本。上游与板级源沿用各文件原许可，参见 [NOTICE](../NOTICE)。

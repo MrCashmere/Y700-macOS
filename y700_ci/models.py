@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+"""Public subsets of the existing ports/PowerKit build, without the local DP ABI."""
+import os
+from pathlib import Path
+import subprocess as sp
+import sys
+import tempfile
+import tomllib
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT), str(ROOT/"y700_turnipmetal")]
+
+
+def run(*args):
+    sp.run(args, check=True, cwd=ROOT)
+
+
+def model(name, out):
+    flags = ["-Wall", "-Wextra", "-Werror", "-O1", "-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
+    if name == "wifi":
+        # Use the board sources that actually ship in I for this control.
+        tests = tomllib.loads((ROOT/"y700-macos/tests/host-tests.toml").read_text())["test"]
+        recipe, = [t for t in tests if t["name"] == "wifi-datapath"]
+        sp.run(["bash", "-euo", "pipefail", "-c", recipe["run"]], cwd=ROOT/"y700-macos",
+               env=dict(os.environ, OUT=str(out)), check=True)
+    elif name == "camera":
+        from y700_camera import stage
+        stage.stage(out, calibrated=True)
+        cam = out/"src/drivers/soc/camera"
+        common = ROOT/"y700-macos/drivers/common"
+        run(sys.executable, "-B", cam/"tests/check-readonly.py")
+        run(sys.executable, "-B", "y700_camera/model.py", cam/"tests/camera_host.cpp", out/"model.h")
+        for src in ("host.cpp", "calibrated/test.cpp"):
+            run("clang++", "-std=c++20", *flags, "-I", cam, "-I", out, "-I", common/"include",
+                "-I", common/"rpmh", "-I", out/"src/userland/camera-extension",
+                ROOT/"y700_camera"/src, "-o", out/"test")
+            run(out/"test")
+    elif name == "menu":
+        run("clang", "-fobjc-arc", *flags, "-framework", "Foundation",
+            "y700_powerkit/test_menu.m", "-o", out/"menu")
+        run(out/"menu")
+    elif name in ("cold02", "cold03", "refresh", "panel144", "cold144"):
+        from y700_powerkit import cold
+        import refresh
+        if name != "cold02":
+            os.environ["Y700_TM03"] = "1"
+        if name.endswith("144"):
+            os.environ["Y700_TM03_PANEL_144"] = "1"
+        if name.startswith("cold"):
+            cold.test(out/"cold")
+        else:
+            for powerkit in ([False, True] if name == "panel144" else [True]):
+                stage = out/("powerkit" if powerkit else "base")
+                stage.mkdir()
+                refresh.prepare(stage, powerkit=powerkit)
+    else:
+        raise ValueError(name)
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as tmp:
+        model(sys.argv[1], Path(tmp).resolve())
