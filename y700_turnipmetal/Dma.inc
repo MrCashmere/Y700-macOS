@@ -167,20 +167,25 @@ void stagePipe(uint32_t dma, uint32_t addr, const y700frame::Image &image) {
     if (image.tiled()) {
         if (!gScan.tiled) {
             for (auto w : ub::kPipeWords) mmioWr(dma+w.offset,w.value);
-            // UBWC pixels have four components even when the linear fallback is RGB565.
-            mmioWr(dma+kSrcFormat,(kFormatBgra & ~ub::kFormatFrameMask) | ub::kFormatFrameUbwc);
             mmioWr(dma+kOpMode,kOpModePeOverride | ub::kOpModeDecompress);
         }
+        // Match the panel path's order: commit the format after the
+        // metadata, pixel address and both strides. Reassert it on every
+        // compressed frame so a format latch cannot remain stale after
+        // the first UBWC transition.
         mmioWr(dma+kSrc2Addr,addr);
         mmioWr(dma+kYStride1,image.flagsPitch);
-        mmioWr(dma+kYStride0,image.pitch);
         mmioWr(dma+kUbwcError,ub::kErrorClear);
-    } else if (gScan.tiled) {
-        programDma0(gTiming,dma);
+        mmioWr(dma+kSrc0Addr,addr+uint32_t(image.flagsBytes));
+        mmioWr(dma+kYStride0,image.pitch);
+        // UBWC pixels have four components even when the linear fallback is RGB565.
+        mmioWr(dma+kSrcFormat,(kFormatBgra & ~ub::kFormatFrameMask) | ub::kFormatFrameUbwc);
+    } else {
+        if (gScan.tiled) programDma0(gTiming,dma);
+        // Both halves have a common metadata base and full-frame stride.
+        // programDma0 already set source X to 0 / laneWidth at modeset.
+        mmioWr(dma+kSrc0Addr,addr);
     }
-    // Both halves have a common metadata base and full-frame stride.
-    // programDma0 already set source X to 0 / laneWidth at modeset.
-    mmioWr(dma+kSrc0Addr,addr+uint32_t(image.flagsBytes));
 }
 
 bool stageFrame(uint32_t token, y700frame::Present &r)

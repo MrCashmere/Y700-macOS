@@ -125,6 +125,19 @@ int main() {
     const auto qhd = mode({241700,2560,160,48,32,1440,41,3,5,true,false});
     const auto q240 = mode({972680,2560,160,48,32,1440,50,3,5,true,false});
     const auto uhd = mode({594000,3840,560,176,88,2160,90,8,10,true,true});
+    {
+        // A high-rate QHD raster with a short vertical back porch needs
+        // the fetch to begin in the preceding front porch.
+        const auto shortBlank = mode({486330,2560,160,32,64,1440,12,3,5,true,false});
+        assert(start(shortBlank));
+        const uint32_t vfp = shortBlank.vertical.frontPorch;
+        const uint32_t early = vfp < 15u ? vfp : 15u;
+        assert(early && (reg(kIntf0+kIntfConfig) & kIntfCfgProgFetch));
+        assert(reg(kIntf0+kIntfProgFetch) ==
+               (uint32_t(shortBlank.vertical.total) - early) * shortBlank.horizontal.total + 1u);
+        stop();
+        assert(!active() && gFrontPhys == A);
+    }
 #ifdef Y700_TM03
     badLatch=kIntf0+kIntfEn;
     assert(!start(hd) && !active() && !bwWidth && !bwHz);
@@ -461,6 +474,25 @@ int main() {
         printf("PASS DP direct %ux%u no base copy, late latch, retry, unplug\n",width,height);
         printf("PASS DP UBWC %ux%u %s, late latch, cursor, decoder recovery, pinned teardown\n",
                width,height,dual?"split":"single");
+    }
+    {
+        // QHD (single mixer, as used by 120 Hz) uses the same UBWC path.
+        // SRC_FORMAT must be committed after the addresses and rewritten
+        // on every compressed frame, not only when the layout changes.
+        assert(start(qhd));
+        const auto q = y700frame::native(2560,1440);
+        IOSurface qsrc{q, std::vector<uint8_t>(q.bytes,0x66)};
+        NativeGopDisplay qscreen;
+        qscreen.fVideo = {2560,1440};
+        const unsigned before[2] = {ubwcFormatWrites[0],ubwcFormatWrites[1]};
+        assert(qscreen.extCompressed(&qsrc,nullptr,{},{}) && qscreen.fExtTiled);
+        assert(ubwcFormatWrites[0] == before[0] + 1);
+        assert(lastFormatOrder[0] > lastSrc0Order[0]);
+        const unsigned again[2] = {ubwcFormatWrites[0],ubwcFormatWrites[1]};
+        assert(qscreen.extCompressed(&qsrc,nullptr,{},{}) && qscreen.fExtTiled);
+        assert(ubwcFormatWrites[0] == again[0] + 1);
+        assert(lastFormatOrder[0] > lastSrc0Order[0]);
+        stop();
     }
     // DP link DSC and framebuffer UBWC are independent. The frame flip
     // must preserve the encoder pair and the panel's own DSC assignment.

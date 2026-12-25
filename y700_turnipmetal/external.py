@@ -101,6 +101,17 @@ bool disarmLocked()''')
     if os.environ.get('Y700_TM03'):
         s = once(s, '    retireStores();', '    retireStores();\n    y700_bw_dp(0,0,0);')
     s = once(s, '!gTiming.validFrame(gFrontPhys)', '!validFront()')
+    s = once(s, 'constexpr uint32_t kIntfCfgActiveH = 1u << 29, kIntfCfgActiveV = 1u << 30, kIntfCfgProgFetch = 1u << 31;',
+             '''constexpr uint32_t kIntfCfgActiveH = 1u << 29, kIntfCfgActiveV = 1u << 30, kIntfCfgProgFetch = 1u << 31;
+constexpr uint32_t kFetchLines = 24;
+constexpr uint32_t kIntfProgFetch = 0x170u;''')
+    s = once(s, '    const uint32_t cfg = (mmioRd(kIntf0 + kIntfConfig) & ~kIntfCfgProgFetch) | kIntfCfgActiveH | kIntfCfgActiveV;',
+             '''    const uint32_t above = t.vSync + vbp;
+    const uint32_t missing = above < kFetchLines ? kFetchLines - above : 0u;
+    const uint32_t early = missing < vfp ? missing : vfp;
+    if (early) mmioWr(kIntf0 + kIntfProgFetch, (t.vTotal - early) * t.hTotal + 1u);
+    const uint32_t cfg = (mmioRd(kIntf0 + kIntfConfig) & ~kIntfCfgProgFetch) |
+                         kIntfCfgActiveH | kIntfCfgActiveV | (early ? kIntfCfgProgFetch : 0u);''')
     return span(s, '// fix6 double buffer: stage DMA0', '// fix6 single-buffer mitigation:', '''bool present(uint32_t addr, y700frame::Present &request)
 {
     if (!gLock) return false;
@@ -195,6 +206,15 @@ def test(work):
              '    if (off == stuckActive && !v) return;\n    if (!(stuckMerge')
     mmio = once(mmio, '    ++writes;', '''    ++writes;
     if ((off == kDma0+kUbwcError || off == kDma1+kUbwcError) && (v & (1u<<31))) v = 0;''')
+    mmio = once(mmio, '    ++writes;', '''    ++writes;
+    if (off == kDma0+kSrc0Addr || off == kDma1+kSrc0Addr)
+        lastSrc0Order[off == kDma1+kSrc0Addr] = writes;
+    if (off == kDma0+kSrcFormat || off == kDma1+kSrcFormat) {
+        const int pipe = off == kDma1+kSrcFormat;
+        if (v & sm8750dpu::ubwc::kFormatFrameUbwc) ++ubwcFormatWrites[pipe];
+        lastFormatOrder[pipe] = writes;
+    }''')
+    mmio = 'static unsigned ubwcFormatWrites[2], lastSrc0Order[2], lastFormatOrder[2];\n' + mmio
     mmio += '''
 bool layoutReady = true, mapped = false;
 std::vector<uint8_t> slots(erhaidpext::kMappingBytes+32,0xa5);
