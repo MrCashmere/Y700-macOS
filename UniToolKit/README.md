@@ -171,6 +171,8 @@ PYTHONPATH=UniToolKit python3 -B -m unitoolkit release --out ../dist --version 0
 
 在任意 Windows / macOS / Linux 机器本地运行。输出 `UniToolKit-<版本>.zip`、`UniToolKit-<版本>.zip.sha256`、`SHA256SUMS` 与 `RELEASE_NOTES.md`。归档内是 `UniToolKit/` 自包含源码（含本测试文件与 `SHA256SUMS`），解压即可使用，不依赖 GitHub 或网络。
 
+仓库另提供 Linux（`ubuntu-latest`）的 GitHub Actions 流程 [.github/workflows/release.yml](../.github/workflows/release.yml)：在 GitHub Release 发布时自动运行本测试、构建 `UniToolKit-<tag>.zip` 并上传到该 Release；`workflow_dispatch` 只上传为工作流制品。本地运行仍是默认路径，Action 流程仅作附加。
+
 ## 离线测试
 
 ```sh
