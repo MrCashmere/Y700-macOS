@@ -8,6 +8,7 @@ import struct
 import sys
 import tempfile
 
+import boot_policy
 import project
 import project_owner
 import verify
@@ -219,8 +220,10 @@ def readback(tmp, base, path, personality, check_kernel, expected=None, *, expec
         assert kc == expected
     assert modules(kc) == original_modules, 'I module list or executable presence changed'
     print('PASS', len(original_modules), 'I bundle IDs and executable presence preserved')
-    assert (path/'boot-args.txt').read_text() == command_line(head, dt)+'\n'
-    flags = command_line(head, dt).encode().split()
+    command = command_line(head, dt)
+    boot_policy.validate(command, tm03=bool(os.environ.get('Y700_TM03')), profile=powerkit)
+    assert (path/'boot-args.txt').read_text() == command+'\n'
+    flags = command.encode().split()
     keys = [f.partition(b'=')[0] for f in flags]
     assert len(keys) == len(set(keys))
     assert (b'native-gop-display-shot=1' in flags) == bool(os.environ.get('Y700_TM03'))
@@ -275,7 +278,9 @@ def create(tmp, base, build, kernel, destination, personality, check_kernel, *, 
         for name in profiles:
             target = path/name if powerkit == 'all' else path
             dt = integration.boot_tree(head, tree, name) if name else tree
-            build.publish(out, 'TurnipMetal', kernel, dt, rd, tc, head, command_line(head, dt))
+            command = command_line(head, dt)
+            boot_policy.validate(command, tm03=bool(os.environ.get('Y700_TM03')), profile=name)
+            build.publish(out, 'TurnipMetal', kernel, dt, rd, tc, head, command)
             shutil.copytree(out/EFI, target/EFI)
             for file in ('SHA256SUMS', 'boot-args.txt'):
                 shutil.copyfile(out/file, target/file)

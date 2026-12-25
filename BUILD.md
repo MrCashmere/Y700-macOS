@@ -1,4 +1,6 @@
-# Y700 TB322FU 构建说明
+# Y700 TB322FU 构建说明（历史版本）
+
+国行 **TB322FC** 请使用 [TurnipMetal 03 空目录重建](y700_build/README.md)、[03 离线验收](y700_turnipmetal/RECOVERY-03.md)、[PowerKit 05](y700_powerkit/README.md) 和[外设候选](y700_turnipmetal/PORTS.md)。[公开主机测试](y700_ci/README.md)不需要厂包和系统镜像。
 
 本项目在上游 v0.14.0 的基础上适配 TB322FU。完整移植需要本地固件、匹配的 arm64e 对象和 macOS 构建输入。只想检查逻辑或构建键盘，可以跳过系统构建部分。
 
