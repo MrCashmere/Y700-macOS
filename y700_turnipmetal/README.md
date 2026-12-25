@@ -2,7 +2,20 @@
 
 基线为 [Y700 I v0.14.9](https://github.com/MrCashmere/Y700-macOS/commit/5ec89c0fac51f32ab9265ff08a7682025e01b318)，图形栈固定到[一加 v0.15.0 预览版](https://github.com/yzddmr6/onepluspad-2pro-macos/releases/tag/v0.15.0) 的 [c5dee36](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/c5dee36fa8637bc6b558168fc0609f5ae8750547)。
 
-**仅完成离线验证。** 已接入内屏原生分辨率、DP 720p / 1080p、QHD 和 UHD 的 UBWC 扫描。QHD / UHD 可选直接读取 IOSurface。尚未在 TB322FC 实机确认亮屏。默认只做离线链接，显式指定 `--boot` 才生成本地候选文件。脚本不连接平板。主线打包仍要求原来的 NativeAdrenoMetal。[仅用公开源码复验](#仅用公开源码复验) · [本地构建和回读](#本地构建和回读启动候选文件) · [来源与许可](#来源与许可)
+**TB322FC 已实测进入桌面，机主确认内屏画面和触摸正常。** TurnipMetal 02 已记录内屏首个 UBWC 压缩帧。DP 720p、1080p、QHD 和 UHD 的压缩路径目前只通过主机模拟，QHD / UHD 直扫默认关闭。脚本不连接平板，默认只做离线链接，显式指定 `--boot` 才生成本地候选文件。主线打包仍要求原来的 NativeAdrenoMetal。[仅用公开源码复验](#仅用公开源码复验) · [本地构建和回读](#本地构建和回读启动候选文件) · [来源与许可](#来源与许可)
+
+## 首次实机启动
+
+本次在一台 TB322FC 16 GB / 512 GB 上由 H 升级。系统沿用 I v0.14.9 板级标识。原厂 GPU 固件加载成功，Adreno 830 启动成功，日志出现 `TurnipMetalDevice`。
+
+| 检查 | 本次记录 |
+| --- | --- |
+| GPU 内存 | 驱动报告额度 11,264 MiB，其中给窗口服务预留 1,536 MiB。实际占用峰值仍需测量。 |
+| 内屏 | VIG0/1 就绪，首次确认压缩翻转为 1904 × 3040，像素行距 7680 字节，标志区行距 128 字节。 |
+| 桌面 | 内核启动后第 42 秒启动 WindowServer。第 71、86 秒的采样中，WindowServer、loginwindow、Dock、Finder 和 SystemUIServer 均在运行。 |
+| 异常 | 至约 133 秒的采样中未见 WindowServer 崩溃、GPU 页故障、挂起或恢复。 |
+
+此次只验收内屏首次启动和基本触摸。四档切换、持续渲染帧率、睡眠唤醒、外屏和外设仍需逐项实测。
 
 ## 已合并的部分
 
@@ -114,7 +127,7 @@ python3 -B -u y700_turnipmetal/lab.py --verify "$out"
 
 [boot_image.py](boot_image.py) 只挂载临时文件中的 Project 卷，沿用六个文件的原有 inode，按新插件的目录和权限写入。使用已有签名更新 Project 清单，保留系统的三个信任层。卸载后检查 APFS、压缩与还原，复用 I 版封装流程。回读从 BOOT.BIN 重新解析四段长度，核对内核及外设、设备树、启动参数、Data、Project 全部文件、代码签名、触控坐标和传感器包。
 
-候选目录包含 `EFI/DARWIN/BOOT.BIN`、`EFI/DARWIN/erhai-sensors.pack`、`SHA256SUMS` 和 `boot-args.txt`。板级版本、设备树和启动参数沿用 I 版，图形栈为 v0.15.0。默认未启用 `ydu=1`。BOOT.BIN 是引导程序读取的文件，长度会变化，请勿将它作为原始分区镜像或套用等长差分。上述输出仅供本机使用，不随仓库发布。
+候选目录包含 `EFI/DARWIN/BOOT.BIN`、`EFI/DARWIN/erhai-sensors.pack`、`SHA256SUMS` 和 `boot-args.txt`。沿用 I 版板级版本、设备树、显示和外设参数。v0.15.0 GPU 使用 `sm8750-gpu-mem-ws-reserve-mib=1536` 保留窗口服务的显存额度，移除旧驱动专用的五项参数。默认未启用 `ydu=1`。BOOT.BIN 是引导程序读取的文件，长度会变化，请勿将它作为原始分区镜像或套用等长差分。上述输出仅供本机使用，不随仓库发布。
 
 ## 真机验收顺序
 

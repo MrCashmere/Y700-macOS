@@ -60,6 +60,19 @@ def command_line(head, tree):
     return head.rstrip(b'\0').decode()+' '+tail[:-1].decode()
 
 
+def graphics_head(head):
+    """Only the GPU was replaced wholesale. The I display drivers still use aliases."""
+    tokens = head.rstrip(b'\0').split()
+    retired = {b'ygu=1', b'sm8750-gpu-mem=paged', b'sm8750-gpu-idle=2',
+               b'ygd=8', b'sm8750-gpu-cohtest=1'}
+    reserve = b'ygw=1536'
+    assert all(tokens.count(t) == 1 for t in retired | {reserve})
+    result = b' '.join(b'sm8750-gpu-mem-ws-reserve-mib=1536' if t == reserve else t
+                       for t in tokens if t not in retired)
+    assert len(result) < len(head) == 1024
+    return result.ljust(1024, b'\0')
+
+
 def identity(path):
     run('codesign', '--verify', '--strict', path)
     return project.identity(path)
@@ -163,6 +176,7 @@ def check_project(tmp, payload, tc, base_tc):
 
 def readback(tmp, base, path, personality, check_kernel, expected=None):
     head, tree, rd, tc, original_modules = baseline(base)
+    head = graphics_head(head)
     boot = path/EFI/'BOOT.BIN'
     sensor = path/EFI/'erhai-sensors.pack'
     for file in (boot, sensor, path/'SHA256SUMS', path/'boot-args.txt'):
@@ -181,6 +195,14 @@ def readback(tmp, base, path, personality, check_kernel, expected=None):
     print('PASS', len(original_modules), 'I bundle IDs and executable presence preserved')
     assert (path/'boot-args.txt').read_text() == command_line(head, dt)+'\n'
     flags = command_line(head, dt).encode().split()
+    keys = [f.partition(b'=')[0] for f in flags]
+    assert len(keys) == len(set(keys))
+    assert b'sm8750-gpu-mem-ws-reserve-mib=1536' in flags
+    assert b'\0sm8750-gpu-mem-ws-reserve-mib\0' in kc
+    for old in (b'ygw', b'ygu', b'sm8750-gpu-mem', b'sm8750-gpu-idle', b'ygd', b'sm8750-gpu-cohtest'):
+        assert old not in keys and b'\0'+old+b'\0' not in kc, old
+    assert all(f in flags for f in (b'ys=1', b'yvv=1', b'sm8750-usb-hid=1'))
+    print('PASS v0.15 GPU render reserve 1536 MiB, I display, video and USB options')
     for flag in b'yg=1 yf=4 yl=1 sm8750-gpu=2 sm8750-dpu=2 sm8750-rotate=3 project-image=1 sm8750-sleep=1 sm8750-gpu-suspend=1'.split():
         assert flags.count(flag) == 1, flag
     assert not any(flag.startswith(b'ydu=') for flag in flags)
@@ -196,11 +218,12 @@ def readback(tmp, base, path, personality, check_kernel, expected=None):
                 b'ADC1/ADC2 and DEC0/DEC1 active', b'Sm8750Torch', b'Sm8750Sensors', b'y700_touch_path'):
         assert tag in kc, tag
     run(sys.executable, '-B', project.here.parent/'analysis_y700/verify_touch.py', boot)
-    print('PASS BOOT.BIN', len(data), 'bytes. I device tree, boot arguments, Data seed, sensors, DP and peripherals')
+    print('PASS BOOT.BIN', len(data), 'bytes. I device tree, Data seed, sensors, DP and peripherals')
 
 
 def create(tmp, base, build, kernel, destination, personality, check_kernel):
     head, tree, rd, tc, _ = baseline(base)
+    head = graphics_head(head)
     out = tmp/'combined'
     write_project(tmp, out, tc)
     build.publish(out, 'TurnipMetal', kernel, tree, rd, tc, head, command_line(head, tree))
