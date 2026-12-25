@@ -8,7 +8,7 @@ import subprocess as sp
 import struct
 import sys
 
-from display import HERE, ROOT, once
+from display import HERE, ROOT, once, span
 
 BOARD = ROOT/'y700-macos'
 UP = ROOT.parent/'turnip-upstream-015'
@@ -28,19 +28,83 @@ def stage(out):
     # Keep the I board, VPU transport and firmware. Both VT hosts use the same layout contract.
     for f in ('VideoZeroCopy.h', 'vt/Sm8750VideoVTContract.h', 'vt/Sm8750VideoVTEncHost.cpp'):
         shutil.copyfile(SOC/'video'/f, video/f)
-    enc = video/'vt/Sm8750VideoVTEncHost.cpp'
+    vt = video/'vt'
+    caller = vt/'Sm8750VideoVTCallerSurface.h'
+    body = span(caller.read_text(), 'inline void lock(Caller &c,', 'inline void release(Caller &c)', '''inline bool lock(Caller &c, uint32_t options)
+{
+  if (!c.surface || c.locked || deviceLockSurface(c.surface, options) != kIOReturnSuccess) return false;
+  c.lockOptions = options;
+  c.locked = true;
+  return true;
+}
+
+inline bool unlock(Caller &c)
+{
+  if (!c.locked) return false;
+  c.locked = false;
+  return deviceUnlockSurface(c.surface, c.lockOptions) == kIOReturnSuccess;
+}
+
+''')
+    caller.write_text(body)
+    enc = vt/'Sm8750VideoVTEncHost.cpp'
+    shutil.copyfile(HERE/'VideoWait.inc', vt/'VideoWait.inc')
     # Kernel.framework exposes the cache flags, but its private board_config.h is absent.
     text = once(enc.read_text(), '#include <vm/memory_types.h>',
                 'enum { VM_WIMG_MASK=0xff, VM_WIMG_USE_DEFAULT=0x80, VM_WIMG_COPYBACK=2 };')
     text = once(text, 'surface read failed id', 'Y700 TM03 surface read failed id')
-    enc.write_text(once(text, '    sm8750_gpu_frame_wait(&frame);', '''    if (sm8750_gpu_frame_wait(&frame) != kIOReturnSuccess) {
+    text = once(text, 'bool readSurfaceIntoRaw(', '#include "VideoWait.inc"\n\nbool readSurfaceIntoRaw(')
+    text = span(text, '    GpuFrame frame{{c.surface,', '#ifdef KERNEL', '''    if (!y700WaitInput(s, c.surface) ||
+        !sm8750video::vtsurface::lock(c, sm8750video::vtsurface::kLockReadOnly)) {
+      if (s->surfaceDiagLogs < 4) {
+        ++s->surfaceDiagLogs;
+        IOLog("Y700 TM03 GPU wait or input lock failed\\n");
+      }
       c.memory->complete();
       sm8750video::vtsurface::release(c);
       return false;
-    }'''))
+    }
+''')
+    text = once(text, '    sm8750video::vtsurface::unlock(c);\n    c.memory->complete();',
+                '''    if (!sm8750video::vtsurface::unlock(c)) ok = false;
+    if (c.memory->complete() != kIOReturnSuccess) ok = false;''')
+    enc.write_text(once(text, '        if (!copied) {', '        if (!copied || !y700Encoding(s)) {'))
     # Keep the complete reply buffer, on the same heap lifetime as the plist.
     decoder = video/'vt/Sm8750VideoVTHost.cpp'
-    decoder.write_text(once(decoder.read_text(),
+    text = decoder.read_text()
+    for arg in ('c', 't.surface'):
+        text = once(text, f'  sm8750video::vtsurface::lock({arg},sm8750video::vtsurface::kLockWrite);\n  bool ok=copyToDescriptor',
+                    f'''  if (!sm8750video::vtsurface::lock({arg},sm8750video::vtsurface::kLockWrite)) {{
+    {arg}.memory->complete();
+    failure(s,62,kBadData);
+    return false;
+  }}
+  bool ok=copyToDescriptor''')
+        text = once(text, f'  sm8750video::vtsurface::unlock({arg});\n  const IOReturn completed',
+                    f'  if (!sm8750video::vtsurface::unlock({arg})) ok=false;\n  const IOReturn completed')
+    text = once(text, '              sm8750video::vtsurface::lock(c,sm8750video::vtsurface::kLockWrite);',
+                '''              if (!sm8750video::vtsurface::lock(c,sm8750video::vtsurface::kLockWrite)) {
+                sm8750video::vtsurface::release(c);
+                failure(s,70,kBadData);break;
+              }''')
+    text = once(text, 'if(refusal)sm8750video::vtsurface::unlock(c);',
+                '''if(refusal && !sm8750video::vtsurface::unlock(c)){
+                sm8750video::vtsurface::release(c);
+                failure(s,70,kBadData);break;
+              }''')
+    text = once(text, '''            sm8750video::vtsurface::release(zr.surface);
+            zr={};
+            if(released){failure(s,74,released);break;}
+            ++s->zcFrames;''', '''            const bool unlocked=sm8750video::vtsurface::unlock(zr.surface);
+            sm8750video::vtsurface::release(zr.surface);
+            zr={};
+            if(released){failure(s,74,released);break;}
+            if(!unlocked){
+              IOLog("Y700 TM03 zero-copy unlock failed\\n");
+              failure(s,62,kBadData);break;
+            }
+            ++s->zcFrames;''')
+    decoder.write_text(once(text,
         'Plist *p=new Plist();if(!p){status(c,h,kNoMemory);return;}uint8_t b[4096];',
         '''struct Inventory : Plist { uint8_t reply[4096]; };
   auto *p = new Inventory();
@@ -56,21 +120,78 @@ def stage(out):
 
 
 def session_fixture(video):
-    # Exercise an unsuccessful GPU wait separately from a denied surface lookup.
+    # Drive the real session and worker with one failure at a time.
+    fixture = video/'tests/EncHostFixture.h'
+    stubs = once(fixture.read_text(), '#include <chrono>', '''#include <chrono>
+#include <atomic>
+constexpr int kIOReturnTimeout = -2;
+inline void nanoseconds_to_absolutetime(uint64_t ns, uint64_t *t) { *t = ns; }
+enum class Fault { none, gpu, timeout, cancel, lock, unlock, complete };
+inline Fault fault;
+inline unsigned aborted, prepared, completed, mapped;
+inline std::atomic<unsigned> waits;''')
+    stubs = once(stubs, 'IOReturn prepare(IOOptionBits = 0) {', 'IOReturn prepare(IOOptionBits = 0) { ++prepared;')
+    stubs = once(stubs, 'IOReturn complete(IOOptionBits = 0) {',
+                 'IOReturn complete(IOOptionBits = 0) { ++completed; if (fault==Fault::complete) return -1;')
+    fixture.write_text(once(stubs, '    auto *m = new IOMemoryMap();', '    ++mapped; auto *m = new IOMemoryMap();'))
+    surface = video/'tests/vt_surface_host.cpp'
+    decoder = (video/'vt/Sm8750VideoVTHost.cpp').read_text()
+    begin = decoder.index('bool copyFrame(Session *s,')
+    end = decoder.index('uint64_t nowUs()', begin)
+    (surface.parent/'DecodeCopies.inc').write_text(decoder[begin:end])
+    begin = decoder.index('            const int released=', decoder.index('          if(zr.direct){'))
+    end = decoder.index('          }else{', begin)
+    (surface.parent/'DecodeDirect.inc').write_text(decoder[begin:end])
+    shutil.copyfile(HERE/'test_decode_access.inc', surface.parent/'test_decode_access.inc')
+    stubs = once(surface.read_text(), '{ ++locks; lockOptions', '{ if (fault==Fault::lock) return -1; ++locks; lockOptions')
+    stubs = once(stubs, '++unlocks; unlockOptions', '++unlocks; if (fault==Fault::unlock) return -1; unlockOptions')
+    stubs = once(stubs, 'int main() {', '#include "test_decode_access.inc"\nint main() {')
+    stubs = once(stubs, '  callerTest();', '  callerTest();\n  decode_test::run();')
+    surface.write_text(once(stubs, '  lock(c, kLockWrite);', '''  fault = Fault::lock;
+  assert(!lock(c,kLockWrite) && !c.locked);
+  assert(!unlock(c) && !locks && !unlocks);
+  fault = Fault::none;
+  lock(c, kLockWrite);'''))
     source = (SOC/'video/tests/vt_enc_host_session.cpp').read_text()
+    source = once(source, '  ++host_stub::gLocks;', '  if (fault==Fault::lock) return -1;\n  ++host_stub::gLocks;')
+    source = once(source, '  ++host_stub::gUnlocks;', '  ++host_stub::gUnlocks;\n  if (fault==Fault::unlock) return -1;')
+    source = once(source, 'if (session == host_stub::gActiveSid && index < 4) host_stub::gRawBusy[index] = false;',
+                  'if (session == host_stub::gActiveSid && index < 4) { ++aborted; host_stub::gRawBusy[index] = false; }')
+    source = once(source, '  assert(object && frame->deadline == UINT64_MAX);', '''  uint64_t now;
+  clock_get_uptime(&now);
+  assert(object && frame->deadline && frame->deadline <= now + 20000000);
+  ++waits;
+  if (fault == Fault::gpu) return -1;
+  if (fault == Fault::timeout || fault == Fault::cancel) {
+    if (frame->deadline > now)
+      std::this_thread::sleep_for(std::chrono::nanoseconds(frame->deadline - now));
+    return kIOReturnTimeout;
+  }
+  if (waits == 1) return kIOReturnTimeout; // retry a transient timeout on the ordinary path''')
     start = source.index('void testForeignSurfaceRefused()')
     end = source.index('void testHardwareBusyFallback()', start)
-    extra = source[start:end].replace('testForeignSurfaceRefused', 'testWaitFailed')
-    extra = once(extra, 'host_stub::gFakeSurface.owner = host_stub::kOtherTask;', 'failWait = true;')
+    extra = source[start:end].replace('testForeignSurfaceRefused()', 'testFault(Fault kind)')
+    extra = once(extra, 'host_stub::gFakeSurface.owner = host_stub::kOtherTask;', '''fault = kind;
+  aborted = prepared = completed = mapped = waits = 0;''')
     extra = once(extra, 'host_stub::gRefusals == host_stub::gLookups', 'host_stub::gRefusals == 0')
+    extra = once(extra, '  while (!err &&', '''  if (kind == Fault::cancel) {
+    while (!waits && std::chrono::steady_clock::now() < lim) std::this_thread::yield();
+    assert(waits);
+  }
+  while (kind != Fault::cancel && !err &&''')
+    extra = once(extra, 'assert(err == -12909);', 'assert(kind == Fault::cancel || err == -12909);')
+    extra = once(extra, 'host_stub::gLocks == 0 && host_stub::gHeld == 0);', '''host_stub::gHeld == 0);
+  const unsigned copied = kind==Fault::unlock || kind==Fault::complete;
+  assert(host_stub::gLocks == copied && host_stub::gUnlocks == copied && mapped == copied);
+  assert(prepared==1 && completed==1 && aborted==1);
+  if (kind == Fault::timeout) assert(waits >= 2 && waits <= 46);
+  if (kind == Fault::cancel) assert(waits < 8);
+  fault = Fault::none;''')
     source = source[:end] + extra + source[end:]
-    source = once(source, 'int sm8750_gpu_frame_wait(GpuFrame *frame)\n{',
-                  '''static bool failWait;
-int sm8750_gpu_frame_wait(GpuFrame *frame)
-{
-  if (failWait) return -1;''')
-    source = once(source, '  testForeignSurfaceRefused();',
-                  '  testForeignSurfaceRefused();\n  testWaitFailed();\n  failWait = false;')
+    source = once(source, '  testForeignSurfaceRefused();', '''  testForeignSurfaceRefused();
+  for (auto f : {Fault::gpu,Fault::timeout,Fault::cancel,Fault::lock,Fault::unlock,Fault::complete})
+    testFault(f);
+  puts("PASS bounded VT wait, teardown, lock, unlock and completion errors, RAW slot returned");''')
     (video/'tests/vt_enc_host_session.cpp').write_text(source)
 
 
@@ -85,8 +206,10 @@ def video_tests(out):
         path = stubs/f
         path.parent.mkdir(exist_ok=True, parents=True)
         path.write_text('#include "EncHostFixture.h"\n')
-    for name in ('direct_host', 'vt_contract_host', 'vt_enc_host_session'):
+    for name in ('direct_host', 'vt_contract_host', 'vt_surface_host', 'vt_enc_host_session'):
         args = []
+        if name == 'vt_surface_host':
+            args = ['-I', stubs]
         if name == 'vt_enc_host_session':
             args = ['-I', stubs, video/'vt/Sm8750VideoVTEncHost.cpp', '-lpthread']
         run('/usr/bin/clang++', '-std=c++17', '-O1', '-Wall', '-Wextra', '-fsanitize=address,undefined',
@@ -202,6 +325,9 @@ def destinations(code):
 def verify(kc):
     parts = dict(segments(kc))
     for module, marker in (('Sm8750Video', b'Y700 TM03 surface read failed id'),
+                           ('Sm8750Video', b'Y700 TM03 GPU wait or input lock failed'),
+                           ('Sm8750Video', b'Y700 TM03 zero-copy unlock failed'),
+                           ('Sm8750Dp', b'DP single-pipe release unconfirmed'),
                            ('Sm8750Video', b'IOSurfaceAllocSize'),
                            ('NativeGopDisplay', b'Y700 TM03 UBWC'),
                            ('Sm8750Dpu', b'Y700 TM03 bandwidth:')):

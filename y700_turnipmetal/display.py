@@ -23,6 +23,8 @@ def span(s, start, end, replacement=""):
 
 
 def adapt(s, declarations):
+    if os.environ.get('Y700_TM03'):
+        s = '#define Y700_TM03 1\n' + s
     s = once(s, '#include "DisplayHold.h"', '#include "Frame.h"')
     s = once(s, 'uint64_t ioSurfacePlaneHeight(', declarations + 'uint64_t ioSurfacePlaneHeight(')
     s = once(s, "// A cursor surface's glyph rectangle", '#include "Image.inc"\n' + "// A cursor surface's glyph rectangle")

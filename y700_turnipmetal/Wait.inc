@@ -8,7 +8,14 @@ bool NativeGopDisplay::waitFrame(const Job &job, uint32_t &fence)
     const auto period = effectivePeriodAbs();
     const auto due = goprefresh::fenceDeadlineAbs(now, __atomic_load_n(&fVsyncAbs, __ATOMIC_ACQUIRE),
                                                  period, margin);
-    GpuFrame frame = {{job.base, job.overlay}, job.refresh ? now : UINT64_MAX, due, period, 0, 0};
+#ifdef Y700_TM03
+    uint64_t budget = 0;
+    nanoseconds_to_absolutetime(2000000000ull, &budget); // legacy display hold limit
+    const auto deadline = y700frame::displayDeadline(now, budget, job.refresh);
+#else
+    const auto deadline = job.refresh ? now : UINT64_MAX;
+#endif
+    GpuFrame frame = {{job.base, job.overlay}, deadline, due, period, 0, 0};
     IOReturn status = kIOReturnNotReady;
     bool ok = y700frame::ready(frame, [&](const void *raw) {
         const auto image = y700Image(static_cast<const IOSurface *>(raw));

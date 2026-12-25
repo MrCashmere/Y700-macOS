@@ -187,6 +187,12 @@ int main() {
     stop();
     assert(active() && mapped && !start(qhd) && gScan.pending==A);
     stuckFlush=stuckStop=false;
+#ifdef Y700_TM03
+    stuckActive=kCtl1+kCtlFetchActive;
+    stop();
+    assert(active() && mapped && gScan.pending==A && bwWidth==1280);
+    stuckActive=UINT32_MAX;
+#endif
     stop();
     assert(!mapped && !gScan.pending && !gScan.tiled);
     assert(start(qhd) && !tiled() && !mapped && reg(kDma0+kYStride0)==10240);
@@ -271,7 +277,7 @@ int main() {
         failRelease=true;
         stop();
         assert(active() && !windows[0].empty() && !start(hd));
-#ifdef TM03_MODEL
+#ifdef Y700_TM03
         assert(bwWidth==width && bwHz==gTiming.refreshHz);
 #endif
         failRelease=false;
@@ -314,16 +320,22 @@ int main() {
         stop();
         assert(active() && pinned[0] && pinned[1]);
         stuckFlush=stuckStop=false;
-#ifdef Y700_DOCK_SLEEP
+#if defined(Y700_DOCK_SLEEP) || defined(Y700_TM03)
         // INTF0 stopped, but the retiring CTL still reports a fetcher.
         // Neither the current nor the unconfirmed frame can be reused.
         stuckActive=kCtl1+kCtlFetchActive;
         stop();
         assert(active() && pinned[0] && pinned[1] && !start(hd));
+#ifdef Y700_TM03
+        assert(bwWidth==width && bwHz==gTiming.refreshHz);
+#endif
         stuckActive=UINT32_MAX;
 #endif
         stop();
         assert(!active() && !pinned[0] && !pinned[1]);
+#ifdef Y700_TM03
+        assert(!bwWidth && !bwHz);
+#endif
         printf("PASS DP direct %ux%u no base copy, late latch, retry, unplug\n",width,height);
         printf("PASS DP UBWC %ux%u %s, late latch, cursor, decoder recovery, pinned teardown\n",
                width,height,dual?"split":"single");
@@ -340,7 +352,7 @@ int main() {
         return ok;
     };
     assert(reservePair(7) && start(qhd8::target,true) && dscActive());
-#ifdef TM03_MODEL
+#ifdef Y700_TM03
     assert(bwWidth==2560 && bwHz==240);
 #endif
     dscGranted=false;
@@ -362,13 +374,13 @@ int main() {
     assert(!tiled());
     stop();
     assert(!mapped && !active() && !lock.held);
-#ifdef TM03_MODEL
+#ifdef Y700_TM03
     assert(!bwWidth && !bwHz);
     connected = true;
     const auto callsBefore=bwCalls;
     rejectBw = true;
     assert(!start(hd) && !bwWidth && !bwHz && !active() && !lock.held);
-    assert(bwCalls == callsBefore+2);
+    assert(bwCalls == callsBefore+1);
     rejectBw = false;
 #endif
     printf("PASS DP UBWC 720p/1080p slots %#x/%#x, guarded copy, cursor, late latch, decoder rollback, QHD/4K linear, disconnect\n",A,B);

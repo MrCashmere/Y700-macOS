@@ -63,6 +63,8 @@ def verify(kc):
                    b'Y700HostSleepGuard', b'Y700DPSleepGuard', b'Y700 DP: docked power key',
                    b'Y700EstimatedInputMw', b'Y700FirmwareManagedPower', b'UfsWbResumeChecks'):
         assert marker in kc, marker
+    if os.environ.get('Y700_TM03'):
+        assert b'Y700 DPU: wake bandwidth unconfirmed' in kc
     print('PASS PowerKit 05 kernel features')
 
 

@@ -13,6 +13,7 @@ static IOLock *gLock = &guard;
 static void IOLockLock(IOLock *p) { assert(!p->held); p->held = true; }
 static void IOLockUnlock(IOLock *p) { assert(p->held); p->held = false; }
 static bool gPanelPaused, allowUse=true, mapOK=true, flipDuringRead, failRead;
+static bool pauseDuringRead, pendingDuringRead;
 class OSObject { public: int uses = 0; } surface;
 class IOMemoryMap {
 public:
@@ -71,6 +72,8 @@ static int readFrame(void *, const OSObject *s, IOMemoryMap *map, uint64_t offse
     assert(map==(mapOK ? &mapped : nullptr));
     ++calls;
     if (flipDuringRead) ++gFlipper.st.flips;
+    if (pauseDuringRead) gPanelPaused = true;
+    if (pendingDuringRead) gFlipper.slots.pending = 0;
     return !map || failRead ? EFAULT : 0;
 }
 int main() {
@@ -103,5 +106,12 @@ int main() {
     assert(!run() && !r.error && !r.changed);
     flipDuringRead=true;
     assert(!run() && !r.error && r.changed && calls==4);
+    flipDuringRead=false;
+    pendingDuringRead=true;
+    assert(!run() && !r.error && r.changed && calls==5);
+    pendingDuringRead=false;
+    gFlipper.slots.pending=-1;
+    pauseDuringRead=true;
+    assert(!run() && !r.error && r.changed && calls==6);
     puts("PASS held readout, pending flip, failed mapping, copy error, frame change, no leaked references");
 }

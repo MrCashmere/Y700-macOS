@@ -21,11 +21,8 @@ def service(s):
 
 def output(s):
     if os.environ.get('Y700_TM03'):
-        s = '#include "Bandwidth.h"\n' + s
-        s = once(s, '    gTiming=t;   // stop', '''    if (!y700_bw_dp(t.width,t.vTotal,t.refreshHz)) {
-        y700_bw_dp(0,0,0);
-        return false;
-    }
+        s = '#define Y700_TM03 1\n#include "Bandwidth.h"\n' + s
+        s = once(s, '    gTiming=t;   // stop', '''    if (!y700_bw_dp(t.width,t.vTotal,t.refreshHz)) return false;
     gTiming=t;   // stop''')
     s = once(s, '#include "Transport.h"', '#include "Transport.h"\n#include "DpuUbwc.h"')
     s = once(s, 'IODeviceMemory::withRange(kMdp, kMdpBytes)', 'IODeviceMemory::withRange(kMdp-0x1000, kMdpBytes+0x1000)')
@@ -82,7 +79,7 @@ bool disarmLocked()''')
         }
     }
     for (unsigned i=0;''')
-    s = once(s, '    gPair.owned=false;\n    gTouched = false;', '''#ifdef Y700_DOCK_SLEEP
+    s = once(s, '    gPair.owned=false;\n    gTouched = false;', '''#if defined(Y700_DOCK_SLEEP) || defined(Y700_TM03)
     // In a single-pipe mode as well, retain all mappings until both
     // INTF0 and the CTL1 readback confirm the previous scanout has stopped.
     if (!dual && (mmioRd(kCtl1+kCtlLayerActive) || mmioRd(kCtl1+kCtlPipeActive) ||
@@ -183,6 +180,8 @@ def test(work):
 #include "GopCompose.h"
 '''
     body = (dp/'Sm8750DpOut.cpp').read_text()
+    tm03 = '#define Y700_TM03 1' in body
+    assert tm03 == bool(os.environ.get('Y700_TM03'))
     body = body[body.index('namespace sm8750dpout {'):]
     # The normal fixture reserves DMA1 for wide modes. In this experiment
     # a single-mixer mode can use DMA1 for a cursor. LM5 stays forbidden.
@@ -210,16 +209,17 @@ uint32_t mdssRead(uint32_t off) {
 }
 '''
     body = span(body, '__attribute__((noinline)) uint32_t mmioRd', '#include "Encoder.inc"', mmio)
-    if os.environ.get('Y700_TM03'):
+    if tm03:
         stubs += '''
-#define TM03_MODEL 1
+#define Y700_TM03 1
 static bool rejectBw;
 static unsigned bwWidth, bwHz, bwCalls;
 extern "C" bool y700_bw_dp(uint32_t width, uint32_t vt, uint32_t hz) {
     assert((!width && !vt && !hz) || (width && vt && hz));
     ++bwCalls;
+    if (width && rejectBw) return false;
     bwWidth=width; bwHz=hz;
-    return !rejectBw;
+    return true;
 }
 '''
     (work/'dp_model.inc').write_text(stubs+body)

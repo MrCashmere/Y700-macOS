@@ -6,6 +6,10 @@
 
 int main() {
     using namespace y700frame;
+    static_assert(displayDeadline(100, 200, false) == 300);
+    static_assert(displayDeadline(100, 200, true) == 100);
+    static_assert(displayDeadline(100, 0, false) == 100);
+    static_assert(displayDeadline(UINT64_MAX-1, 200, false) == UINT64_MAX-1);
     const SurfacePlane panel{4096,1904,3040,7616,4,1,SurfaceCompressionAgx,1,23445504+4096};
     auto full = classify(panel);
     assert(full.tiled() && full.offset == 4096 && full.flagsBytes == 98304 && full.bytes == 23445504);

@@ -28,4 +28,4 @@ struct State {
 }
 extern "C" bool y700_bw_mode(uint32_t lines, uint32_t hz, bool confirmed);
 extern "C" bool y700_bw_dp(uint32_t width, uint32_t lines, uint32_t hz);
-extern "C" void y700_bw_sleep(bool stopped);
+extern "C" bool y700_bw_sleep(bool stopped);

@@ -3,6 +3,7 @@
 // threads, real clocks or device I/O are used.
 #include "ScanoutCycle.h"
 #include <cassert>
+#include <initializer_list>
 #include <cstdio>
 #include <cstring>
 using namespace sm8750dpu;
@@ -22,6 +23,7 @@ struct Hardware {
     Service svc;
     DisplayPolicy policy{true,true,false,false};
     bool bandwidthStopped = false;
+    unsigned rejectWake = 0, restoreAttempts = 0;
     bool paused = false, collapse = true, powerOK = true, freeze = false, lost = false, stopStuck = false;
     unsigned begins = 0, ends = 0, cold = 0, wakes = 0, probes = 0, irqs = 0;
 };
@@ -45,9 +47,11 @@ void flipPanelBegin() { assert(y7Cycle.paused()); ++hw.begins; hw.paused = true;
 void flipPanelEnd(bool paused) { ++hw.ends; hw.paused = paused; }
 void sleepProbeEnqueue(unsigned *) { assert(!hw.paused); ++hw.probes; }
 #ifdef Y700_TM03
-void y700_bw_sleep(bool stopped) {
+bool y700_bw_sleep(bool stopped) {
     assert(hw.paused && (!stopped || (gSleepScanoutStopped && y7Cycle.dualStop(gSleepState))));
+    if (!stopped && ++hw.restoreAttempts <= hw.rejectWake) return false;
     hw.bandwidthStopped = stopped;
+    return true;
 }
 #endif
 void coldSleep(unsigned) {
@@ -131,5 +135,22 @@ int main() {
         sleepScanoutPostResume();
         checkBlocked();
     }
+#ifdef Y700_TM03
+    for (unsigned errors : {1u,2u}) {
+        setup();
+        hw.rejectWake = errors;
+        sleepScanoutPreSleep();
+        sleepScanoutPostResume();
+        assert(hw.restoreAttempts==2);
+        if (errors==1) {
+            assert(hw.wakes==1 && hw.irqs==1 && !hw.paused && !hw.bandwidthStopped);
+        } else {
+            assert(!hw.wakes && !hw.irqs && hw.bandwidthStopped);
+            checkBlocked();
+            assert(hw.restoreAttempts==2);
+        }
+    }
+    puts("PASS transient wake bandwidth retry, persistent failure keeps both links paused");
+#endif
     puts("PASS staged pre-sleep and wake: 128 duplicate pairs, cancellation, dock, clock, undo and wake faults");
 }

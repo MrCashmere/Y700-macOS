@@ -41,6 +41,11 @@ def dpu(s):
     s = once(s, 'map, offset, target.stride,', 'map, offset, target.stride | (target.flagsStride ? y700shot::tagged : 0),')
     s = once(s, '  if (temporary) temporary->release();',
              '  if (temporary) temporary->release();\n  if (target.flagsStride) gHw.dpUnuse(cookie->surface);')
+    # A pending CTL write can change the scanned slot before the flip
+    # counter advances. Sleep also pauses scanout without a new generation.
+    s = once(s, '  const bool stable = state == gFlipper.state',
+             '''  const bool stable = (!target.flagsStride || (gFlipper.slots.pending < 0 &&
+                       !__atomic_load_n(&gPanelPaused, __ATOMIC_ACQUIRE))) && state == gFlipper.state''')
     return '#include "Shot.h"\n' + s
 
 

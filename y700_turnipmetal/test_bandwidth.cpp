@@ -42,9 +42,16 @@ int main() {
     assert(y700_bw_dp(2560,1481,240));
     assert(last.average==scanout(1904,3120,90)+scanout(2560,1481,240));
     result = -1;
+    const auto before = last;
     assert(!y700_bw_mode(3120,165,false));
-    assert(last.average==maximum+scanout(2560,1481,240));
+    assert(last.average==before.average && last.peak==before.peak);
     assert(!y700_bw_dp(1920,1125,60));
+    assert(last.average==before.average && last.peak==before.peak);
+    result = 0;
+    assert(y700_bw_mode(3120,165,false)); // Timing written, hardware has not confirmed.
+    result = -1;
+    assert(!y700_bw_mode(6800,60,false));
+    assert(last.average==maximum+scanout(2560,1481,240));
     assert(y700_bw_dp(0,0,0));
     result = 0;
     y700_bw_mode(6800,60,true);
@@ -52,6 +59,11 @@ int main() {
     assert(!y700_bw_dp(99999,10000,10000));
     y700_bw_sleep(true);
     assert(!last.average && !last.peak);
+    result = -1;
+    assert(!y700_bw_sleep(false));
+    assert(last.average==scanout(1904,3400,120));
+    result = 0;
+    assert(y700_bw_sleep(false));
     delete guard;
     puts("PASS TM03 serialized bandwidth, 4000 updates, uncertain latch, QHD240/UHD60, RPMh failure and sleep");
 }

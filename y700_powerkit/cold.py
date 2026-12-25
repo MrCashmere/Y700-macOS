@@ -55,9 +55,12 @@ static_assert(sm8750dpu::kPanelVspGpio == 72 && sm8750dpu::kPanelVsnGpio == 73 &
     coldSleep(gSleepState.seq);
   }''')
         s = once(s, '    const bool powered = !y7Cycle.unsafe && coldWake',
-                 '''    y700_bw_sleep(false);
-    const bool powered = !y7Cycle.unsafe && coldWake''')
-        s = ('extern "C" void y700_bw_sleep(bool);\n' + s)
+                 '''    // Retry once before touching the DSI links. Failed requests
+    // stay active so that the RPMh worker can still restore the vote.
+    const bool ready = y700_bw_sleep(false) || y700_bw_sleep(false);
+    if (!ready) note("Y700 DPU: wake bandwidth unconfirmed");
+    const bool powered = ready && !y7Cycle.unsafe && coldWake''')
+        s = 'extern "C" bool y700_bw_sleep(bool);\n' + s
     (out/'DpuSlices.cpp').write_text(s)
 
 
@@ -78,7 +81,7 @@ def test(out):
     power = staged[staged.index('void coldSleep(unsigned seq)'):staged.index('void coldDsiNote(')]
     wake = staged[staged.index('bool coldWake(unsigned seq,'):staged.index('void publishY700Ready(')]
     if os.environ.get('Y700_TM03'):
-        wake += '\nvoid y700_bw_sleep(bool stopped) { CHECK(!stopped); }\n'
+        wake += '\nbool y700_bw_sleep(bool stopped) { CHECK(!stopped); return true; }\n'
     (out/'ColdActions.inc').write_text(power + wake + actions[actions.index('void sleepScanoutPostResume()'):])
     src = (DPU.parent/'tests/cold-path.cpp').read_text()
     for edge, old, new in ((3,10000,11000), (4,10000,1000), (5,5000,3000)):
