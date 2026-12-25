@@ -54,12 +54,23 @@ static_assert(sm8750dpu::kPanelVspGpio == 72 && sm8750dpu::kPanelVsnGpio == 73 &
     y700_bw_sleep(true);
     coldSleep(gSleepState.seq);
   }''')
-        s = once(s, '    const bool powered = !y7Cycle.unsafe && coldWake',
-                 '''    // Retry once before touching the DSI links. Failed requests
-    // stay active so that the RPMh worker can still restore the vote.
-    const bool ready = y700_bw_sleep(false) || y700_bw_sleep(false);
-    if (!ready) note("Y700 DPU: wake bandwidth unconfirmed");
-    const bool powered = ready && !y7Cycle.unsafe && coldWake''')
+        # MMCX is shared. Restore its ACTIVE and SLEEP requests even if
+        # scanout cannot restart. Never access the display on that failure.
+        s = once(s, 'bool coldWake(unsigned seq, bool *rebuilt)',
+                 'bool coldWake(unsigned seq, bool *rebuilt, bool bandwidthReady)')
+        s = once(s, 'if (!gColdConfigured) return sleepClockOpen(nullptr);',
+                 'if (!gColdConfigured) return bandwidthReady && sleepClockOpen(nullptr);')
+        s = once(s, '    gColdSleepVote = false;\n  }\n  if (gColdOff) {', '''    gColdSleepVote = false;
+  }
+  if (!bandwidthReady) {
+    note("Y700 DPU: wake bandwidth unconfirmed after MMCX restore");
+    return false;
+  }
+  if (gColdOff) {''')
+        s = once(s, '    const bool powered = !y7Cycle.unsafe && coldWake(gSleepState.seq, &rebuilt);',
+                 '''    // Only a full dual stop withdrew the panel vote.
+    const bool ready = gSleepState.stoppedMask != 3 || y700_bw_sleep(false) || y700_bw_sleep(false);
+    const bool powered = !y7Cycle.unsafe && coldWake(gSleepState.seq, &rebuilt, ready);''')
         s = 'extern "C" bool y700_bw_sleep(bool);\n' + s
     (out/'DpuSlices.cpp').write_text(s)
 
@@ -80,8 +91,6 @@ def test(out):
         sp.run([out/test_file.stem], check=True)
     power = staged[staged.index('void coldSleep(unsigned seq)'):staged.index('void coldDsiNote(')]
     wake = staged[staged.index('bool coldWake(unsigned seq,'):staged.index('void publishY700Ready(')]
-    if os.environ.get('Y700_TM03'):
-        wake += '\nbool y700_bw_sleep(bool stopped) { CHECK(!stopped); return true; }\n'
     (out/'ColdActions.inc').write_text(power + wake + actions[actions.index('void sleepScanoutPostResume()'):])
     src = (DPU.parent/'tests/cold-path.cpp').read_text()
     for edge, old, new in ((3,10000,11000), (4,10000,1000), (5,5000,3000)):
@@ -112,6 +121,7 @@ int main()''')
     shutil.copyfile(patch_display.HERE/'test_repeated.inc', out/'test_repeated.inc')
     (out/'test.cpp').write_text(src)
     sp.run(['/usr/bin/clang++', '-std=c++20', '-fsanitize=address,undefined', '-I', out, '-I', DPU,
+            *(['-DY700_TM03'] if os.environ.get('Y700_TM03') else []),
             out/'test.cpp', '-o', out/'test'], check=True)
     sp.run([out/'test'], check=True)
 

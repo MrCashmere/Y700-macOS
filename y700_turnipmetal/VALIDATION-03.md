@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
 # TurnipMetal 03 首版离线验收
 
-以下是 `51f245e` 的历史记录。复验这里的旧镜像请使用该提交的校验器。当前代码要求内核包含后续修复，参见[本轮离线核查](AUDIT-03.md)。
+以下是 `51f245e` 的历史记录。复验这里的旧镜像请使用该提交的校验器。当前代码要求内核包含后续修复，参见[首轮离线核查](AUDIT-03.md)和[恢复路径复验](RECOVERY-03.md)。
 
 本次测试针对 TB322FC 16 GB / 512 GB 的 v4 布局。源码基于 PowerKit 05 的 `a6a9498` 和上游 v0.15.0 的 `c5dee36`，使用 Apple Silicon、macOS SDK 27.3、Apple Clang 21.0.0 和 Python 3.12.10。使用本机已有的 I 工作目录，先验证 I 内核逐字节一致，再替换组件。未在空目录重新导入厂包，未连接或写入设备。
 

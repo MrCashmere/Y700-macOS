@@ -53,11 +53,27 @@ void flipPanelEnd(bool blocked) { paused = blocked; }
 void note(const char *, ...) {}
 void coldCcNote(const char *) {}
 void coldDsiNote(unsigned, const Report &) {}
-int coldMmcx(bool, uint32_t *) { return Sm8750MmOk; }
+unsigned activeRequests, bandwidthFailures;
+int activeStatus;
+int coldMmcx(bool sleep, uint32_t *) {
+  if (sleep) return Sm8750MmOk;
+  ++activeRequests;
+  return activeStatus;
+}
+#ifdef Y700_TM03
+bool y700_bw_sleep(bool stopped) {
+  CHECK(!stopped);
+  if (!bandwidthFailures) return true;
+  --bandwidthFailures;
+  return false;
+}
+#endif
 bool sleepClockOpen(const char **) { return gColdIo.gdscOn() && gColdIo.branchOn(kCcAhb); }
 #include "ColdActions.inc"
 
 void reset(uint32_t parent) {
+  activeRequests = bandwidthFailures = 0;
+  activeStatus = Sm8750MmOk;
   gColdIo = {};
   boot(gColdIo, parent);
   gColdFailed = gColdOff = gColdSleepVote = freeze = false;
@@ -115,6 +131,29 @@ void lostFeedback(uint32_t parent) {
 void exercise() {
   for (auto parent : {kAhbOnXo,kAhbOnPll1}) {
     lostFeedback(parent);
+#ifdef Y700_TM03
+    for (auto status : {Sm8750MmOk, Sm8750MmBusy, Sm8750MmNoLevel}) {
+      for (unsigned drops : {0u,1u,2u}) {
+        reset(parent);
+        enter(14);
+        CHECK(gColdOff && gColdSleepVote);
+        gColdIo.collapseMmcx();
+        activeStatus = status;
+        bandwidthFailures = drops;
+        const auto before = gColdIo.stored.size();
+        const bool blocked = drops == 2 || status != Sm8750MmOk;
+        sleepScanoutPostResume();
+        CHECK(!bandwidthFailures && paused == blocked && gColdFailed == blocked && y7Cycle.unsafe == blocked);
+        CHECK(!gColdSleepVote && activeRequests == 1);
+        if (blocked) CHECK(gColdIo.stored.size() == before && !y7Cycle.rebuilds);
+        else CHECK(!gColdOff && irqs(14) && y7Cycle.rebuilds == 1);
+        const auto after = gColdIo.stored.size();
+        sleepScanoutPostResume();
+        CHECK(activeRequests == 1 && paused == blocked && gColdIo.stored.size() == after);
+        noViolations(gColdIo);
+      }
+    }
+#endif
     reset(parent);
     for (unsigned n=1;n<=128;++n) {
       enter(n);

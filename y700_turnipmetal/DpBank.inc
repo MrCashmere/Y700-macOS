@@ -4,7 +4,7 @@
 bool dpHeld = false, dpDeferredStop = false;
 unsigned dpPages = 0;
 
-bool dpBankLive() {
+bool dpBankRouted() {
     if (!smmuOn || !plan.ok || !tables.cpu || !pages) return false;
     const auto smr = hw.smmuRd(smmu::smrOffset(plan.group));
     const auto route = hw.smmuRd(smmu::s2crOffset(plan.group));
@@ -12,6 +12,11 @@ bool dpBankLive() {
         !smrCovers(smr,kStreamDpu | kStreamDpuMask) ||
         smrCovers(smr,kStreamDpuSecure) || ((route >> 16) & 3u) || (route & 255u) != plan.bank)
         return false;
+    return true;
+}
+
+bool dpBankLive() {
+    if (!dpBankRouted()) return false;
     SmmuIo io{hw};
     const auto have = smmu::readBank(io,plan.cb);
     const auto want = smmu::wantRegs(plan,found,tables.pa);
@@ -58,10 +63,55 @@ struct DpPin { void *surface = nullptr, *cookie = nullptr; };
 DpPin dpPins[y700window::count]{};
 bool dpPinned() const { return dpPins[0].cookie || dpPins[1].cookie; }
 
+#ifdef Y700_TM03
+// A failed restore can leave a mix of the boot and display registers.
+// Do not retry over a new owner. Only touch the original context bank.
+bool dpRestoreBank() {
+    if (!dpBankRouted() || fsr() == ~0u) return false;
+    SmmuIo io{hw};
+    const auto before = smmu::readBank(io,plan.cb);
+    const auto want = smmu::wantRegs(plan,found,tables.pa);
+    const auto off = found.sctlr & ~smmu::kSctlrM;
+    const bool s1 = plan.stage == smmu::Stage::s1;
+    if ((before.sctlr != want.sctlr && before.sctlr != found.sctlr && before.sctlr != off) ||
+        (before.ttbr0lo != want.ttbr0lo && before.ttbr0lo != found.ttbr0lo) ||
+        (before.ttbr0hi != want.ttbr0hi && before.ttbr0hi != found.ttbr0hi) ||
+        (before.tcr != want.tcr && before.tcr != found.tcr) ||
+        (s1 && before.tcr2 != want.tcr2 && before.tcr2 != found.tcr2) ||
+        (s1 && before.mair0 != want.mair0 && before.mair0 != found.mair0)) return false;
+    io.wr(plan.cb+smmu::kSctlr,off);
+    if (io.rd(plan.cb+smmu::kSctlr) != off) return false;
+    smmu::clearFault(io,plan.cb);
+    io.wr(plan.cb+smmu::kTtbr0Lo,found.ttbr0lo);
+    io.wr(plan.cb+smmu::kTtbr0Hi,found.ttbr0hi);
+    if (s1) {
+        io.wr(plan.cb+smmu::kTcr2,found.tcr2);
+        io.wr(plan.cb+smmu::kMair0,found.mair0);
+    }
+    io.wr(plan.cb+smmu::kTcr,found.tcr);
+    const auto restored = smmu::readBank(io,plan.cb);
+    if (restored.sctlr != off || restored.ttbr0lo != found.ttbr0lo ||
+        restored.ttbr0hi != found.ttbr0hi || restored.tcr != found.tcr ||
+        (s1 && (restored.tcr2 != found.tcr2 || restored.mair0 != found.mair0)) ||
+        !dpSync() || !dpBankRouted() || (fsr() & smmu::kFsrFaults)) return false;
+    if (found.sctlr != off) io.wr(plan.cb+smmu::kSctlr,found.sctlr);
+    return io.rd(plan.cb+smmu::kSctlr) == found.sctlr;
+}
+#endif
+
 bool dpFinishStop() {
     if (!dpDeferredStop || dpHeld || dpPinned()) return true;
+#ifdef Y700_TM03
+    if (smmuOn && !dpRestoreBank()) {
+        hw.note("DP bank restore unconfirmed, retaining stop request");
+        return false;
+    }
+    dpDeferredStop = smmuOn = false;
+    return true;
+#else
     dpDeferredStop = false;
     return smmuStop("DP stopped after panel revert");
+#endif
 }
 
 // Only called for a never-submitted mapping, after a confirmed replacement,
@@ -69,7 +119,7 @@ bool dpFinishStop() {
 bool dpUnpin(unsigned i) {
     if (i >= y700window::count) return false;
     auto &pin = dpPins[i];
-    if (!pin.cookie) return true;
+    if (!pin.cookie) return dpFinishStop();
     if (!dpBankLive()) return false;
     auto *pte = dpPtes(y700window::count+i);
     for (unsigned j=0; j<y700window::ptes; ++j) pte[j]=0;
@@ -119,7 +169,7 @@ y700window::Pin dpPin(uint32_t w,uint32_t h,unsigned i,const y700window::Source 
 
 template<class Pool>
 bool dpClose(Pool &pool) {
-    if (!dpHeld) return true;
+    if (!dpHeld) return dpFinishStop();
     dpPages = 0;
     // A failed sync quarantines the backing. Retrying is safe, recycling the
     // pages while the old translations might be cached is not.

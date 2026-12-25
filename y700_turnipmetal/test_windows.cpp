@@ -125,9 +125,68 @@ static void exercise(bool second) {
     uint64_t pa=0;
     CHECK(r.smmu.translate(win::first,&pa) && pa==pool.pa(0,0));
     CHECK(f.dpClose(pool) && !pool.pinned && !f.dpHeld && f.smmuOn && borrowed.uses==1);
+#ifdef Y700_TM03
+    // Lose the restore write after the final direct mapping has retired.
+    r.smmu.ignoreTtbr=true;
+    CHECK(!f.dpUnpin(0) && !borrowed.uses && !borrowed.refs && f.smmuOn);
+    CHECK(f.dpDeferredStop && !f.dpUnpin(0) && !f.dpClose(pool));
+    r.smmu.ignoreTtbr=false;
+    const auto writes=r.smmu.writes.size();
+    for (auto offset : {root,smr,sm::s2crOffset(f.plan.group)}) {
+        cb[offset]^=4;
+        CHECK(!f.dpClose(pool) && f.dpDeferredStop && r.smmu.writes.size()==writes);
+        cb[offset]^=4;
+    }
+    r.smmu.syncStuck=true;
+    CHECK(!f.dpClose(pool) && f.dpDeferredStop);
+    r.smmu.syncStuck=false;
+    CHECK(f.dpClose(pool) && !f.dpDeferredStop && !f.smmuOn && r.smmu.onlyBankWrites());
+    CHECK(cb[root]==f.found.ttbr0lo && cb[root+4]==f.found.ttbr0hi);
+    const auto done=r.smmu.writes.size();
+    CHECK(f.dpClose(pool) && f.dpUnpin(0) && r.smmu.writes.size()==done);
+    printf("PASS DP S%u retry after lost bank restore and TLB timeout, changed route refused\n",second?2:1);
+#else
     CHECK(f.dpUnpin(0) && !borrowed.uses && !f.smmuOn && r.smmu.onlyBankWrites());
+#endif
 }
+#ifdef Y700_TM03
+// A boot bank that was enabled must not be re-enabled with a partial root.
+static void restoreEnabled() {
+    BootTables boot;
+    for (uint64_t block : {2u,3u}) boot.mem[0x9e000000+block*8]=(block<<30)|0x401;
+    Rig r(0,0x1e5);
+    r.smmu.boot=&boot;
+    const uint32_t cb=r.smmu.cb();
+    auto &regs=r.smmu.regs;
+    regs[cb+sm::kTcr]=32;
+    regs[cb+sm::kTcr2]=0x38005;
+    regs[cb+sm::kTtbr0Lo]=0x9e000000;
+    regs[cb+sm::kTtbr0Hi]=0x50000;
+    r.m=surveySmmu(2,[&](uint32_t off){return r.smmu.rd(off);});
+    CHECK(r.ready(true));
+    Pool pool;
+    auto &f=r.f;
+    CHECK(f.dpOpen(pool,2560,1440));
+    CHECK(!f.smmuStop("test") && f.dpDeferredStop);
+    r.smmu.dropReg=cb+sm::kTtbr0Hi;
+    CHECK(!f.dpClose(pool) && !f.dpHeld && f.dpDeferredStop && pool.releases==1);
+    CHECK(!(regs[cb]&sm::kSctlrM) && regs[cb+sm::kTtbr0Hi]!=f.found.ttbr0hi);
+    for (auto reg : {sm::kTlbiAll,sm::kTlbSync}) {
+        r.smmu.dropReg=cb+reg;
+        CHECK(!f.dpClose(pool) && f.dpDeferredStop && !(regs[cb]&sm::kSctlrM));
+    }
+    r.smmu.dropReg=~0u;
+    CHECK(f.dpClose(pool) && !f.dpDeferredStop && !f.smmuOn && pool.releases==1);
+    CHECK(regs[cb]==f.found.sctlr && regs[cb+sm::kTtbr0Hi]==f.found.ttbr0hi);
+    r.hw.advance(9000);
+    CHECK(r.dpu.lastFetch[0]==kSplash && r.smmu.onlyBankWrites());
+    puts("PASS DP enabled boot bank, missing TTBR high or TLB writes, single release and splash fetch");
+}
+#endif
 int main() {
+#ifdef Y700_TM03
+    restoreEnabled();
+#endif
     exercise(false);
     exercise(true);
     return failures ? 1 : 0;

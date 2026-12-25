@@ -61,7 +61,8 @@ void coldSleep(unsigned) {
 #endif
     ++hw.cold;
 }
-bool coldWake(unsigned, bool *rebuilt) {
+bool coldWake(unsigned, bool *rebuilt, bool bandwidthReady = true) {
+    if (!bandwidthReady) return false;
     assert(!hw.bandwidthStopped);
     ++hw.wakes;
     *rebuilt = hw.collapse && hw.powerOK;
@@ -150,7 +151,20 @@ int main() {
             assert(hw.restoreAttempts==2);
         }
     }
-    puts("PASS transient wake bandwidth retry, persistent failure keeps both links paused");
+    for (unsigned mask : {0u,1u,2u}) {
+        setup();
+        hw.collapse = false;
+        hw.rejectWake = 2;
+        for (unsigned link=0;link<2;++link)
+            reg(link,kIntfTe)=reg(link,kIntfStatus)=(mask >> link) & 1u;
+        sleepScanoutPreSleep();
+        assert(gSleepState.stopped && !hw.bandwidthStopped && !hw.cold);
+        sleepScanoutPostResume();
+        assert(!hw.restoreAttempts && !hw.paused && !y7Cycle.unsafe && !gColdFailed);
+        for (unsigned link=0;link<2;++link)
+            assert(reg(link,kIntfTe)==((mask >> link) & 1u));
+    }
+    puts("PASS no bandwidth reacquisition after partial stop, two failed requests keep links paused");
 #endif
     puts("PASS staged pre-sleep and wake: 128 duplicate pairs, cancellation, dock, clock, undo and wake faults");
 }

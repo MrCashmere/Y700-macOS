@@ -1,5 +1,7 @@
 <!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
-# TurnipMetal 03 离线故障核查
+# TurnipMetal 03 首轮离线故障核查
+
+这份记录与本页列出的镜像对应 `ff12e92`。复验旧产物请使用该提交的校验器。后续的 DP 和 MMCX 修复见[恢复路径复验](RECOVERY-03.md)。
 
 比较基准为 [首版 03](VALIDATION-03.md) 的 `51f245e`，包含 PowerKit 05。目标为 TB322FC 16 GB / 512 GB 的 v4 布局。本次复用本地 I 工作目录及已固定的 v0.15.0 源码。未从空目录重新导入 E / I，未连接设备。以下故障均来自宿主模型。
 

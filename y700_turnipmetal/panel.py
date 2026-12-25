@@ -165,7 +165,10 @@ def prepare(out, up):
     shutil.copyfile(up/'drivers/common/include/SurfacePixels.h', out/'SurfacePixels.h')
     sp.run([sys.executable, '-B', I.parent/'dpu/board-header.py', ROOT/'y700-macos/boards/erhai/board.toml',
             out/'ErhaiDpuBoard.h'], check=True)
-    (out/'DpuFlip.h').write_text(flip((I/'DpuFlip.h').read_text(), (src/'DpuFlip.h').read_text()))
+    staged = flip((I/'DpuFlip.h').read_text(), (src/'DpuFlip.h').read_text())
+    if os.environ.get('Y700_TM03'):
+        staged = '#define Y700_TM03 1\n' + staged
+    (out/'DpuFlip.h').write_text(staged)
     (out/'DpuSmmu.h').write_text(smmu((I/'DpuSmmu.h').read_text()))
     gop = (src.parent/'NativeGopDisplay/NativeGopDisplay.cpp').read_text()
     body = kernel((I/'DpuFlip.cpp').read_text(), gop)
@@ -204,6 +207,9 @@ def test(out):
     model = original.split('static void testTables()')[0]
     model += section(original, 'static Sm8750DpuCursorRequest curReq(', 'static void testCursorPlane()')
     model = once(model, 'pa < kMdp || pa > kMdp + kMdpBytes - 4', ALLOW)
+    model = once(model, '  bool syncStuck = false,', '  uint32_t dropReg = ~0u;\n  bool syncStuck = false,')
+    model = once(model, '    writes.push_back({off, v});',
+                 '    if (off == dropReg) return;\n    writes.push_back({off, v});')
     model = once(model, '  int refs = 0;', '  int refs = 0, uses = 0;')
     model = once(model, '  void smmuWr(uint32_t off, uint32_t v)', '''
   bool dpUse(void *s, void *md) {
