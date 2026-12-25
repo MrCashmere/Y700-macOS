@@ -34,7 +34,8 @@ def prepare(source=None):
     (WORK/'Y700Contract.h').write_text(header)
     run('clang','-target','arm64e-apple-ios26.0','-O2','-ffreestanding',
         '-mbranch-protection=pac-ret+b-key','-mno-red-zone','-ffixed-x18','-fno-jump-tables',
-        '-Wall','-Wextra','-Werror','-I',WORK,'-c',source or HERE/'dual.c','-o',POWER/'Y700Dual.o')
+        '-Wall','-Wextra','-Werror','-Wno-incompatible-sysroot',
+        '-I',WORK,'-c',source or HERE/'dual.c','-o',POWER/'Y700Dual.o')
 
 def commands(b):
     p=32

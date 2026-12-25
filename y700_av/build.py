@@ -24,7 +24,8 @@ def cc(source,dest,opts=()):
     run('clang++' if cpp else 'clang','-target','arm64e-apple-ios26.0','-O2','-ffreestanding',
         '-mbranch-protection=pac-ret+b-key','-mno-red-zone','-ffixed-x18','-fno-jump-tables',
         *(['-std=c++17','-fno-exceptions','-fno-rtti'] if cpp else []),
-        '-Wall','-Wextra','-Werror','-I',REPO/'drivers/common/include','-I',HERE,'-I',W,'-I',A,
+        '-Wall','-Wextra','-Werror','-Wno-incompatible-sysroot',
+        '-I',REPO/'drivers/common/include','-I',HERE,'-I',W,'-I',A,
         *opts,'-c',source,'-o',dest)
 
 def patch(path,sha,words,calls=None,bl=False):

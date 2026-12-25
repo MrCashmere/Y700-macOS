@@ -35,7 +35,8 @@ func testTransaction() throws {
     func make(_ a: Data?, _ b: Data, _ free: UInt64 = 1<<30) throws -> Transaction {
         try Transaction(before:a,target:b,identity:identity,expected:digest(b),free:free)
     }
-    try refuses("backup space") { _ = try make(old,new,UInt64(old.count+new.count+32*1024*1024-1)) }
+    let backupMin = UInt64(old.count) + UInt64(new.count) + UInt64(32*1024*1024) - 1
+    try refuses("backup space") { _ = try make(old,new,backupMin) }
     try refuses("same-image rotation") { _ = try make(old,old) }
     try refuses("mismatched trusted hash") {
         _ = try Transaction(before:old,target:new,identity:identity,expected:digest(older),free:1<<30)

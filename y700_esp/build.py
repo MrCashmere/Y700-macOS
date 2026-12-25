@@ -122,7 +122,8 @@ def compile_objects(tmp, ufs):
     sd = tmp/'Y700Sdhc.o'
     sp.run(['clang++', '-target', 'arm64e-apple-ios26.0', '-O2', '-ffreestanding',
             '-mbranch-protection=pac-ret+b-key', '-mno-red-zone', '-ffixed-x18', '-fno-jump-tables',
-            '-std=c++17', '-fno-exceptions', '-fno-rtti', '-Wall', '-Wextra', '-Werror', '-I',
+            '-std=c++17', '-fno-exceptions', '-fno-rtti', '-Wall', '-Wextra', '-Werror',
+            '-Wno-incompatible-sysroot', '-I',
             ROOT/'y700_sdhc', '-mgeneral-regs-only', '-fno-builtin', '-c', tmp/'sdhc.cpp', '-o', sd], check=True)
     asm = sp.check_output(['llvm-objdump', '-d', sd], text=True)
     assert not any(op in asm for op in ('\tblr\t', '\tbr\t'))
