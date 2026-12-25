@@ -22,7 +22,7 @@ SOURCES = {
     "upstream": ("turnip-upstream-015", "yzddmr6/onepluspad-2pro-macos"),
     "elden": ("chenyuhao0628-legion-y700", "chenyuhao0628/legion-y700-gen4-macos"),
 }
-GROUPS = {"gates", "control", "tm03", "ports", "powerkit"}
+GROUPS = {"gates", "control", "tm03", "ports", "powerkit", "candidates"}
 
 
 def checkout(parent, folder, rev, remote=None):

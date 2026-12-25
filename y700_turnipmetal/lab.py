@@ -237,6 +237,12 @@ def check_kernel(release, candidate, desktop, personality, *, touch_dma_base=Non
     assert gpu['IOKitPersonalities']['AGXAccelerator'] == personality
     if os.environ.get('Y700_TM03'):
         tm03.verify(candidate)
+        segments = dict(tm03.segments(candidate))
+        for module in ('NativeGopDisplay', 'Sm8750Dpu'):
+            refresh.verify_table(segments[module, b'__TEXT'][1], module)
+        dpu = segments['Sm8750Dpu', b'__TEXT'][1]
+        if b'Y700ColdPanelReady' in dpu:
+            assert (b'INTF timing unreadable' in dpu) == bool(refresh.panel_flags())
     print('PASS paired GPU, both displays and I peripherals')
 
 
@@ -255,7 +261,15 @@ def main():
     parser.add_argument('--powerkit', choices=('safe', 'charge', 'panel', 'full', 'all'),
                         help='build TB322FC sleep, charging and local OTA under the chosen boot policy')
     parser.add_argument('--tm03', action='store_true', help='enable TM03 video, display/CPU bandwidth and panel diagnostics')
+    experiments = parser.add_mutually_exclusive_group()
+    experiments.add_argument('--panel-144', action='store_true',
+                             help='add the TB322FC 144 Hz timing to the TM03 panel candidate')
     args = parser.parse_args()
+    os.environ.pop('Y700_TM03_PANEL_144', None)
+    if args.panel_144:
+        if not args.tm03 or args.tools:
+            parser.error('--panel-144 requires --tm03 and a display build or test')
+        os.environ['Y700_TM03_PANEL_144'] = '1'
     os.environ.pop('Y700_TM03', None)
     if args.tm03:
         os.environ['Y700_TM03'] = '1'

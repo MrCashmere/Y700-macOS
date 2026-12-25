@@ -8,6 +8,10 @@
 #include <map>
 #include <string>
 #include <vector>
+#ifdef Y700_TM03_PANEL_144
+#include "Bandwidth.h"
+static y700bw::State shared;
+#endif
 static bool bandwidthReady = true;
 #ifdef Y700_TM03
 namespace { void settled(); }
@@ -15,7 +19,10 @@ static unsigned published;
 #endif
 extern "C" bool y700_bw_mode(unsigned lines, unsigned hz, bool confirmed) {
     assert((hz == 60 && lines == 6800) || (hz == 120 && lines == 3400) ||
-           ((hz == 90 || hz == 165) && lines == 3120));
+           ((hz == 90 || hz == 165) && lines == 3120) || (hz == 144 && lines == 3575));
+#ifdef Y700_TM03_PANEL_144
+    if (confirmed || bandwidthReady) shared.mode(lines,hz,confirmed);
+#endif
 #ifdef Y700_TM03
     if (confirmed) ++published;
     else if (bandwidthReady) settled();
@@ -34,6 +41,15 @@ extern "C" bool y700_bw_mode(unsigned lines, unsigned hz, bool confirmed) {
 #undef kIOReturnNotReady
 namespace {
 using namespace y700refresh;
+#ifdef Y700_TM03_PANEL_144
+static_assert(kModeCount == 5 && findByTimingId(1004)->hz == 144);
+static_assert(kModes[4].dsiTotal() == 0x0df6014f && kModes[4].intfVsyncPeriod() == 1201200);
+static_assert(kModes[4].intfProgFetch() == 1196833);
+static_assert(y700bw::scanout(1904,3575,144) == y700bw::maximum);
+#else
+static_assert(kModeCount == 4 && !findByHz(144) && !findByTimingId(1004));
+#endif
+constexpr unsigned pairs = kModeCount*kModeCount, directed = pairs-kModeCount;
 struct Timing { uint8_t head[16]; uint64_t id; uint32_t score; uint32_t hz; };
 std::vector<Timing> modes;
 std::map<uintptr_t,uint32_t> regs;
@@ -104,6 +120,10 @@ void *ioavTimingWithData(const void *buf,uint32_t s,uint32_t f){
     uint32_t v[20]={};
     std::memcpy(v,buf,80);
     assert(v[2]==1904 && v[10]==3040 && v[17]==v[1]*v[9]*(v[14]>>16));
+    if ((v[14]>>16)==144) {
+        assert(v[14]==144u<<16 && v[1]==2064 && v[9]==3575 && v[17]==1062547200);
+        assert(v[11]==4 && v[12]==50 && v[13]==481);
+    }
     ++allocated;
     return new Timing{{},0,0,v[14]>>16};
 }
@@ -150,14 +170,14 @@ void setup(const HardwareMode &a){
     field<uint64_t>(ctx,kOffVideoWidth)=1904;
     field<uint64_t>(ctx,kOffVideoHeight)=3040;
     assert(y700_setup_timings(nullptr,nullptr,ctx)==a.timingId);
-    assert(!allocated && modes.size()==4 && modes[0].hz==a.hz);
+    assert(!allocated && modes.size()==kModeCount && modes[0].hz==a.hz);
     unsigned mask=0;
     for(auto &m:modes){
         auto *spec=findByTimingId(m.id);
         assert(spec && spec->hz==m.hz && spec->score==m.score);
         mask|=1u<<(m.id-1000);
     }
-    assert(mask==15);
+    assert(mask==(1u<<kModeCount)-1);
     regs[kDispCcGdscPage]=0x80000000;
     for(uintptr_t base:{kIntf1Pa,kIntf2Pa}){
         regs[base+kIntfEn]=1;
@@ -202,7 +222,7 @@ void expectMode(const HardwareMode &a){
 int main(){
     assert(ensureMapped());
     setup(kModes[0]);
-    for (failAppend=0; failAppend<4; ++failAppend) {
+    for (failAppend=0; failAppend<int(kModeCount); ++failAppend) {
         modes.clear();
         assert(!y700_setup_timings(nullptr,nullptr,ctx) && !allocated);
     }
@@ -248,12 +268,22 @@ int main(){
             regs[addr]=saved;
         }
     }
-    puts("PASS no timing register access while asleep, 80 invalid GDSC/INTF/DSI cases blocked");
+    printf("PASS no timing register access while asleep, %u invalid GDSC/INTF/DSI cases blocked\n",5*pairs);
 #endif
 #ifdef Y700_TM03
-    unsigned mismatches=0, unsafe=0, late=0, cases=0;
+    unsigned mismatches=0, unsafe=0, late=0, cases=0, preflightCases=0;
     for (const auto &a:kModes) for (const auto &b:kModes) {
         if (a.hz==b.hz) continue;
+        setup(a);
+        assert(!applyRefreshHz(a.hz));
+        bandwidthReady=false;
+        const auto before=published;
+        assert(y700_set_digital_out_mode(ctx,kColorID,b.timingId)==kIOReturnNotReady);
+        assert(!writes && !timingUnconfirmed && timingMatches(a) && published==before);
+        expectMode(a);
+        bandwidthReady=true;
+        assert(!y700_set_digital_out_mode(ctx,kColorID,b.timingId));
+        expectMode(b);
         for (Change inject : {Change::FreezeRight,Change::ResetLeft,Change::ResetRight,
                               Change::CountLost,Change::Stopped,Change::DsiLost,
                               Change::Fetch,Change::Start,Change::End,Change::Width,
@@ -267,6 +297,7 @@ int main(){
             const auto ret=y700_set_digital_out_mode(ctx,kColorID,b.timingId);
             const bool preflight=inject>=Change::LateBlank;
             ++cases;
+            if (preflight) ++preflightCases;
             if (preflight && writes) ++unsafe;
             if (ret!=kIOReturnNotReady || published!=previous || gRegs.currentHz!=a.hz) {
                 ++mismatches;
@@ -297,10 +328,29 @@ int main(){
     printf("TM03 refresh %u injected, %u false confirmations, %u unsafe writes, %u premature returns\n",
            cases,mismatches,unsafe,late);
     fflush(stdout);
-    assert(cases==192 && !mismatches && !unsafe && !late);
+    assert(cases==16*directed && preflightCases==4*directed && !mismatches && !unsafe && !late);
     puts("PASS TM03 refresh dual counters, rollover, delayed peer, timing readback and post-vote window");
+#ifdef Y700_TM03_PANEL_144
+    for (auto dp : {0u, y700bw::scanout(2560,1481,240), y700bw::scanout(3840,2250,60)}) {
+        shared.dp=dp;
+        for (const auto &a:kModes) for (const auto &b:kModes) {
+            setup(a);
+            assert(!applyRefreshHz(a.hz));
+            assert(shared.vote().average==y700bw::scanout(1904,a.vtotal(),a.hz)+dp);
+            assert(!y700_set_digital_out_mode(ctx,kColorID,b.timingId));
+            const auto expect=y700bw::scanout(1904,b.vtotal(),b.hz)+dp;
+            assert(shared.vote().average==expect);
+            shared.sleeping=true;
+            assert(shared.vote().average==dp);
+            shared.sleeping=false;
+            assert(shared.vote().average==expect);
+        }
+    }
+    shared.dp=0;
+    puts("PASS five panel rates and shared vote with no DP, QHD240 and UHD60");
 #endif
-    unsigned failcases=0;
+#endif
+    unsigned failcases=0, tested=0, transitions=0;
     for(const auto &a:kModes) for(const auto &b:kModes){
         setup(a);
         auto result=y700_set_digital_out_mode(ctx,kColorID,b.timingId);
@@ -308,9 +358,15 @@ int main(){
         expectMode(b);
         assert(timingMatches(b));
         assert(y700_set_digital_out_mode(ctx,99,b.timingId)!=0);
-        assert(y700_set_digital_out_mode(ctx,kColorID,1004)!=0);
+        assert(y700_set_digital_out_mode(ctx,kColorID,1000+kModeCount)!=0);
+        // Re-creating the display attributes must preserve the selected timing.
+        modes.clear();
+        assert(y700_setup_timings(nullptr,nullptr,ctx)==b.timingId);
+        assert(!allocated && modes.size()==kModeCount && modes.front().hz==b.hz);
         expectMode(b);
+        ++tested;
         if(a.hz==b.hz)continue;
+        ++transitions;
         for(Fault f:{NoLatch,NoEdge,BrokenRight,MissingInterface,NoService,NoClock,Busy,Blank}){
             setup(a);fault=f;
             if(f==NoClock)regs[kDispCcGdscPage]=0;
@@ -331,5 +387,7 @@ int main(){
             ++failcases;
         }
     }
-    std::printf("PASS default first, all 16 mode pairs, %u failure cases, no false success\n",failcases);
+    assert(tested==pairs && transitions==directed && failcases==8*directed);
+    std::printf("PASS active first, %u mode pairs (%u transitions), %u failure cases, no false success\n",
+                tested,transitions,failcases);
 }

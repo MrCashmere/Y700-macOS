@@ -39,15 +39,20 @@ def model(name, out):
         run("clang", "-fobjc-arc", *flags, "-framework", "Foundation",
             "y700_powerkit/test_menu.m", "-o", out/"menu")
         run(out/"menu")
-    elif name in ("cold02", "cold03", "refresh"):
+    elif name in ("cold02", "cold03", "refresh", "panel144", "cold144"):
         from y700_powerkit import cold
         import refresh
         if name != "cold02":
             os.environ["Y700_TM03"] = "1"
+        if name.endswith("144"):
+            os.environ["Y700_TM03_PANEL_144"] = "1"
         if name.startswith("cold"):
             cold.test(out/"cold")
         else:
-            refresh.prepare(out, powerkit=True)
+            for powerkit in ([False, True] if name == "panel144" else [True]):
+                stage = out/("powerkit" if powerkit else "base")
+                stage.mkdir()
+                refresh.prepare(stage, powerkit=powerkit)
     else:
         raise ValueError(name)
 

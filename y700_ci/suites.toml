@@ -54,3 +54,7 @@ menu = "python3 -B y700_ci/models.py menu"
 charge = "python3 -B y700_charge/test.py"
 esp = "python3 -B y700_esp/build.py"
 ota = "bash y700_ota/test.sh"
+
+[groups.candidates]
+panel144 = "python3 -B y700_ci/models.py panel144"
+cold144 = "python3 -B y700_ci/models.py cold144"

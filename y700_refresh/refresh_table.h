@@ -92,6 +92,10 @@ constexpr HardwareMode kModes[] = {
     { 60u, 1001u,  990u, 3426u, 330u, 138u},
     { 90u, 1002u,  995u,   26u,  50u, 330u},
     {165u, 1003u,  998u,   26u,  50u,  50u},
+#ifdef Y700_TM03_PANEL_144
+    // TB322FC CSOT PP8807HB1-1. Source and license in y700_turnipmetal/PANEL-144.md.
+    {144u, 1004u,  997u,  481u,  50u,  50u},
+#endif
 };
 constexpr unsigned kModeCount = sizeof(kModes) / sizeof(kModes[0]);
 
@@ -119,7 +123,15 @@ inline void fillIoavTimingData(uint8_t out[80], uint32_t width, uint32_t height,
         out[off + 3] = uint8_t((v >> 24) & 0xffu);
     };
     const uint32_t hsync = 32u, hbp = 80u, hfp = 48u;
-    const uint32_t vsync = 4u, vbp = (hz == 90u || hz == 165u) ? 50u : 330u, vfp = 26u;
+    const uint32_t vsync = 4u;
+#ifdef Y700_TM03_PANEL_144
+    const auto *mode = findByHz(hz);
+    const uint32_t vbp = mode ? mode->vbp : 330u;
+    // Preserve the existing synthetic IOAV raster at 60 Hz.
+    const uint32_t vfp = mode && hz == 144u ? mode->vfp : 26u;
+#else
+    const uint32_t vbp = (hz == 90u || hz == 165u) ? 50u : 330u, vfp = 26u;
+#endif
     const uint32_t htotal = width + hsync + hbp + hfp;
     const uint32_t vtotal = height + vsync + vbp + vfp;
     put32(4, htotal);
@@ -156,5 +168,9 @@ static_assert(kModes[0].intfProgFetch() == 0x0015fd99u);
 static_assert(kModes[1].hz == 60u && kModes[1].htotal() == 424u && kModes[1].vtotal() == 6800u);
 static_assert(kModes[2].hz == 90u && kModes[2].htotal() == 616u && kModes[2].vtotal() == 3120u);
 static_assert(kModes[3].hz == 165u && kModes[3].htotal() == 336u && kModes[3].vtotal() == 3120u);
+#ifdef Y700_TM03_PANEL_144
+static_assert(kModes[4].hz == 144u && kModes[4].htotal() == 336u && kModes[4].vtotal() == 3575u);
+static_assert(kModes[4].intfVsyncPeriod() * 144u == kModes[3].intfVsyncPeriod() * 165u);
+#endif
 
 } // namespace y700refresh
