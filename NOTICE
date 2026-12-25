@@ -72,6 +72,21 @@ Optional TB322FC ports from chenyuhao0628/legion-y700-gen4-macos
   y700_dual adapts the input estimate and host charge model from 05.
   Original per-file licences remain in effect.
 
+PowerKit for TB322FC from chenyuhao0628/legion-y700-gen4-macos
+  Copyright (c) 2026 chenyuhao0628 and contributors. Portions derived from
+  onepluspad-2pro-macos, copyright (c) 2026 yzddMr6 and contributors.
+  See LICENSES/legion-y700-gen4-macos.txt for BSD-2-Clause-Patent terms.
+  From 0c58a093b16317806a316ee00e1ce1d38c12a14b, y700_powerkit/cold.py
+  stages the elden board files and the display sequence in patch 02
+  with local dual-link scanout checks and interrupt recovery.
+  From 63bb0b66a2f1f1f79bfaabeb2343041295171468, y700_charge adapts
+  EldenChargeLimit.h, its tests and ErhaiPower from patch 05 to the
+  two input ports, charge readback and firmware controls. y700_esp
+  adapts the ESP block device and UFS write lease from patch 07 to
+  the local layout, boot guard and power transitions. y700_ota adapts
+  tools/EldenOta/elden-ota.swift for the local bundle profiles, staged
+  file replacement, mount checks and recovery. File licences apply.
+
 SoC-common drivers, boot arguments and sysctls use the Sm8750* / sm8750-*
 prefix, and OnePlus Pad 2 Pro board-specific drivers and userland helpers use
 the Erhai* / erhai-* prefix. Historical upstream provenance entries below

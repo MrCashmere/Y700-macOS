@@ -232,11 +232,19 @@ def main():
     group = parser.add_mutually_exclusive_group()
     group.add_argument('--host-only', action='store_true', help='run host tests (--ports also needs the local DP ABI input)')
     group.add_argument('--boot', type=Path, metavar='NEW_DIR', help='write a checked local candidate')
-    group.add_argument('--verify', type=Path, metavar='DIR', help='independent readback without rebuilding')
+    group.add_argument('--verify', type=Path, metavar='DIR', help='read back without a KC rebuild (PowerKit rebuilds its menu and OTA tool)')
     parser.add_argument('--rebuilt-i', action='store_true', help='revalidate a local factory I build')
     parser.add_argument('--ports', action='store_true', help='test or trial-link the board ports without publishing')
+    parser.add_argument('--powerkit', choices=('safe', 'charge', 'panel', 'full', 'all'),
+                        help='build TB322FC sleep, charging and local OTA under the chosen boot policy')
     args = parser.parse_args()
     ports = None
+    if args.powerkit:
+        if args.ports:
+            parser.error('--ports and --powerkit are separate integrations')
+        sys.path.insert(0, str(ROOT))
+        sys.path.insert(0, str(ROOT/'y700_peripherals'))
+        from y700_powerkit import integration as ports
     if args.ports:
         if args.boot or args.verify:
             parser.error('--ports is for offline tests or a trial link only')
@@ -254,7 +262,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='y700-turnip-') as folder:
         tmp = Path(folder).resolve()
         if not args.verify:
-            refresh.prepare(tmp)
+            refresh.prepare(tmp, powerkit=bool(args.powerkit))
             host_tests(tmp)
         if args.host_only:
             if ports:
@@ -277,14 +285,18 @@ def main():
             import receipt
             boot_id, project_id = receipt.reload(BASE, BASE_KC)
         desktop(tmp, project, personality, project_id)
+        if args.powerkit:
+            ports.stage_menu(tmp)
         if args.verify:
-            return boot_image.readback(tmp, BASE, args.verify.resolve(), personality, check_kernel, expected_boot=boot_id)
+            return boot_image.readback(tmp, BASE, args.verify.resolve(), personality, check_kernel,
+                                       expected_boot=boot_id, powerkit=args.powerkit)
         spec = importlib.util.spec_from_file_location('i_build', ROOT/'y700_peripherals/build.py')
         build = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(build)
         kernel = build.main('combined', inspect=lambda w, kc: link(tmp, build, personality, w, kc, ports=ports))
         if args.boot:
-            boot_image.create(tmp, BASE, build, kernel, args.boot.resolve(), personality, check_kernel, expected_boot=boot_id)
+            boot_image.create(tmp, BASE, build, kernel, args.boot.resolve(), personality, check_kernel,
+                              expected_boot=boot_id, powerkit=args.powerkit)
         else:
             print('PASS offline link only, no EFI written')
 

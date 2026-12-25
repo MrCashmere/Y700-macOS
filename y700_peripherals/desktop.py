@@ -13,7 +13,8 @@ from additions import derived
 def run(*args):
     sp.run(args,check=True)
 
-def build(out,experimental):
+def build(out,experimental,*,powerkit=False):
+    assert not powerkit or experimental
     out.mkdir(parents=True,exist_ok=True)
     menu=src/'y700-macos/userland/menubar'
     app=out/'ErhaiStatus.app'
@@ -65,6 +66,16 @@ def build(out,experimental):
             (entry,entry.replace('        for (','        if(argc==2 && !strcmp(argv[1],"--y700-panel-source"))'
                                 'return y7MirrorMain();\n        for ('))
         ]))
+        if powerkit:
+            main=out/'StatusMain.m'
+            derived(main,main,[
+                ('#include "TouchTools.h"', '#include "TouchTools.h"\n#include "../y700_powerkit/PowerStatus.h"'),
+                ('#include "TouchMenu.inc"', '#include "TouchMenu.inc"\n#include "../y700_powerkit/PowerMenu.inc"'),
+                ('    [self y7AddStatus];', '    [self y7AddStatus];\n'
+                 '    [self.adminMenu addItemWithTitle:y7Label(@"充电保护与温度", @"Charging & temperatures") '
+                 'action:nil keyEquivalent:@""].tag=7322;'),
+                ('    [self refreshTouchMenu];','    [self y7RefreshPower];\n    [self refreshTouchMenu];')
+            ])
         keys=set(re.findall(r'L\(@"(touch\.\w+)"\)',(here/'TouchTools.h').read_text()+
                              (here/'TouchMenu.inc').read_text()))
         formats={}
@@ -128,4 +139,4 @@ def build(out,experimental):
     print('PASS signed status and rotation',binary.stat().st_size,rot.stat().st_size)
 
 if __name__=='__main__':
-    build(Path(sys.argv[1]).resolve(),'--experimental' in sys.argv)
+    build(Path(sys.argv[1]).resolve(),'--experimental' in sys.argv,powerkit='--powerkit' in sys.argv)

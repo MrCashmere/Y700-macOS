@@ -1,0 +1,121 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+// Run the staged platform actions with in-memory register pages. No XNU,
+// threads, real clocks or device I/O are used.
+#include "ScanoutCycle.h"
+#include <cassert>
+#include <cstdio>
+#include <cstring>
+using namespace sm8750dpu;
+using namespace sm8750dpu::sleep_scanout;
+struct Mapping {
+    uint32_t words[0x2000 / 4]{};
+    uintptr_t getVirtualAddress() { return reinterpret_cast<uintptr_t>(words); }
+};
+struct Service {
+    bool blocked = false;
+    void setProperty(const char *name, unsigned value, unsigned = 0) {
+        if (!std::strcmp(name,"Y700ScanoutBlocked")) blocked = value;
+    }
+};
+struct Hardware {
+    Mapping gcc, cc, intf;
+    Service svc;
+    DisplayPolicy policy{true,true,false,false};
+    bool paused = false, collapse = true, powerOK = true, freeze = false, lost = false, stopStuck = false;
+    unsigned begins = 0, ends = 0, cold = 0, wakes = 0, probes = 0, irqs = 0;
+};
+Hardware hw;
+Service *gSleepSvc = &hw.svc;
+Mapping *gSleepGcc = &hw.gcc, *gSleepDispcc = &hw.cc, *gSleepIntf = &hw.intf;
+bool gSleepOn = true, gDisplayOff, gSleepExternalActive, gSleepScanoutStopped, gColdFailed;
+unsigned gColdDepth, gWakePending, gColdIo, snap, *gColdSnap=&snap;
+constexpr bool kOSBooleanTrue = true, kOSBooleanFalse = false;
+y700::Cycle y7Cycle;
+State gSleepState;
+namespace cold {
+    bool interruptsOn(unsigned, unsigned) { ++hw.irqs; return true; }
+}
+void publishScanout(Service *) {}
+void publishY700Ready(Service *) {}
+void note(const char *, ...) {}
+DisplayPolicy readDisplayPolicy() { return hw.policy; }
+bool flipTransactionLock() { return true; }
+void flipPanelBegin() { assert(y7Cycle.paused()); ++hw.begins; hw.paused = true; }
+void flipPanelEnd(bool paused) { ++hw.ends; hw.paused = paused; }
+void sleepProbeEnqueue(unsigned *) { assert(!hw.paused); ++hw.probes; }
+void coldSleep(unsigned) { assert(hw.paused && gSleepScanoutStopped); ++hw.cold; }
+bool coldWake(unsigned, bool *rebuilt) {
+    ++hw.wakes;
+    *rebuilt = hw.collapse && hw.powerOK;
+    return hw.powerOK;
+}
+uint32_t &reg(unsigned link, unsigned offset) { return hw.intf.words[(link*kIntfStride+offset)/4]; }
+void IODelay(unsigned) {
+    for (unsigned i=0;i<2;++i) {
+        bool on = reg(i,kIntfTe) & 1;
+        reg(i,kIntfStatus) = hw.lost ? ~0u : unsigned(on || (i && hw.stopStuck));
+        if (on && !(i && hw.freeze)) ++reg(i,kIntfFrames);
+    }
+}
+#include "PlatformActions.inc"
+
+void setup() {
+    hw = {};
+    y7Cycle = {};
+    gSleepState = {};
+    gSleepScanoutStopped = gColdFailed = false;
+    gColdDepth = 3;
+    hw.cc.words[kDispccGdscOff/4]=0x80000000u;
+    for (unsigned i=0;i<2;++i)
+        reg(i,kIntfTe)=reg(i,kIntfStatus)=reg(i,kIntfCountEn)=1;
+}
+void checkBlocked() {
+    assert(y7Cycle.unsafe && y7Cycle.paused() && hw.paused && gColdFailed && !gColdDepth);
+    assert(y7Cycle.cancel(3,gSleepState,false,0,true) && !gSleepScanoutStopped);
+    assert(!hw.irqs && !hw.probes && hw.svc.blocked && !gSleepState.stopped);
+    sleepScanoutPreSleep();
+    sleepScanoutPostResume();
+    assert(hw.paused && hw.begins == 1 && hw.ends == 1 && hw.svc.blocked);
+}
+int main() {
+    setup();
+    for (unsigned n=1;n<=128;++n) {
+        sleepScanoutPreSleep();
+        sleepScanoutPreSleep();
+        assert(hw.begins==n && hw.cold==n && hw.paused && y7Cycle.dualStop(gSleepState));
+        sleepScanoutPostResume();
+        sleepScanoutPostResume();
+        assert(hw.ends==n && hw.wakes==n && hw.irqs==n && y7Cycle.rebuilds==n);
+        assert(!hw.paused && !hw.svc.blocked && !gSleepScanoutStopped);
+    }
+    setup();
+    hw.policy.externalActive = true;
+    sleepScanoutPreSleep();
+    assert(!hw.begins && y7Cycle.cancel(3,gSleepState,false,0,false));
+    hw.policy.externalActive = false;
+    hw.gcc.words[kGccDispAhbOff/4]=~0u;
+    sleepScanoutPreSleep();
+    assert(!hw.begins && !hw.cold);
+    setup();
+    hw.collapse = false; // cold entry cancelled after stop
+    sleepScanoutPreSleep();
+    assert(y7Cycle.cancel(3,gSleepState,false,0,false));
+    sleepScanoutPostResume();
+    assert(!hw.paused && !hw.irqs && !y7Cycle.rebuilds && hw.probes);
+    setup();
+    hw.stopStuck=true;
+    sleepScanoutPreSleep();
+    assert(!hw.paused && !hw.cold && !gSleepScanoutStopped && !gSleepState.stopped);
+    assert(y7Cycle.cancel(3,gSleepState,false,0,false));
+    for (int failure=0;failure<4;failure++) {
+        setup();
+        hw.stopStuck = failure==0;
+        hw.freeze = failure==0 || failure==1;
+        hw.lost = failure==2;
+        hw.powerOK = failure!=3;
+        sleepScanoutPreSleep();
+        sleepScanoutPostResume();
+        checkBlocked();
+    }
+    puts("PASS staged pre-sleep and wake: 128 duplicate pairs, cancellation, dock, clock, undo and wake faults");
+}

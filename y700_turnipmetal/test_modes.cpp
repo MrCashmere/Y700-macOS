@@ -27,7 +27,8 @@ std::map<std::string,uint64_t> props;
 int locks, writes, allocated, failAppend=-1;
 enum Fault { OK, NoLatch, NoEdge, BrokenRight, MissingInterface, NoService, NoClock, Busy, Blank };
 Fault fault;
-uint32_t rd32(uintptr_t addr){return regs[addr];}
+bool paused = false;
+uint32_t rd32(uintptr_t addr){assert(!paused); return regs[addr];}
 void wr32(uintptr_t addr,uint32_t val){
     assert(locks==1);
     ++writes;
@@ -79,6 +80,9 @@ IOReturn ioServiceCallPlatformFn(void *,const char *name,bool,void *hz,void *,vo
 }
 bool dpuVsyncFunction(const void *,void *,IOReturn *){return false;}
 void *dpuFlipTransactionLock(){return &locks;}
+#ifdef Y700_POWERKIT
+bool y700_scanout_blocked(){assert(locks==1);return paused;}
+#endif
 bool osSymbolIsEqualTo(const void *s,const char *name){return std::strcmp(static_cast<const char *>(s),name)==0;}
 void *ioDeviceMemoryWithRange(uint64_t p,uint64_t){return reinterpret_cast<void *>(p);}
 void *ioMemoryDescriptorMap(void *p,uint32_t){return p;}
@@ -147,6 +151,26 @@ int main(){
     regs[kIntf2Pa+kIntfHsyncCtl]^=1;
     writes=0;
     assert(!applyRefreshHz(120) && writes && timingMatches(kModes[0]));
+#ifdef Y700_POWERKIT
+    for(const auto &a:kModes){
+        setup(a);
+        paused=true;
+        for(const auto &b:kModes){
+            assert(applyRefreshHz(b.hz)==kIOReturnNotReady);
+            assert(!locks && !writes);
+        }
+        paused=false;
+        for (auto addr : {kDispCcGdscPage, kIntf1Pa+kIntfEn, kIntf2Pa+kIntfEn,
+                          kDsi0Pa+kDsiCtrl, kDsi1Pa+kDsiCtrl}) {
+            const auto saved=regs[addr];
+            regs[addr]=0xffffffffu;
+            for (const auto &b:kModes)
+                assert(applyRefreshHz(b.hz)==kIOReturnNotReady && !writes && !locks);
+            regs[addr]=saved;
+        }
+    }
+    puts("PASS no timing register access while asleep, 80 invalid GDSC/INTF/DSI cases blocked");
+#endif
     unsigned failcases=0;
     for(const auto &a:kModes) for(const auto &b:kModes){
         setup(a);

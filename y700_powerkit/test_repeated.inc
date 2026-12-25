@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+// Exercise the production caller as well as powerOff/powerOn. Preserve the
+// simulated controller and its registers over successive power collapses.
+#include "ScanoutCycle.h"
+namespace repeated {
+struct Display : Model {
+  bool loseDownAck = false;
+  uint64_t inaccessible = 0, lostStore = 0;
+  unsigned badWrites = 0;
+  bool failedRead = false;
+  uint32_t rd(uint64_t pa) {
+    if (pa == inaccessible) { failedRead = true; return ~0u; }
+    const auto v = Model::rd(pa);
+    return loseDownAck && pa == kDispCc + kCcGdscCfg ? v & ~kGdscCfgDown : v;
+  }
+  bool wr(uint64_t pa, uint32_t v, int link = -1) {
+    if (failedRead) ++badWrites;
+    // A posted write reaches the bus but never latches in the controller.
+    if (pa == lostStore && ((pa != kDsi[0]+kDsiCtrl && pa != kDsi[1]+kDsiCtrl) ||
+                          (v & panel::kCtrlVideo))) return true;
+    return Model::wr(pa,v,link);
+  }
+} gColdIo;
+Snapshot snapshot, *gColdSnap = &snapshot;
+unsigned gColdDepth, gColdConfigured = kMdssDepth, gWakePending;
+bool gColdOff, gColdSleepVote, gColdFailed, gSleepOn = true, gSleepExternalActive;
+bool gSleepScanoutStopped, paused, freeze;
+constexpr bool kOSBooleanTrue = true, kOSBooleanFalse = false;
+constexpr int Sm8750MmOk = 0, Sm8750MmBusy = 1, Sm8750MmNoLevel = 2;
+struct { unsigned addr = 1; } gColdMmcx;
+y700::Cycle y7Cycle;
+sleep_scanout::State gSleepState;
+struct Service {
+  void setProperty(const char *, unsigned, unsigned = 0) {}
+} service, *gSleepSvc = &service;
+struct Interface {
+  uint32_t words[0x2000/4]{};
+  uintptr_t getVirtualAddress() { return reinterpret_cast<uintptr_t>(words); }
+} intf, *gSleepIntf = &intf;
+void IODelay(uint32_t us) {
+  gColdIo.delayUs(us);
+  for (unsigned i=0;i<2;++i) {
+    auto *r = intf.words + i * sleep_scanout::kIntfStride / 4;
+    r[sleep_scanout::kIntfStatus/4] = r[sleep_scanout::kIntfTe/4];
+    r[sleep_scanout::kIntfCountEn/4] = 1;
+    if (!freeze || i == 0) ++r[sleep_scanout::kIntfFrames/4];
+  }
+}
+void publishScanout(Service *) {}
+void publishY700Ready(Service *) {}
+void sleepProbeEnqueue(unsigned *) {}
+void flipPanelEnd(bool blocked) { paused = blocked; }
+void note(const char *, ...) {}
+void coldCcNote(const char *) {}
+void coldDsiNote(unsigned, const Report &) {}
+int coldMmcx(bool, uint32_t *) { return Sm8750MmOk; }
+bool sleepClockOpen(const char **) { return gColdIo.gdscOn() && gColdIo.branchOn(kCcAhb); }
+#include "ColdActions.inc"
+
+void reset(uint32_t parent) {
+  gColdIo = {};
+  boot(gColdIo, parent);
+  gColdFailed = gColdOff = gColdSleepVote = freeze = false;
+  gColdDepth = kMdssDepth;
+  y7Cycle = {};
+  intf = {};
+}
+void enter(unsigned seq) {
+  // The upstream boot fixture initializes both interrupt words to zero.
+  // Use distinct, nonzero values on every entry so stale snapshots are visible.
+  gColdIo.reg[kMdp+kTopIntrEn] = 0x40u | (seq & 31);
+  gColdIo.reg[kMdp+kTopIntr2En] = 0x200u | (seq & 7);
+  gSleepState = {3, true, seq};
+  paused = gSleepScanoutStopped = true;
+  y7Cycle.pause(true);
+  coldSleep(seq);
+}
+bool irqs(unsigned seq) {
+  return gColdIo.get(kMdp+kTopIntrEn) == (0x40u | (seq & 31)) &&
+         gColdIo.get(kMdp+kTopIntr2En) == (0x200u | (seq & 7));
+}
+void lostFeedback(uint32_t parent) {
+  for (auto bad : {kDispCc+kCcGdscCfg,kDsiPhy[0]+kPhyStatus,kDsiPhy[1]+kPhyStatus,
+                   kDsiPll[0]+kPllStatusOne,kDispCc+kCcPll[0]+kPllMode}) {
+    reset(parent);
+    enter(11);
+    gColdIo.collapseMmcx();
+    gColdIo.inaccessible = bad;
+    sleepScanoutPostResume();
+    CHECK(gColdIo.failedRead && !gColdIo.badWrites && paused && gColdFailed && !y7Cycle.rebuilds);
+    noViolations(gColdIo);
+  }
+  for (auto bad : {kVbif+kVbifAxiHalt1,kDispCc+kCcGdscCfg}) {
+    reset(parent);
+    gColdIo.inaccessible = bad;
+    enter(12);
+    CHECK(!gColdOff && gColdFailed && y7Cycle.cancel(3,gSleepState,gColdOff,snapshot.depth,gColdFailed));
+    sleepScanoutPostResume();
+    CHECK(gColdIo.failedRead && !gColdIo.badWrites && paused && !y7Cycle.rebuilds);
+  }
+  for (auto bad : {kDsi[0]+kDsiCtrl,kDsi[1]+kDsiCtrl,kDsi[0]+kDsiTotal,kDsi[1]+kDsiTotal,
+                   kDsi[0]+kDsiActiveH,kDsi[1]+kDsiActiveV,kMdp+kTopIntrEn,kMdp+kTopIntr2En}) {
+    reset(parent);
+    enter(13);
+    gColdIo.collapseMmcx();
+    gColdIo.lostStore = bad;
+    sleepScanoutPostResume();
+    CHECK(paused && y7Cycle.unsafe && gColdFailed && !y7Cycle.rebuilds);
+    auto writes = gColdIo.stored.size();
+    sleepScanoutPostResume();
+    CHECK(gColdIo.stored.size() == writes);
+    noViolations(gColdIo);
+  }
+}
+void exercise() {
+  for (auto parent : {kAhbOnXo,kAhbOnPll1}) {
+    lostFeedback(parent);
+    reset(parent);
+    for (unsigned n=1;n<=128;++n) {
+      enter(n);
+      CHECK(gColdOff && gColdSleepVote && !gColdFailed && !gColdIo.gdscOn());
+      if (!gColdOff) break;
+      gColdIo.collapseMmcx();
+      sleepScanoutPostResume();
+      CHECK(!paused && !gColdOff && !gColdFailed && irqs(n) && y7Cycle.rebuilds == n);
+      auto writes = gColdIo.stored.size();
+      sleepScanoutPostResume();
+      CHECK(gColdIo.stored.size() == writes && y7Cycle.rebuilds == n);
+      if (gColdFailed) break;
+    }
+    noViolations(gColdIo);
+    for (bool frozen : {false,true}) {
+      reset(parent);
+      gColdIo.loseDownAck = true;
+      enter(9);
+      CHECK(!gColdOff && gColdFailed && !y7Cycle.unsafe && gColdIo.gdscOn() && !irqs(9));
+      CHECK(y7Cycle.cancel(3,gSleepState,gColdOff,snapshot.depth,gColdFailed));
+      freeze = frozen;
+      sleepScanoutPostResume();
+      CHECK(irqs(9) == !frozen);
+      CHECK(paused == frozen && !y7Cycle.rebuilds);
+      auto writes = gColdIo.stored.size();
+      sleepScanoutPostResume();
+      CHECK(gColdIo.stored.size() == writes);
+      noViolations(gColdIo);
+    }
+    for (uint64_t bad : {kDsi[0]+kDsiCtrl, kDsi[1]+kDsiCtrl, kDsiPhy[0]+kPhyCtrl0,
+                         kDsiPhy[1]+kPhyCtrl0, kDsiPll[0]+kPllStatusOne, kDispCc+kCcMdssGdsc}) {
+      reset(parent);
+      gColdIo.reg[bad] = ~0u;
+      const char *why = nullptr;
+      CHECK(!capture(gColdIo,kMdssDepth,snapshot,&why) && !snapshot.valid);
+    }
+  }
+  std::printf("repeated cold path: two AHB parents, 256 collapses, lost down ACK, failed restart and invalid controls\n");
+}
+} // namespace repeated

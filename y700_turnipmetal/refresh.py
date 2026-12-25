@@ -63,16 +63,20 @@ IOReturn applyRefreshHz(uint32_t hz) {''')
     timingUnconfirmed = !confirmed;''')
 
 
-def prepare(tmp):
+def prepare(tmp, *, powerkit=False):
     f11 = runpy.run_path(str(REFRESH/'f11.py'))
     dpu = f11['derive'](tmp)
-    dpu.write_text(switch(dpu.read_text()))
+    body = switch(dpu.read_text())
+    if powerkit:
+        from y700_powerkit import patch_display
+        body = patch_display.refresh(body)
+    dpu.write_text(body)
     gop = tmp/'gop.cpp'
     gop.write_text(panel_modes((REFRESH/'gop_refresh.cpp').read_text()))
     test = tmp/'test_modes'
     sp.run(['/usr/bin/clang++', '-std=c++20', '-O1', '-Wall', '-Wextra', '-Werror',
             '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-I', tmp, '-I', REFRESH,
-            HERE/'test_modes.cpp', '-o', test], check=True)
+            *(['-DY700_POWERKIT'] if powerkit else []), HERE/'test_modes.cpp', '-o', test], check=True)
     sp.run([test], check=True)
 
 

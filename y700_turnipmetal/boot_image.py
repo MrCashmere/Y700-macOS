@@ -90,6 +90,11 @@ def graphics_trust(tmp, tc, root):
     old = {identity(before/a) for a, _ in CHANGES[:2]} | {identity(tmp/'original-probe')}
     new = {identity(after/b) for _, b in CHANGES[:2]} | {identity(root/PROBE)}
     assert len(old) == len(new) == 3 and old <= own
+    if (tmp/'original-status.app').is_dir():
+        from y700_powerkit.integration import APP, STATUS
+        old.add(identity(tmp/'original-status.app'/STATUS.relative_to(APP)))
+        new.add(identity(root/STATUS))
+        assert len(old) == len(new) == 4 and old <= own
     result = project.records(system, (own-old) | new)
     assert gate.modules(result)[1:] == layers[1:]
     assert gate.trusted(result) == (gate.trusted(tc)-old) | new
@@ -125,6 +130,9 @@ def write_project(tmp, out, tc):
         assert (mount/PROBE).resolve() == mount/PROBE
         assert (mount/PROBE).read_bytes() == (tmp/'original-probe').read_bytes()
         (mount/PROBE).write_bytes((root/PROBE).read_bytes())
+        if (tmp/'original-status.app').is_dir():
+            from y700_powerkit.integration import write_menu
+            write_menu(tmp, mount)
         run('codesign', '--verify', '--deep', '--strict', '--verbose=3', mount/NEW)
     finally:
         run('/usr/bin/hdiutil', 'detach', mount)
@@ -135,26 +143,33 @@ def write_project(tmp, out, tc):
     print('PASS Project APFS roundtrip, signed graphics inventory and unchanged system layers')
 
 
-def check_project(tmp, payload, tc, base_tc):
-    img = tmp/'readback.img'
+def check_project(tmp, payload, tc, base_tc, scratch=None):
+    scratch = scratch or tmp
+    img = scratch/'readback.img'
     img.write_bytes(project.unpack(payload))
     project_owner.verify(img)
     meta = project_owner.listing(img)
-    root = tmp/'readback'
+    root = scratch/'readback'
     actual = project.extract(img, root)
     expected = project.inventory(tmp/'desktop')
     changed = [NEW/'Contents'/name for _, name in CHANGES]+[PROBE]
+    if (tmp/'original-status.app').is_dir():
+        from y700_powerkit.integration import STATUS, check_app, strip_streams
+        strip_streams(root, meta, scratch/'status-readback-streams')
+        actual = project.inventory(root)
+        check_app(root)
+        changed.append(STATUS)
     for index, file in enumerate(changed):
         entry = meta[str(file)]
         assert entry['User ID'] == entry['Group ID'] == '0' and entry['Links'] == '1', file
-        executable = file == PROBE or file.name in ('TurnipMetal', 'libAdrenoCompiler.dylib')
+        executable = file == PROBE or file.name in ('TurnipMetal', 'libAdrenoCompiler.dylib', 'ErhaiStatus')
         assert entry['Mode'] == ('-rwxr-xr-x' if executable else '-rw-r--r--'), file
         stream = str(file)+':com.apple.provenance'
         if stream in actual and stream not in expected:
             # 7zz extracts macOS provenance xattrs as colon-suffixed siblings.
             # Never accept a real file in the volume under that name.
             assert stream not in meta
-            (root/stream).rename(tmp/('provenance-'+str(index)))
+            (root/stream).rename(scratch/('provenance-'+str(index)))
             del actual[stream]
     assert actual == expected, [f for f in actual.keys() | expected.keys() if actual.get(f) != expected.get(f)]
     assert not (root/OLD).exists() and (root/NEW).is_dir()
@@ -174,9 +189,18 @@ def check_project(tmp, payload, tc, base_tc):
     return root
 
 
-def readback(tmp, base, path, personality, check_kernel, expected=None, *, expected_boot=BASE_BOOT):
+def readback(tmp, base, path, personality, check_kernel, expected=None, *, expected_boot=BASE_BOOT, powerkit=None):
+    if powerkit == 'all':
+        from y700_powerkit import integration
+        for name in integration.PROFILES:
+            readback(tmp, base, path/name, personality, check_kernel, expected, expected_boot=expected_boot, powerkit=name)
+        integration.check_set(tmp, path)
+        return
     head, tree, rd, tc, original_modules = baseline(base, expected_boot)
     head = graphics_head(head)
+    if powerkit:
+        from y700_powerkit import integration
+        tree = integration.boot_tree(head, tree, powerkit)
     boot = path/EFI/'BOOT.BIN'
     sensor = path/EFI/'erhai-sensors.pack'
     for file in (boot, sensor, path/'SHA256SUMS', path/'boot-args.txt'):
@@ -208,8 +232,16 @@ def readback(tmp, base, path, personality, check_kernel, expected=None, *, expec
     assert not any(flag.startswith(b'ydu=') for flag in flags)
     seed, payload = packed.split(ramdisk)
     assert seed == packed.split(rd)[0]
-    root = check_project(tmp, payload, trust, tc)
-    check_kernel(release, kc, root, personality)
+    scratch = tmp/('readback-'+powerkit) if powerkit else tmp
+    if powerkit:
+        scratch.mkdir()
+    root = check_project(tmp, payload, trust, tc, scratch)
+    if powerkit:
+        old = gate.payload(base/'combined'/EFI/'BOOT.BIN')[0]
+        check_kernel(release, kc, root, personality, touch_dma_base=old)
+        integration.verify(kc)
+    else:
+        check_kernel(release, kc, root, personality)
     verify.verify_usb(kc, flags)
     for tag in (b'org.erhai.driver.Sm8750Camera', b'org.erhai.driver.Sm8750Dp\0', b'Y700DPAudio',
                 b'DPU DSC8 FEC', b'2ppc/LM4+5', b'Y700Native: mirror=', b'Y700Native: keyboard-route=',
@@ -217,24 +249,37 @@ def readback(tmp, base, path, personality, check_kernel, expected=None, *, expec
                 b'Y700Sdhc: resume', b'Y700 supply: input=', b'Y700 PAN: port=', b'Y700Power: short press',
                 b'ADC1/ADC2 and DEC0/DEC1 active', b'Sm8750Torch', b'Sm8750Sensors', b'y700_touch_path'):
         assert tag in kc, tag
-    run(sys.executable, '-B', project.here.parent/'analysis_y700/verify_touch.py', boot)
-    print('PASS BOOT.BIN', len(data), 'bytes. I device tree, Data seed, sensors, DP and peripherals')
+    if powerkit:
+        # The I report() instruction offsets no longer exist in the source-built touch driver.
+        integration.verify_ota(tmp, boot, sha(data))
+    else:
+        run(sys.executable, '-B', project.here.parent/'analysis_y700/verify_touch.py', boot)
+    print('PASS BOOT.BIN', len(data), 'bytes.', powerkit or 'I', 'device tree, Data seed, sensors, DP and peripherals')
 
 
-def create(tmp, base, build, kernel, destination, personality, check_kernel, *, expected_boot=BASE_BOOT):
+def create(tmp, base, build, kernel, destination, personality, check_kernel, *, expected_boot=BASE_BOOT, powerkit=None):
     head, tree, rd, tc, _ = baseline(base, expected_boot)
     head = graphics_head(head)
+    if powerkit:
+        from y700_powerkit import integration
     out = tmp/'combined'
     write_project(tmp, out, tc)
-    build.publish(out, 'TurnipMetal', kernel, tree, rd, tc, head, command_line(head, tree))
-    # Do not expose intermediate Project files, signing inventories or linker logs.
+    # All policies use the very same KC, sensors, Project image, trust cache and Data seed.
     destination.parent.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=destination.parent, prefix='.turnip-') as stage:
         path = Path(stage)/'candidate'
-        shutil.copytree(out/EFI, path/EFI)
-        for name in ('SHA256SUMS', 'boot-args.txt'):
-            shutil.copyfile(out/name, path/name)
-        readback(tmp, base, path, personality, check_kernel, expected=kernel, expected_boot=expected_boot)
+        profiles = integration.PROFILES if powerkit == 'all' else (powerkit,)
+        for name in profiles:
+            target = path/name if powerkit == 'all' else path
+            dt = integration.boot_tree(head, tree, name) if name else tree
+            build.publish(out, 'TurnipMetal', kernel, dt, rd, tc, head, command_line(head, dt))
+            shutil.copytree(out/EFI, target/EFI)
+            for file in ('SHA256SUMS', 'boot-args.txt'):
+                shutil.copyfile(out/file, target/file)
+            readback(tmp, base, target, personality, check_kernel, expected=kernel,
+                     expected_boot=expected_boot, powerkit=name)
+        if powerkit == 'all':
+            integration.finish_set(tmp, path)
         if destination.exists() or destination.is_symlink():
             raise FileExistsError(destination)
         path.rename(destination)
