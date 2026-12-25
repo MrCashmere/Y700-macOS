@@ -1,9 +1,10 @@
 <!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
 # TB322FC 公开源码复验
 
-从干净的完整 Git 检出运行。使用 Apple Silicon Mac、Xcode 命令行工具、Python 3.11+、Git、Bash 和 patch。输出目录须为仓库外的新目录。
+从干净的完整 Git 检出运行。使用 Apple Silicon Mac、Xcode 命令行工具、Python 3.11+、Git、Bash 和 patch。输出目录须为仓库外的新目录。建议使用虚拟环境安装[视频测试](../y700_turnipmetal/media_tests/README.md)依赖。已有兼容的 FFmpeg 时，可设置 `IMAGEIO_FFMPEG_EXE` 指向其绝对路径并跳过安装。
 
 ```bash
+python3 -m pip install --only-binary=:all: --no-deps imageio-ffmpeg==0.6.0
 python3 -Bu y700_ci/run.py ../tm03-host-results
 ```
 
