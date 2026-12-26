@@ -5,6 +5,7 @@
 #include "GopPanelPower.h"
 #include "GopRefresh.h"
 #include "Sm8750DpuFlipClient.h"
+#include "CursorOp.h"
 #include <functional>
 #include <atomic>
 #include <cassert>

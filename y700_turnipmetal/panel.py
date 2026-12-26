@@ -220,6 +220,21 @@ def check_headers(flip, *stages):
             raise ValueError('inconsistent display board header in ' + stage.name)
 
 
+def dirty_cursor(s):
+    # Patch 02 at 83aa233d. Keep the local two-mixer plan and apply the
+    # dirty flag to the existing combined flush/latch transaction.
+    include = '#include "Sm8750DpuFlipClient.h"'
+    s = once(s, include, include+'\n#include "CursorOp.h"')
+    check = 'c.op != kSm8750DpuCursorShow'
+    if s.count(check) != 2:
+        raise ValueError('unexpected DPU cursor admission')
+    s = s.replace(check, check+' && c.op != kSm8750DpuCursorShowDirty')
+    s = once(s, 'c.glyphW, c.glyphH, dirtyPixels);',
+             'c.glyphW, c.glyphH, dirtyPixels || c.op == kSm8750DpuCursorShowDirty);')
+    return once(s, 'const bool curNewProgram = pc.apply && (!cursorProgrammedValid',
+                'const bool curNewProgram = pc.apply && (pc.target.dirtyPixels || !cursorProgrammedValid')
+
+
 def prepare(out, up):
     out.mkdir()
     src = up/SOC
@@ -229,7 +244,7 @@ def prepare(out, up):
     board_header(out)
     staged = flip((I/'DpuFlip.h').read_text(), (src/'DpuFlip.h').read_text())
     if os.environ.get('Y700_TM03'):
-        staged = '#define Y700_TM03 1\n' + staged
+        staged = '#define Y700_TM03 1\n' + dirty_cursor(staged)
     (out/'DpuFlip.h').write_text(staged)
     (out/'DpuSmmu.h').write_text(smmu((I/'DpuSmmu.h').read_text()))
     gop = (src.parent/'NativeGopDisplay/NativeGopDisplay.cpp').read_text()

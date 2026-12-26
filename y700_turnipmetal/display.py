@@ -256,6 +256,26 @@ def retire_panel(s):
     if (fPanelNeedsWake || fPanelTouch)''')
 
 
+def dirty_cursor(s):
+    s = once(s, '#include "GopCompose.h"', '#include "CursorOp.h"\n#include "GopCompose.h"')
+    # The request is local and zero-initialized. Pass the full-frame intent
+    # through the unchanged I forwarding signature, including merged jobs.
+    call = '        const bool flipOk = y700_cursor_flip('
+    s = once(s, call, '''        if (!plan.cursorOnlyFlip && job.overlayChanged)
+            request.cursor.op = kSm8750DpuCursorShowDirty;
+''' + call)
+    s = once(s, '    *request = {};', '''    const bool dirty = surface && !keepBase && request->cursor.op == kSm8750DpuCursorShowDirty;
+    *request = {};''')
+    service = 'fDpu->callPlatformFunction(fDpuFlipSymbol, false, request, handoff, nullptr, nullptr)'
+    return once(s, '    if ('+service+' != kIOReturnSuccess)', '''    const bool redraw = dirty && request->cursor.op == kSm8750DpuCursorShow;
+    if (redraw) request->cursor.op = kSm8750DpuCursorShowDirty;
+    const auto status = ''' + service + ''';
+    // The synchronous service has consumed the hint. The I probe and
+    // status menu report only Keep/Hide/Show, and count latched separately.
+    if (redraw) request->cursor.op = kSm8750DpuCursorShow;
+    if (status != kIOReturnSuccess)''')
+
+
 def panel(s):
     s = panel_rate(s)
     setter = '    IOReturn set_digital_out_mode(unsigned int, unsigned int) override;'
@@ -308,6 +328,8 @@ extern "C" bool y700_cursor_flip(void *, void *, Sm8750DpuFlipRequest *, bool,
     s = once(s, 'sysctl_register_oid(&gCopyThreadsOid);', 'y700_cursor_register(&gCopyThreadsOid);')
     s = once(s, '    noteLayers(layers, swapID);', '    y700_cursor_layers(this, layers, swapID);')
     s = once(s, 'const bool flipOk = dpuFlip(', 'const bool flipOk = y700_cursor_flip(this, ')
+    if os.environ.get('Y700_TM03'):
+        s = dirty_cursor(s)
     s = s.replace('dpuFlip(nullptr, &request)', 'y700_cursor_flip(this, nullptr, &request, false, nullptr, false, nullptr, nullptr, nullptr)')
     s = span(s, 'static bool appendTiming(OSArray *timings', '// IOAV Default RGB')
     s = once(s, 'bool NativeGopDisplay::createDisplayAttributes()\n{',

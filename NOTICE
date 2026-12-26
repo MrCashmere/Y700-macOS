@@ -106,6 +106,9 @@ PowerKit for TB322FC from chenyuhao0628/legion-y700-gen4-macos
   superseded cursor handling and host model in patch 02 at
   83aa233d03b0a86bd0238aac1eca308c4946f5bf. The local queue derives
   its ring operations from the I version of GopCompose.h.
+  The same patch supplies the ShowDirty cursor operation adapted by
+  y700_turnipmetal/CursorOp.h, display.py and panel.py for the V5
+  interface and the existing local cursor counters.
   From 63bb0b66a2f1f1f79bfaabeb2343041295171468, y700_charge adapts
   EldenChargeLimit.h, its tests and ErhaiPower from patch 05 to the
   two input ports, charge readback and firmware controls. y700_esp
