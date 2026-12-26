@@ -62,13 +62,23 @@ int locks, writes, allocated, failAppend=-1;
 enum Fault { OK, NoLatch, NoEdge, BrokenRight, MissingInterface, NoService, NoClock, Busy, Blank };
 Fault fault;
 #ifdef Y700_TM03
+bool timingMatches(const HardwareMode &m) { return checkTiming(m) == TimingCheck::matched; }
 constexpr uint32_t countEnable=0xa8, linkStatus=0x26c;
 enum class Change { None, FreezeRight, ResetLeft, ResetRight, CountLost, Stopped, DsiLost,
                     Fetch, Start, End, Width, ActiveV, ActiveH, LateRight,
                     LateBlank, PeerBlank, LostClock, PendingFlush };
 Change change;
+enum class Sample { entry, quick, prepared, active, final, changed };
+struct ConfigRead {
+    uintptr_t address = 0;
+    Sample fault{};
+    bool prepared = false, flushed = false;
+    unsigned earlyReads = 0, lateReads = 0, failures = 0, midWrite = 0;
+} configRead;
 unsigned delayTicks;
 void settled() {
+    configRead.prepared = true;
+    if (configRead.fault == Sample::changed) regs[configRead.address] = 0x48;
     if (change==Change::LateBlank) regs[kIntf1Pa+kIntfLineCount]=0;
     if (change==Change::PeerBlank) regs[kIntf2Pa+kIntfLineCount]=0;
     if (change==Change::LostClock) regs[kDispCcGdscPage]=~0u;
@@ -76,7 +86,22 @@ void settled() {
 }
 #endif
 bool paused = false;
-uint32_t rd32(uintptr_t addr){assert(!paused); return regs[addr];}
+uint32_t rd32(uintptr_t addr) {
+    assert(!paused);
+#ifdef Y700_TM03
+    auto &c = configRead;
+    if (addr == c.address) {
+        if (writes && !c.flushed) ++c.midWrite;
+        const auto sample = c.flushed ? (++c.lateReads == 1 ? Sample::active : Sample::final) :
+                            c.prepared ? Sample::prepared : (++c.earlyReads == 1 ? Sample::entry : Sample::quick);
+        if (sample == c.fault && !c.failures) {
+            ++c.failures;
+            return ~0u;
+        }
+    }
+#endif
+    return regs[addr];
+}
 void wr32(uintptr_t addr,uint32_t val){
     assert(locks==1);
     ++writes;
@@ -87,6 +112,7 @@ void wr32(uintptr_t addr,uint32_t val){
         if (fault!=NoEdge) ++regs[kIntf1Pa+kIntfFrameCount];
         if (fault==BrokenRight) regs[kDsi1Pa+kDsiTotal]^=1;
 #ifdef Y700_TM03
+        configRead.flushed = true;
         if (change!=Change::FreezeRight && change!=Change::LateRight)
             ++regs[kIntf2Pa+kIntfFrameCount];
         if (change==Change::ResetLeft) regs[kIntf1Pa+kIntfFrameCount]=0;
@@ -230,6 +256,7 @@ void setup(const HardwareMode &a){
 #ifdef Y700_TM03
     change=Change::None;
     delayTicks=0;
+    configRead={};
 #endif
     field<uint32_t>(ctx,kOffRefreshHz)=a.hz;
     field<uint64_t>(ctx,kOffVideoWidth)=1904;
@@ -376,6 +403,56 @@ int main(){
     printf("PASS no timing register access while asleep, %u invalid GDSC/INTF/DSI cases blocked\n",5*pairs);
 #endif
 #ifdef Y700_TM03
+    unsigned configCases = 0;
+    for (const auto &a : kModes) for (const auto &b : kModes) {
+        if (a.hz == b.hz) continue;
+        for (auto base : {kIntf1Pa, kIntf2Pa}) {
+            const auto address = base+kIntfConfig;
+            for (auto sample : {Sample::final, Sample::active, Sample::entry, Sample::quick, Sample::prepared}) {
+                setup(a);
+                assert(!applyRefreshHz(a.hz));
+                const auto count = published;
+                configRead = {address, sample};
+                const bool lateFault = sample == Sample::final || sample == Sample::active;
+                const auto result = sample == Sample::quick ? applyRefreshHz(a.hz) :
+                    y700_set_digital_out_mode(ctx,kColorID,b.timingId);
+                if (result != kIOReturnNotReady)
+                    std::fprintf(stderr, "INTF sample %u, injected %u, result %#x, writes %d, publications %u\n",
+                                 unsigned(sample), configRead.failures, unsigned(result), writes, published-count);
+                assert(configRead.failures == 1 && result == kIOReturnNotReady);
+                assert(!configRead.midWrite && bool(writes) == lateFault && timingUnconfirmed == lateFault);
+                assert(published == count && gRegs.currentHz == a.hz && !locks);
+                expectMode(a);
+                configRead = {};
+                if (lateFault) {
+                    // An unreadable retry cannot clear the preceding uncertain commit.
+                    writes = 0;
+                    configRead = {address, Sample::prepared};
+                    assert(y700_set_digital_out_mode(ctx,kColorID,a.timingId) == kIOReturnNotReady);
+                    assert(configRead.failures == 1 && !writes && timingUnconfirmed && published == count);
+                    expectMode(a);
+                    configRead = {};
+                    assert(!y700_set_digital_out_mode(ctx,kColorID,a.timingId));
+                    assert(writes && !timingUnconfirmed && timingMatches(a));
+                }
+                assert(!y700_set_digital_out_mode(ctx,kColorID,b.timingId));
+                expectMode(b);
+                ++configCases;
+            }
+            // A valid control with fetch disabled still needs reprogramming.
+            setup(a);
+            regs[address] = 0x24;
+            assert(!applyRefreshHz(a.hz) && writes && regs[address] == 0x80000024u);
+            assert(!timingUnconfirmed && timingMatches(a) && !locks);
+            setup(a);
+            configRead = {address, Sample::changed};
+            assert(!y700_set_digital_out_mode(ctx,kColorID,b.timingId));
+            assert(!configRead.midWrite && regs[address] == 0x80000048u);
+            expectMode(b);
+        }
+    }
+    assert(configCases == 10*directed);
+    printf("PASS %u single invalid INTF reads, no unconfirmed publication, recovery and valid fetch repair\n",configCases);
     unsigned mismatches=0, unsafe=0, late=0, cases=0, preflightCases=0;
     for (const auto &a:kModes) for (const auto &b:kModes) {
         if (a.hz==b.hz) continue;

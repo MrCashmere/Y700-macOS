@@ -146,11 +146,22 @@ def confirm_dual(s):
     s = span(s, 'bool timingMatches(', 'IOReturn applyRefreshHz(',
              (HERE/'RefreshCheck.inc').read_text() + '\n')
     s = span(s, '    const uint32_t gdsc = rd32(gRegs.gdsc);', '    const uint64_t t0 = nowUs();',
-             '''    if (!refreshActive()) {
+             '''    uint32_t intfConfig[2];
+    if (!refreshActive(intfConfig)) {
         IOLockUnlock(lock);
         return kIOReturnNotReady;
     }
 ''')
+    s = once(s, '    if (!timingUnconfirmed && timingMatches(*m)) {',
+             '''    const auto timing = timingUnconfirmed ? TimingCheck::different : checkTiming(*m);
+    if (timing == TimingCheck::unreadable) {
+        IOLockUnlock(lock);
+        return kIOReturnNotReady;
+    }
+    if (timing == TimingCheck::matched) {''')
+    # Snapshot both controls at the post-vote gate. A new read in the
+    # programming loop would come after DSI shadow writes on both links.
+    s = once(s, 'const uint32_t cfg = rd32(intf + kIntfConfig);', 'const uint32_t cfg = intfConfig[i];')
     s = span(s, '    const uint32_t startLine =', '    const uint32_t dsiActV =', '''    uint32_t curLine = 0;
     unsigned tries = 0;
     while (tries < 400 && !activeWindow(curLine)) {
@@ -160,7 +171,7 @@ def confirm_dual(s):
     // The DP worker can hold the bandwidth lock across an RPMh settlement.
     // Recheck both links, CTL and scan lines before the first timing write.
     if (tries == 400 || !y700_bw_mode(m->vtotal(), hz, false) ||
-        !refreshActive() || rd32(gRegs.ctl0+kCtlFlush) || !activeWindow(curLine)) {
+        !refreshActive(intfConfig) || rd32(gRegs.ctl0+kCtlFlush) || !activeWindow(curLine)) {
         IOLockUnlock(lock);
         return kIOReturnNotReady;
     }
@@ -174,7 +185,7 @@ def confirm_dual(s):
     const bool advanced = latched && waitForBothFrames(frameBefore,peerBefore,frameAfter);
 ''')
     return once(s, 'latched && frameAfter != frameBefore && timingMatches(*m);',
-                '''advanced && refreshActive() && timingMatches(*m);
+                '''advanced && refreshActive(intfConfig) && checkTiming(*m) == TimingCheck::matched;
     if (!confirmed) IOLog("Y700 TM03 dual refresh unconfirmed at %u Hz\\n", hz);''')
 
 
