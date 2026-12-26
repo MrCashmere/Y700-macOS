@@ -99,6 +99,9 @@ def display_models(tmp):
         shutil.copyfile(src, work/src.name)
     external.prepare(work)
     external.test(work)
+    if os.environ.get('Y700_TM03'):
+        import test_cursor_queue
+        test_cursor_queue.test(work, (work/'Internal.cpp').read_text())
     test_bands.test(work, (work/'Internal.cpp').read_text())
     test_bands.test(work, (work/external.GOP).read_text(), external=True)
 

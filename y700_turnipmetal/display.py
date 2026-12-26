@@ -347,6 +347,8 @@ if __name__ == '__main__':
     (work/GOP).write_text(adapt((work/GOP).read_text(), decl))
     body = panel(adapt(internal, decl))
     if os.environ.get('Y700_TM03'):
+        import cursor_queue
         import shot
+        body = cursor_queue.stage(body)
         body = shot.gop(body, work, upstream)
     (work/'Internal.cpp').write_text(body)
