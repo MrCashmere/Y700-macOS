@@ -238,7 +238,7 @@ def check_panel_tables(segments):
         assert (b'INTF timing unreadable' in dpu) == bool(refresh.panel_flags())
 
 
-def check_kernel(release, candidate, desktop, personality, *, touch_dma_base=None):
+def check_kernel(release, candidate, desktop, personality, *, touch_dma_base=None, archive=None):
     release.check_collection(candidate, touch_dma_base=touch_dma_base)
     board_firmware.verify(candidate, desktop)
     assert b'NativeAdrenoMetalDevice' not in candidate
@@ -256,7 +256,7 @@ def check_kernel(release, candidate, desktop, personality, *, touch_dma_base=Non
     assert gpu['_PrelinkExecutableLoadAddr'] and 'com.apple.iokit.IOSurface' in gpu['OSBundleLibraries']
     assert gpu['IOKitPersonalities']['AGXAccelerator'] == personality
     if os.environ.get('Y700_TM03'):
-        tm03.verify(candidate)
+        tm03.verify(candidate, archive)
         segments = dict(tm03.segments(candidate))
         check_panel_tables(segments)
     print('PASS paired GPU, both displays and I peripherals')

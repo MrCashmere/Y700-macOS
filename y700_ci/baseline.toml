@@ -15,6 +15,7 @@ hardware = "pending"
 "boards/elden/gop.toml" = "97aea0ae814e8a3b953496966f7bee19d53d566740d714fe5b980efcc6ad3e88"
 "patches/v0.15.0-elden/02-display-dpu-backlight.patch" = "2907815dc2f218956047311e82cf14a48f11e9a4ae9a6f846da730a26c8d08c8"
 "patches/v0.15.0-elden/03-touch-pen-vkbd.patch" = "a36e6b4625f553288ea62d013a448b993f5619dff8bf35fafc7b34786b170379"
+"patches/v0.15.0-elden/05-power-charge-thermal.patch" = "3065236d917fab2ded9ee5739acb7889d46d834b4a4089d694a75290f68b46f3"
 
 [boot_sha256]
 base = "a1ab4d09b9eaf2120cad3904b1e64d562978fdd39d2a2af775d38a52693c6702"

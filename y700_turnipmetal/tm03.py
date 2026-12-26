@@ -9,6 +9,7 @@ import struct
 import sys
 
 from display import HERE, ROOT, once, span
+import thermal
 
 BOARD = ROOT/'y700-macos'
 UP = ROOT.parent/'turnip-upstream-015'
@@ -112,8 +113,11 @@ inline bool unlock(Caller &c)
   auto &b = p->reply;'''))
     run(sys.executable, '-B', VIDEO/'video-pin.py', BOARD/'boards/erhai/board.toml',
         BOARD/'pins/vendor-firmware.lock.toml', out/'ErhaiVideoBoard.h')
-    run(sys.executable, '-B', BOARD/'drivers/soc/thermal/board-header.py',
-        BOARD/'boards/erhai/board.toml', out/'ErhaiThermalConnectors.h')
+    for tree in (BOARD, UP):
+        pin = tomllib.loads((tree/'pins/kernel.lock.toml').read_text())['xnu']['commit']
+        if pin != 'ac9718fb1af618d5ce8678d0dc6e8a58f252216f':
+            raise ValueError('recheck the thermal callback ABI for this XNU version')
+    thermal.stage(out, UP)
     for header in ('ErhaiThermalBoard.h', 'Thermistor.h', 'ThermalEnvelope.h', 'PmicAdc.h', 'Scmi.h'):
         assert (SOC/'thermal'/header).read_bytes() == (BOARD/'drivers/soc/thermal'/header).read_bytes()
     return video
@@ -231,21 +235,22 @@ def compile_kernel(out, video):
              '-I', video/'vt', '-I', SOC/'gpu']
     for part in ('log', 'mdt', 'scm', 'include', 'smmu'):
         flags.extend(['-I', COMMON/part])
+    src = out/'thermal'/(thermal.MODULE+'.cpp')
+    run('/usr/bin/clang++', *flags, '-c', src, '-o', out/(src.stem+'.o'))
     for src in (video/'vt/Sm8750VideoVTEncHost.cpp', video/'vt/Sm8750VideoVTHost.cpp'):
         run('/usr/bin/clang++', *flags, '-c', src, '-o', out/(src.stem+'.o'))
 
 
 def install(out, k):
     from additions import check_calls
-    # The pinned upstream build has the private scheduler headers missing from CLT.
-    # Keep the board and the entire kext descriptor unchanged, including dependencies.
-    thermal = out.parent/'native-kexts/Sm8750Thermal'
+    # Keep the upstream object as an ABI witness only.
+    original = out.parent/'native-kexts'/thermal.MODULE
     assert tomllib.loads((UP/'boards/erhai/board.toml').read_text())['thermal'] == (
         tomllib.loads((BOARD/'boards/erhai/board.toml').read_text())['thermal'])
-    assert (thermal.parent/'Sm8750Thermal.json').read_bytes() == (k/'Sm8750Thermal.json').read_bytes()
-    assert (thermal/'objects.json').read_bytes() == (k/'Sm8750Thermal/objects.json').read_bytes()
-    shutil.copyfile(thermal/'Sm8750Thermal.o', out/'Sm8750Thermal.o')
+    assert (original.parent/'Sm8750Thermal.json').read_bytes() == (k/'Sm8750Thermal.json').read_bytes()
+    assert (original/'objects.json').read_bytes() == (k/'Sm8750Thermal/objects.json').read_bytes()
     compile_kernel(out, out/'video')
+    replacements = []
     for module, name, sym in [('Sm8750Video', 'Sm8750VideoVTEncHost', '_sm8750_gpu_frame_wait'),
                               ('Sm8750Video', 'Sm8750VideoVTHost', None),
                               ('Sm8750Thermal', 'Sm8750Thermal', '_sm8750_bandwidth')]:
@@ -259,19 +264,20 @@ def install(out, k):
             assert b'IOSurfaceAllocSize' in obj.read_bytes()
         if module == 'Sm8750Thermal':
             assert 'arm64e' in sp.check_output(['file', obj], text=True)
-            # As in I, one local switch uses a jump table. Check indirect calls separately.
-            text = sp.check_output(['llvm-objdump', '-d', obj], text=True)
-            assert '\tblraa\t' in text and '\tblr\t' not in text and text.count('\tbr\t') == 1
-        else:
-            check_calls(obj)
-            peak = max(int(x.split('\t')[1]) for x in obj.with_suffix('.su').read_text().splitlines())
-            assert peak < 4096, (name, peak)
+            thermal.check_object(obj, original/obj.name)
+        check_calls(obj)
+        peak = max(int(x.split('\t')[1]) for x in obj.with_suffix('.su').read_text().splitlines())
+        assert peak < 4096, (name, peak)
         assert b'___chkstk_darwin' not in obj.read_bytes()
+        replacements.append((obj, dest))
+    for obj, dest in replacements:
         shutil.copyfile(obj, dest)
-    print('PASS TM03 VT hosts and thermal CPU votes, existing module list')
+    print('PASS TM03 VT hosts, source-built elden thermal service and CPU votes, existing module list')
 
 
 def model_tests(tmp):
+    import test_thermal
+    test_thermal.model(tmp/'tm03')
     run('/usr/bin/clang++', '-std=c++20', '-O1', '-Wall', '-Wextra', '-Werror',
         '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-I', COMMON/'include',
         HERE/'test_bandwidth.cpp', '-o', tmp/'test_bandwidth')
@@ -322,8 +328,9 @@ def destinations(code):
             yield start + 4*i + 4*((word & 0x1ffffff) - (word & 0x2000000))
 
 
-def verify(kc):
+def verify(kc, archive=None):
     parts = dict(segments(kc))
+    thermal.verify(parts[thermal.MODULE, b'__TEXT'][1], archive)
     for module, marker in (('Sm8750Video', b'Y700 TM03 surface read failed id'),
                            ('Sm8750Video', b'Y700 TM03 GPU wait or input lock failed'),
                            ('Sm8750Video', b'Y700 TM03 zero-copy unlock failed'),

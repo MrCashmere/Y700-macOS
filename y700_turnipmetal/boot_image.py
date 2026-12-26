@@ -211,10 +211,19 @@ def readback(tmp, base, path, personality, check_kernel, expected=None, *, expec
     data = boot.read_bytes()
     pack = sensor.read_bytes()
     assert pack == (base/'combined'/EFI/sensor.name).read_bytes()
+    digest = sha(data)
     assert (path/'SHA256SUMS').read_text() == (
-        f'{sha(data)}  EFI/DARWIN/BOOT.BIN\n{sha(pack)}  EFI/DARWIN/erhai-sensors.pack\n')
+        f'{digest}  EFI/DARWIN/BOOT.BIN\n{sha(pack)}  EFI/DARWIN/erhai-sensors.pack\n')
     assert len(data) == 1040+sum(struct.unpack_from('<4I', data))
     kc, dt, ramdisk, trust = gate.payload(boot)
+    # The reader reopens the file. Bind all four parts to the exact bytes
+    # whose profile digest can authorize a historical readback.
+    at = 1040
+    for size, part in zip(struct.unpack_from('<4I', data), (kc, dt, ramdisk, trust), strict=True):
+        if memoryview(data)[at:at+size] != part:
+            raise ValueError('BOOT changed while reading its payload')
+        at += size
+    archive = (powerkit or 'base', digest) if expected is None else None
     assert all((kc, dt, ramdisk, trust)) and dt == tree and data[16:1040] == head
     if expected is not None:
         assert kc == expected
@@ -244,10 +253,10 @@ def readback(tmp, base, path, personality, check_kernel, expected=None, *, expec
     root = check_project(tmp, payload, trust, tc, scratch)
     if powerkit:
         old = gate.payload(base/'combined'/EFI/'BOOT.BIN')[0]
-        check_kernel(release, kc, root, personality, touch_dma_base=old)
+        check_kernel(release, kc, root, personality, touch_dma_base=old, archive=archive)
         integration.verify(kc)
     else:
-        check_kernel(release, kc, root, personality)
+        check_kernel(release, kc, root, personality, archive=archive)
     verify.verify_usb(kc, flags)
     for tag in (b'org.erhai.driver.Sm8750Camera', b'org.erhai.driver.Sm8750Dp\0', b'Y700DPAudio',
                 b'DPU DSC8 FEC', b'2ppc/LM4+5', b'Y700Native: mirror=', b'Y700Native: keyboard-route=',

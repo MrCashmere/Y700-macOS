@@ -7,7 +7,7 @@ Y700 fork, R3 licensing update
   See LICENSES/LicenseRef-MITNC-1.0.txt. Upstream code, third-party
   excerpts, other file licences and earlier grants remain unchanged.
   The TurnipMetal 03 build stages video and display sources, host tests,
-  the thermal object and the gop-shot tool from yzddmr6 and contributors,
+  thermal sources and the gop-shot tool from yzddmr6 and contributors,
   onepluspad-2pro-macos c5dee36fa8637bc6b558168fc0609f5ae8750547
   (BSD-2-Clause-Patent, including gop-shot contributions from UniXNU).
   Their original notices remain in the staged files.
@@ -90,6 +90,9 @@ PowerKit for TB322FC from chenyuhao0628/legion-y700-gen4-macos
   and GOP TOMLs with the local portrait display generator. ModeBlock.inc
   follows the patch 02 GOP mode query ABI with local Legacy delegation
   and the existing refresh owner for hardware confirmation.
+  y700_turnipmetal/thermal.py uses the elden thermistor channels and
+  the thermal board trips from patch 05. The existing Thermistor.h table
+  retains its individual licence below.
   From 63bb0b66a2f1f1f79bfaabeb2343041295171468, y700_charge adapts
   EldenChargeLimit.h, its tests and ErhaiPower from patch 05 to the
   two input ports, charge readback and firmware controls. y700_esp
