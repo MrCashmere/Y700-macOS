@@ -10,6 +10,47 @@ from display import GOP, HERE, ROOT, band_pool, once, span
 
 
 def service(s):
+    s = once(s, '    bool draining=false;', '    bool draining=false;\n#include "DpDrain.inc"')
+    s = once(s, 'unsigned attempt, erhaidpext::Timing choice) {',
+             'unsigned attempt, erhaidpext::Timing choice, bool stopped) {')
+    s = once(s, 'dock.shared && y700_dp_current();', 'dock.shared && y700dock::loans.available() && y700_dp_current();')
+    s = once(s, '        if (draining || !enable', '        if (enable && generation!=__atomic_load_n(&epoch,__ATOMIC_ACQUIRE)) return false;\n        if (draining || !enable')
+    s = once(s, 'else if (reset && retain) {', 'else if (reset && retain && !stopped) {')
+    s = once(s, 'if (!stopVideo()) {draining=true; return true;}',
+             'if (!stopVideo()) {draining=true; cleanup=Cleanup::mute; return true;}')
+    s = once(s, 'if (!dock.open(p) || !dock.shared) {drop(); return true;}',
+             'if (!dock.open(p) || !dock.shared) {if (!bridge.sameConnection()) return false; if (!drop()) cleanup=Cleanup::close; return true;}')
+    s = once(s, 'if (!lease.current(p) || !bridge.sameConnection()) {',
+             'const bool leased=lease.current(p);\n        if (!bridge.sameConnection()) return false;\n        if (!leased) {')
+    s = once(s, 'if (retrain && !stopVideo(true)) {',
+             'if (retrain && !stopped && !stopVideo(true)) {\n            cleanup=Cleanup::retime;')
+    s = once(s, 'if (!dock.prepare(p)) {\n                drop();',
+             '''if (!bridge.sameConnection()) return false;
+            if (!dock.prepare(p)) {
+                if (!bridge.sameConnection()) return false;
+                if (!drop()) cleanup=Cleanup::close;''')
+    s = once(s, 'if (!stopVideo()) draining=true;', 'if (!stopVideo()) {draining=true; cleanup=Cleanup::mute;}')
+    s = once(s, 'if ((choice.id || dock.shared) && valid)',
+             'if ((choice.id && valid) || (dock.shared && y700dock::loans.available() && y700_dp_current()))')
+    s = once(s, 'if (!stopVideo(choice.id!=0)) draining=true;\n            } else drop();',
+             '''if (!stopVideo(valid && choice.id)) { draining=true; cleanup=valid ? Cleanup::video : Cleanup::mute; }
+            } else if (!drop() && valid) cleanup=Cleanup::close;''')
+    s = span(s, '#ifdef Y700_DOCK_SLEEP\n            auto choice=', '            s->reports.irq =',
+             '            auto choice=s->menu.begin(state.reset || !ready || !awake);\n')
+    s = span(s, '            bool again = s->process(', '#ifdef Y700_DOCK_SLEEP\n            if (!docked',
+             '''            bool fallback=false;
+            const bool again=s->runModes(state,ready && awake,generation,attempt,choice,previous,fallback);
+''')
+    s = span(s, '#ifdef Y700_DOCK_SLEEP\n            // A wake may have coalesced',
+             '            const auto old=s->menu.live.activeId;', '''            // A wake may have arrived during a sleep drain.
+            if (ack && s->awake && !s->draining) s->signal();
+            const bool current=generation==__atomic_load_n(&s->epoch,__ATOMIC_ACQUIRE);
+            if (!current) s->next={};
+''')
+    s = once(s, '            s->menu.finish(s->next,', '''            if (current && choice.id && s->cleanup!=Cleanup::none)
+                s->menu.requested=choice;
+            else s->menu.finish(s->next,''')
+    s = once(s, '            if (!s->pending) {', '            if (!s->pending && !s->draining) {')
     s = once(s, '"Sm8750DpExtFlip"', '"Sm8750DpExtFrame"')
     s = once(s, 'flip ? !erhaidpext::frame(address)', 'flip ? !b || (address && !erhaidpext::frame(address))')
     # The original menu permits a vblank gate on single-buffer rasters.
@@ -20,13 +61,101 @@ def service(s):
                 'sm8750dpout::present(uint32_t(address),*static_cast<y700frame::Present *>(b))')
 
 
+def bridge(s):
+    # Some failed starts own a scanout even though fStreamOn is false.
+    # Do not drop its clocks or issue MMIO through a suspended parent.
+    s = span(s, 'void DpBridge::stopStream()', '        if (fDsc.source) {', '''inline bool DpBridge::restoreReady()
+{
+    if ((fGatesOwned || fQmpPowered) && (!fMapped || !y700dp::clockAccessible(rd(fGcc,y700dp::kGccDisplayAhb)))) return false;
+    if (!fQmpPowered) return true;
+    const auto domain=rd(fGcc,kHwGccUsb3PhyGdsc), cfg=rd(fGcc,kHwGccUsb3PhyGdsc+sm8750hw::kGdscCfgOff);
+    const auto ref=rd(fTcsr,kHwTcsrUsb3ClkRef&4095);
+    return domain!=~0u && (domain&sm8750hw::kGdscPwrOn) && !(domain&sm8750hw::kGdscSwCollapse) &&
+           cfg!=~0u && (cfg&sm8750hw::kGdscPowerUpComplete) && ref!=~0u && (ref&1) &&
+           (rd(fGcc,kHwGccUsb3PhyAux)&0x80000001u)==1 && (rd(fGcc,kHwGccUsb3PhyComAux)&0x80000001u)==1;
+}
+inline bool DpBridge::stopOutput()
+{
+    const bool owned=sm8750dpout::active();
+    const bool video=owned || fStreamOn || fDsc.source;
+    const bool aux=fLinkClocksOn || fDsc.fec; // link reset also restores AUX
+    if (!restoreReady()) return false;
+    if (!video && !aux && !fPixelClockOn) return true;
+    if (!fDp || !displayReady() || (video && !clocked()) ||
+        (aux && (!fAuxClocksOn || !y700dp::clockAccessible(rd(fDispCc,kCcDpAux))))) return false;
+    if (owned) sm8750dpout::stop();
+    return !sm8750dpout::active();
+}
+
+void DpBridge::stopStream()
+{
+    fStopPending=true;
+    if (!stopOutput()) return;
+    if (fDsc.fec) {
+''')
+    s = once(s, '        fStopPending=false;\n    }', '    }\n    fStopPending=false;')
+    s = once(s, '        live("powerdown");', '        live("powerdown");\n        if (!restoreReady()) {fStopPending=true; return;}')
+    s = once(s, 'if (fStreamOn || fStopPending) stopStream();',
+             'if (fStreamOn || fStopPending || sm8750dpout::active()) stopStream();')
+    s = once(s, '    sm8750dpout::stop();\n    if (sm8750dpout::active() ||',
+             '    if (fStopPending || !stopOutput() ||')
+    if os.environ.get('Y700_TM03'):
+        s = once(s,'sm8750dpout::start(timing,compressed)', 'sm8750dpout::start(timing,compressed,fEpoch,fTicket)')
+    for point in ('stream-send','stream-ready'):
+        mark = f'    live("{point}");'
+        s = once(s, mark, mark+'\n    if (!y700_dp_current() || !sameConnection()) return false;')
+    return once(s, '        (void)fHotplug.hpd(fIo, false, false, 0);\n        powerDown();',
+                '''        const bool active=fHotplug.status()==DpHotplugStatus::Active;
+        (void)fHotplug.hpd(fIo, false, false, 0);
+        if (active && fStopPending) return; // disconnect already attempted stopStream
+        powerDown();''')
+
+
+TICKET = ',const uint32_t *epoch,uint32_t ticket'
+
+
+def admission(s):
+    # An owned DSC pair must always have a stop path. Settle the display
+    # vote before writing the first encoder register, then recheck the lease.
+    start = 'bool startLocked(const IntfTiming &t,bool compressed)'
+    first = s.index('    // Refuse a CTL1/INTF0', s.index(start))
+    end = s.index('    if (compressed && (!t.dual', first)
+    checks = s[first:end]
+    s = once(s, checks, '    if (!readyForStart(t)) return false;\n')
+    s = once(s, start, '''bool readyForStart(const IntfTiming &t)
+{
+    if (!y700_dp_current() || mmioRd(kCtl1+kCtlFlush) ||
+        (!t.dual && (mmioRd(kCtl1+kCtlIntfMaster) || mmioRd(kCtl1+kDscActive) ||
+                     mmioRd(kCtl1+kMergeActive)))) return false;
+''' + checks + '''    return true;
+}
+
+''' + start)
+    if os.environ.get('Y700_TM03'):
+        for decl in (start, 'bool start(const sm8750dp::DpExternalTiming &timing,bool compressed)'):
+            s = once(s, decl, decl[:-1]+TICKET+')')
+        s = once(s, 'startLocked(t,compressed)', 'startLocked(t,compressed,epoch,ticket)')
+        s = once(s, '    if (compressed && (!t.dual || t.packed() || !gPair.enable())) {',
+                 '''    if (!y700_bw_dp(t.width,t.vTotal,t.refreshHz)) return false;
+    auto current=[&] {return epoch && __atomic_load_n(epoch,__ATOMIC_ACQUIRE)==ticket;};
+    if (!current() || !readyForStart(t) || (compressed && (!t.dual || t.packed() || !gPair.enable(epoch,ticket))) ||
+        !current()) {''')
+        s = once(s, '& 1u) || !y700_dp_current()) {', '& 1u) || !y700_dp_current() || !current()) {')
+        s = once(s, '            disarmLocked();\n        }\n        return false;',
+                 '''            disarmLocked();
+        } else {
+            y700_bw_dp(0,0,0);
+        }
+        return false;''')
+    return s
+
+
 def output(s):
+    s = admission(s)
     if os.environ.get('Y700_TM03'):
         s = '#define Y700_TM03 1\n#include "Bandwidth.h"\n' + s
         s = once(s, '&& (mmioRd(kIntf0 + kIntfEn) & 1u);', '&& intfEnabled();')
         s = once(s, '|| !(mmioRd(kIntf0 + kIntfEn) & 1u) ||', '|| !intfEnabled() ||')
-        s = once(s, '    gTiming=t;   // stop', '''    if (!y700_bw_dp(t.width,t.vTotal,t.refreshHz)) return false;
-    gTiming=t;   // stop''')
     s = once(s, '#include "Transport.h"', '#include "Transport.h"\n#include "DpuUbwc.h"')
     s = once(s, 'IODeviceMemory::withRange(kMdp, kMdpBytes)', 'IODeviceMemory::withRange(kMdp-0x1000, kMdpBytes+0x1000)')
     s = once(s, '    gMdp = va;', '    gMdp = va+0x1000;')
@@ -71,7 +200,15 @@ void retireStores()
     s = once(s, 'bool disarmLocked()', '''bool runningLocked();
 #include "Dma.inc"
 
-bool disarmLocked()''')
+bool beginClear()''')
+    s = once(s, '    gStarted = false;\n    mmioWr(kIntf0 + kIntfEn, 0);',
+             '''    // Let the previous transfer finish with the timing engine
+    // still running. A new FLUSH could hide a pending cursor bit.
+    if (mmioRd(kCtl1+kCtlFlush) ||
+        (mmioRd(kCtl1+kDscActive) & ~(gPair.owned ? kPair : 0u)) ||
+        (mmioRd(kCtl1+kMergeActive) & ~(gTiming.dual && !gPair.owned ? kMerge2Bit : 0u)))
+        return false;
+    mmioWr(kIntf0 + kIntfEn, 0);''')
     s = once(s, '    const bool dual=gTiming.dual;\n    for (unsigned i=0;', '''    const bool dual=gTiming.dual;
     if (gScan.cursor || gScan.nextCursor) {
         for (unsigned i=0; i<(dual?2u:1u); ++i) {
@@ -82,23 +219,49 @@ bool disarmLocked()''')
         }
     }
     for (unsigned i=0;''')
-    s = once(s, '    gPair.owned=false;\n    gTouched = false;', '''#if defined(Y700_DOCK_SLEEP) || defined(Y700_TM03)
-    // In a single-pipe mode as well, retain all mappings until both
-    // INTF0 and the CTL1 readback confirm the previous scanout has stopped.
-    if (!dual && (mmioRd(kCtl1+kCtlLayerActive) || mmioRd(kCtl1+kCtlPipeActive) ||
-                  mmioRd(kCtl1+kCtlFetchActive) || mmioRd(kCtl1+kCtlIntfActive))) {
-        note("DP single-pipe release unconfirmed, retaining ownership");
+    s = span(s, '    for (unsigned i = 0; i < 200; ++i) {   // best effort:',
+             '    gPair.owned=false;', '''    return true;
+}
+
+bool disarmLocked()
+{
+    gStarted=false;
+    const bool issue = gScan.stop==Stop::idle;
+    if (issue) {
+        if (!beginClear()) return false;
+        gScan.stop=Stop::clearing;
+        for (unsigned i=0; i<200 && mmioRd(kCtl1+kCtlFlush); ++i) IODelay(100);
+    }
+    // An acknowledgement may arrive after the wait. Do not reissue it
+    // while waiting for CTL1 or for a partially retired SMMU mapping.
+    if (mmioRd(kCtl1+kCtlFlush)) {
+        if (issue) note("DP stop flush unconfirmed, retaining ownership");
         return false;
     }
-#endif
+    bool lost=false;
+    auto active=[&](uint32_t off,uint32_t mask=~0u) {
+        const uint32_t value=mmioRd(off);
+        if (value==UINT32_MAX) lost=true;
+        return value&mask;
+    };
+    if (active(kIntf0+kIntfEn,1) || active(kIntf0+kIntfStatus,1) ||
+        active(kCtl1+kCtlLayerActive) || active(kCtl1+kCtlPipeActive) ||
+        active(kCtl1+kCtlFetchActive) || active(kCtl1+kCtlIntfActive) ||
+        active(kCtl1+kCtlIntfMaster) || active(kCtl1+kDscActive) ||
+        active(kCtl1+kMergeActive) || (gTiming.dual && active(kMerge2+kMergeMode))) {
+        if (!lost && gScan.stop==Stop::clearing) gScan.stop=Stop::idle;
+        if (gTiming.dual) note("split release unconfirmed; retaining scanout ownership");
+        else note("DP single-pipe release unconfirmed, retaining ownership");
+        return false;
+    }
+    gScan.stop=Stop::retiring;
     if (gScan.windows && !y700_dp_windows_retire()) {
         note("DP mapping retirement unconfirmed, retaining ownership");
         return false;
     }
     retireStores();
     gScan = {};
-    gPair.owned=false;
-    gTouched = false;''')
+''')
     if os.environ.get('Y700_TM03'):
         s = once(s, '    retireStores();', '    retireStores();\n    y700_bw_dp(0,0,0);')
     s = once(s, '!gTiming.validFrame(gFrontPhys)', '!validFront()')
@@ -230,8 +393,28 @@ def display(s):
 
 def prepare(work):
     dp = work/'drivers/soc/dp'
+    header = dp/'Sm8750DpBridge.h'
+    header.write_text(once(header.read_text(), '    void stopStream();',
+                           '    inline bool restoreReady();\n    inline bool stopOutput();\n    void stopStream();'))
+    clock = (ROOT/'y700_dp/DockRegisters.inc').read_text()
+    (dp/'DockRegisters.inc').write_text(once(clock, 'rd(fDispCc,y700dp::kDisplayMdp));',
+        '''rd(fDispCc,y700dp::kDisplayMdp)) &&
+           (!fLinkClocksOn || (y700dp::clockAccessible(rd(fDispCc,kCcDpLink)) &&
+                               y700dp::clockAccessible(rd(fDispCc,kCcDpLinkIntf)))) &&
+           (!fPixelClockOn || y700dp::clockAccessible(rd(fDispCc,kCcDpPixel0)));'''))
+    link = dp/'Sm8750DpBridge.cpp'
+    link.write_text(bridge(link.read_text()))
     fn = dp/'Sm8750DpOut.h'
     s = once(fn.read_text(), '#include <stdint.h>', '#include <stdint.h>\n#include "DpFrame.h"')
+    if os.environ.get('Y700_TM03'):
+        s = once(s, 'bool compressed=false);', 'bool compressed'+TICKET+');')
+        pair = dp/'Encoder.inc'
+        body = once(pair.read_text(), '    bool enable() {', '    bool enable('+TICKET[1:]+') {')
+        body = once(body, 'bool write(unsigned off,unsigned value)', 'bool write(unsigned off,unsigned value'+TICKET+')')
+        body = once(body, '        owned=true;',
+                    '        auto write=[&](unsigned off,unsigned v) {return this->write(off,v,epoch,ticket);};')
+        pair.write_text(once(body, '        if (old==~0u) return false;',
+            '        if (old==~0u || !epoch || __atomic_load_n(epoch,__ATOMIC_ACQUIRE)!=ticket) return false;\n        owned=true;'))
     fn.write_text(span(s, '// Double buffer (fix6)', '// Single-buffer mitigation',
                        'bool present(uint32_t addr, y700frame::Present &request);\n\n'))
     # Keep the I baseline's DP sources byte-for-byte intact. These copies
@@ -248,8 +431,11 @@ def prepare(work):
 
 
 def test(work):
+    import test_dp_stop
     dp = work/'drivers/soc/dp'
+    test_dp_stop.bridge(work, dp)
     fixture = runpy.run_path(str(ROOT/'y700_dp/output_test.py'))
+    test_dp_stop.interrupt(fixture)
     stubs = fixture['STUBS'] + '''
 #include <cstring>
 #include <vector>
@@ -303,11 +489,13 @@ uint32_t mdssRead(uint32_t off) {
         stubs += '''
 #define Y700_TM03 1
 static bool rejectBw;
+static void (*onSettle)();
 static unsigned bwWidth, bwHz, bwCalls;
 extern "C" bool y700_bw_dp(uint32_t width, uint32_t vt, uint32_t hz) {
     assert((!width && !vt && !hz) || (width && vt && hz));
     ++bwCalls;
     if (width && rejectBw) return false;
+    if (width && onSettle) onSettle();
     bwWidth=width; bwHz=hz;
     return true;
 }
@@ -319,6 +507,7 @@ extern "C" bool y700_bw_dp(uint32_t width, uint32_t vt, uint32_t hz) {
              '-I', common/'common/include', '-I', common/'soc/usb/Sm8750Dwc3',
              '-I', ROOT/'y700_usb3/coexist', '-I', ROOT/'y700_usb3', '-I', ROOT/'y700_usb3/dp_audio',
              '-I', ROOT/'y700_dp']
+    test_dp_stop.workers(work, dp, flags)
     sp.run(['/usr/bin/clang++', *flags, '-Wall', '-Wextra', '-Werror',
             '-I', common/'common/policy/Sm8750Policy', ROOT/'y700_dp/test_dock_sleep.cpp',
             '-o', work/'test_dock_sleep'], check=True)

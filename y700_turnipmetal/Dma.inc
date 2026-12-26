@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
-// CTL1 only. A timed out flush still owns its target until confirmed or
-// until INTF0 has stopped. The copy worker must poll before touching either slot.
+// CTL1 only. Keep the target through either a confirmed flip or the
+// acknowledged stop of both INTF0 and CTL1.
 namespace ub = sm8750dpu::ubwc;
+enum class Stop : uint8_t { idle, clearing, retiring };
 struct Scan {
     uint32_t pending = 0, flush = 0;
     bool tiled = false, cursor = false, disabled = false;
     bool nextTiled = false, nextCursor = false;
     bool windows = false;
+    Stop stop = Stop::idle;
 #ifdef Y700_TM03
     y700frame::Cursor pendingCursor{};
     bool warned = false;
