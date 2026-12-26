@@ -299,14 +299,15 @@ def commands(kc, header):
     assert pos == end
 
 
-def segments(kc):
+def segments(kc, *, include_kernel=False):
     for kind, pos, size in commands(kc, 0):
         if kind != 0x80000035:  # LC_FILESET_ENTRY
             continue
         header, key = struct.unpack_from('<QI', kc, pos+16)
         assert 32 <= key < size
         name = kc[pos+key:pos+size].split(b'\0', 1)[0].decode()
-        if not name.startswith('org.erhai.driver.'):
+        kernel = name == 'com.apple.kernel'
+        if not name.startswith('org.erhai.driver.') and not (include_kernel and kernel):
             continue
         for cmd, at, _ in commands(kc, header):
             if cmd != 0x19:  # LC_SEGMENT_64
@@ -316,7 +317,7 @@ def segments(kc):
                 continue
             vm, span, offset, length = struct.unpack_from('<QQQQ', kc, at+24)
             assert offset + length <= len(kc) and length <= span
-            yield (name.split('.')[-1], section), (vm, kc[offset:offset+length])
+            yield (name if kernel else name.split('.')[-1], section), (vm, kc[offset:offset+length])
 
 
 def destinations(code):

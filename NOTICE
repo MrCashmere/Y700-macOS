@@ -11,6 +11,9 @@ Y700 fork, R3 licensing update
   onepluspad-2pro-macos c5dee36fa8637bc6b558168fc0609f5ae8750547
   (BSD-2-Clause-Patent, including gop-shot contributions from UniXNU).
   Their original notices remain in the staged files.
+  The GPU boot argument host test exercises the same revision's board
+  readers (BSD-2-Clause-Patent) and Adreno830Board.h, A830Idle.h and
+  A830Suspend.h (MIT) directly from the independent checkout.
   The original upstream notice follows.
 
 onepluspad-2pro-macos: native macOS on the OnePlus Pad 2 Pro

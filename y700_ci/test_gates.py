@@ -3,6 +3,7 @@
 import hashlib
 import os
 from pathlib import Path
+import runpy
 import struct
 import subprocess as sp
 import sys
@@ -22,18 +23,48 @@ from y700_powerkit import cold, integration
 from y700_touch_dma import candidate
 
 
+# Public I inputs before the graphics replacement. Keep the original split
+# and the old aliases independent of both validators and the converter.
+# y700_build/reference.py preserves the v4 header with USB shell off.
+# The generic tools/build default differs. The board transforms are
+# display_args(), sleep_boot_args() and split_boot_args().
+I_HEAD = b" ".join(b"""
+sheng-smp=1 native-ufs-root=1 offline-apfs-load=1 rootauth=0 sm8750-wifi-iova=1 sm8750-wifi-phy=3
+sm8750-wifi-sheng=0x7b sm8750-wifi-country=CN data-persist=2 sm8750-bt=1 bt_pcie_srs=2
+bt-transport-override=3 sm8750-usb-shell=0 sm8750-rotate=3 ywl=0 ywa=1 ywn=1 pstore-console=0xafffa0000
+pstore-console-size=0x40000 vm_compressor=4 sm8750-usb=2 yut=0 sm8750-usb-net=1 ynt=1
+droidvm-timebase-hz=24000000 sm8750-gpu=2 ygu=1 panic_on_crash_disabled=1 acm_fastsim=1 sm8750-wifi=8
+stdio-log=apfs_boot_util sm8750-gpu-mem=paged ygw=1536 sm8750-gpu-idle=2 ygd=8 yg=1 sm8750-dpu=2 yf=4 yl=1 ys=1
+erhai-buttons=1 sm8750-cpuidle=2 sm8750-rtc=1 sm8750-rtc-sdam-offset=0xbc
+erhai-reset-cause-sdam=0x6e erhai-panic-record=0xafff20100 sm8750-policy=2 sm8750-gpu-cohtest=1 y7bl=2 sm8750-video=6
+yvv=1 erhai-port-events=1 yuh=1 sm8750-usbhost=4 yhh=6 yha=1 sm8750-usb-hid=1 erhai-boot-guard=360
+""".split())
+I_TAIL = b" ".join(b"""
+erhai-boot-guard-exec=WindowServer erhai-reset-to=normal project-image=1 sm8750-sleep=1 sm8750-sleep-state=2
+sm8750-llcc-island=0 sm8750-llcc-island-live=1 sm8750-sleep-hall-gpio=0 sm8750-gpu-suspend=1
+native-ufs-suspend=1 sm8750-torch=2 sm8750-sensors=4 keepsyms=1
+""".split())
+
+
+def adt(args):
+    raw = args+b"\0"
+    return struct.pack("<32sI", b"erhai-boot-args", len(raw))+raw+bytes(-len(raw) % 4)
+
+
+def converted(tm03, head=I_HEAD):
+    with patch.dict(os.environ):
+        os.environ.pop("Y700_TM03", None)
+        if tm03:
+            os.environ["Y700_TM03"] = "1"
+        return boot_policy.graphics_head(head.ljust(1024, b"\0"))
+
+
 def generated(tm03, profile):
-    # Split over both the boot header and synthetic ADT, then use the actual writer.
-    first, rest = boot_policy.CONTROL[:52], boot_policy.CONTROL[52:]
-    if tm03:
-        first.append("native-gop-display-shot=1")
-    header = " ".join(first).encode().ljust(1024, b"\0")
-    raw = (" ".join(rest)+" sm8750-sleep-state=2").encode()+b"\0"
-    tree = struct.pack("<32sI", b"erhai-boot-args", len(raw))+raw+bytes(-len(raw) % 4)
+    header = converted(tm03)
+    tree = adt(I_TAIL)
     if profile:
         tree = integration.boot_tree(header, tree, profile)
-    size, = struct.unpack_from("<I", tree, 32)
-    return " ".join(first)+" "+tree[36:36+size-1].decode()
+    return boot_policy.command_line(header, tree)
 
 
 class Gates(unittest.TestCase):
@@ -249,6 +280,63 @@ class Gates(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 evidence.verify(meta | change, readme)
 
+    def test_graphics_header(self):
+        split = runpy.run_path(str(ROOT/"y700-macos/tools/boot-build-kc.py"))["split_boot_args"]
+        self.assertEqual(split((I_HEAD+b" "+I_TAIL).decode()), (I_HEAD, I_TAIL.decode()))
+        fields = I_HEAD.split()
+        self.assertEqual((len(fields), len(I_HEAD)), (58, 879))
+        reserve = b"sm8750-gpu-mem-ws-reserve-mib=1536"
+        expected = fields[:26]+fields[27:31]+[reserve]+fields[35:47]+fields[48:]
+        self.assertEqual(len(expected), 53)
+        shot = b"native-gop-display-shot=1"
+        for tm03 in (False, True):
+            header = converted(tm03)
+            wanted = b" ".join(expected+([shot] if tm03 else []))
+            self.assertLess(len(wanted), 896)
+            self.assertEqual(header, wanted.ljust(1024, b"\0"))
+            self.assertEqual(boot_policy.command_line(header, adt(I_TAIL)), (wanted+b" "+I_TAIL).decode())
+            # Leave room for long duplicate keys so the size check alone
+            # cannot make these negative controls pass.
+            shorter = I_HEAD[I_HEAD.index(b"droidvm-timebase-hz="):]
+            for i in (26, 31, 32, 33, 34, 47):
+                old = fields[i]
+                other = old.partition(b"=")[0]+b"=0"
+                for bad in (I_HEAD.replace(old, other), shorter+b" "+old, shorter+b" "+other,
+                            I_HEAD.replace(b" "+old, b"")):
+                    with self.subTest(tm03=tm03, token=old), self.assertRaises(ValueError):
+                        converted(tm03, bad)
+            for extra in (reserve, shot):
+                with self.assertRaises(ValueError):
+                    converted(tm03, shorter+b" "+extra)
+            self.assertTrue(converted(tm03, I_HEAD+b" pad=12345678901").rstrip(b"\0"))
+            for bad in (I_HEAD+b" pad=123456789012", I_HEAD.replace(b" yg=1", b"\0yg=1")):
+                with self.assertRaises(ValueError):
+                    converted(tm03, bad)
+            with self.assertRaises(ValueError):
+                boot_policy.graphics_head(I_HEAD)
+            with self.assertRaises(AssertionError):
+                integration.boot_tree(header, adt(I_TAIL+b" "+reserve), "panel")
+            self.assertEqual(converted(tm03), header)
+
+    def test_graphics_consumers(self):
+        names = b"""sm8750-gpu-mem-ws-reserve-mib sm8750-gpu-suspend sm8750-gpu-suspend-rails
+                    sm8750-llcc-island sm8750-gpu-idle-ms pagani-gpu-llcc pagani-gpu-ifpc sm8750-%s""".split()
+        live = b"sm8750-llcc-island-live"
+        gpu = b"\0"+b"\0".join(names)+b"\0"
+        kernel = b"\0"+live+b"\0"
+        check = boot_policy.verify_graphics
+        check(gpu, kernel)
+        for name in names:
+            with self.subTest(key=name), self.assertRaisesRegex(ValueError, name.decode()):
+                check(gpu.replace(name+b"\0", name+b"=1\0"), kernel+name+b"\0")
+        with self.assertRaisesRegex(ValueError, live.decode()):
+            check(gpu+kernel, b"\0PM: read "+live+b"=1\0")
+        for old in (b"ygu", b"ygd", b"ygw", b"sm8750-gpu-user-vm", b"sm8750-gpu-mem", b"sm8750-gpu-idle", b"pagani-gpu-cohtest",
+                    b"sm8750-gpu-idle-ddr", b"sm8750-gpu-wire-workers", b"sm8750-gpu-cohtest"):
+            with self.assertRaisesRegex(ValueError, old.decode()):
+                check(gpu+old+b"\0", kernel)
+        check(gpu, kernel)
+
     def test_board_and_ota(self):
         attempts = []
         for tm03 in (False, True):
@@ -267,6 +355,15 @@ class Gates(unittest.TestCase):
                        command.replace("sm8750-sleep=", "sm8750-slep="),
                        command.replace("erhai-boot-guard=360", "erhai-boot-guard=15"),
                        command.replace("ys=1 ", "")]
+                bad.extend(command+" "+arg for arg in (
+                    "ygw=1536", "ygu=1", "ygd=8", "sm8750-gpu-user-vm=1", "sm8750-gpu-mem=paged", "sm8750-gpu-idle=2",
+                    "sm8750-gpu-idle-ddr=8", "sm8750-gpu-wire-workers=4", "sm8750-gpu-cohtest=1",
+                    "sm8750-gpu-ifpc=1", "sm8750-gpu-llcc=1", "sm8750-power-delay=20",
+                    "sm8750-gpu-llcc=1 sm8750-gpu-cohtest=1 sm8750-power-delay=20",
+                    "sm8750-gpu-mem-ws-reserve-mib=1536", "sm8750-gpu-mem-ws-reserve-mib=512"))
+                bad.extend(command.replace(key, wrong) for key, wrong in (
+                    ("reserve-mib=1536", "reserve-mib=512"), ("llcc-island=0", "llcc-island=1"),
+                    ("llcc-island-live=1", "llcc-island-live=0"), ("sm8750-gpu-suspend=1", "sm8750-gpu-suspend=0")))
                 if profile:
                     bad.append(command.replace("elden-touch-dma=1", "elden-touch-dma=0")
                                if profile in ("panel", "full") else

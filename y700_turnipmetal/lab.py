@@ -13,6 +13,7 @@ import sys
 import tempfile
 import tomllib
 import board_firmware
+import boot_policy
 import refresh
 import tm03
 import shot
@@ -46,6 +47,7 @@ def digest(path):
 def host_tests(tmp):
     # Run only the host models in the pinned, unmodified v0.15 checkout.
     run(sys.executable, '-B', HERE/'test_board_firmware.py')
+    run(sys.executable, '-B', HERE/'test_gpu_boot.py')
     run(sys.executable, '-B', HERE/'test_panel_board.py')
     run(sys.executable, '-B', HERE/'test_refresh_table.py')
     if os.environ.get('Y700_TM03'):
@@ -257,7 +259,9 @@ def check_kernel(release, candidate, desktop, personality, *, touch_dma_base=Non
     assert gpu['IOKitPersonalities']['AGXAccelerator'] == personality
     if os.environ.get('Y700_TM03'):
         tm03.verify(candidate, archive)
-        segments = dict(tm03.segments(candidate))
+    segments = dict(tm03.segments(candidate, include_kernel=True))
+    boot_policy.verify_graphics(segments[GPU, b'__TEXT'][1], segments['com.apple.kernel', b'__TEXT_EXEC'][1])
+    if os.environ.get('Y700_TM03'):
         check_panel_tables(segments)
     print('PASS paired GPU, both displays and I peripherals')
 

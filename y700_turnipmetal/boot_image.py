@@ -9,6 +9,7 @@ import sys
 import tempfile
 
 import boot_policy
+from boot_policy import command_line, graphics_head
 import project
 import project_owner
 import verify
@@ -49,31 +50,6 @@ def baseline(base, expected_boot=BASE_BOOT):
     assert tc == (source/'project.trustcache').read_bytes()
     assert (source/EFI/'erhai-sensors.pack').read_bytes() == (base/'private/erhai-sensors.pack').read_bytes()
     return data[16:1040], tree, rd, tc, modules(kc)
-
-
-def command_line(head, tree):
-    key = b'erhai-boot-args'.ljust(32, b'\0')
-    assert tree.count(key) == 1
-    pos = tree.index(key)+32
-    size, = struct.unpack_from('<I', tree, pos)
-    tail = tree[pos+4:pos+4+size]
-    assert size and len(tail) == size and tail[-1:] == b'\0'
-    return head.rstrip(b'\0').decode()+' '+tail[:-1].decode()
-
-
-def graphics_head(head):
-    """Only the GPU was replaced wholesale. The I display drivers still use aliases."""
-    tokens = head.rstrip(b'\0').split()
-    retired = {b'ygu=1', b'sm8750-gpu-mem=paged', b'sm8750-gpu-idle=2',
-               b'ygd=8', b'sm8750-gpu-cohtest=1'}
-    reserve = b'ygw=1536'
-    assert all(tokens.count(t) == 1 for t in retired | {reserve})
-    result = b' '.join(b'sm8750-gpu-mem-ws-reserve-mib=1536' if t == reserve else t
-                       for t in tokens if t not in retired)
-    if os.environ.get('Y700_TM03'):
-        result += b' native-gop-display-shot=1'
-    assert len(result) < len(head) == 1024
-    return result.ljust(1024, b'\0')
 
 
 def identity(path):
