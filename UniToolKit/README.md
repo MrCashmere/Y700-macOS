@@ -1,34 +1,25 @@
 <!-- SPDX-License-Identifier: LicenseRef-MITNC-1.1 -->
 # UniToolKit · TB322FC 传感器参数采集与打包工具
 
-UniToolKit 是联想拯救者 Y700 第四代（TB322FC / SM8750）的本地工具箱。它把「从已连接设备自动获取传感器参数」和「自动打包从0刷全量包 / OTA 包」放进同一套命令行工具；Windows / macOS / Linux 本地均可运行。
+**UniToolKit v0.15.0** 适用于联想拯救者 Y700 第四代（TB322FC / SM8750）。可在 Windows、macOS 或 Linux 上采集本机传感器参数，并用已有的 TurnipMetal 候选生成 OTA 包或首装材料。
 
-**只含源码与脚本。** 发布归档不包含 Apple 系统镜像、联想/高通固件、本机传感器参数或任何构建产物；这些内容只在本机生成和使用，请遵守 [NOTICE](../NOTICE) 与 `y700_build/README.md` 的分发限制。
+**只含源码与脚本。** 发布归档不包含 Apple 系统镜像、联想/高通固件、本机传感器参数或任何构建产物；这些内容只在本机生成和使用，请遵守随附的 `NOTICE` 与仓库中 `y700_build/README.md` 的分发限制。
 
 ## 获取与运行
 
-在仓库检出中（或解压 `unitoolkit release` 生成的 `UniToolKit-<版本>.zip` 后进入 `UniToolKit/`）直接运行：
+从仓库或解压后的目录进入 `UniToolKit/`。以下命令只显示版本和帮助。
 
 ```sh
 # macOS / Linux
+python3 -B -m unitoolkit --version
 python3 -B -m unitoolkit --help
 
 # Windows（PowerShell / CMD）
+py -3 -B -m unitoolkit --version
 py -3 -B -m unitoolkit --help
 ```
 
-需要 Python 3.11+（仅用标准库），Windows / macOS / Linux 均可运行。也可在任何本机生成发布归档（不需要 GitHub 或网络）：
-
-```sh
-python3 -B -m unitoolkit release --out dist --version 0.14.9
-```
-
-输出为 `UniToolKit-<版本>.zip` 及校验文件；解压后：
-
-```sh
-cd UniToolKit
-python3 -m unitoolkit detect
-```
+需要 Python 3.11+，仅用标准库。版本命令应输出 `UniToolKit 0.15.0`。需要重新打包工具本身时见[发布归档](#4-打包-unitoolkit-发布归档)。
 
 校验归档（macOS / Linux / Windows 任选其一）：
 
@@ -118,6 +109,8 @@ persist.img                       # 仅 --keep-persist 时保留
 
 ## 3. 自动打包
 
+生成的清单分别记录工具版本 `toolkit_version` 和候选标签 `version`。两者默认都是 0.15.0。打包旧系统时请用 `--version 0.14.9` 标明实际版本。打包不会修改 BOOT.BIN、升级驱动或将基础版变成可机内更新的 PowerKit 版本。
+
 以下命令在仓库根目录执行（`PYTHONPATH=UniToolKit` 让 `python3 -m unitoolkit` 找到模块）；在解压的发布归档里可改为进入 `UniToolKit/` 目录后直接运行 `python3 -m unitoolkit`。Windows PowerShell 下把 `PYTHONPATH=UniToolKit python3 -B` 换成 `$env:PYTHONPATH='UniToolKit'; py -3 -B`（或进入 `UniToolKit` 目录运行 `py -3 -B -m unitoolkit`）。`CANDIDATE` 是构建输出目录（含 `EFI/DARWIN/BOOT.BIN`、`EFI/DARWIN/erhai-sensors.pack`、可选 `boot-args.txt` 与 `SHA256SUMS`），例如 `../turnip-build/TB322FC-TurnipMetal-03` 或 `../turnip-build/TB322FC-TM03-PowerKit-05/safe`。
 
 ### OTA 更新包
@@ -165,8 +158,10 @@ PYTHONPATH=UniToolKit python3 -B -m unitoolkit pack all \
 
 ## 4. 打包 UniToolKit 发布归档
 
+在仓库根目录运行，目标目录须为新目录或空目录。省略版本参数时使用 `UniToolKit/VERSION`。
+
 ```sh
-PYTHONPATH=UniToolKit python3 -B -m unitoolkit release --out ../dist --version 0.14.9
+PYTHONPATH=UniToolKit python3 -B -m unitoolkit release --out ../release-unitoolkit/0.15.0
 ```
 
 在任意 Windows / macOS / Linux 机器本地运行。输出 `UniToolKit-<版本>.zip`、`UniToolKit-<版本>.zip.sha256`、`SHA256SUMS` 与 `RELEASE_NOTES.md`。归档内是 `UniToolKit/` 自包含源码（含本测试文件与 `SHA256SUMS`），解压即可使用，不依赖 GitHub 或网络。

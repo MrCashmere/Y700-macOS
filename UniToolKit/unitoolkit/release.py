@@ -58,10 +58,11 @@ UniToolKit 是 TB322FC（Lenovo Legion Y700 Gen 4，SM8750）的本地工具箱�
 ```sh
 unzip {archive}
 cd UniToolKit
-python3 -m unitoolkit detect
-python3 -m unitoolkit sensors --out ../sensors-local
-python3 -m unitoolkit pack ota --candidate ../turnip-build/TB322FC-TurnipMetal-03 --out ../ota.zip
+python3 -B -m unitoolkit --version
+python3 -B -m unitoolkit --help
 ```
+
+版本号只标识工具。打包已有候选时，按其实际系统版本设置 `--version`。打包不会更新 BOOT.BIN 内的版本或驱动。
 
 需要 Python 3.11+（仅标准库）。ADB 路径需要 `adb`；Fastboot -> 9008 路径需要 `fastboot`、`qdl`（v2.9+）
 与本地原厂 Firehose 维护程序；解析 `vendor.img` 还需要 7-Zip。详见包内 `README.md`。
@@ -87,7 +88,13 @@ def build_release(
 ) -> dict:
     """Write ``UniToolKit-<version>.zip`` plus checksum files and release notes."""
     toolkit_dir = Path(__file__).resolve().parents[1]
-    root = Path(repo_root) if repo_root else find_repo_root()
+    # An extracted source release carries its own licence and NOTICE. Do not
+    # pick up a different repository merely because it contains the extraction.
+    root = Path(repo_root) if repo_root else (
+        toolkit_dir if (toolkit_dir / "LICENSES/LicenseRef-MITNC-1.1.txt").is_file() else find_repo_root()
+    )
+    if root is None or not all((root / name).is_file() for name in ("LICENSES/LicenseRef-MITNC-1.1.txt", "NOTICE")):
+        raise ReleaseError("缺少 UniToolKit 许可或 NOTICE，无法生成发布归档")
     clean_version = sanitize_version(version or __version__)
     destination = Path(out_dir)
     if destination.exists() and (not destination.is_dir() or any(destination.iterdir())):
@@ -103,14 +110,8 @@ def build_release(
             raise ReleaseError("缺少发布文件: " + str(source))
         payload[f"UniToolKit/{name}"] = (source.read_bytes(), 0o644)
     payload["UniToolKit/VERSION"] = (clean_version.encode() + b"\n", 0o644)
-    if root is not None:
-        for relative, target in (
-            ("LICENSES/LicenseRef-MITNC-1.1.txt", "UniToolKit/LICENSES/LicenseRef-MITNC-1.1.txt"),
-            ("NOTICE", "UniToolKit/NOTICE"),
-        ):
-            source = root / relative
-            if source.is_file():
-                payload[target] = (source.read_bytes(), 0o644)
+    for name in ("LICENSES/LicenseRef-MITNC-1.1.txt", "NOTICE"):
+        payload[f"UniToolKit/{name}"] = ((root / name).read_bytes(), 0o644)
     inner_sums = sha256sums(
         {name[len("UniToolKit/"):]: data for name, (data, _) in payload.items()}
     )
