@@ -77,6 +77,9 @@
 
 - (void)y7RefreshPower {
     NSMenuItem *root = [self.adminMenu itemWithTag:7322];
+#ifdef Y700_USB_STATUS
+    root.title = y7Label(@"USB、充电保护与温度", @"USB, charging & temperatures");
+#endif
     NSDictionary *p = [self y7ReadPower:"ErhaiPower"];
     NSDictionary *b = [self y7ReadPower:"AppleSmartBattery"];
     NSDictionary *t = [self y7ReadPower:"Sm8750Thermal"];
@@ -105,5 +108,10 @@
         y7Degrees(t[@"hottest-cpu-deci-c"],10), y7Degrees(t[@"gpu-temp-deci-c"],10)]]];
     [menu addItem:[NSMenuItem sectionHeaderWithTitle:[NSString stringWithFormat:@"%@ %@   %@ %@",
         y7Label(@"电池", @"Battery"),y7Degrees(b[@"Temperature"],100), y7Label(@"机身", @"Skin"),y7Degrees(t[@"skin-mC"],1000)]]];
+#ifdef Y700_USB_STATUS
+    [menu addItem:NSMenuItem.separatorItem];
+    for (NSString *line in y7UsbLines(p,y7UsbNow()))
+        [menu addItem:[NSMenuItem sectionHeaderWithTitle:line]];
+#endif
     root.submenu = menu;
 }

@@ -22,6 +22,8 @@ def test():
         sp.run(['/usr/bin/clang', '-fobjc-arc', '-Wall', '-Wextra', '-Werror', '-framework', 'Foundation',
                 ROOT/'y700_powerkit/test_menu.m', '-o', out/'menu-test'], check=True)
         sp.run([out/'menu-test'], check=True)
+        from . import test_usb_locale
+        test_usb_locale.check(out/'menu-test')
     for cmd in (['y700_ufs/write_booster.py', '--kernel'],
                 ['y700_touch_dma/candidate.py', '--kernel'],
                 ['y700_esp/build.py', '--kernel'], ['y700_dual/test_reconnect.py'],

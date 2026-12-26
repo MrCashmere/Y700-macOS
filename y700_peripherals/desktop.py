@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build native desktop programs with the upstream board transforms and the macOS SDK."""
 from pathlib import Path
-import subprocess as sp, sys, shutil, re
+import os, subprocess as sp, sys, shutil, re
 here=Path(__file__).resolve().parent
 src=here.parent
 root=src.parent
@@ -110,7 +110,9 @@ def build(out,experimental,*,powerkit=False):
     binary=app/'Contents/MacOS/ErhaiStatus'
     if experimental:
         cc.append('-DY700_MIRROR_TOUCH')
-    run(*cc,'-I',menu,'-I',here,*sources,*libs,'-o',binary)
+    usb = powerkit and bool(os.environ.get('Y700_TM03'))
+    run(*cc,*(['-DY700_USB_STATUS'] if usb else []),'-I',menu,'-I',here,*sources,*libs,'-o',binary)
+    assert (b'Y700DataRoute' in binary.read_bytes()) == usb
     for marker in (b'panel.orient.title',b'panel.orient.lock',b'panel.torch.title',b'sm8750-torch-set',
                    release.REPO.encode() if experimental else b'miaoyu114514-coder/Y700-macOS',b'panel.power.netCell'):
         assert marker in binary.read_bytes(),marker

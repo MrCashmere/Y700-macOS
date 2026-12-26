@@ -4,8 +4,16 @@
 #import <IOKit/IOKitLib.h>
 
 static NSString *y7Label(NSString *cn, NSString *en) {
+#ifdef Y700_USB_STATUS
+    return [NSBundle.mainBundle.preferredLocalizations.firstObject hasPrefix:@"zh"] ? cn : en;
+#else
     return [NSLocale.preferredLanguages.firstObject hasPrefix:@"zh"] ? cn : en;
+#endif
 }
+
+#ifdef Y700_USB_STATUS
+#import "UsbStatus.h"
+#endif
 
 static BOOL y7ModeReady(NSDictionary *p) {
     return [p[@"EldenChargeCtrlEnabled"] boolValue] && [p[@"EldenChargeControlReady"] boolValue] &&
