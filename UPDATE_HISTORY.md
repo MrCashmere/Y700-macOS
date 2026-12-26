@@ -6,6 +6,12 @@
 
 > **请勿刷入 F 版。** 该版本的 WindowServer 启动失败。后续 F1.1 已恢复桌面图形栈。
 
+## I · v0.15.0 与 UniToolKit 0.15.0
+
+- 默认使用 [TurnipMetal 03](y700_turnipmetal/README.md)。内屏增加双 VIG 缩放、光标同址刷新和深睡恢复。外屏在确认锁存或停流后归还缓冲，接坞时保护自动休眠。
+- 系统和 [UniToolKit](UniToolKit/README.md) 同步到 0.15.0。系统仍为 I 系列，OTA 按设备树版本核对本地驱动。历史 v0.14.9 包保留独立回读能力。
+- 版本切换前的 A16 提交 `ba5f15c` 通过 121 项公开主机检查、两次试链接和 12 份启动文件回读。真机启动、画面和功耗仍待实测。
+
 ## I · v0.14.9 与 TurnipMetal 02
 
 [I 版基线](https://github.com/MrCashmere/Y700-macOS/commit/5ec89c0fac51f32ab9265ff08a7682025e01b318) · [TurnipMetal 02](https://github.com/MrCashmere/Y700-macOS/commit/7220d928793be5c17d6b52903badfc2c4cf675ee) · [实机记录](y700_turnipmetal/README.md#首次实机启动)

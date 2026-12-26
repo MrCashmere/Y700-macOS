@@ -53,7 +53,7 @@ python3 -B -u y700_build/pipeline.py all --offline
 | 阶段 | 检查 |
 | --- | --- |
 | E | 从 Git 历史的 `e1020c3`、`b938cc8`、`91302ea` 和 v0.14.0 对象还原驱动。重新链接的内核 SHA-256 必须为 `80216e05e1360dead2aa896c4c300987b4eb428ffa38a4eeabdd517585cd3df7`。中间容器保留 v4 桌面，只供重建使用。 |
-| I | 再次逐字节比对 E。组合内核 SHA-256 必须为 `49e30c5d3d449efc82d7a8f986f31cf6df34065bec7c62cf25780f7a42f624bf`。回读 Project、代码签名、系统层、USB、触控和传感器，记录至 `../peripheral-build/i/verified-i.json`。 |
+| I | 再次逐字节比对 E。v0.15.0 组合内核 SHA-256 必须为 `acbf044dacb6f382d16a43cca3e2f46958aff41c5dd5951c5b81b623e6a19ec6`。回读 Project、代码签名、系统层、USB、触控和传感器，记录至 `../peripheral-build/i/verified-i.json`。 |
 | TurnipMetal 03 | 重读并核对本次 I 构建的实际文件，替换图形和视频对象，接入 CPU 与显示带宽申报，核对设备树、内核、Data、DP 及外设。最后应输出 `PASS BOOT.BIN`。不同提交和 APFS 元数据会改变完整文件摘要。 |
 
 ```bash

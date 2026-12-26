@@ -1,18 +1,20 @@
 # macOS on Lenovo Legion Y700 Gen 4
 
+联想拯救者 Y700 第四代（elden / Snapdragon 8 Elite）的实验性 macOS 移植，目标机型为国行 TB322FC。当前系统为 **[I 系列 v0.15.0](VERSION)**，默认图形栈为 [TurnipMetal 03](y700_turnipmetal/README.md#turnipmetal-03)。[UniToolKit v0.15.0](UniToolKit/README.md) 提供 Windows、macOS 和 Linux 本地采集与打包工具。
+
+## v0.15.0 更新
+
+- **内屏显示**　[双 VIG 硬件缩放](y700_turnipmetal/PANEL-SCALE.md)让 1524 × 2432 等合格全屏画面由两路 QSEED4 同步放大到 1904 × 3040，减少较大文字模式下直接改写扫描缓冲造成的撕裂。修复还覆盖高刷切档、光标同址重绘、延迟锁存和深睡唤醒。默认提供 60、90、120、165 Hz，[144 Hz](y700_turnipmetal/PANEL-144.md) 仍为独立候选。
+- **外屏和双 USB-C**　DP 等待翻帧或停流确认后再归还映射与控制器。接坞保护覆盖系统自动休眠。[PowerKit 05](y700_powerkit/README.md) 可显示已确认的数据口、选口原因及控制器占用。
+- **视频和外设**　增加视频初始化失败时的资源清理、Metal 纹理用途查询修正、传感器配置列表兼容和温控调频约束。校准相机的横屏方向更新在单独的 `--ports` 路径中验证。
+
+**验证范围**　合入的 [A16 源码 ba5f15c](https://github.com/MrCashmere/Y700-macOS/commit/ba5f15c9a4464a37f34da520d1ac26623f101947) 已通过 121 项公开检查、独立 `check.sh`、两次 arm64e 试链接以及 5 份历史镜像和 7 份候选的离线回读。该记录在系统版本切换前产生。v0.15.0 的实际启动、画面撕裂、外屏热插拔、休眠与功耗仍待真机验证。
+
 **TM03 离线基线** [5ba37e3](https://github.com/MrCashmere/Y700-macOS/commit/5ba37e3d12d7f3119c71f4730e8dea6fef308fc7) · [验收记录](y700_turnipmetal/RECOVERY-03.md#第六轮复验) · [公开源码测试](y700_ci/README.md)
 
-[TB322FC 独立实验](y700_ci/README.md#独立候选与对照)提供 144 Hz 内屏与触控 DMA 的离线构建和回读方法，默认构建保留四档刷新率。视频跳转、UFS 和 Wi-Fi 的主机测试不代表实机性能。
+**从哪里开始**　有原版 v4 Darwin 文件和匹配的 TB322FC 厂包时，请按[重建指南](y700_build/README.md)准备独立工作目录。已有本机候选目录时，可用 [UniToolKit](UniToolKit/README.md#3-自动打包) 生成 OTA 或首装材料。工具 ZIP 只含源码、测试、文档和许可，未附系统、固件或设备校准。原厂整机首装尚未验证。
 
-联想拯救者 Y700 第四代（elden / Snapdragon 8 Elite）的实验性 macOS 移植。当前主线为 **[I 版 · v0.14.9](VERSION)**，目标机型为国行 TB322FC。
-
-> **[TurnipMetal 03](y700_turnipmetal/README.md#turnipmetal-03)** 是主线构建流程的默认版本。已接入编码前 GPU 等待、CPU 与双屏带宽申报、视频解码整页分配和内屏 UBWC 截图，可与 [PowerKit 05](y700_powerkit/README.md) 四种配置一起构建。03 已通过[离线核验](y700_turnipmetal/RECOVERY-03.md#第六轮复验)，仍待实机验收。
->
-> **[TurnipMetal 02 实机记录](y700_turnipmetal/README.md#首次实机启动)** 来自一台 TB322FC（16 GB / 512 GB）。Adreno 830 启动成功，内屏确认 1904 × 3040 UBWC 压缩帧，机主确认桌面和触摸正常。DP 压缩路径仍待实测，QHD / 4K 默认复制，直扫需单独开启。
-
-> **[从 GitHub 重建 TurnipMetal 03](y700_build/README.md)**　持有原版 v4 Darwin 文件和匹配的 TB322FC 厂包后，可以从空目录构建 E、I 和 TurnipMetal。无需原作者的 E/I 工作目录。已解锁设备从原厂 Android 全量安装的 9008 流程尚未验证，暂无通用刷机包。
->
-> **[UniToolKit](UniToolKit/README.md)**　TB322FC 本地工具箱（Windows / macOS / Linux）：自动从已连接的 ADB 或 Fastboot 自动进入 9008 获取传感器参数并生成 `erhai-sensors.pack`，自动打包从0刷全量包与 OTA 包。可用 `unitoolkit release` 在本机生成只含源码和脚本的发布归档（另附 Linux `ubuntu-latest` 的 Release Action 流程），不含固件或构建产物。
+**[TurnipMetal 02 实机记录](y700_turnipmetal/README.md#首次实机启动)** 来自一台 TB322FC（16 GB / 512 GB）。机主确认桌面和触摸正常，内屏记录到 1904 × 3040 UBWC 压缩帧。QHD / 4K 外屏仍默认复制，直扫需单独开启。
 
 [本机打包教程](#本机打包教程) · [官方解锁](#y700-gen4-官方解锁) · [构建指南](y700_peripherals/README.md#构建和检查) · [外设验收](y700_peripherals/PACKAGE.md#外设验收) · [显示验收](y700_peripherals/PACKAGE.md#显示与待机验收) · [原厂校准](#原厂校准数据对照表) · [Update History](UPDATE_HISTORY.md) · [致谢与许可](#致谢与许可)
 
@@ -46,14 +48,14 @@
 | [DP 音频](y700_headset/DisplayAudio.inc) | DisplayPort Audio 提供 48 kHz 双声道 LPCM，切档时暂停播放 | 检查左右声道、音画同步、切档续播和拔插后的音频路由 |
 | [USB 3.2 Gen 2 与双口切换](y700_peripherals/README.md#长边共存与图形基线) | 两口共用数据控制器。长边取得控制权后尝试 SuperSpeed，短边电脑的数据连接会暂停 | 核对 xHCI 是否协商到 10 Gbit/s（日志 `Y700 D/F USB: Gen 2`），另测读写吞吐量。按两种插入顺序测试，确认拔坞后短边恢复 |
 
-240 Hz 指外屏信号刷新率，应用帧率需另测。1440p 和 4K 使用单缓冲，画面可能撕裂。4K 的 RGB565 帧缓冲可能产生色带。当前未开放 1440p 260 Hz。
+240 Hz 指外屏信号刷新率，应用帧率需另测。历史 H、I 线性回退路径使用单缓冲，画面可能撕裂。TM03 的 QHD/UHD 压缩输出使用[双窗口](y700_turnipmetal/README.md#dp-外屏)，仍需实测。4K 的 RGB565 帧缓冲可能产生色带。当前未开放 1440p 260 Hz。
 
 ## 已知问题与临时处理
 
 - **[接坞后输入停顿](y700_peripherals/README.md#排查接坞后输入停顿)** 尚未解决，即使系统已识别 USB 设备，触摸和键鼠也可能暂时无响应。拔坞前请先在系统中弹出外接存储。
 - **[镜像触控方向异常](y700_peripherals/README.md#镜像源与直触)** 仍需复测。默认勾选「更多 → DP 镜像触控 → 优先以内屏为镜像源」。若拖动方向颠倒，可手动将内屏设为镜像源。自动切源可能短暂闪屏，扩展桌面不触发切源。
 - **[屏幕键盘落点偏移](y700_peripherals/PACKAGE.md#镜像触摸与键盘验收)** 需复测横屏、倒置竖屏、锁屏和不同缩放。指针转换仅适用于 270° 单内屏、1520×952 逻辑点的系统屏幕键盘。手写笔靠近、开启切换控制或存在独立 LockKeyboard 启动配置时，转换会暂停。键盘外误触时，可在「更多」取消勾选「屏幕键盘指针转换」。
-- **左上角残留箭头** 的来源尚未查明。「更多 → 触控与光标状态…」可查看镜像源和起按计数，不记录落点、按键或画面。
+- **光标残影**　本版已调整光标队列和同址刷新。左上角残留箭头是否消失仍需实测。「更多 → 触控与光标状态…」可查看镜像源和起按计数，不记录落点、按键或画面。
 
 ## 其他功能与待验证项
 
@@ -81,6 +83,18 @@
 
 ## 本机打包教程
 
+### 单独打包 UniToolKit
+
+在仓库根目录使用 Python 3.11 或更新版本，选择尚未使用的输出目录。以下命令不连接设备。
+
+```sh
+python3 -B UniToolKit/test_unitoolkit.py
+PYTHONPATH=UniToolKit python3 -B -m unitoolkit release --out ../release-unitoolkit/0.15.0
+(cd ../release-unitoolkit/0.15.0 && shasum -a 256 -c SHA256SUMS)
+```
+
+输出包括 `UniToolKit-0.15.0.zip`、单独的 SHA-256 文件、校验清单和发布说明。解压后进入 `UniToolKit/`，运行 `python3 -B -m unitoolkit --version` 核对版本。
+
 ### 新工作目录构建 TurnipMetal 03
 
 在 Apple Silicon Mac 上准备[本地输入和工具](y700_build/README.md#本地输入)，从空父目录运行。完整流程无需连接平板。Debian x64 可运行源码检查和首装数据检查。
@@ -101,11 +115,11 @@ python3 -B y700_build/full.py matrix
 
 ### 历史 I 工作目录的文件更新流程
 
-以下第 1 至 5 步用于复现旧版文件更新。已有原版 v4 和厂包的新构建请使用上面的入口。
+第 3 步检出旧提交以复现固定的 I v0.14.9 输入，完成后切回主线。已有原版 v4 和厂包的新构建请使用上面的入口。
 
 | 已有输入 | 可以完成的工作 |
 | --- | --- |
-| 两份公开源码 | 第 1 步的主机测试 |
+| 主仓库和两份固定上游源码 | 第 1 步的主机测试 |
 | 匹配的 E 基线、工具链和本机备份 | 第 2、3 步生成 I v0.14.9 文件更新包，使用 NativeAdrenoMetal |
 | 通过固定摘要检查的完整 I 工作目录及上游 v0.15.0 文件 | 第 4、5 步生成 TurnipMetal 03 候选文件和本地 ZIP，并在原构建环境回读 |
 
@@ -131,7 +145,7 @@ test -z "$(git -C ../turnip-upstream-015 status --porcelain)"
 bash check.sh
 ```
 
-完整 [TurnipMetal 主机测试](y700_turnipmetal/README.md#仅用公开源码复验) 请在 Apple Silicon Mac 上使用命令行开发工具、patch 和支持 ASan / UBSan 的 Apple Clang。若 x86_64 主机报 ARM 指令错误或进程被系统终止，请保留失败日志，在上述 Mac 环境中复测。
+另按[公开源码准备说明](y700_turnipmetal/README.md#仅用公开源码复验)准备锁定的 elden 板级源码。完整 [TurnipMetal 主机测试](y700_turnipmetal/README.md#仅用公开源码复验) 请在 Apple Silicon Mac 上使用命令行开发工具、patch 和支持 ASan / UBSan 的 Apple Clang。若 x86_64 主机报 ARM 指令错误或进程被系统终止，请保留失败日志，在上述 Mac 环境中复测。
 
 ```bash
 python3 -B -u y700_turnipmetal/lab.py --tm03 --host-only
@@ -228,6 +242,8 @@ git switch main
 ```
 
 ### 4. 构建 TurnipMetal 03 候选文件
+
+开始前请确认已经回到主线。新候选从旧 I 的临时副本构建，生成 v0.15.0 的驱动、设备树、菜单和 Project 标识。原始 I 文件保持不变。
 
 保留 `$out` 下的 `combined/`、`apps-exp/VERSION`、`host-deps/`、`camera/`、`perf/`、`private/` 及链接目标。I 版 ZIP 缺少这些中间文件。已有 I 工作目录时，还要在当前检出中用 `python3 -B y700_usb3/stock_phy.py` 生成本地 PHY 表。
 
