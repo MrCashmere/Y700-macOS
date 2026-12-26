@@ -30,6 +30,18 @@ class PanelBoard(unittest.TestCase):
             if "fRefreshHz" in code:
                 self.assertTrue(any(word in code for word in ("__atomic_", "__builtin_offsetof", "uint32_t fRefreshHz;")), code)
 
+    def test_last_completion_wakes_after_publication(self):
+        from unittest.mock import patch
+        source = (ROOT/'y700-macos'/display.GOP).read_text()
+        with patch.dict('os.environ', Y700_TM03='1'):
+            s = display.panel(display.adapt(source, ""))
+        idle = s.split('void NativeGopDisplay::reconcileIdle_gated()', 1)[1].split('\n}', 1)[0]
+        ready = idle.index('if (fSubmittingSwaps == 0) {')
+        wake = idle.index('if (fSwapWaitActive) thread_wakeup(', ready)
+        self.assertLess(idle.index('IOLockLock(lock);'), ready)
+        self.assertLess(idle.index('fSwapTimeline.reconcileIdleQueue();'), wake)
+        self.assertLess(wake, idle.index('IOLockUnlock(lock);'))
+
     def test_rate_publication(self):
         s = refresh.panel_modes((refresh.REFRESH/"gop_refresh.cpp").read_text())
         state = [line for line in s.splitlines() if "(self, kOffRefreshHz)" in line]

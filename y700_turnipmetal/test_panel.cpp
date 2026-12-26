@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Use I's actual flip engine and a model of the CTL, timing and memory path.
 #include "panel_model.inc"
+#include "test_scale_panel.inc"
+#ifdef Y700_TM03
+#include "test_scale_gop.inc"
+#endif
 
 static_assert(kPanelVspGpio == 72 && kPanelVsnGpio == 73 && kPanelResetGpio == 98);
 static_assert(kDscBpc == 10 && kSliceWidth == 476 && kPanelOnCount == 37);
@@ -12,6 +16,9 @@ static_assert(sizeof(kModes) / sizeof(kModes[0]) == 5 && kModes[0].hz == 120 &&
 int main() {
     const auto image = y700frame::native(1904, 3040);
 #ifdef Y700_TM03
+    testPanelScale();
+    panel_flow::exercise();
+    if (failures) return 1;
     // A status bus failure must neither acknowledge a real error on the
     // other half nor permanently poison compression for future requests.
     for (unsigned lane : {0u,1u}) for (bool watch : {false,true}) for (bool fault : {false,true}) {
