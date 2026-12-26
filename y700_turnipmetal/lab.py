@@ -60,6 +60,7 @@ def board_tests():
         run(sys.executable, '-B', HERE/'test_dock_domain.py')
         run(sys.executable, '-B', HERE/'test_usb_route.py')
         run(sys.executable, '-B', HERE/'sensor_list.py')
+        run(sys.executable, '-B', HERE/'stereo.py')
         run(sys.executable, '-B', HERE/'test_texture.py')
         run(sys.executable, '-B', HERE/'test_texture_bundle.py')
 
@@ -213,6 +214,8 @@ def link(tmp, build, personality, w, kc, *, ports, powerkit):
         ports.install(w, k, tmp/'desktop')
     (k/GPU).rename(w/'original-gpu')
     if os.environ.get('Y700_TM03'):
+        import stereo
+        stereo.check_object(k)
         tm03.install(tmp/'tm03', k)
     shutil.copytree(tmp/'native-kexts'/GPU, k/GPU)
     shutil.copyfile(tmp/'native-kexts/Sm8750Gpu.json', k/'Sm8750Gpu.json')
@@ -305,6 +308,8 @@ def check_kernel(release, candidate, desktop, personality, *, touch_dma_base=Non
             dock_sleep.verify_reason(segments, archive)
     boot_policy.verify_graphics(segments[GPU, b'__TEXT'][1], segments['com.apple.kernel', b'__TEXT_EXEC'][1])
     if os.environ.get('Y700_TM03'):
+        import stereo
+        stereo.verify(segments[stereo.MODULE, b'__TEXT'][1])
         check_panel_tables(segments)
         board_firmware.verify_display(segments['Sm8750Dpu', b'__TEXT'][1], segments['NativeGopDisplay', b'__TEXT'][1],
                                       segments['ErhaiBacklight', b'__TEXT'][1])
