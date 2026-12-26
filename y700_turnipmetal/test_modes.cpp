@@ -42,12 +42,16 @@ extern "C" bool y700_bw_mode(unsigned lines, unsigned hz, bool confirmed) {
 namespace {
 using namespace y700refresh;
 #ifdef Y700_TM03_PANEL_144
-static_assert(kModeCount == 5 && findByTimingId(1004)->hz == 144);
-static_assert(kModes[4].dsiTotal() == 0x0df6014f && kModes[4].intfVsyncPeriod() == 1201200);
-static_assert(kModes[4].intfProgFetch() == 1196833);
+static_assert(kModeCount == 5 && findByTimingId(1002)->hz == 144);
+static_assert(kModes[2].dsiTotal() == 0x0df6014f && kModes[2].intfVsyncPeriod() == 1201200);
+static_assert(kModes[2].intfProgFetch() == 1196833);
+constexpr unsigned publishedHz[] = {120, 165, 144, 90, 60};
+constexpr unsigned scores[] = {1005, 1004, 1003, 1002, 1001};
 static_assert(y700bw::scanout(1904,3575,144) == y700bw::maximum);
 #else
 static_assert(kModeCount == 4 && !findByHz(144) && !findByTimingId(1004));
+constexpr unsigned publishedHz[] = {120, 60, 90, 165};
+constexpr unsigned scores[] = {1000, 990, 995, 998};
 #endif
 constexpr unsigned pairs = kModeCount*kModeCount, directed = pairs-kModeCount;
 struct Timing { uint8_t head[16]; uint64_t id; uint32_t score; uint32_t hz; };
@@ -172,7 +176,15 @@ void setup(const HardwareMode &a){
     assert(y700_setup_timings(nullptr,nullptr,ctx)==a.timingId);
     assert(!allocated && modes.size()==kModeCount && modes[0].hz==a.hz);
     unsigned mask=0;
+    unsigned next = 0;
     for(auto &m:modes){
+        assert(m.id >= 1000 && m.id < 1000+kModeCount);
+        const unsigned index = unsigned(m.id-1000);
+        assert(publishedHz[index] == m.hz && scores[index] == m.score);
+        if (&m != &modes.front()) {
+            if (publishedHz[next] == a.hz) ++next;
+            assert(index == next++);
+        }
         auto *spec=findByTimingId(m.id);
         assert(spec && spec->hz==m.hz && spec->score==m.score);
         mask|=1u<<(m.id-1000);
@@ -221,6 +233,16 @@ void expectMode(const HardwareMode &a){
 }
 int main(){
     assert(ensureMapped());
+    // Replay the same numeric requests against both independently built ABIs.
+    for (unsigned i=0; i<kModeCount; ++i) {
+        setup(kModes[0]);
+        assert(!y700_set_digital_out_mode(ctx,kColorID,1000+i));
+        assert(props["Y700ActiveRefreshHz"] == publishedHz[i]);
+        assert(props["DPTimingModeId"] == 1000+i);
+        assert(timingMatches(*findByHz(publishedHz[i])));
+        assert(!y700_set_digital_out_mode(ctx,kColorID,1000));
+        assert(gRegs.currentHz == 120 && timingMatches(kModes[0]));
+    }
     setup(kModes[0]);
     for (failAppend=0; failAppend<int(kModeCount); ++failAppend) {
         modes.clear();
@@ -232,16 +254,16 @@ int main(){
     setup(kModes[0]);
 #ifdef Y700_TM03
     bandwidthReady=false;
-    assert(y700_set_digital_out_mode(ctx,kColorID,1003)==kIOReturnNotReady);
+    assert(y700_set_digital_out_mode(ctx,kColorID,findByHz(165)->timingId)==kIOReturnNotReady);
     assert(!writes && !timingUnconfirmed && timingMatches(kModes[0]));
     expectMode(kModes[0]);
     bandwidthReady=true;
     puts("PASS failed DRAM settlement leaves current mode and timing registers intact");
 #endif
     fault=NoEdge;
-    assert(y700_set_digital_out_mode(ctx,kColorID,1003)==kIOReturnNotReady);
+    assert(y700_set_digital_out_mode(ctx,kColorID,findByHz(165)->timingId)==kIOReturnNotReady);
     writes=0;
-    assert(y700_set_digital_out_mode(ctx,kColorID,1003)==kIOReturnNotReady);
+    assert(y700_set_digital_out_mode(ctx,kColorID,findByHz(165)->timingId)==kIOReturnNotReady);
     assert(writes && timingUnconfirmed && gRegs.currentHz==120);
     expectMode(kModes[0]);
     fault=OK;

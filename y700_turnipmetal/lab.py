@@ -47,6 +47,7 @@ def host_tests(tmp):
     # Run only the host models in the pinned, unmodified v0.15 checkout.
     run(sys.executable, '-B', HERE/'test_board_firmware.py')
     run(sys.executable, '-B', HERE/'test_panel_board.py')
+    run(sys.executable, '-B', HERE/'test_refresh_table.py')
     if os.environ.get('Y700_TM03'):
         tm03.video_tests(tmp/'tm03')
         tm03.model_tests(tmp)
@@ -88,7 +89,7 @@ def display_models(tmp):
     for script in (ROOT/'y700_usb3/coexist/qhd240/dsc8/prepare.py', ROOT/'y700_dp/live.py'):
         run(sys.executable, '-B', script, work, cwd=script.parent)
     run(sys.executable, '-B', HERE/'display.py', work, UP)
-    panel.check_headers(out, work)
+    panel.check_headers(out, work, *([tmp] if refresh.panel_flags() else []))
     for src in (UP/'drivers/soc/gpu/GpuFrame.h', out/'SurfacePixels.h',
                 out/'DpuUbwc.h', panel.I/'DpuHw.h'):
         shutil.copyfile(src, work/src.name)
@@ -185,7 +186,8 @@ def link(tmp, build, personality, w, kc, *, ports, powerkit):
     assert b'___chkstk_darwin' not in flip.read_bytes()
     run('bash', ROOT/'y700_dp/build.sh', display, UP, *(['--dock-sleep'] if ports else []))
     cold = [w/'cold-panel'] if powerkit else []
-    panel.check_headers(tmp/'panel', display, *cold)
+    timing = [tmp] if refresh.panel_flags() else []
+    panel.check_headers(tmp/'panel', display, *cold, *timing)
     panel.install(tmp/'panel', k)
     refresh.install(tmp, build, k)
     dp = k/'Sm8750Dp'
@@ -222,6 +224,14 @@ def link(tmp, build, personality, w, kc, *, ports, powerkit):
     return candidate
 
 
+def check_panel_tables(segments):
+    for module in ('NativeGopDisplay', 'Sm8750Dpu'):
+        refresh.verify_table(segments[module, b'__TEXT'][1], module)
+    dpu = segments['Sm8750Dpu', b'__TEXT'][1]
+    if b'Y700ColdPanelReady' in dpu:
+        assert (b'INTF timing unreadable' in dpu) == bool(refresh.panel_flags())
+
+
 def check_kernel(release, candidate, desktop, personality, *, touch_dma_base=None):
     release.check_collection(candidate, touch_dma_base=touch_dma_base)
     board_firmware.verify(candidate, desktop)
@@ -242,11 +252,7 @@ def check_kernel(release, candidate, desktop, personality, *, touch_dma_base=Non
     if os.environ.get('Y700_TM03'):
         tm03.verify(candidate)
         segments = dict(tm03.segments(candidate))
-        for module in ('NativeGopDisplay', 'Sm8750Dpu'):
-            refresh.verify_table(segments[module, b'__TEXT'][1], module)
-        dpu = segments['Sm8750Dpu', b'__TEXT'][1]
-        if b'Y700ColdPanelReady' in dpu:
-            assert (b'INTF timing unreadable' in dpu) == bool(refresh.panel_flags())
+        check_panel_tables(segments)
     print('PASS paired GPU, both displays and I peripherals')
 
 

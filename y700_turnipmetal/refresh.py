@@ -5,8 +5,10 @@ import json
 import runpy
 import os
 import struct
+import tomllib
 import subprocess as sp
-from display import ROOT, HERE, once, span
+from display import ROOT, HERE, board_header, once, span
+from y700_ci import elden
 
 REFRESH = ROOT/'y700_refresh'
 
@@ -20,19 +22,36 @@ def panel_flags():
 
 
 def verify_table(data, module):
-    # Both consumers embed the complete array of six-u32 hardware records.
-    # Require the same adjacent extension in each, never just a diagnostic string.
-    base = struct.pack('<24I', 120,1000,1000,26,330,138, 60,1001,990,3426,330,138,
-                       90,1002,995,26,50,330, 165,1003,998,26,50,50)
-    extra = struct.pack('<6I', 144,1004,997,481,50,50)
-    if data.count(base) != 1:
-        raise ValueError(f'{module}: missing or ambiguous refresh table')
-    end = data.index(base)+len(base)
-    if panel_flags():
-        if not data.startswith(extra, end):
-            raise ValueError(f'{module}: missing or incorrect 144 Hz timing')
-    elif data.startswith(extra[:4], end) or data.startswith(extra[4:8], end+4):
+    # Readback can run without a build tree. Decode the board independently
+    # of the generated C++ header, retaining the original I control signature.
+    control = struct.pack('<24I', 120,1000,1000,26,330,138, 60,1001,990,3426,330,138,
+                          90,1002,995,26,50,330, 165,1003,998,26,50,50)
+    candidate = panel_flags()
+    if candidate:
+        board = tomllib.loads(elden.read('boards/elden/board.toml').decode())
+        modes = board['display']['panel']['modes']
+        if [m['hz'] for m in modes] != [120,165,144,90,60]:
+            raise ValueError('unexpected elden timing order')
+        expected = b''.join(struct.pack('<6I', m['hz'], 1000+i, 1000+len(modes)-i,
+                                        m['vertical'][0], m['vertical'][2], m['horizontal_per_link'][0])
+                            for i, m in enumerate(modes))
+        other = control[:12]
+    else:
+        expected = control
+        other = struct.pack('<3I', 120,1000,1005)
+    if data.count(expected) != 1 or data.count(expected[:12]) != 1 or other in data:
+        raise ValueError(f'{module}: missing, mixed or ambiguous refresh table')
+    start = data.index(expected)
+    end = start+len(expected)
+    if not candidate and (data.startswith(struct.pack('<I',144), end) or
+                          data.startswith(struct.pack('<I',1004), end+4)):
         raise ValueError(f'{module}: unexpected fifth timing')
+    # Check both sides of the 1000..1004 ID range, even for a corrupt Hz.
+    for pos in (start-24, end):
+        if 0 <= pos <= len(data)-8:
+            timing_id, = struct.unpack_from('<I', data, pos+4)
+            if 999 <= timing_id <= 1005:
+                raise ValueError(f'{module}: extra adjacent timing')
 
 
 def panel_modes(s):
@@ -126,6 +145,8 @@ def confirm_dual(s):
 
 
 def prepare(tmp, *, powerkit=False):
+    if panel_flags():
+        board_header(tmp)
     f11 = runpy.run_path(str(REFRESH/'f11.py'))
     dpu = f11['derive'](tmp)
     body = switch(dpu.read_text())
@@ -157,7 +178,9 @@ def install(tmp, build, k):
         assert entries.count('/build/native-kexts/'+module+'/'+name) == 1
         dest = k/module/name
         assert dest.is_file()
-        build.board.av.cc(tmp/source, dest, ('-I', REFRESH, '-mgeneral-regs-only', '-fno-builtin', *panel_flags()))
+        # The I compiler already has its own ErhaiDpuBoard.h on the -I path.
+        build.board.av.cc(tmp/source, dest, ('-iquote', tmp, '-I', REFRESH, '-mgeneral-regs-only',
+                                            '-fno-builtin', *panel_flags()))
         build.board.refresh_build.verify_no_indirect_calls(dest)
         verify_table(dest.read_bytes(), module)
     print('PASS active-first panel timings and dual-interface confirmation with Display I3')
