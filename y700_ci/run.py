@@ -104,6 +104,10 @@ def plan(suites):
     if (not suites.get("upstream") or set(suites.get("groups", {})) != GROUPS
             or not all(suites["groups"].values())):
         raise ValueError("empty or incomplete public test plan")
+    for part in ("board", "media", "gpu", "display"):
+        command = "python3 -Bu y700_ci/models.py tm03-" + part
+        if suites["groups"]["tm03"].get(part) != command:
+            raise ValueError("missing or mismatched TM03 test group: " + part)
     jobs = [("upstream", name, None) for name in suites["upstream"]]
     jobs += [(group, name, script) for group, group_jobs in suites["groups"].items()
              for name, script in group_jobs.items()]

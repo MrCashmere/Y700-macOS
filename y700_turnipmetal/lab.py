@@ -44,8 +44,12 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def host_tests(tmp):
-    # Run only the host models in the pinned, unmodified v0.15 checkout.
+def require_upstream():
+    assert output('git', '-C', UP, 'rev-parse', 'HEAD') == REV
+    assert not output('git', '-C', UP, 'status', '--porcelain')
+
+
+def board_tests():
     run(sys.executable, '-B', HERE/'test_board_firmware.py')
     run(sys.executable, '-B', HERE/'test_video_firmware.py')
     run(sys.executable, '-B', HERE/'test_gpu_boot.py')
@@ -57,9 +61,16 @@ def host_tests(tmp):
         run(sys.executable, '-B', HERE/'test_usb_route.py')
         run(sys.executable, '-B', HERE/'test_texture.py')
         run(sys.executable, '-B', HERE/'test_texture_bundle.py')
-        tm03.video_tests(tmp/'tm03')
-        tm03.model_tests(tmp)
-        shot.test(UP, tmp/'shot')
+
+
+def media_tests(tmp):
+    # The thermal model consumes the same staged headers as video.
+    tm03.video_tests(tmp/'tm03')
+    tm03.model_tests(tmp)
+    shot.test(UP, tmp/'shot')
+
+
+def gpu_tests(tmp):
     tests = tomllib.loads((UP/'tests/host-tests.toml').read_text())['test']
     extra = ('thermal-envelope-governor', 'metal-conformance') if os.environ.get('Y700_TM03') else ()
     for name in (*extra, 'metal-hazards', 'metal-retirement', 'metal-notifications', 'metal-coded-variants',
@@ -83,6 +94,13 @@ def host_tests(tmp):
         '-I', UP/'drivers/soc/gpu', '-I', UP/'drivers/common/include',
         HERE/'test_frame.cpp', '-o', tmp/'test_frame')
     run(tmp/'test_frame')
+
+
+def host_tests(tmp):
+    board_tests()
+    if os.environ.get('Y700_TM03'):
+        media_tests(tmp)
+    gpu_tests(tmp)
 
 
 def display_models(tmp):
@@ -347,8 +365,7 @@ def main():
     if args.boot:
         if args.boot.exists() or args.boot.is_symlink() or ROOT in args.boot.resolve().parents:
             parser.error('choose a new output directory outside the repository')
-    assert output('git', '-C', UP, 'rev-parse', 'HEAD') == REV
-    assert not output('git', '-C', UP, 'status', '--porcelain')
+    require_upstream()
     with tempfile.TemporaryDirectory(prefix='y700-turnip-') as folder:
         tmp = Path(folder).resolve()
         if args.tools:

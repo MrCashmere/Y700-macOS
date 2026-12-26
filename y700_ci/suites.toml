@@ -38,7 +38,10 @@ tm02 = "python3 -Bu y700_turnipmetal/lab.py --host-only"
 cold02 = "python3 -B y700_ci/models.py cold02"
 
 [groups.tm03]
-base = "python3 -Bu y700_turnipmetal/lab.py --tm03 --host-only"
+board = "python3 -Bu y700_ci/models.py tm03-board"
+media = "python3 -Bu y700_ci/models.py tm03-media"
+gpu = "python3 -Bu y700_ci/models.py tm03-gpu"
+display = "python3 -Bu y700_ci/models.py tm03-display"
 open-gop = "python3 -B y700_turnipmetal/media_tests/run.py"
 
 [groups.ports]

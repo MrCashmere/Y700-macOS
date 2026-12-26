@@ -8,6 +8,7 @@ import struct
 import subprocess as sp
 import sys
 import tempfile
+import tomllib
 import unittest
 from unittest.mock import patch
 
@@ -392,6 +393,20 @@ class Gates(unittest.TestCase):
         self.assertTrue(complete(["suite"], [ok]))
         with self.assertRaises(ValueError):
             plan({"upstream": [], "groups": {}})
+
+    def test_tm03_groups(self):
+        suites = tomllib.loads((ROOT/"y700_ci/suites.toml").read_text())
+        names, _ = plan(suites)
+        group = suites["groups"]["tm03"]
+        for name in ("board", "media", "gpu", "display"):
+            self.assertEqual(names.count("tm03."+name), 1)
+            with patch.dict(group):
+                del group[name]
+                with self.assertRaises(ValueError):
+                    plan(suites)
+                group[name] = group["board" if name != "board" else "gpu"]
+                with self.assertRaises(ValueError):
+                    plan(suites)
 
     def test_broken_suites(self):
         with tempfile.TemporaryDirectory() as folder:

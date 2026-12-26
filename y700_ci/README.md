@@ -12,6 +12,8 @@ python3 -Bu y700_ci/run.py ../tm03-host-results
 
 [套件清单](suites.toml)是执行入口。每次重新生成所需板级头文件，分组运行上游原版、仓库检查、02 对照、03 基础版、外设、PowerKit。上游条目在独立空目录中编译并执行，使用 ASan 和 UBSan。已有组合脚本继续按原顺序自行编译并运行模型，按一次集成检查记账，报告中标记为 `integrated`。保留原脚本的 sanitizer 选项，其中 GPU device 模型关闭 leak 检测。Swift、Python 和部分旧版检查不适用双 sanitizer。
 
+TM03 基础版主机检查分为 `tm03.board`、`tm03.media`、`tm03.gpu` 和 `tm03.display`。每组单独核对上游并保留 180 秒时限。视频和温控共享同一份临时生成头。直接运行 `python3 -Bu y700_turnipmetal/lab.py --tm03 --host-only` 仍按原顺序执行全部四组。另有 `ports.bluetooth` 覆盖 I 版 H4 分帧和 UART 停泊，`powerkit.menu` 验证菜单语言回退。
+
 查看输出目录中的 `report.json` 和同名日志。报告记录实际源码提交、工具链、清单摘要、各项耗时和状态。编译失败的测试不会启动。缺失、超时、跳过、失败、空会话或记录不全均不能通过。测试数以本次执行清单为准，不能从文档或其他项目的套件数推断。
 
 [故障测试](test_gates.py)构造错误源码、失败进程、超时、缺少测试和错配镜像，检查过期稳定字段与证据等级。按公开的 I 版参数和原始分界构造启动头与设备树，经过 02、03 两条路径的实际转换后，分别把基础版和 PowerKit 四档参数送入 Python 构建校验和 Swift OTA 解析器。原 `check.sh`、模块与签名验证继续独立执行。
