@@ -21,7 +21,14 @@ static bool failSecondUnpin;
 static unsigned retiredWindows, retireAttempts, stoppedPins[2];
 #ifdef Y700_TM03
 static bool loseLayoutOnPin;
+static bool lostWindow;
 static unsigned releases[2];
+extern "C" bool y700_dp_window_live(uint32_t addr,uint32_t w,uint32_t h) {
+    assert(lock.held && win::supported(w,h));
+    const int direct=win::directIndex(addr), copy=win::index(addr);
+    assert(direct>=0 || copy>=0);
+    return !lostWindow && (direct>=0 ? pinned[direct] : !windows[copy].empty());
+}
 #endif
 static win::Pin pinResult=win::Pin::ready;
 extern "C" uint64_t y700_dp_pool_bytes() {
@@ -348,6 +355,13 @@ int main() {
         assert(!screen.extFlipPresent(screen.fExtPending) && gScan.pending==win::base(1));
         assert(gFrontPhys==win::first && screen.fExtPending.poll);
         badLatch=0;
+#ifdef Y700_TM03
+        lostWindow=true;
+        const auto copyWrites=writes;
+        assert(!screen.extFlipPresent(screen.fExtPending) && writes==copyWrites);
+        assert(screen.fExtPending.poll && gFrontPhys==win::first && gScan.pending==win::base(1));
+        lostWindow=false;
+#endif
         assert(screen.extFlipPresent(screen.fExtPending) && gFrontPhys==win::base(1));
         const unsigned beforePlain[2]={formatWrites[0],formatWrites[1]};
         assert(plain() && !screen.fExtTiled && gFrontPhys==A);
@@ -429,9 +443,22 @@ int main() {
         };
         rejectReadback(kCtl1+kCtlIntfActive,0);
         rejectReadback(kCtl1+kCtlLayerActive,0);
+        rejectReadback(kCtl1+kCtlIntfMaster,1);
+        for (auto off : {kIntfMux,kIntfConfig2,kIntfDataHctl,kIntfActiveDataHctl})
+            rejectReadback(kIntf0+off,reg(kIntf0+off)^1u);
+        layoutReady=false;
+        assert(!screen.extFlipPresent(screen.fExtPending) && writes==pollWrites);
+        layoutReady=true;
+        lostWindow=true;
+        assert(!screen.extFlipPresent(screen.fExtPending) && writes==pollWrites);
+        lostWindow=false;
+        assert(pinned[0] && pinned[1] && screen.fExtPending.poll && gFrontPhys==win::direct(0));
         if (dual) {
             rejectReadback(kCtl1+kMergeActive,0);
             rejectReadback(kMerge2+kMergeMode,0);
+            rejectReadback(kCtl1+kDscActive,kPair);
+        } else {
+            rejectReadback(kCtl1+kMergeActive,kMerge2Bit);
             rejectReadback(kCtl1+kDscActive,kPair);
         }
         rejectReadback(cursorPipe+kOutXy,0);
@@ -440,6 +467,10 @@ int main() {
         rejectReadback(cursorPipe+kOpMode,UINT32_MAX);
         for (unsigned i=0; i<(dual?2u:1u); ++i) {
             const auto dma=i?kDma1:kDma0;
+            const auto lm=i?kLm5:kLm4;
+            rejectReadback(lm+kLmOutSize,0);
+            rejectReadback(lm+kLmOpMode,UINT32_MAX);
+            rejectReadback(lm+lmStage(0)+kLmFgSrcSel,kNoSource);
             rejectReadback((i?kLm5:kLm4)+lmStage(1)+kLmFgSrcSel,kNoSource);
             rejectReadback(dma+kOpMode,UINT32_MAX);
             rejectReadback(dma+kOpMode,ub::kOpModeDecompress);
@@ -596,6 +627,9 @@ int main() {
     reg(kCtl1+kMergeActive)=kMerge2Bit;
     assert(!present(0,qFrame) && qFrame.queued && gFrontPhys==A);
     reg(kCtl1+kMergeActive)=0;
+    reg(kIntf0+kIntfDataHctl)^=1;
+    assert(!present(0,qFrame) && qFrame.queued && gFrontPhys==A);
+    reg(kIntf0+kIntfDataHctl)^=1;
 #endif
     assert(present(0,qFrame) && dscActive() && lastFlush==dmaFlush(true));
     assert(reg(kCtlBase+kDscActive)==3 && reg(kCtl1+kDscActive)==kPair);

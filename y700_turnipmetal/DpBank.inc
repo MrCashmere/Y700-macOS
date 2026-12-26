@@ -90,6 +90,26 @@ DpPin dpPins[y700window::count]{};
 bool dpPinned() const { return dpPins[0].cookie || dpPins[1].cookie; }
 
 #ifdef Y700_TM03
+// dpInstall already walked the full range. The scanout owner serializes
+// changes to these slots. Recheck the lease and its boundaries after a
+// delayed CTL1 latch without cleaning or invalidating a live translation.
+bool dpWindowLive(uint32_t addr, uint32_t w, uint32_t h) {
+    const int copy = y700window::index(addr), direct = y700window::directIndex(addr);
+    if ((copy < 0 && direct < 0) || !y700window::supported(w,h) ||
+        !dpBankLive() || (fsr() & smmu::kFsrFaults)) return false;
+    const auto image = y700frame::native(w,h);
+    const uint64_t bytes = image.bytes + (copy < 0 ? 0u : y700window::cursorBytes);
+    if (!image.tiled() || !bytes || bytes % 4096 ||
+        bytes + 4096*smmu::kGuardPages > y700window::span) return false;
+    if (copy >= 0) {
+        if (!dpHeld || dpPages != bytes/4096) return false;
+    } else if (!dpPins[direct].cookie || !dpPins[direct].surface) return false;
+    const auto end = addr + uint32_t(bytes);
+    const auto guard = smmu::lookup(tables,end);
+    return guard.ok && guard.pa == guardPa && smmu::lookup(tables,addr).ok &&
+           smmu::lookup(tables,end-4096).ok;
+}
+
 // A failed restore can leave a mix of the boot and display registers.
 // Do not retry over a new owner. Only touch the original context bank.
 bool dpRestoreBank() {

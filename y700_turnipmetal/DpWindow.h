@@ -29,6 +29,7 @@ enum class Pin : uint32_t { ready, copy, blocked, retained };
 // descriptors until CTL1 has retired both windows, including delayed latches.
 extern "C" uint8_t *y700_dp_window_begin(uint32_t width, uint32_t height, unsigned index);
 extern "C" bool y700_dp_window_publish(unsigned index);
+extern "C" bool y700_dp_window_live(uint32_t addr, uint32_t width, uint32_t height);
 extern "C" uint64_t y700_dp_pool_bytes();
 extern "C" y700window::Pin y700_dp_pin(uint32_t w, uint32_t h, unsigned index, const y700window::Source *);
 extern "C" bool y700_dp_unpin(unsigned index);

@@ -115,6 +115,18 @@ extern "C" bool y700_dp_unpin(unsigned i) {
     return ok;
 }
 
+#ifdef Y700_TM03
+extern "C" bool y700_dp_window_live(uint32_t addr, uint32_t w, uint32_t h) {
+    using namespace sm8750dpu;
+    IOLock *lock = __atomic_load_n(&gLock,__ATOMIC_ACQUIRE);
+    if (!lock) return false;
+    IOLockLock(lock);
+    const bool live = gFlipper.dpWindowLive(addr,w,h);
+    IOLockUnlock(lock);
+    return live;
+}
+#endif
+
 extern "C" bool y700_dp_windows_retire() {
     using namespace sm8750dpu;
     IOLock *lock = __atomic_load_n(&gLock,__ATOMIC_ACQUIRE);

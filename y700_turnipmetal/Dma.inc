@@ -308,15 +308,22 @@ bool frameLatched() {
                             gTiming.packed() ? kUnpack565 : kUnpackBgra;
     const uint32_t active = pipes(dual) | (gScan.nextCursor ? (dual ? 4u : 2u) : 0u);
 #ifdef Y700_TM03
-    if (mmioRd(kCtl1+kCtlIntfActive)!=kIntf0ActiveBit || mmioRd(kCtl1+kCtlLayerActive)!=layers(dual))
+    const uint32_t left = gTiming.hSync + gTiming.hbp;
+    const uint32_t window = ((left + gTiming.intfWidth() - 1u) << 16) | left;
+    if (mmioRd(kCtl1+kCtlIntfActive)!=kIntf0ActiveBit || mmioRd(kCtl1+kCtlLayerActive)!=layers(dual) ||
+        mmioRd(kCtl1+kCtlIntfMaster) || (mmioRd(kIntf0+kIntfMux)&15u)!=kLmIdx ||
+        mmioRd(kIntf0+kIntfConfig2)!=(gPair.owned ? kDscConfig : config2(gTiming)) ||
+        mmioRd(kIntf0+kIntfDataHctl)!=(gPair.owned ? kDscWindow : window) ||
+        mmioRd(kIntf0+kIntfActiveDataHctl))
         return false;
+    if (gScan.nextTiled && !sharedLayout()) return false;
     if (dual) {
         // Link DSC bypasses MERGE_2. Check CTL1 routing without touching
         // the encoder register bank on each frame.
         if (mmioRd(kCtl1+kDscActive) != (gPair.owned ? kPair : 0u) ||
             mmioRd(kCtl1+kMergeActive) != (gPair.owned ? 0u : kMerge2Bit) ||
             mmioRd(kMerge2+kMergeMode) != (gPair.owned ? 0u : kHorizontal)) return false;
-    }
+    } else if (gPair.owned || mmioRd(kCtl1+kDscActive) || mmioRd(kCtl1+kMergeActive)) return false;
 #endif
     if (mmioRd(kCtl1+kCtlPipeActive)!=active || mmioRd(kCtl1+kCtlFetchActive)!=active) return false;
     for (unsigned i=0; i<(dual?2u:1u); ++i) {
@@ -328,6 +335,10 @@ bool frameLatched() {
             mmioRd(dma+kUnpack) != unpack ||
             mmioRd(dma+kSrcXy) != i*gTiming.laneWidth()) return false;
 #ifdef Y700_TM03
+        const uint32_t lm = i ? kLm5 : kLm4;
+        const uint32_t mode = mmioRd(lm+kLmOpMode);
+        if (mode==UINT32_MAX || (mode>>31) != i || mmioRd(lm+kLmOutSize)!=gTiming.size() ||
+            mmioRd(lm+lmStage(0)+kLmFgSrcSel)!=(dual ? 0x0100u : kStage0Source)) return false;
         if (mmioRd(dma+kSrcSize) != gTiming.size() || mmioRd(dma+kOutSize) != gTiming.size() ||
             mmioRd(dma+kOutXy) != i*gTiming.laneWidth() || !modeLatched(dma,gScan.nextTiled)) return false;
 #else
@@ -335,7 +346,13 @@ bool frameLatched() {
 #endif
     }
 #ifdef Y700_TM03
-    return cursorLatched(dual,image);
+    if (!cursorLatched(dual,image)) return false;
+    if (gScan.nextTiled && y700window::supported(gTiming.width,gTiming.height)) {
+        if (!y700_dp_window_live(gScan.pending,gTiming.width,gTiming.height)) return false;
+        // The panel transaction lock may have delayed this poll.
+        return runningLocked() && sharedLayout();
+    }
+    return true;
 #else
     return !gScan.nextCursor ||
            mmioRd((dual?dma2.base:kDma1)+kSrc0Addr)==cursorAddress(gScan.pending,image);
