@@ -155,6 +155,21 @@ python3 -B -u y700_turnipmetal/lab.py --tm03 --host-only
 
 脚本核对上游提交，运行 GPU、Metal、帧布局、内屏、SMMU 和 DP 模型，结束时输出 `PASS TurnipMetal host models, public sources only`。不需要可启动镜像、私有输入、预编译包或本机校准数据。此模式不编译内核模块。
 
+### 从源码重编 Metal 驱动
+
+[公开查询测试](test_texture.py)使用 SDK 的 `MTLTextureUsage` 定义。只有用途为 0 时，`AdrenoTexture.usage` 才返回读、写、渲染和格式视图四个位（`0x17`）。其他值原样返回。内部描述符、实际图像格式限制、视图分配、UBWC 与 `framebufferOnly` 仍按存储字段判断。此测试不能证明特定格式可写或相机应用预览正常。
+
+[独立构建器](texture_driver.py)在临时目录复用 v0.15.0 的构建脚本，先编译原版对照，再编译修订版。需要上节的上游 Git 检出、下节的用户态归档和清单，以及包含 [Mesa 固定提交](https://gitlab.freedesktop.org/mesa/mesa/-/commit/410402205e4a54f6b596f30afbfa48903b2a574b) 的本地 Git 库。构建不联网。宿主为 Apple Silicon，使用 SDK 26.5 和 Apple Clang 21（2100.5.3.3）。把 Meson 1.10.1、Ninja 1.13.2、Bison 3.8.2、glslangValidator 16.1.0 放到 PATH，Python 环境使用 Mako 1.3.10、MarkupSafe 3.0.3、PyYAML 6.0.3 和 packaging 26.0。
+
+```sh
+python3 -Bu y700_turnipmetal/test_texture.py
+python3 -Bu y700_turnipmetal/texture_driver.py /path/to/mesa.git /path/to/new/TurnipMetal
+```
+
+由启动脚本使用的 Python 环境提供 Meson 及上述依赖。解压发行包还需要 PATH 中的 `zstd`。本机验证采用 Khronos glslang 16.1.0 的独立命令行工具，构建时设置 `-DBUILD_EXTERNAL=OFF -DENABLE_OPT=OFF`。
+
+输出须为开发库、上游检出、Mesa Git 库和发行输入目录之外的新文件，父目录应已存在。程序会核对前端源文件、Mesa 补丁和 ABI 头、22 个内建着色器、发行编译器和缓存身份，再检查链接结果。输出是本地驱动可执行文件。完整插件还须与原版编译器、资源签名和 Project 的信任记录配套。
+
 ## 完整离线链接
 
 **首次构建请用[独立重建流程](../y700_build/README.md)**。它从原始 v4 和厂包生成 E、I，再用 `--rebuilt-i` 回读本次构建的内容。以下手工流程仍按历史 I 文件的固定摘要检查。

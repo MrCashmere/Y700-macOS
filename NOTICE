@@ -11,6 +11,14 @@ Y700 fork, R3 licensing update
   onepluspad-2pro-macos c5dee36fa8637bc6b558168fc0609f5ae8750547
   (BSD-2-Clause-Patent, including gop-shot contributions from UniXNU).
   Their original notices remain in the staged files.
+  y700_turnipmetal/texture_driver.py uses the Metal driver, backend and
+  build tools from the same c5dee36 tree. The Mesa code at
+  410402205e4a54f6b596f30afbfa48903b2a574b and userland/metal/mesa
+  patch series are MIT licensed. See the Origin lines there for changes
+  from Leo Zhang (0006), HuJK (0007, 0010) and Thxsry (0007).
+  The matching upstream shader compiler contains the bitcode reader of
+  LLVM 21.1.8 (Apache-2.0 WITH LLVM-exception). Neither the driver nor
+  the compiler is distributed here.
   The GPU boot argument host test exercises the same revision's board
   readers (BSD-2-Clause-Patent) and Adreno830Board.h, A830Idle.h and
   A830Suspend.h (MIT) directly from the independent checkout.
@@ -109,6 +117,9 @@ PowerKit for TB322FC from chenyuhao0628/legion-y700-gen4-macos
   The same patch supplies the ShowDirty cursor operation adapted by
   y700_turnipmetal/CursorOp.h, display.py and panel.py for the V5
   interface and the existing local cursor counters.
+  y700_turnipmetal/texture_driver.py adapts the public texture usage
+  getter from patch 06 at the same 83aa233d revision. It preserves
+  the stored descriptor and the original framebuffer-only test.
   From 63bb0b66a2f1f1f79bfaabeb2343041295171468, y700_charge adapts
   EldenChargeLimit.h, its tests and ErhaiPower from patch 05 to the
   two input ports, charge readback and firmware controls. y700_esp

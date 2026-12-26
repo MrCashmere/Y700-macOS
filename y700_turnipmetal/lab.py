@@ -53,6 +53,7 @@ def host_tests(tmp):
     run(sys.executable, '-B', HERE/'test_refresh_table.py')
     if os.environ.get('Y700_TM03'):
         run(sys.executable, '-B', HERE/'test_dock_idle.py')
+        run(sys.executable, '-B', HERE/'test_texture.py')
         tm03.video_tests(tmp/'tm03')
         tm03.model_tests(tmp)
         shot.test(UP, tmp/'shot')
