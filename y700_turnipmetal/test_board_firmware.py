@@ -9,6 +9,21 @@ import board_firmware as fw
 
 
 class FirmwareTests(unittest.TestCase):
+    def test_display_owner(self):
+        pieces = [b'Y700 UBWC VIG0/1: %s', b'gop', b'Y700BL: AW99706A at 76 id=%x']
+        fw.verify_display(*pieces)
+        for i in range(3):
+            for tag in (b'Tianma NT36532', b'ktz8866', b'KTZ8866'):
+                bad = pieces.copy()
+                bad[i] += tag
+                with self.assertRaises(ValueError):
+                    fw.verify_display(*bad)
+        for i in (0, 2):
+            bad = pieces.copy()
+            bad[i], bad[1] = bad[1], bad[i]
+            with self.assertRaises(ValueError):
+                fw.verify_display(*bad)
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

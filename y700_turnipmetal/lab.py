@@ -287,6 +287,8 @@ def check_kernel(release, candidate, desktop, personality, *, touch_dma_base=Non
     boot_policy.verify_graphics(segments[GPU, b'__TEXT'][1], segments['com.apple.kernel', b'__TEXT_EXEC'][1])
     if os.environ.get('Y700_TM03'):
         check_panel_tables(segments)
+        board_firmware.verify_display(segments['Sm8750Dpu', b'__TEXT'][1], segments['NativeGopDisplay', b'__TEXT'][1],
+                                      segments['ErhaiBacklight', b'__TEXT'][1])
     print('PASS paired GPU, both displays and I peripherals')
 
 

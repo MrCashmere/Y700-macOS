@@ -314,6 +314,62 @@ llvm-nm probe
                 buf[byte] ^= 1
         self.assertEqual(*pair)
 
+    def test_stock_pairs(self):
+        # Synthetic entries and in-memory schema pins, never a device GPT.
+        import hashlib
+        block = storage.BLOCK
+        for gb, blocks in storage.MODELS.items():
+            folder = self.root/str(gb)
+            folder.mkdir()
+            for lun, count, total in ((0, 32, blocks), (4, 96, 1048576)):
+                rows = bytearray(count*128)
+                layout = [('fixture'+str(i), 6+i, 6+i) for i in range(15)]
+                if lun == 4:
+                    layout.append(('boot_a', 113318, 137893))
+                layout.append(('end' if lun else 'userdata', 137894 if lun else storage.FIRST, total-6))
+                for i, (name, start, end) in enumerate(layout):
+                    struct.pack_into('<16s16sQQQ72s', rows, i*128, b'type', bytes([i+1])*16,
+                                     start, end, 0, name.encode('utf-16-le'))
+                digest = hashlib.sha256(b''.join(rows[i:i+16]+rows[i+32:i+40]+rows[i+56:i+128]
+                                                 for i in range(0, len(rows), 128))).hexdigest()
+
+                def write_pair(table, backup=False):
+                    off, pos = (4*block, 0) if backup else (block, 2*block)
+                    where = (total-1, 1, total-5) if backup else (1, total-1, 2)
+                    data = bytearray((5 if backup else 6)*block)
+                    data[pos:pos+len(table)] = table
+                    struct.pack_into('<8sIIIIQQQQ16sQIII', data, off, b'EFI PART', 65536, 92, 0, 0,
+                                     *where[:2], 6, total-6, b'disk', where[-1], count, 128, zlib.crc32(table))
+                    struct.pack_into('<I', data, off+16, zlib.crc32(data[off:off+92]))
+                    file = folder/(('secondary' if backup else 'primary')+str(lun)+'.bin')
+                    file.write_bytes(data)
+                    return file
+
+                with mock.patch.dict(storage.SCHEMAS, {lun: digest}):
+                    primary = write_pair(rows)
+                    backup = write_pair(rows, True)
+                    saved = primary.read_bytes(), backup.read_bytes()
+                    self.assertEqual(storage.stock(folder, lun), total)
+                    self.assertEqual((primary.read_bytes(), backup.read_bytes()), saved)
+                    # A valid CRC on each side cannot excuse a changed identity.
+                    other = rows.copy()
+                    other[14*128+16] ^= 128
+                    write_pair(other, True)
+                    with self.assertRaisesRegex(ValueError, 'inconsistent backup'):
+                        storage.stock(folder, lun)
+                    backup.write_bytes(saved[1][:-1])
+                    with self.assertRaises(ValueError):
+                        storage.stock(folder, lun)
+                    other[16:32] = other[144:160]
+                    write_pair(other)
+                    write_pair(other, True)
+                    with self.assertRaisesRegex(ValueError, 'partition ID'):
+                        storage.stock(folder, lun)
+            budget = storage.budget(blocks)
+            self.assertEqual(budget['macos_blocks'], 50958101)
+            self.assertGreater(budget['macos_blocks'], 36771835)
+            self.assertGreaterEqual(budget['unassigned_userdata_blocks'], 16*storage.GIB)
+
     def test_partial_install_never_archived(self):
         out = self.root/"no.zip"
         args = argparse.Namespace(stage="pack", output=out, gpt=[], board=None, stock=None, disk=None)
