@@ -40,6 +40,7 @@ struct Device {
     }
     void configureGeniDmaPins() { assert(dmaSeClocked); dmaPins = true; }
     void configureBitbangPins() { dmaPins = false; }
+    void mmioWr(void *, uint32_t, uint32_t) { assert(false); }
     bool geniDmaQuiesceSe() { ++stops; return idle; }
     bool dmaDetachSmmu() {
         assert(!geniDmaActive && !dmaSeClocked && idle);

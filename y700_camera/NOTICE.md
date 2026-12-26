@@ -9,6 +9,12 @@ No Apple headers, proprietary calibration, or firmware are distributed in this d
 
 ## Optional calibrated camera
 
+The calibrated CMIO landscape mapping and 15-frame sampling interval follow
+[patch 07 at 83aa233d](https://github.com/chenyuhao0628/legion-y700-gen4-macos/blob/83aa233d03b0a86bd0238aac1eca308c4946f5bf/patches/v0.15.0-elden/07-haptics-camera-ota-ufs.patch).
+The local implementation uses the existing panel-to-touch rotation report,
+keeps focus scoring in the original sensor coordinates and resets temporal
+history on orientation changes. The source attribution below also applies.
+
 Origin: [chenyuhao0628/legion-y700-gen4-macos, 0c58a093b16317806a316ee00e1ce1d38c12a14b](https://github.com/chenyuhao0628/legion-y700-gen4-macos/blob/0c58a093b16317806a316ee00e1ce1d38c12a14b/patches/v0.15.0-elden/07-haptics-camera-ota-ufs.patch). Copyright (c) 2026 chenyuhao0628 and contributors. Portions derived from onepluspad-2pro-macos, copyright (c) 2026 yzddMr6 and contributors. All rights reserved. [BSD-2-Clause-Patent terms and disclaimer](../LICENSES/legion-y700-gen4-macos.txt).
 
 The optional `calibrated/` overlay takes `ErhaiCameraAf.h` and `ErhaiCameraEepromCal.h` from the camera section of that patch. The local parser also rejects empty rear module headers and requires valid module headers before decoding calibration blocks. `EldenSharpness.h` uses the scalar focus metric from `ErhaiCameraIsp.h`. The ABI and ISP portions of `stream.patch` adapt the same source's selectors, AWB and shading code. The address, read granularity and lens limits refer to `EldenEeprom.h` and `Gt9764.h` in that patch. Changes to the staged `EldenSensor.h` retain its GPL-2.0-only terms. The adapters use the local session, bus, PMIC and frame lease implementations. All test EEPROM contents are generated in memory.

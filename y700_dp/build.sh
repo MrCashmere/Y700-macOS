@@ -20,7 +20,6 @@ src="$work/drivers/soc"
 dp="$src/dp"
 gop="$src/display/NativeGopDisplay"
 python3 "$upstream/tools/build-support/kc/gen-iomfb-abi.py" ../../work/driver-inputs/desktop_collection.bin "$work/IOMobileFramebufferABI.h"
-python3 "$src/display/dpu/board-header.py" "$upstream/boards/erhai/board.toml" "$work/ErhaiDpuBoard.h"
 flags=(-target arm64e-apple-macosx26.0 -std=c++20 -mkernel -fapple-kext -fno-c++-static-destructors
     -fstack-usage -ffreestanding -fno-exceptions -fno-rtti -mno-red-zone -ffixed-x18
     -fno-jump-tables -mgeneral-regs-only -fno-builtin -DKERNEL -DKERNEL_BUILD -D__APPLE_API_PRIVATE
@@ -41,6 +40,9 @@ if [[ $# -ge 2 ]]; then
     flags+=(-DY700_TURNIP_DP)
     if [[ $# == 3 ]]; then flags+=(-DY700_DOCK_SLEEP); fi
     python3 "$lab/external.py" "$work"
+else
+    # The single-argument I comparison runs before any TurnipMetal replacement.
+    python3 "$src/display/dpu/board-header.py" "$upstream/boards/erhai/board.toml" "$work/ErhaiDpuBoard.h"
 fi
 for unit in Sm8750Dp Sm8750DpBridge Sm8750DpOut; do
     /usr/bin/clang++ "${flags[@]}" -c "$dp/$unit.cpp" -o "$work/$unit.o"
@@ -48,6 +50,7 @@ done
 /usr/bin/clang++ "${flags[@]}" -DNativeGopDisplay=Y700ExternalDisplay '-DSM8750_KEXT_NAME="Y700DP"' \
     -c "$gop/NativeGopDisplay.cpp" -o "$work/Y700ExternalDisplay.o"
 mkdir -p "$dest"
+if [[ $# -ge 2 ]]; then cp "$work/ErhaiDpuBoard.h" "$dest/"; fi
 cp "$work"/*.su "$dest/"
 cp "$work"/*.o "$dp"/Sm8750Dp.json "$work"/Y700ExternalDisplay.json "$dest/"
 file "$dest"/{Sm8750Dp,Sm8750DpBridge,Sm8750DpOut,Y700ExternalDisplay}.o

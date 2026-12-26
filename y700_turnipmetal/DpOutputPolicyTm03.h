@@ -2,7 +2,7 @@
 #pragma once
 #include <Sm8750AdspContract.h>
 #include "DpExt.h"
-#include "DpPort.h"
+#include "DockRoute.h"
 #include "DpExternalModes.h"
 
 extern "C" int y700_dp_snapshot(Sm8750PortEvent *out);
@@ -12,15 +12,6 @@ extern "C" void y700_dp_release(void);
 
 namespace y700dp {
 using namespace sm8750dp;
-inline bool mixed(const PortState &p) {
-    return p.seen && p.attached && p.dp && p.svid==kSvidDp && p.mux==kMuxUsb3Dp &&
-           (p.pin==4 || p.pin==6) && p.orientation<=1 && plugPlan(p).usb3;
-}
-inline bool route(const PortState &p) {
-    const auto plan = plugPlan(p);
-    return p.seen && p.attached && p.dp && p.hpd && p.svid == kSvidDp && plan.drive &&
-           p.mux == (plan.lanes == 4 ? kMuxDp4 : kMuxUsb3Dp);
-}
 // Registration races the GLINK receive thread. Replay only if the snapshot
 // is newer than every valid port-0 report already observed, including detach.
 struct Reports {

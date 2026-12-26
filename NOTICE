@@ -7,10 +7,21 @@ Y700 fork, R3 licensing update
   See LICENSES/LicenseRef-MITNC-1.0.txt. Upstream code, third-party
   excerpts, other file licences and earlier grants remain unchanged.
   The TurnipMetal 03 build stages video and display sources, host tests,
-  the thermal object and the gop-shot tool from yzddmr6 and contributors,
+  thermal sources and the gop-shot tool from yzddmr6 and contributors,
   onepluspad-2pro-macos c5dee36fa8637bc6b558168fc0609f5ae8750547
   (BSD-2-Clause-Patent, including gop-shot contributions from UniXNU).
   Their original notices remain in the staged files.
+  y700_turnipmetal/texture_driver.py uses the Metal driver, backend and
+  build tools from the same c5dee36 tree. The Mesa code at
+  410402205e4a54f6b596f30afbfa48903b2a574b and userland/metal/mesa
+  patch series are MIT licensed. See the Origin lines there for changes
+  from Leo Zhang (0006), HuJK (0007, 0010) and Thxsry (0007).
+  The matching upstream shader compiler contains the bitcode reader of
+  LLVM 21.1.8 (Apache-2.0 WITH LLVM-exception). Neither the driver nor
+  the compiler is distributed here.
+  The GPU boot argument host test exercises the same revision's board
+  readers (BSD-2-Clause-Patent) and Adreno830Board.h, A830Idle.h and
+  A830Suspend.h (MIT) directly from the independent checkout.
   The original upstream notice follows.
 
 onepluspad-2pro-macos: native macOS on the OnePlus Pad 2 Pro
@@ -71,8 +82,12 @@ Optional TB322FC ports from chenyuhao0628/legion-y700-gen4-macos
   y700-macos/drivers/soc/ufs/LICENSE for the original ShengUfs code.
   The camera calibration and focus algorithms from 07 are adapted to the
   local clients and capture session. See y700_camera/NOTICE.md.
-  y700_touch_dma stages SPI, SMMU and tests from 03 with a new interface
-  to the local touch routes. Original touch notices remain applicable.
+  The calibrated CMIO extension follows the two landscape orientations
+  and delivery cadence of patch 07 at 83aa233d03b0a86bd0238aac1eca308c4946f5bf.
+  y700_touch_dma/core.patch retains the original local routing adapter.
+  The staged SPI, SMMU and tests now use patch 03 from
+  7852d821cf7c3cbd8ce0e70f8d89fdf22c5aaf76 with local DMA stop handling
+  and fixed clock policy. Original touch notices remain applicable.
   The DP sleep policy follows 05 and 06 with local DP and USB ownership.
   y700_dual adapts the input estimate and host charge model from 05.
   Original per-file licences remain in effect.
@@ -81,9 +96,32 @@ PowerKit for TB322FC from chenyuhao0628/legion-y700-gen4-macos
   Copyright (c) 2026 chenyuhao0628 and contributors. Portions derived from
   onepluspad-2pro-macos, copyright (c) 2026 yzddMr6 and contributors.
   See LICENSES/legion-y700-gen4-macos.txt for BSD-2-Clause-Patent terms.
-  From 0c58a093b16317806a316ee00e1ce1d38c12a14b, y700_powerkit/cold.py
+  From 7852d821cf7c3cbd8ce0e70f8d89fdf22c5aaf76, y700_powerkit/cold.py
   stages the elden board files and the display sequence in patch 02
   with local dual-link scanout checks and interrupt recovery.
+  The TurnipMetal flip and GOP stages consume the same elden board
+  and GOP TOMLs with the local portrait display generator. ModeBlock.inc
+  follows the patch 02 GOP mode query ABI with local Legacy delegation
+  and the existing refresh owner for hardware confirmation.
+  y700_turnipmetal/thermal.py uses the elden thermistor channels and
+  the thermal board trips, damped envelope, pressure filter, governor,
+  scheduler callbacks and their host tests from patch 05. The local
+  service rechecks demand under the domain lock. The Thermistor.h table
+  retains its individual licence below.
+  y700_turnipmetal/vpu.py and test_vpu.* adapt the pre-PAS VideoBringup
+  cleanup and host cases in patch 06 of b1f341c61dc03eefbe94d38952e7ccbea9d7f5aa.
+  The local port also pairs the I boot arguments, DMA readiness and
+  quarantined session ownership. The firmware selection is unchanged.
+  y700_turnipmetal/cursor_queue.py and test_cursor_queue.* adapt the
+  superseded cursor handling and host model in patch 02 at
+  83aa233d03b0a86bd0238aac1eca308c4946f5bf. The local queue derives
+  its ring operations from the I version of GopCompose.h.
+  The same patch supplies the ShowDirty cursor operation adapted by
+  y700_turnipmetal/CursorOp.h, display.py and panel.py for the V5
+  interface and the existing local cursor counters.
+  y700_turnipmetal/texture_driver.py adapts the public texture usage
+  getter from patch 06 at the same 83aa233d revision. It preserves
+  the stored descriptor and the original framebuffer-only test.
   From 63bb0b66a2f1f1f79bfaabeb2343041295171468, y700_charge adapts
   EldenChargeLimit.h, its tests and ErhaiPower from patch 05 to the
   two input ports, charge readback and firmware controls. y700_esp

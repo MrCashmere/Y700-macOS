@@ -1,0 +1,125 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+"""Offline checks of the signed inventory and cache policy with synthetic files."""
+import hashlib
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+import texture_bundle as bundle
+from y700_ci import evidence
+
+
+class Bundle(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.root = Path(scratch.name).resolve()
+        for ctx in (patch.dict(os.environ, {}, clear=True), patch.object(bundle,'CACHE',self.root)):
+            ctx.start()
+            self.addCleanup(ctx.stop)
+
+    def test_inventory(self):
+        prefix = Path('System/Library/Extensions/TurnipMetal.bundle')
+        def files(mapping):
+            return {**{str(prefix/'Contents'/k): v for k,v in mapping.items()}, 'other': 'same'}
+        def expected(archive, contents=None):
+            return bundle.expected(files(bundle.OLD if contents is None else contents), prefix, archive)
+        self.assertEqual(set(bundle.OLD), set(bundle.NEW))
+        self.assertEqual({k for k in bundle.OLD if bundle.OLD[k]!=bundle.NEW[k]},
+                         {'MacOS/TurnipMetal','_CodeSignature/CodeResources'})
+        self.assertEqual(expected(None, bundle.NEW), files(bundle.NEW))
+        with self.assertRaises(ValueError):
+            expected(None)
+        hashes = evidence.baseline()['boot_sha256']
+        for profile, digest in hashes.items():
+            self.assertEqual(expected((profile,digest)), files(bundle.OLD))
+            self.assertEqual(expected((profile,'0'*64)), files(bundle.NEW))
+            for key,value in hashes.items():
+                if key!=profile:
+                    self.assertEqual(expected((profile,value)), files(bundle.NEW))
+            for var in ('Y700_TM03_PANEL_144', 'Y700_TOUCH_VARIANT'):
+                with patch.dict(os.environ,{var:'1'}):
+                    self.assertEqual(expected((profile,digest)), files(bundle.NEW))
+        for base, archive in ((bundle.NEW,None), (bundle.OLD,('panel','0'*64))):
+            with self.assertRaises(ValueError):
+                expected(archive, {**base,'extra':'extra'})
+            for name in base:
+                for value in (None,'0'*64):
+                    bad = dict(base)
+                    if value is None:
+                        del bad[name]
+                    else:
+                        bad[name] = value
+                    with self.assertRaises(ValueError):
+                        expected(archive,bad)
+
+    def test_menu(self):
+        from y700_powerkit import integration as kit
+        exe = str(kit.STATUS)
+        current = {exe: 'a'*64, 'resource': 'original'}
+        history = {exe: '3e79e8fb675560c20bb4736099cf8128765342eee01822b1a100a1dc5c241556',
+                   'resource': 'original'}
+        pins = evidence.baseline()['boot_sha256']
+        self.assertEqual(set(kit.PROFILES), set(pins)-{'base'})
+        for tm03 in (False, True):
+            with patch.dict(os.environ, {'Y700_TM03':'1'} if tm03 else {}, clear=True):
+                self.assertEqual(kit.expected_menu(current, None), current)
+                for profile in (*kit.PROFILES, 'base', 'unknown'):
+                    for owner, digest in [*pins.items(), ('new', '0'*64)]:
+                        archive = (profile, digest)
+                        with self.assertRaises(ValueError):
+                            kit.expected_menu({'resource':'original'}, archive)
+                        old = tm03 and profile in kit.PROFILES and owner==profile
+                        actual = kit.expected_menu(current, archive)
+                        self.assertEqual(actual, history if old else current)
+                        self.assertNotEqual(actual, current if old else history)
+                        self.assertEqual(kit.expected_menu(current, None), current)
+                        for var in ('Y700_TM03_PANEL_144', 'Y700_TOUCH_VARIANT'):
+                            with patch.dict(os.environ, {var:'1'}):
+                                self.assertEqual(kit.expected_menu(current, archive), current)
+        self.assertEqual(current, {exe: 'a'*64, 'resource': 'original'})
+
+    def test_cache(self):
+        data = b'synthetic'
+        digest = hashlib.sha256(data).hexdigest()
+        with patch.object(bundle.driver,'DRIVER',digest), patch.object(bundle.sp,'run') as run:
+            out = bundle.driver_path()
+            with self.assertRaises(ValueError):
+                bundle.cached()
+            run.assert_not_called()
+            out.write_bytes(b'incorrect')
+            with self.assertRaises(ValueError):
+                bundle.cached()
+            run.assert_not_called()
+            out.write_bytes(data)
+            self.assertEqual(bundle.cached(), data)
+            run.assert_not_called()
+            out.rename(self.root/'actual')
+            out.symlink_to(self.root/'actual')
+            with self.assertRaises(ValueError):
+                bundle.cached()
+            run.assert_not_called()
+
+    def test_isolated_source(self):
+        bad = dict(GIT_DIR='unused', GIT_OBJECT_DIRECTORY='other', GIT_COMMON_DIR='common',
+                   GIT_ALTERNATE_OBJECT_DIRECTORIES='borrowed', GIT_SHALLOW_FILE='elsewhere')
+        env = bundle.source_environment(dict(bad,PYTHONPATH='build-tools'))
+        self.assertFalse(env.keys() & bad.keys())
+        self.assertEqual(env['PYTHONPATH'],'build-tools')
+        store = bundle.store_path()
+        info = store/'objects/info'
+        info.mkdir(parents=True)
+        bundle.independent(store)
+        for p in (store/'commondir', info/'alternates', info/'http-alternates'):
+            p.write_text('outside')
+            with self.assertRaises(ValueError):
+                bundle.independent(store)
+            p.unlink()
+        (store/'objects/pack').symlink_to(self.root,target_is_directory=True)
+        with self.assertRaises(ValueError):
+            bundle.independent(store)
+
+
+if __name__=='__main__':
+    unittest.main()

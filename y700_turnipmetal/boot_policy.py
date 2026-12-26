@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Independent TB322FC policy for both halves of the published command line."""
+import os
+import struct
 
 # Reviewed I aliases after graphics_head(), shared by TM02 and TM03.
 CONTROL = """
@@ -19,6 +21,54 @@ native-ufs-suspend=1 sm8750-torch=2 sm8750-sensors=4 keepsyms=1
 # sleep state, DPU cold depth, DMA, charging
 PROFILES = {"safe": (2, 0, 0, 0), "charge": (2, 0, 0, 1),
             "panel": (2, 3, 1, 0), "full": (3, 3, 1, 1)}
+
+
+def command_line(head, tree):
+    key = b'erhai-boot-args'.ljust(32, b'\0')
+    assert tree.count(key) == 1
+    pos = tree.index(key)+32
+    size, = struct.unpack_from('<I', tree, pos)
+    tail = tree[pos+4:pos+4+size]
+    assert size and len(tail) == size and tail[-1:] == b'\0'
+    return head.rstrip(b'\0').decode()+' '+tail[:-1].decode()
+
+
+def graphics_head(head):
+    """Only the GPU was replaced wholesale. The I display drivers still use aliases."""
+    raw = head.rstrip(b'\0')
+    # split_boot_args leaves the last 128 bytes for DarwinLoader menu entries.
+    if len(head) != 1024 or len(raw) >= 896 or b'\0' in raw:
+        raise ValueError("invalid I boot header")
+    tokens = raw.split()
+    keys = [t.partition(b'=')[0] for t in tokens]
+    retired = {b'ygu=1', b'sm8750-gpu-mem=paged', b'sm8750-gpu-idle=2',
+               b'ygd=8', b'sm8750-gpu-cohtest=1'}
+    reserve = b'ygw=1536'
+    if (len(keys) != len(set(keys)) or not (retired | {reserve}).issubset(tokens)
+            or b'sm8750-gpu-mem-ws-reserve-mib' in keys or b'native-gop-display-shot' in keys):
+        raise ValueError("missing or conflicting I graphics arguments")
+    result = b' '.join(b'sm8750-gpu-mem-ws-reserve-mib=1536' if t == reserve else t
+                       for t in tokens if t not in retired)
+    if os.environ.get('Y700_TM03'):
+        result += b' native-gop-display-shot=1'
+    if len(result) >= 896:
+        raise ValueError("graphics arguments exceed the boot header budget")
+    return result.ljust(1024, b'\0')
+
+
+def verify_graphics(gpu, kernel):
+    """Verify marker ownership in the pinned fileset. Host tests exercise the readers."""
+    for segment, names in (
+            (gpu, (b'sm8750-gpu-mem-ws-reserve-mib', b'sm8750-gpu-suspend', b'sm8750-gpu-suspend-rails',
+                   b'sm8750-llcc-island', b'sm8750-gpu-idle-ms', b'pagani-gpu-llcc', b'pagani-gpu-ifpc', b'sm8750-%s')),
+            (kernel, (b'sm8750-llcc-island-live',))):
+        for name in names:
+            if b'\0'+name+b'\0' not in segment:
+                raise ValueError("missing boot argument marker in its owner: "+name.decode())
+    for old in (b'ygw', b'ygu', b'ygd', b'sm8750-gpu-user-vm', b'sm8750-gpu-mem', b'sm8750-gpu-idle',
+                b'sm8750-gpu-idle-ddr', b'sm8750-gpu-wire-workers', b'sm8750-gpu-cohtest', b'pagani-gpu-cohtest'):
+        if b'\0'+old+b'\0' in gpu:
+            raise ValueError("unexpected legacy GPU marker: "+old.decode())
 
 
 def validate(command, *, tm03, profile):

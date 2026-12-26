@@ -9,10 +9,12 @@ import sys
 import tempfile
 
 import boot_policy
+from boot_policy import command_line, graphics_head
 import project
 import project_owner
 import verify
 import y700_release as release
+from y700_build.publication import publish as publish_new
 from project import gate, packed, run, sha
 
 BASE_BOOT = '915d343fe1fb84841cf59318d70ea4401b4c5f749a89261b09a4466b5a593eee'
@@ -49,31 +51,6 @@ def baseline(base, expected_boot=BASE_BOOT):
     assert tc == (source/'project.trustcache').read_bytes()
     assert (source/EFI/'erhai-sensors.pack').read_bytes() == (base/'private/erhai-sensors.pack').read_bytes()
     return data[16:1040], tree, rd, tc, modules(kc)
-
-
-def command_line(head, tree):
-    key = b'erhai-boot-args'.ljust(32, b'\0')
-    assert tree.count(key) == 1
-    pos = tree.index(key)+32
-    size, = struct.unpack_from('<I', tree, pos)
-    tail = tree[pos+4:pos+4+size]
-    assert size and len(tail) == size and tail[-1:] == b'\0'
-    return head.rstrip(b'\0').decode()+' '+tail[:-1].decode()
-
-
-def graphics_head(head):
-    """Only the GPU was replaced wholesale. The I display drivers still use aliases."""
-    tokens = head.rstrip(b'\0').split()
-    retired = {b'ygu=1', b'sm8750-gpu-mem=paged', b'sm8750-gpu-idle=2',
-               b'ygd=8', b'sm8750-gpu-cohtest=1'}
-    reserve = b'ygw=1536'
-    assert all(tokens.count(t) == 1 for t in retired | {reserve})
-    result = b' '.join(b'sm8750-gpu-mem-ws-reserve-mib=1536' if t == reserve else t
-                       for t in tokens if t not in retired)
-    if os.environ.get('Y700_TM03'):
-        result += b' native-gop-display-shot=1'
-    assert len(result) < len(head) == 1024
-    return result.ljust(1024, b'\0')
 
 
 def identity(path):
@@ -146,7 +123,7 @@ def write_project(tmp, out, tc):
     print('PASS Project APFS roundtrip, signed graphics inventory and unchanged system layers')
 
 
-def check_project(tmp, payload, tc, base_tc, scratch=None):
+def check_project(tmp, payload, tc, base_tc, scratch=None, *, archive=None):
     scratch = scratch or tmp
     img = scratch/'readback.img'
     img.write_bytes(project.unpack(payload))
@@ -155,9 +132,13 @@ def check_project(tmp, payload, tc, base_tc, scratch=None):
     root = scratch/'readback'
     actual = project.extract(img, root)
     expected = project.inventory(tmp/'desktop')
+    if os.environ.get('Y700_TM03'):
+        import texture_bundle
+        expected = texture_bundle.expected(expected, NEW, archive)
     changed = [NEW/'Contents'/name for _, name in CHANGES]+[PROBE]
     if (tmp/'original-status.app').is_dir():
-        from y700_powerkit.integration import STATUS, check_app, strip_streams
+        from y700_powerkit.integration import STATUS, check_app, expected_menu, strip_streams
+        expected = expected_menu(expected, archive)
         strip_streams(root, meta, scratch/'status-readback-streams')
         actual = project.inventory(root)
         check_app(root)
@@ -211,10 +192,19 @@ def readback(tmp, base, path, personality, check_kernel, expected=None, *, expec
     data = boot.read_bytes()
     pack = sensor.read_bytes()
     assert pack == (base/'combined'/EFI/sensor.name).read_bytes()
+    digest = sha(data)
     assert (path/'SHA256SUMS').read_text() == (
-        f'{sha(data)}  EFI/DARWIN/BOOT.BIN\n{sha(pack)}  EFI/DARWIN/erhai-sensors.pack\n')
+        f'{digest}  EFI/DARWIN/BOOT.BIN\n{sha(pack)}  EFI/DARWIN/erhai-sensors.pack\n')
     assert len(data) == 1040+sum(struct.unpack_from('<4I', data))
     kc, dt, ramdisk, trust = gate.payload(boot)
+    # The reader reopens the file. Bind all four parts to the exact bytes
+    # whose profile digest can authorize a historical readback.
+    at = 1040
+    for size, part in zip(struct.unpack_from('<4I', data), (kc, dt, ramdisk, trust), strict=True):
+        if memoryview(data)[at:at+size] != part:
+            raise ValueError('BOOT changed while reading its payload')
+        at += size
+    archive = (powerkit or 'base', digest) if expected is None else None
     assert all((kc, dt, ramdisk, trust)) and dt == tree and data[16:1040] == head
     if expected is not None:
         assert kc == expected
@@ -241,13 +231,13 @@ def readback(tmp, base, path, personality, check_kernel, expected=None, *, expec
     scratch = tmp/('readback-'+powerkit) if powerkit else tmp
     if powerkit:
         scratch.mkdir()
-    root = check_project(tmp, payload, trust, tc, scratch)
+    root = check_project(tmp, payload, trust, tc, scratch, archive=archive)
     if powerkit:
         old = gate.payload(base/'combined'/EFI/'BOOT.BIN')[0]
-        check_kernel(release, kc, root, personality, touch_dma_base=old)
+        check_kernel(release, kc, root, personality, touch_dma_base=old, archive=archive)
         integration.verify(kc)
     else:
-        check_kernel(release, kc, root, personality)
+        check_kernel(release, kc, root, personality, archive=archive)
     verify.verify_usb(kc, flags)
     for tag in (b'org.erhai.driver.Sm8750Camera', b'org.erhai.driver.Sm8750Dp\0', b'Y700DPAudio',
                 b'DPU DSC8 FEC', b'2ppc/LM4+5', b'Y700Native: mirror=', b'Y700Native: keyboard-route=',
@@ -288,7 +278,5 @@ def create(tmp, base, build, kernel, destination, personality, check_kernel, *, 
                      expected_boot=expected_boot, powerkit=name)
         if powerkit == 'all':
             integration.finish_set(tmp, path)
-        if destination.exists() or destination.is_symlink():
-            raise FileExistsError(destination)
-        path.rename(destination)
+        publish_new(path, destination)
     print('PASS verified local candidate', destination)

@@ -4,6 +4,7 @@
 #include "ErhaiCameraIsp.h"
 #include <cassert>
 #include <array>
+#include <vector>
 
 namespace old {
 #include "../../y700-macos/drivers/soc/camera/Sm8750CameraABI.h"
@@ -104,16 +105,104 @@ static void render(const ErhaiCameraCalibration *cal, bool rear) {
   uint16_t lin[w * h];
   uint8_t raw[w * h * 5 / 4], bgra[w * h * 4], y[w * h], uv[w * h / 2];
   memset(raw, 42, sizeof raw);
-  for (bool yuv : {true, false}) {
+  for (bool yuv : {true, false}) for (bool rotated : {false, true}) {
     auto run = [&](const ErhaiCameraCalibration *data) {
       ErhaiIspAwbState awb{};
-      assert(!erhaiIspRenderCal(raw, sizeof raw, w, h, w * 5 / 4, rear ? 1 : 0, 64, rear, data,
+      assert(!erhaiIspRenderCal(raw, sizeof raw, w, h, w * 5 / 4, rear ? 1 : 0, 64, rotated, data,
              lin, w * h, &awb, 1.f, nullptr, yuv, yuv ? y : bgra, yuv ? w : 4 * w, uv, w, w, h));
       return yuv ? int(y[0]) - y[w * h - 1] : int(bgra[1]) - bgra[sizeof bgra - 3];
     };
     assert(abs(run(nullptr)) < 4);
-    assert((rear ? -1 : 1) * run(cal) > 5);
+    assert((rotated ? -1 : 1) * run(cal) > 5);
   }
+}
+
+static void colors(unsigned bayer) {
+  constexpr unsigned w=64, h=48;
+  uint8_t raw[w*h*5/4]{}, out[w*h*4]{}, uv[w*h/2]{};
+  uint16_t linear[w*h];
+  for (unsigned y=0;y<h;++y) for (unsigned x=0;x<w;++x) {
+    const unsigned phase=(((y&1u)<<1)|(x&1u))^bayer;
+    const unsigned red=x<w/2 ? 130 : 28, blue=x<w/2 ? 28 : 130;
+    raw[(y*w+x)/4*5+x%4]=phase==0 ? red : phase==3 ? blue : 70;
+  }
+  for (bool flip : {false,true}) for (bool yuv : {false,true}) {
+    ErhaiIspAwbState awb{1.f,1.f,1.f,1};
+    assert(!erhaiIspRenderCal(raw,sizeof raw,w,h,w*5/4,bayer,64,flip,nullptr,
+        linear,w*h,&awb,1.f,nullptr,yuv,out,yuv?w:w*4,uv,w,w,h));
+    for (unsigned x : {w/4,3*w/4}) {
+      const bool red=(x<w/2)!=flip;
+      const auto *p=yuv ? uv+w*h/4+x : out+4*(w*h/2+x);
+      const int difference=int(p[yuv?1:2])-p[0];
+      assert((red ? difference : -difference)>20);
+    }
+  }
+  puts("PASS asymmetric RAW10 red and blue fields, no extra mirror in BGRA or 420v");
+}
+
+// Compare both views with the former score on an explicitly reversed
+// copy. Use an asymmetric scene and opposite Bayer rows to detect a shift.
+static void focusRegion(unsigned w, unsigned h) {
+  const size_t n = size_t(w) * h;
+  std::vector<uint16_t> raw(n), flipped(n);
+  for (size_t i=0; i<n; ++i)
+    raw[i]=flipped[n-1-i]=(i/w)&1 ? 90 : (i*257 + (i/w)*47 + i/7) % 1024;
+  const unsigned rw=w*3/10 & ~1u, rh=h*3/10 & ~1u;
+  uint32_t luma=0;
+  const auto score=erhaiIspFocusScoreLinearScalar(flipped.data(),w,h,(w-rw)/2 & ~1u,(h-rh)/2 & ~1u,
+                                                  rw,rh,6,&luma);
+  assert(!score);
+  for (bool rotate : {false,true}) {
+    uint32_t actual=0;
+    assert(erhaiIspFocusScoreCenter(rotate ? flipped.data() : raw.data(),w,h,rotate,&actual)==score);
+    assert(actual==luma);
+  }
+  for (size_t i=0; i<n; ++i) raw[i]=flipped[n-1-i]=(i*71+i/13+i/w*1021)%1024;
+  const auto before=erhaiIspFocusScoreLinearScalar(flipped.data(),w,h,(w-rw)/2 & ~1u,(h-rh)/2 & ~1u,
+                                                   rw,rh,6,&luma);
+  uint32_t after=0;
+  assert(erhaiIspFocusScoreCenter(raw.data(),w,h,0,&after)==before && after==luma);
+}
+
+static void focusRotation() {
+  for (unsigned w=8;w<=88;w+=4) for (unsigned h=8;h<=90;h+=2) focusRegion(w,h);
+  focusRegion(4080,3072);
+  Connection fixed{kSm8750CameraRear}, moving{kSm8750CameraRear};
+  EldenCapture a{},b{};
+  for (auto *c : {&fixed,&moving}) {
+    auto &focus=c->optics.focus;
+    focus.version=kSm8750CameraLiveVersion;
+    focus.supported=focus.enabled=1;
+    focus.curDac=focus.targetDac=512;
+    focus.maxDac=kSm8750CameraFocusDacMax;
+  }
+  a.focusing=b.focusing=1;
+  erhaiAfInit(&a.af,320,880,3);
+  b.af=a.af;
+  Sm8750CameraLiveFrame f{};
+  f.sensor=kSm8750CameraRear; f.width=64; f.height=48;
+  uint16_t lin[64*48], reverse[64*48];
+  unsigned delayed=0;
+  for (unsigned frame=0;frame<240;++frame) {
+    for (unsigned i=0;i<64*48;++i)
+      lin[i]=reverse[64*48-1-i]=(i/64)&1 ? (i*139+i/5+frame/80*213)%1016 : 80;
+    const bool rotated=(frame/15)%2;
+    eldenFocus(&a,&fixed,&f,reverse,1);
+    eldenFocus(&b,&moving,&f,rotated ? reverse : lin,rotated);
+    assert(a.focusing && b.focusing && a.pending==b.pending && a.moves==b.moves);
+    assert(!memcmp(&a.af,&b.af,sizeof(a.af)));
+    assert(fixed.moves==moving.moves && fixed.optics.pending==moving.optics.pending);
+    assert(fixed.optics.focus.targetDac==moving.optics.focus.targetDac);
+    if (!fixed.optics.pending) continue;
+    if (!(frame%3)) { ++delayed; continue; }
+    for (auto *c : {&fixed,&moving}) {
+      c->optics.focus.curDac=c->optics.focus.targetDac;
+      ++c->optics.focus.moveCount;
+      c->optics.pending=false;
+    }
+  }
+  assert(fixed.moves>1 && delayed && a.af.lockCount);
+  puts("PASS 883 focus ROIs, 240 alternating frames, identical DAC requests, luma, scores and delayed acknowledgements");
 }
 
 static void scenario(bool rear, bool nack = false, bool missingLens = false) {
@@ -175,18 +264,18 @@ static void scenario(bool rear, bool nack = false, bool missingLens = false) {
       const int diff = int(o.focus.curDac) - 780;
       const int contrast = 450 * 4096 / (4096 + diff * diff);
       for (unsigned i = 0; i < 64 * 64; ++i) lin[i] = (i & 4) ? 480 + contrast : 480 - contrast;
-      eldenFocus(&client, &c, &f, lin);
+      eldenFocus(&client, &c, &f, lin, 1);
       if (o.pending) {
         assert(!o.request({2, 100, 0}));
         unsigned before = c.moves;
-        eldenFocus(&client, &c, &f, lin);
+        eldenFocus(&client, &c, &f, lin, 1);
         assert(c.moves == before && o.move(s, r.ops));
         assert((slave.vcmRegs[3] << 8 | slave.vcmRegs[4]) == int(o.focus.curDac));
       }
     }
     assert(client.af.phase == kErhaiAfLocked && abs(int(o.focus.curDac) - 780) <= 10);
     std::fill_n(lin, 64 * 64, 120);
-    for (unsigned i = 0; i < 30 && !o.pending; ++i) eldenFocus(&client, &c, &f, lin);
+    for (unsigned i = 0; i < 30 && !o.pending; ++i) eldenFocus(&client, &c, &f, lin, 1);
     assert(o.pending && client.af.phase == kErhaiAfCoarseSweep);
     slave.noLens = true;
     assert(!o.move(s, r.ops) && o.focus.i2cErrors == 1 && !o.focus.enabled);
@@ -270,7 +359,7 @@ static void malformedSession() {
   f.width = f.height = 64;
   uint16_t image[64 * 64]{};
   for (unsigned i = 0; i < 180; ++i) {
-    eldenFocus(&client, &c, &f, image);
+    eldenFocus(&client, &c, &f, image, 1);
     if (o.pending) {
       o.focus.curDac = o.focus.targetDac;
       ++o.focus.moveCount;
@@ -279,10 +368,10 @@ static void malformedSession() {
   }
   CHECK(!c.moves && client.af.phase == kErhaiAfIdle);
   for (unsigned i = 0; i < 64 * 64; ++i) image[i] = i & 4 ? 740 : 200;
-  eldenFocus(&client, &c, &f, image);
+  eldenFocus(&client, &c, &f, image, 1);
   CHECK(o.pending && client.af.phase == kErhaiAfCoarseSweep);
   o.focus.targetDac = 4096; // malformed acknowledgement must not wedge future commands
-  eldenFocus(&client, &c, &f, image);
+  eldenFocus(&client, &c, &f, image, 1);
   CHECK(!client.pending && !client.focusing);
 
   // Cover the lens halfway through a sweep and uncover it after the cooldown.
@@ -293,7 +382,7 @@ static void malformedSession() {
   client.af.cooldownRemain = client.af.settleRemain = 0;
   o.pending = false;
   o.focus.targetDac = o.focus.curDac;
-  eldenFocus(&client, &c, &f, image);
+  eldenFocus(&client, &c, &f, image, 1);
   CHECK(o.pending && client.af.phase == kErhaiAfCoarseSweep);
 
   struct Cancelled {
@@ -318,6 +407,9 @@ static void malformedSession() {
 }
 
 int main() {
+  colors(kSm8750CameraGRBG);
+  colors(kSm8750CameraRGGB);
+  focusRotation();
   malformedSession();
   if (failures) return 1;
   liveStream();

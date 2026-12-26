@@ -13,6 +13,7 @@ import sys
 import tempfile
 import tomllib
 import board_firmware
+import boot_policy
 import refresh
 import tm03
 import shot
@@ -46,7 +47,16 @@ def digest(path):
 def host_tests(tmp):
     # Run only the host models in the pinned, unmodified v0.15 checkout.
     run(sys.executable, '-B', HERE/'test_board_firmware.py')
+    run(sys.executable, '-B', HERE/'test_video_firmware.py')
+    run(sys.executable, '-B', HERE/'test_gpu_boot.py')
+    run(sys.executable, '-B', HERE/'test_panel_board.py')
+    run(sys.executable, '-B', HERE/'test_refresh_table.py')
     if os.environ.get('Y700_TM03'):
+        run(sys.executable, '-B', HERE/'test_dock_idle.py')
+        run(sys.executable, '-B', HERE/'test_dock_domain.py')
+        run(sys.executable, '-B', HERE/'test_usb_route.py')
+        run(sys.executable, '-B', HERE/'test_texture.py')
+        run(sys.executable, '-B', HERE/'test_texture_bundle.py')
         tm03.video_tests(tmp/'tm03')
         tm03.model_tests(tmp)
         shot.test(UP, tmp/'shot')
@@ -79,6 +89,7 @@ def display_models(tmp):
     """Exercise the staged source without a kernel collection or a board image."""
     import panel
     import external
+    import test_bands
     out = tmp/'panel'
     panel.prepare(out, UP)
     panel.test(out)
@@ -87,11 +98,19 @@ def display_models(tmp):
     for script in (ROOT/'y700_usb3/coexist/qhd240/dsc8/prepare.py', ROOT/'y700_dp/live.py'):
         run(sys.executable, '-B', script, work, cwd=script.parent)
     run(sys.executable, '-B', HERE/'display.py', work, UP)
+    panel.check_headers(out, work, *([tmp] if refresh.panel_flags() else []))
     for src in (UP/'drivers/soc/gpu/GpuFrame.h', out/'SurfacePixels.h',
-                out/'DpuUbwc.h', panel.I/'DpuHw.h', out/'ErhaiDpuBoard.h'):
+                out/'DpuUbwc.h', panel.I/'DpuHw.h'):
         shutil.copyfile(src, work/src.name)
     external.prepare(work)
     external.test(work)
+    if os.environ.get('Y700_TM03'):
+        import test_cursor_queue
+        import test_cursor_dirty
+        test_cursor_queue.test(work, (work/'Internal.cpp').read_text())
+        test_cursor_dirty.test(out, (work/'Internal.cpp').read_text())
+    test_bands.test(work, (work/'Internal.cpp').read_text())
+    test_bands.test(work, (work/external.GOP).read_text(), external=True)
 
 
 def inputs(tmp):
@@ -120,7 +139,7 @@ def inputs(tmp):
     return spec['personalities']['AGXAccelerator']
 
 
-def desktop(tmp, project, personality, expected_project=BASE_PROJECT):
+def desktop(tmp, project, personality, expected_project=BASE_PROJECT, *, verifying=False):
     # Exercise the replacement in an extracted copy of I. Keep the signed
     # plug-in together with its own compiler, shader identity and helper.
     packed = BASE/'combined/project.packed'
@@ -135,7 +154,11 @@ def desktop(tmp, project, personality, expected_project=BASE_PROJECT):
     assert old.resolve() == old and not (extensions/PLUGIN).exists()
     old.rename(tmp/'original.bundle')
     graphics = tmp/'graphics'
-    bundle = shutil.copytree(graphics/PLUGIN, extensions/PLUGIN)
+    if os.environ.get('Y700_TM03') and not verifying:
+        import texture_bundle
+        bundle = texture_bundle.install(graphics/PLUGIN, extensions/PLUGIN)
+    else:
+        bundle = shutil.copytree(graphics/PLUGIN, extensions/PLUGIN)
     probe = helpers/'erhai-metal-probe'
     assert probe.is_file() and digest(helpers/'adreno-firmware') == digest(graphics/'adreno-firmware')
     probe.rename(tmp/'original-probe')
@@ -162,7 +185,7 @@ def desktop(tmp, project, personality, expected_project=BASE_PROJECT):
     print('PASS I project copy, signed arm64e TurnipMetal, matching compiler, probe and firmware loader')
 
 
-def link(tmp, build, personality, w, kc, *, ports=None):
+def link(tmp, build, personality, w, kc, *, ports, powerkit):
     from additions import check_calls
     assert build.sha(kc) == BASE_KC and b'NativeAdrenoMetalDevice' in kc
     print('PASS exact I kernel collection before graphics swap')
@@ -175,15 +198,20 @@ def link(tmp, build, personality, w, kc, *, ports=None):
     shutil.copytree(tmp/'native-kexts'/GPU, k/GPU)
     shutil.copyfile(tmp/'native-kexts/Sm8750Gpu.json', k/'Sm8750Gpu.json')
     board_firmware.install(w/'original-gpu', k/GPU, tmp/'desktop')
+    from display import check_band_worker
     display = tmp/'display'
     import panel
     panel.build(tmp/'panel', UP)
     flip = tmp/'panel/DpuFlip.o'
     check_calls(flip)
     assert b'___chkstk_darwin' not in flip.read_bytes()
+    run('bash', ROOT/'y700_dp/build.sh', display, UP, *(['--dock-sleep'] if ports else []))
+    cold = [w/'cold-panel'] if powerkit else []
+    timing = [tmp] if refresh.panel_flags() else []
+    panel.check_headers(tmp/'panel', display, *cold, *timing)
     panel.install(tmp/'panel', k)
     refresh.install(tmp, build, k)
-    run('bash', ROOT/'y700_dp/build.sh', display, UP, *(['--dock-sleep'] if ports else []))
+    refresh.verify_mode_block(display/'NativeGopDisplay.o', k/'NativeGopDisplay/Y700RefreshGop.o')
     dp = k/'Sm8750Dp'
     entries = json.loads((dp/'objects.json').read_bytes())
     for unit in ('Sm8750Dp', 'Sm8750DpBridge', 'Sm8750DpOut'):
@@ -196,6 +224,7 @@ def link(tmp, build, personality, w, kc, *, ports=None):
         shutil.copyfile(obj, dp/obj.name)
     for name in ('NativeGopDisplay', 'Y700ExternalDisplay'):
         obj = display/(name+'.o')
+        check_band_worker(obj)
         check_calls(obj)
         data = obj.read_bytes()
         assert b'sm8750-gpu-frame' in data
@@ -212,13 +241,25 @@ def link(tmp, build, personality, w, kc, *, ports=None):
         if log.exists():
             print(*log.read_text().splitlines()[-5:], sep='\n')
         raise
-    check_kernel(build.release, candidate, tmp/'desktop', personality, touch_dma_base=kc if ports else None)
+    check_kernel(build.release, candidate, tmp/'desktop', personality, touch_dma_base=kc if ports else None,
+                 video_core=tmp/'tm03'/(board_firmware.VIDEO+'.o'))
     if ports:
         ports.verify(candidate)
+        if os.environ.get('Y700_TM03'):
+            import dock_sleep
+            dock_sleep.verify_idle(k)
     return candidate
 
 
-def check_kernel(release, candidate, desktop, personality, *, touch_dma_base=None):
+def check_panel_tables(segments):
+    for module in ('NativeGopDisplay', 'Sm8750Dpu'):
+        refresh.verify_table(segments[module, b'__TEXT'][1], module)
+    dpu = segments['Sm8750Dpu', b'__TEXT'][1]
+    if b'Y700ColdPanelReady' in dpu:
+        assert (b'INTF timing unreadable' in dpu) == bool(refresh.panel_flags())
+
+
+def check_kernel(release, candidate, desktop, personality, *, touch_dma_base=None, archive=None, video_core=None):
     release.check_collection(candidate, touch_dma_base=touch_dma_base)
     board_firmware.verify(candidate, desktop)
     assert b'NativeAdrenoMetalDevice' not in candidate
@@ -235,14 +276,17 @@ def check_kernel(release, candidate, desktop, personality, *, touch_dma_base=Non
             if row['CFBundleIdentifier'] == personality['CFBundleIdentifier']]
     assert gpu['_PrelinkExecutableLoadAddr'] and 'com.apple.iokit.IOSurface' in gpu['OSBundleLibraries']
     assert gpu['IOKitPersonalities']['AGXAccelerator'] == personality
+    segments = dict(tm03.segments(candidate, include_kernel=True))
+    board_firmware.verify_video(segments, desktop, tm03.BOARD)
+    print('PASS I VPU driver and Project path, length, SHA-256 and two yvv markers in video __TEXT')
     if os.environ.get('Y700_TM03'):
-        tm03.verify(candidate)
-        segments = dict(tm03.segments(candidate))
-        for module in ('NativeGopDisplay', 'Sm8750Dpu'):
-            refresh.verify_table(segments[module, b'__TEXT'][1], module)
-        dpu = segments['Sm8750Dpu', b'__TEXT'][1]
-        if b'Y700ColdPanelReady' in dpu:
-            assert (b'INTF timing unreadable' in dpu) == bool(refresh.panel_flags())
+        tm03.verify(candidate, archive, video_core=video_core)
+        if touch_dma_base is not None:
+            import dock_sleep
+            dock_sleep.verify_reason(segments, archive)
+    boot_policy.verify_graphics(segments[GPU, b'__TEXT'][1], segments['com.apple.kernel', b'__TEXT_EXEC'][1])
+    if os.environ.get('Y700_TM03'):
+        check_panel_tables(segments)
     print('PASS paired GPU, both displays and I peripherals')
 
 
@@ -335,7 +379,7 @@ def main():
             sys.path.insert(0, str(ROOT/'y700_build'))
             import receipt
             boot_id, project_id = receipt.reload(BASE, BASE_KC)
-        desktop(tmp, project, personality, project_id)
+        desktop(tmp, project, personality, project_id, verifying=bool(args.verify))
         if args.powerkit:
             ports.stage_menu(tmp)
         if args.verify:
@@ -344,7 +388,8 @@ def main():
         spec = importlib.util.spec_from_file_location('i_build', ROOT/'y700_peripherals/build.py')
         build = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(build)
-        kernel = build.main('combined', inspect=lambda w, kc: link(tmp, build, personality, w, kc, ports=ports))
+        kernel = build.main('combined', inspect=lambda w, kc: link(
+            tmp, build, personality, w, kc, ports=ports, powerkit=args.powerkit))
         if args.boot:
             boot_image.create(tmp, BASE, build, kernel, args.boot.resolve(), personality, check_kernel,
                               expected_boot=boot_id, powerkit=args.powerkit)

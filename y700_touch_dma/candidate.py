@@ -2,7 +2,6 @@
 """Compile the optional Y700 touch pair after the pinned I comparison."""
 import argparse
 from collections import Counter
-from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -17,8 +16,9 @@ ROOT = HERE.parent
 DRIVERS = ROOT/'y700-macos/drivers'
 TOUCH = DRIVERS/'board/erhai/touch'
 NATIVE = ROOT/'y700_native'
-DONOR = ROOT.parent/'chenyuhao0628-legion-y700/patches/v0.15.0-elden/03-touch-pen-vkbd.patch'
-DONOR_SHA = '787640cc12a12430dd94535aababf35518845013e87a0eb21c79ec6ba5cb5007'
+sys.path.insert(0, str(ROOT))
+from y700_ci import elden
+
 FIRMWARE = bytes.fromhex('3524108c1ca287341828c287f3470220bfc78df3f0dba96507a4b2f03492ec40')
 BRIDGE = ('contacts', 'deliver', 'rotation', 'device', 'penBusy')
 VARIANTS = {'burst': ('-DY700_TOUCH_DMA_BURST', b'Y700TouchDmaBurstBytes'),
@@ -46,8 +46,7 @@ def span(text, first, end):
 
 
 def stage(work):
-    data = DONOR.read_bytes()
-    require(sha256(data).hexdigest() == DONOR_SHA, 'unexpected Legion SPI patch')
+    data = elden.read('patches/v0.15.0-elden/03-touch-pen-vkbd.patch')
     files = {}
     for part in data.decode().split('diff --git a/drivers/board/erhai/touch/')[1:]:
         name = part.split()[0]
@@ -68,18 +67,47 @@ def stage(work):
         spi = replace(spi, poll, poll + f'\n    const bool reset{side} = (rd(kDma{side}IrqStat) & kDmaResetDone) != 0;')
     spi = replace(spi, '    return !(rd(kGeniStatus) & kMCmdActive) &&',
                   '    return resetTx && resetRx && !(rd(kGeniStatus) & kMCmdActive) &&')
+    # A reset performed inside the transport is the terminal stop on error.
+    # A successful pre-configuration reset instead starts a new session.
+    spi = replace(spi, 'struct DmaDiag {', '''struct DmaDiag {
+    enum class Reset { none, confirmed, failed } reset = Reset::none;''')
+    spi = replace(spi, 'const ClockChoice &clk, uint32_t fifoDepth) {',
+                  'const ClockChoice &clk, uint32_t fifoDepth, DmaDiag *error = nullptr) {')
+    spi = replace(spi, 'if (!dmaQuiesce(rd, wr, nowUs, delayUs)) return false;', '''if (!dmaQuiesce(rd, wr, nowUs, delayUs)) {
+            if (error) error->reset = DmaDiag::Reset::failed;
+            return false;
+        }''')
+    stop = '(void)dmaQuiesce(rd, wr, nowUs, delayUs);'
+    require(spi.count(stop) == 2, 'DMA transfer reset exits')
+    spi = spi.replace(stop, 'diag.reset = dmaQuiesce(rd, wr, nowUs, delayUs) ? DmaDiag::Reset::confirmed : DmaDiag::Reset::failed;')
     (d/'GeniSpi.h').write_text(spi)
     # Use the vendor SE-DMA transport without its different HID classes,
     # virtual keyboard, FIFO-only fallback or runtime probing modes.
     unit = files['Nt36536.cpp']
     fields = span(unit, '    IOMemoryMap *geniGccMap', '    uint32_t fixedRotate')
     fields = replace(fields, '    bool geniRequested = true, geniActive = false, geniFallback = false;\n', '')
-    fields = replace(fields, '    uint32_t dmaBootArg = 0;\n', '')
+    fields = replace(fields, '    uint32_t dmaBootArg = 0, dmaRequestedHz = 0;\n', '')
     transport = (fields
-                 + span(unit, '    static uint32_t mmioRd(', '    void configureGeniPins(')
+                 + span(unit, '    static uint32_t mmioRd(', '    // ARMv8 Device-')
+                 + span(unit, '    // Qualcomm trapped', '    void configureGeniPins(')
                  + span(unit, '    void configureGeniDmaPins(', '    void geniPublishMode(')
-                 + span(unit, '    bool dmaMapMmio(', '    void fallbackToBitbang(')
+                 + span(unit, '    bool dmaMapMmio(', '    bool dmaStepDownToSafeClock(')
                  + span(unit, '    bool geniDmaXfer(', '    void runDmaSurveyOrProbe('))
+    # Keep the I transport's fixed TCXO limit, ordered MMIO and per-operation
+    # cache line query. Its GPIO and DMA loaders retain their own chunk sizes.
+    transport = replace(transport, ', geniDfsInfo[128]{}', '')
+    transport = replace(transport, span(transport, '            size_t pos = 0;', '            for (unsigned l'), '')
+    transport = replace(transport, span(transport, '                if (pos + 16 < sizeof(geniDfsInfo))',
+                                        '            }\n            levelCount = kRcgDfsLevels;'), '')
+    transport = replace(transport, 'chooseFastDmaSpiClock(dmaRequestedHz,', 'chooseDmaSpiClock(kDmaTargetSpiHz,')
+    require(transport.count('const uintptr_t line = cacheLineBytes;') == 3, 'DMA cache geometry')
+    transport = transport.replace('const uintptr_t line = cacheLineBytes;', 'const uintptr_t line = dcacheLineBytes();')
+    transport = replace(transport, span(transport, '        const unsigned txBytes =', '        DmaDiag diag{};'), '')
+    transport = replace(transport, 'mmioWrRelaxed(geniSe, off, v);', 'mmioWr(geniSe, off, v);')
+    transport = replace(transport, '[&]() { return fastNowUs(); }', '[]() { return nowUs(); }')
+    transport = replace(transport, '[&](uint32_t us) { delayUsFast(us, allowSleep); }',
+                        '[](uint32_t us) { IODelay(us); }')
+    transport = replace(transport, '&diag,\n            xferTimeoutUs, geniClockHz, true);', '&diag);')
     # On a non-SPI engine the probe must fail before the quiesce path
     # is allowed to write SE registers. Preserve the original clock votes.
     transport = replace(transport, '        dmaSeClocked = true;\n', '')
@@ -90,6 +118,19 @@ def stage(work):
     transport = re.sub(r'\bwidth\b', 'fifoWidth', transport)
     transport = replace(transport, ' pt=%#llx', '')
     transport = replace(transport, '(unsigned long long)dmaAllocPa, kTxIovaBase', 'kTxIovaBase')
+    transport = replace(transport, 'return erhaitouch::genispi::dmaConfigureSe(',
+                        'DmaDiag diag{};\n        const bool seReady = erhaitouch::genispi::dmaConfigureSe(')
+    transport = replace(transport, '            choice, depth);', '''            choice, depth, &diag);
+        if (diag.reset == DmaDiag::Reset::failed) finishDmaStop(false);
+        return seReady;''')
+    transport = replace(transport, '        mmioWr(geniSe, erhaitouch::genispi::kSeIrqEn, 0u);\n', '')
+    transport = replace(transport, '        ++dmaFailCount;', '''        if (diag.reset != DmaDiag::Reset::none)
+            finishDmaStop(diag.reset == DmaDiag::Reset::confirmed);
+        ++dmaFailCount;''')
+    transport = replace(transport, 'if (!geniDmaActive) return false;',
+                        'if (!geniDmaActive || dmaStopFailed) return false;')
+    transport = replace(transport, 'if (!geniSe || !dmaTxVirt',
+                        'if (dmaStopFailed || !dmaSeClocked || !geniSe || !dmaTxVirt')
     (d/'DmaTransport.inc').write_text(transport)
     # Keep the original file path, padded size and digest from patch_y700_touch.py.
     board = d/'ErhaiBoard.h'
@@ -259,6 +300,10 @@ def host(work, d):
     (d/'Y700Native.cpp').write_text(route((NATIVE/'driver.cpp').read_text()))
     # Use the staged worker and its actual HID dispatch order in the frame replay.
     core = (d/'Nt36536.cpp').read_text()
+    transport = (d/'DmaTransport.inc').read_text()
+    (d/'ResetCommands.inc').write_text(transport[transport.index('        if (!programSe) return true;'):])
+    reload = span(core, 'bool ErhaiTouchHID::reloadCascadeFirmware()', '// Both execution paths serialize')
+    (d/'Reload.inc').write_text(replace(reload, 'ErhaiTouchHID::', ''))
     (d/'Download.inc').write_text(span(core, 'bool ErhaiTouchHID::download(', 'bool ErhaiTouchHID::report()'))
     (d/'Write.inc').write_text(span(core, '    void selectPage(', '    void word('))
     (d/'ReleasePen.inc').write_text(span(core, '    bool releasePen()', '    void sendPen()'))
@@ -272,7 +317,8 @@ def host(work, d):
     require(fixture.count('instance[0x20f]') == 2, 'pen fixture')
     (d/'TestTouchMap.h').write_text(fixture.replace('instance[0x20f]', 'core.penReport[1]'))
     for src in (d/'tests/geni_spi_host.cpp', d/'tests/touch_dma_host.cpp', d/'tests/wake.cpp',
-                HERE/'test_lifecycle.cpp', HERE/'test_route.cpp', HERE/'test_frames.cpp', HERE/'test_firmware.cpp'):
+                HERE/'test_lifecycle.cpp', HERE/'test_transport.cpp', HERE/'test_route.cpp',
+                HERE/'test_frames.cpp', HERE/'test_firmware.cpp'):
         exe = work/src.stem
         sp.run(['c++', '-std=c++17', '-O1', '-Wall', '-Wextra', '-Werror',
                 *(touch_flags() if src.name == 'test_firmware.cpp' else []),

@@ -137,15 +137,26 @@ def main():
             parser.error("import requires --source")
         return import_files(args.source, args.offline)
     if stage == "fetch":
-        return fetch(args.offline)
+        import board_source
+        board_source.prepare(args.offline)
+        fetch(args.offline)
+        import metal_source
+        return metal_source.prepare(args.offline)
     if stage == "host":
         run("bash", "check.sh")
         py("y700_turnipmetal/lab.py", "--tm03", "--host-only")
         return
     check(platform.system() == "Darwin" and platform.machine() == "arm64",
           "image builds need Apple Silicon macOS, see README")
+    # The I setup changes PYTHONPATH to its Unicorn dependencies. The
+    # separate native compiler process needs the caller's Mesa tools.
+    compiler_env = os.environ.copy() if stage in ("tm", "all") else None
     environment()
     fetch(args.offline)
+    if compiler_env is not None:
+        import metal_source
+        metal_source.prepare(args.offline)
+        metal_source.bundle.cached(env=compiler_env)
     if stage == "all":
         run("bash", "check.sh")
     if stage in ("e", "all"):

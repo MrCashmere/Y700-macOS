@@ -5,8 +5,10 @@ import json
 import runpy
 import os
 import struct
+import tomllib
 import subprocess as sp
-from display import ROOT, HERE, once, span
+from display import ROOT, HERE, board_header, once, span
+from y700_ci import elden
 
 REFRESH = ROOT/'y700_refresh'
 
@@ -20,28 +22,73 @@ def panel_flags():
 
 
 def verify_table(data, module):
-    # Both consumers embed the complete array of six-u32 hardware records.
-    # Require the same adjacent extension in each, never just a diagnostic string.
-    base = struct.pack('<24I', 120,1000,1000,26,330,138, 60,1001,990,3426,330,138,
-                       90,1002,995,26,50,330, 165,1003,998,26,50,50)
-    extra = struct.pack('<6I', 144,1004,997,481,50,50)
-    if data.count(base) != 1:
-        raise ValueError(f'{module}: missing or ambiguous refresh table')
-    end = data.index(base)+len(base)
-    if panel_flags():
-        if not data.startswith(extra, end):
-            raise ValueError(f'{module}: missing or incorrect 144 Hz timing')
-    elif data.startswith(extra[:4], end) or data.startswith(extra[4:8], end+4):
+    # Readback can run without a build tree. Decode the board independently
+    # of the generated C++ header, retaining the original I control signature.
+    control = struct.pack('<24I', 120,1000,1000,26,330,138, 60,1001,990,3426,330,138,
+                          90,1002,995,26,50,330, 165,1003,998,26,50,50)
+    candidate = panel_flags()
+    if candidate:
+        board = tomllib.loads(elden.read('boards/elden/board.toml').decode())
+        modes = board['display']['panel']['modes']
+        if [m['hz'] for m in modes] != [120,165,144,90,60]:
+            raise ValueError('unexpected elden timing order')
+        expected = b''.join(struct.pack('<6I', m['hz'], 1000+i, 1000+len(modes)-i,
+                                        m['vertical'][0], m['vertical'][2], m['horizontal_per_link'][0])
+                            for i, m in enumerate(modes))
+        other = control[:12]
+    else:
+        expected = control
+        other = struct.pack('<3I', 120,1000,1005)
+    if data.count(expected) != 1 or data.count(expected[:12]) != 1 or other in data:
+        raise ValueError(f'{module}: missing, mixed or ambiguous refresh table')
+    start = data.index(expected)
+    end = start+len(expected)
+    if not candidate and (data.startswith(struct.pack('<I',144), end) or
+                          data.startswith(struct.pack('<I',1004), end+4)):
         raise ValueError(f'{module}: unexpected fifth timing')
+    # Check both sides of the 1000..1004 ID range, even for a corrupt Hz.
+    for pos in (start-24, end):
+        if 0 <= pos <= len(data)-8:
+            timing_id, = struct.unpack_from('<I', data, pos+4)
+            if 999 <= timing_id <= 1005:
+                raise ValueError(f'{module}: extra adjacent timing')
+
+
+def verify_mode_block(gop, timings):
+    # Slots in the desktop IOMFB ABI, relative to the existing mode setter.
+    slots = {
+        '__ZN16NativeGopDisplay20set_digital_out_modeEjj': 291,
+        '__ZNK16NativeGopDisplay9get_blockEP4taskjjPKyjPhm': 333,
+        '__ZN16NativeGopDisplay14get_block_sizeEP4taskjPj': 339,
+    }
+    relocs = sp.check_output(['otool', '-rv', gop], text=True).splitlines()
+    origins = []
+    for symbol, slot in slots.items():
+        row, = [r for r in relocs if ' AUTH ' in r and r.split()[-1] == symbol]
+        origins.append(int(row.split()[0], 16) - slot*8)
+    name = '_y700_active_timing'
+    exports = sp.check_output(['llvm-nm', '-gj', '--defined-only', timings], text=True).split()
+    if len(set(origins)) != 1 or name not in exports or not any(
+            ' BR26 ' in r and r.split()[-1] == name for r in relocs):
+        raise ValueError('GOP mode query slots or timing lookup missing')
 
 
 def panel_modes(s):
     # Use the I layout verified by display.py, not the v0.15 object offsets.
-    s = span(s, '// Hook 1:', '// Hook 2:', '''// The caller owns the array and releases it on any partial failure.
+    s = span(s, '// Hook 1:', '// Hook 2:', '''static uint32_t panelHz(const void *self) {
+    return __atomic_load_n(&cfield<uint32_t>(self, kOffRefreshHz), __ATOMIC_ACQUIRE);
+}
+
+extern "C" uint32_t y700_active_timing(const void *self) {
+    const auto *mode = y700refresh::findByHz(panelHz(self));
+    return mode ? mode->timingId : 0;
+}
+
+// The caller owns the array and releases it on any partial failure.
 extern "C" uint32_t y700_setup_timings(void *timings, void *colors, const void *self) {
     const auto width = cfield<uint64_t>(self, kOffVideoWidth);
     const auto height = cfield<uint64_t>(self, kOffVideoHeight);
-    const auto *active = y700refresh::findByHz(cfield<uint32_t>(self, kOffRefreshHz));
+    const auto *active = y700refresh::findByHz(panelHz(self));
     if (width != y700refresh::kPanelWidth || height != y700refresh::kPanelHeight ||
         !active || !appendExtraTiming(timings, colors, width, height, *active)) return 0;
     for (const auto &mode : y700refresh::kModes)
@@ -50,6 +97,12 @@ extern "C" uint32_t y700_setup_timings(void *timings, void *colors, const void *
 }
 
 ''')
+    s = once(s, 'uint32_t curHz = cfield<uint32_t>(self, kOffRefreshHz);', 'uint32_t curHz = panelHz(self);')
+    s = once(s, 'const uint32_t curHz = field<uint32_t>(self, kOffRefreshHz);',
+             'const uint32_t curHz = panelHz(self);')
+    s = once(s, '        field<uint32_t>(self, kOffRefreshHz) = m->hz;\n', '')
+    s = once(s, '        field<uint64_t>(self, kOffLastVsyncNotifyAbs) = 0;', '''        field<uint64_t>(self, kOffLastVsyncNotifyAbs) = 0;
+        __atomic_store_n(&field<uint32_t>(self, kOffRefreshHz), m->hz, __ATOMIC_RELEASE);''')
     s = once(s, 'curHz < 30u || curHz > 240u', '!y700refresh::findByHz(curHz)')
     s = once(s, '    if (m->hz != curHz) {', '''    // One built-in display, serialized by its work-loop gate. After an
     // uncertain switch even the old reported mode needs a new transaction.
@@ -93,11 +146,22 @@ def confirm_dual(s):
     s = span(s, 'bool timingMatches(', 'IOReturn applyRefreshHz(',
              (HERE/'RefreshCheck.inc').read_text() + '\n')
     s = span(s, '    const uint32_t gdsc = rd32(gRegs.gdsc);', '    const uint64_t t0 = nowUs();',
-             '''    if (!refreshActive()) {
+             '''    uint32_t intfConfig[2];
+    if (!refreshActive(intfConfig)) {
         IOLockUnlock(lock);
         return kIOReturnNotReady;
     }
 ''')
+    s = once(s, '    if (!timingUnconfirmed && timingMatches(*m)) {',
+             '''    const auto timing = timingUnconfirmed ? TimingCheck::different : checkTiming(*m);
+    if (timing == TimingCheck::unreadable) {
+        IOLockUnlock(lock);
+        return kIOReturnNotReady;
+    }
+    if (timing == TimingCheck::matched) {''')
+    # Snapshot both controls at the post-vote gate. A new read in the
+    # programming loop would come after DSI shadow writes on both links.
+    s = once(s, 'const uint32_t cfg = rd32(intf + kIntfConfig);', 'const uint32_t cfg = intfConfig[i];')
     s = span(s, '    const uint32_t startLine =', '    const uint32_t dsiActV =', '''    uint32_t curLine = 0;
     unsigned tries = 0;
     while (tries < 400 && !activeWindow(curLine)) {
@@ -107,7 +171,7 @@ def confirm_dual(s):
     // The DP worker can hold the bandwidth lock across an RPMh settlement.
     // Recheck both links, CTL and scan lines before the first timing write.
     if (tries == 400 || !y700_bw_mode(m->vtotal(), hz, false) ||
-        !refreshActive() || rd32(gRegs.ctl0+kCtlFlush) || !activeWindow(curLine)) {
+        !refreshActive(intfConfig) || rd32(gRegs.ctl0+kCtlFlush) || !activeWindow(curLine)) {
         IOLockUnlock(lock);
         return kIOReturnNotReady;
     }
@@ -121,11 +185,13 @@ def confirm_dual(s):
     const bool advanced = latched && waitForBothFrames(frameBefore,peerBefore,frameAfter);
 ''')
     return once(s, 'latched && frameAfter != frameBefore && timingMatches(*m);',
-                '''advanced && refreshActive() && timingMatches(*m);
+                '''advanced && refreshActive(intfConfig) && checkTiming(*m) == TimingCheck::matched;
     if (!confirmed) IOLog("Y700 TM03 dual refresh unconfirmed at %u Hz\\n", hz);''')
 
 
 def prepare(tmp, *, powerkit=False):
+    if panel_flags():
+        board_header(tmp)
     f11 = runpy.run_path(str(REFRESH/'f11.py'))
     dpu = f11['derive'](tmp)
     body = switch(dpu.read_text())
@@ -157,7 +223,9 @@ def install(tmp, build, k):
         assert entries.count('/build/native-kexts/'+module+'/'+name) == 1
         dest = k/module/name
         assert dest.is_file()
-        build.board.av.cc(tmp/source, dest, ('-I', REFRESH, '-mgeneral-regs-only', '-fno-builtin', *panel_flags()))
+        # The I compiler already has its own ErhaiDpuBoard.h on the -I path.
+        build.board.av.cc(tmp/source, dest, ('-iquote', tmp, '-I', REFRESH, '-mgeneral-regs-only',
+                                            '-fno-builtin', *panel_flags()))
         build.board.refresh_build.verify_no_indirect_calls(dest)
         verify_table(dest.read_bytes(), module)
     print('PASS active-first panel timings and dual-interface confirmation with Display I3')

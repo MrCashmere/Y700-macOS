@@ -17,13 +17,27 @@
 | 项目 | 实现与检查 |
 | --- | --- |
 | P0 编码同步 | [tm03.py](tm03.py) 在读取 IOSurface 前分段等待 GPU，每次最多 20 ms，总预算 900 ms。停止会话、等待失败或加锁失败时归还 RAW 槽，解锁或内存收尾失败时放弃提交。会话模型覆盖 AVC、HEVC 8/10 位、分片、忙碌回退、非本任务表面和等待失败。 |
-| P1 DRAM 带宽 | CPU 两簇沿用 v0.15.0 已校验发行包的 Thermal 对象。构建前核对板级热管理配置、头文件、模块清单和依赖。内屏与 DP 共用一个显示客户端，按全宽、垂直总行数、刷新率、每像素 4 字节与 20% 余量相加。DSC 不减计显存流量。写时序前申请失败会回滚两屏合计值，锁存未确认时保留较高值。DP 单路和双路都要确认停流才释放映射和带宽。PowerKit 在内屏双路停稳后撤销内屏申请，冷恢复前重新申请。连续两次失败时，仍会尝试恢复共享电源域 MMCX 的请求，内屏保持暂停。唤醒和休眠回滚都检查已启用的帧计数器是否前进，允许正常回绕。 |
+| P1 DRAM 带宽 | CPU 两簇由[重编的温控模块](thermal.py)投票。原 v0.15.0 对象用于核对导出及调度回调 ABI。内屏与 DP 共用一个显示客户端，按全宽、垂直总行数、刷新率、每像素 4 字节与 20% 余量相加。DSC 不减计显存流量。写时序前申请失败会回滚两屏合计值，锁存未确认时保留较高值。DP 单路和双路都要确认停流才释放映射和带宽。PowerKit 在内屏双路停稳后撤销内屏申请，冷恢复前重新申请。连续两次失败时，仍会尝试恢复共享电源域 MMCX 的请求，内屏保持暂停。唤醒和休眠回滚都检查已启用的帧计数器是否前进，允许正常回绕。 |
 | P1 解码分配 | NV12 / P010 使用整页分配的 `IOSurfaceAllocSize`，保留原有复制回退。整帧和分片写入都检查加锁及解锁结果，零拷贝帧仅在 VPU 释放和写锁解除均成功后交付。854 × 480 样例的有效布局为 645,120 字节，分配为 647,168 字节。 |
 | P2 内屏截图 | [shot.py](shot.py) 校验 1904 × 3040 的实际显示槽、标志区地址、平面、偏移和映射长度。持有 IOSurface 使用计数及窗口引用。只读接口仅允许 root，压缩帧导出 98,304 字节元数据和 23,347,200 字节像素块。压缩帧读回前后检查翻转和暂停状态，读到一半发生切换时丢弃结果。独立的 arm64 工具通过 Metal 解压并生成 PNG。 |
 
+03 在临时目录用固定的 v0.15.0 源码、[elden 板表和补丁 05](../y700_ci/baseline.toml) 的温控参数重编。CPU/GPU 被动阈值均为 85 °C，XO 为 52/56 °C，TSENS 临界值保留 125 °C。两个 USB 温度通道分别为 Gen4 0x747 和 Gen3 0x147。构建和回读检查同一编译单元内的板级参数，只有原始五份镜像按对应配置的完整摘要走历史检查。这些数值是配置，尚无实机温度数据。[调度接口](ThermalAbi.h)按 [XNU 固定版本](../y700-macos/pins/kernel.lock.toml) 核对。原有 Thermistor.h 表保留 GPL-2.0-only 标识。
+
+热控参数 `kern.erhai_cpu.thermal_smooth` 默认为 1。同一轮的传感器共用冷却状态快照，0 恢复旧的逐传感器步进。切换后，尚有冷却请求的温区仍接受有效样本。硬件限幅和内核共享状态使用原始等级。系统通知单独过滤，轻度升温持续 3 秒后发布，XO 过阈或速度上限不高于 85% 时为 1 秒，降级等待 5 秒。严重和临界升级立即发布。
+
+同一 `kern.erhai_cpu` 下，`interactive_floor_mode` 默认为 1，仅对 UI、Above UI、实时及用户发起类任务启用交互下限。0 关闭，2 恢复原任务类别范围。`up_rate_limit_us` 和 `down_rate_limit_us` 可设为 0–50000 微秒，默认分别为 0 和 1000。升频和活动时降频均受硬件最小间隔约束，0 表示只用硬件间隔。切换到全域空闲时可按硬件间隔降频，等待域锁后重新核对负载与输入加速。量子回调只尝试升频。外层策略仍写两簇上限，由温控轮询与低电量和温度限制一起裁剪。临界保护和超出热控或策略上限的降档沿用紧急处理。
+
 03 两个显示实例在刷新时只查询 GPU 状态，提交新帧时的等待上限为 2 秒。回读直接检查内核集合内各模块的代码段，确认编码等待、CPU 与显示带宽调用均指向配套 GPU 模块。四档构建还会对比内核、Project、Data 种子与信任缓存，核对本机重建的 OTA 工具和截图工具。外屏保留原来的复制、直扫开关、DSC、音频和断连处理。DP 翻帧后核对输出路由、图像和光标配置，未确认前保留新旧两帧。直扫映射释放超时会在复用前重试。复制缓冲区初始化失败时，只有原分辨率、原路由且同步成功才会重新映射。PowerKit 在睡前两路内屏均已关闭时也会复核空闲状态。
 
+02 和 03 共用[启动头转换与参数校验](boot_policy.py)。试链接及回读分别检查 GPU 和主内核中的参数标记。[主机测试](test_gpu_boot.py)用模拟的 `PE_parse_boot_argn` 调用固定上游的参数读取代码。v0.15 使用 `sm8750-gpu-idle-ms`，默认空闲 4000 毫秒后进入 slumber。原 I 的 `sm8750-gpu-cohtest` 开关已移除，V9b 和 V9c 在启动自检阶段固定执行。自检晚于可选的 GPU LLCC 配置。现有 `sm8750-llcc-island-live=1` 用于休眠判断，不能证明 GPU 缓存配置早于 ADSP 启动。保留 GPU LLCC 和 IFPC 的原默认值，未启用旧版空闲、DDR 或并行锁页参数。
+
 内屏切换刷新率前会在带宽请求返回后再次检查双路扫描位置。写入后，两路帧计数均向前推进且时序匹配才会报告新刷新率。内屏 UBWC 状态读回全 1 时保留当前帧，下一次读回确认错误后才回退。
+
+03 内屏会提前归还合并时被新光标替代、复制线程尚未取走的纯光标请求。已取走的帧、混合底图和没有独立绘制任务的请求仍按原顺序完成。等待切回启动帧、暂停显示或停止复制时不提前归还。主机模型用四个光标表面分别模拟提交与显示时钟，并核对每条请求的完成、围栏和引用次数。
+
+03 的全帧交换如果也提交了可见光标，即使光标地址与位置相同，也会用 `ShowDirty` 请求刷新像素。仅重显相同底图时仍按原规则处理。底图与光标一起变更时共用一次 FLUSH。操作值 3 仅用于同步的 V5 驱动调用，状态栏沿用原有的显示、隐藏和锁存统计。
+
+外接 DP 停流时，旧 CTL1 提交清零后再关闭 INTF0。清除已发出但尚未确认时，保留当前页、待切页、映射和时钟，后续清理只检查原请求。寄存器确认停稳后，两个直扫槽和复制池按顺序退出。某一槽退出失败会阻止重新开流。清理沿用工作线程的 25 毫秒唤醒，不消耗链路训练次数。如果硬件一直不确认，外屏和相关电源应答会保持等待，仍需实机验证。03 在写 DPU 编码器之前申请带宽，结算后再检查连接与资源占用。
 
 ### 抓取内屏
 
@@ -54,9 +68,12 @@ python3 -B y700_turnipmetal/lab.py --tm03 --tools ../turnip-build/TB322FC-TM03-t
 
 ## 已合并的部分
 
+- 02 和 03 保留 I 版的视频固件。试链接和 BOOT 回读都会按板表和固件清单核对视频驱动与 Project 中的实际文件，检查完整路径、文件长度和整文件 SHA-256。视频驱动的 `__TEXT` 段应有两个独立的 `yvv` 参数标记。视频级别仍为 6。换用其他固件需要单独核对来源、驱动与安装目录，不能只改文件名。
+- 03 在 I 版核对之后重编视频核心。首次打开视频时，若固件文件、摘要、格式或元数据在 PAS 启动前出错，且没有看门狗、SMMU 故障或已有 PAS 状态，驱动先尝试撤销映射、下电并释放 DMA，再隔离核心。清理失败会保留隔离原因和未确认的资源。编码和解码都不复用隔离中的会话。主机模型覆盖这些失败及并发查询，未验证实际硬解或睡眠。
+- 新 03 内核回读会比对视频模块里的 `v3fail` 函数，排除链接器填写的指令位置。单独使用 `--verify` 时需用相同工具链重编这个对象。清单中按完整摘要核准的五份历史镜像保留原核心。两种路径都核对固件和参数标记。
 - [lab.py](lab.py) 核对发布清单和两个压缩包的哈希，整包替换旧插件及其 Vulkan 库，保留新插件配套的编译器、缓存标识和签名。更新 Y700 原有路径下的探针，确认固件加载器相同。新旧 Project 文件树逐文件比较。
 - 先复现 E 和 I 内核，再按 v0.15.0 清单接入 GPU 模块。[board_firmware.py](board_firmware.py) 复用 I 版两份完整的 VendorFirmware.o，检查 ZAP 摘要字段之外的字节与上游一致。核对 GMU、SQE、AQE 与联想 ZAP 的长度和摘要，驱动仍执行原有加载校验。保留联想板级电源、DPU、面板、DP 输出、USB、音频、相机等实现。旧 GPU 的稀疏空闲调度未移植到新版。
-- [refresh.py](refresh.py) 移植当前档位优先和失败重试逻辑，继续使用 I 版字段布局、内屏事务锁及 Display I3 空闲策略。切换时检查 CTL0 锁存、帧计数、两路 INTF 的水平与垂直时序以及两路 DSI 总量。未经确认的切换不更新上报档位，再次请求旧档位也会重试。[test_modes.cpp](test_modes.cpp) 运行 16 种档位组合、96 个失败恢复场景，以及重复缺少同步沿、右路水平时序异常和时序列表分配失败测试。
+- [refresh.py](refresh.py) 移植当前档位优先和失败重试逻辑，继续使用 I 版字段布局、内屏事务锁及 Display I3 空闲策略。切换时检查 CTL0 锁存、帧计数、两路 INTF 的水平与垂直时序以及两路 DSI 总量。未经确认的切换不更新上报档位，再次请求旧档位也会重试。内屏通过 [0x41 模式块](ModeBlock.inc)返回最近确认的颜色和 Timing ID。查询复用刷新对象的时序表，其他块沿用 IOMFB 接口，外屏实现保持独立。[test_modes.cpp](test_modes.cpp) 运行 16 种档位组合、96 个失败恢复场景，以及重复缺少同步沿、右路水平时序异常和时序列表分配失败测试。
 - [display.py](display.py) 在临时目录重建内屏及外屏显示驱动。内屏通过源码调用原有 60、90、120、165 Hz 切换和光标统计，编译时校验 I 版的字段布局。两个显示实例都在复制线程用 [GpuFrame](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/c5dee36fa8637bc6b558168fc0609f5ae8750547/drivers/soc/gpu/GpuFrame.h) 等待当前底图及叠加层，超时、无服务或压缩布局不支持时跳过帧。回退到上一帧时再次检查该帧。
 - [Frame.h](Frame.h) 与上游 Metal 端共用 [SurfacePixels.h](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/c5dee36fa8637bc6b558168fc0609f5ae8750547/drivers/common/include/SurfacePixels.h)。同一像素格式可能有两种布局。以 1904 × 3040、单平面 AGX、偏移 0 为例，紧凑线性像素占 23,152,640 字节。当分配量达到 23,445,504 字节，生产者可能改用 UBWC。这是构造样本，还没有本机 WindowServer 的分配记录。
 
@@ -67,6 +84,16 @@ python3 -B y700_turnipmetal/lab.py --tm03 --tools ../turnip-build/TB322FC-TM03-t
 只接受 GPU 已完成、无缩放或裁切的单平面 AGX `&BGA`，沿用 `yf` 和 `yl` 开关。V5 请求使用私有格式标识，旧消费者会拒绝。解码出错后，在下次请求或巡检时回到启动帧并停用压缩翻转，线性路径仍可用。压缩画面不交给 CPU 行读取和线性截图。用 [test_panel.cpp](test_panel.cpp) 驱动重编后的翻转引擎，检查寄存器、映射边界、拒绝路径、延迟生效和解码故障。
 
 ## DP 外屏
+
+TM03 接入 PowerKit 或 `--ports` 时，[接坞保护](DockIdle.inc)由 ErhaiPower 原有的工作线程申请系统空闲睡眠断言。USB 主机角色、借出的 xHCI、DP 接坞任一仍在用就保持保护。拔坞后要等控制器归还、外屏停流和租约释放，并复核最新端口快照。通知遗漏或请求失败由原有工作周期复核。纯充电不占用这项保护。
+
+短按电源键仍由 [DockSleep.h](../y700_dp/DockSleep.h) 决定是否只关闭显示。空闲断言不拦手动系统睡眠。收到系统关停请求后，外屏仍须完成停流和电源应答。主机测试只模拟断言的异步队列，未验证临界时刻插拔、xHCI 在主动休眠时的行为和实际唤醒。
+
+同一线程用 [Y700DataRoute](UsbRoute.h) 发布最近确认的 USB 数据口。C1 为长边，C2 为短边 USB 2.0。低两位给出选口，0 表示没有确认的数据口。原因取自 [UCSI 的实际提交](UsbDecision.inc)，区分电脑端、外设、复核后外设优先、纯 PD、无数据、检查中、过期、选口失败和未知。另两位分别记录最近上报的主机角色与 xHCI 借用，角色消失时借用可能尚未归还。它们与供电口 `Y700InputPort` 分开。
+
+原始样本的单调时戳保留 15 秒有效期。通知和另一端 ACK 不续期。检查中、通道失效或过期时隐藏数据口，保留占用信息。此属性只读，可能落后于热插拔，不保证实时电平、枚举成功或协商速率。运行 `python3 -Bu y700_turnipmetal/test_usb_route.py` 对比新旧线级轨迹。GPIO29、角色切换和充电授权仍归原有驱动管理。
+
+上述两种接坞构建还会[重编 QRTR](dock_domain.py)。DSP 线程在原有路由锁内将充电域状态和上线次数写进同一个 64 位原子值。现有查询接口一次读出两者，避免重连时将新状态配给旧连接。传输丢失通知仍走原有路径。运行 `python3 -Bu y700_turnipmetal/test_dock_domain.py` 验证更新交错、重复通知和计数回绕。
 
 | 输入 | 实验路径 | 主机验证范围 |
 | --- | --- | --- |
@@ -122,24 +149,45 @@ CTL1 翻转超时后，禁止写入两个槽位，直到确认延迟生效或旧
 
 ## 仅用公开源码复验
 
-在 Apple Silicon Mac 安装命令行开发工具，使用 Python 3.11 或更新版、Git、patch 和支持 ASan / UBSan 的 Apple Clang。在本仓库根目录执行以下命令。上游检出目录应保持干净。若已有同版本源码，跳过前两行。
+在 Apple Silicon Mac 安装命令行开发工具，使用 Python 3.11 或更新版、Git、patch 和支持 ASan / UBSan 的 Apple Clang。在本仓库根目录执行以下命令。上游检出目录应保持干净。02 和 03 在 I 核验之后都用 [CI 锁定的 elden 版本](../y700_ci/baseline.toml)生成翻页和 GOP 板头，PowerKit 还与冷恢复的头逐字节比较。仅复验公开源码时，可在新目录中按下列命令准备两个检出。已有对应版本时跳过下载和检出。若同级已有其他版本的 elden，请用 `Y700_ELDEN_SOURCE` 指定正确检出的绝对路径，保留原目录。
 
 ```sh
 git clone --branch v0.15.0 --depth 1 https://github.com/yzddmr6/onepluspad-2pro-macos.git ../turnip-upstream-015
 git -C ../turnip-upstream-015 rev-parse HEAD
+git clone --no-checkout https://github.com/chenyuhao0628/legion-y700-gen4-macos.git ../chenyuhao0628-legion-y700 &&
+  git -C ../chenyuhao0628-legion-y700 checkout --detach 7852d821cf7c3cbd8ce0e70f8d89fdf22c5aaf76
 python3 -B -u y700_turnipmetal/lab.py --tm03 --host-only
 ```
 
 脚本核对上游提交，运行 GPU、Metal、帧布局、内屏、SMMU 和 DP 模型，结束时输出 `PASS TurnipMetal host models, public sources only`。不需要可启动镜像、私有输入、预编译包或本机校准数据。此模式不编译内核模块。
 
+### 从源码重编 Metal 驱动
+
+[公开查询测试](test_texture.py)使用 SDK 的 `MTLTextureUsage` 定义。只有用途为 0 时，`AdrenoTexture.usage` 才返回读、写、渲染和格式视图四个位（`0x17`）。其他值原样返回。内部描述符、实际图像格式限制、视图分配、UBWC 与 `framebufferOnly` 仍按存储字段判断。此测试不能证明特定格式可写或相机应用预览正常。
+
+[独立构建器](texture_driver.py)在临时目录复用 v0.15.0 的构建脚本，先编译原版对照，再编译修订版。需要上节的上游 Git 检出、下节的用户态归档和清单，以及包含 [Mesa 固定提交](https://gitlab.freedesktop.org/mesa/mesa/-/commit/410402205e4a54f6b596f30afbfa48903b2a574b) 的本地 Git 库。构建不联网。宿主为 Apple Silicon，使用 SDK 26.5 和 Apple Clang 21（2100.5.3.3）。把 Meson 1.10.1、Ninja 1.13.2、Bison 3.8.2、glslangValidator 16.1.0 放到 PATH，Python 环境使用 Mako 1.3.10、MarkupSafe 3.0.3、PyYAML 6.0.3 和 packaging 26.0。
+
+```sh
+python3 -Bu y700_turnipmetal/test_texture.py
+python3 -Bu y700_turnipmetal/texture_driver.py /path/to/mesa.git /path/to/new/TurnipMetal
+```
+
+由启动脚本使用的 Python 环境提供 Meson 及上述依赖。解压发行包还需要 PATH 中的 `zstd`。本机验证采用 Khronos glslang 16.1.0 的独立命令行工具，构建时设置 `-DBUILD_EXTERNAL=OFF -DENABLE_OPT=OFF`。
+
+输出须为开发库、上游检出、Mesa Git 库和发行输入目录之外的新文件，父目录应已存在。程序会核对前端源文件、Mesa 补丁和 ABI 头、22 个内建着色器、发行编译器和缓存身份，再检查链接结果。输出是本地驱动可执行文件。完整插件还须与原版编译器、资源签名和 Project 的信任记录配套。
+
 ## 完整离线链接
+
+新 TM03 构建（含 PowerKit 和 `--ports`）使用[签名配对检查](texture_bundle.py)。首次手工链接前运行 `python3 -Bu y700_build/pipeline.py fetch` 准备公开输入，并按上节准备编译环境。位于 `../cache/` 的驱动缓存缺失时，`lab.py` 仅从本地固定源码重编。它先核对发行包，再在临时副本中替换驱动并重签。编译器、缓存身份和 Info.plist 都沿用原文件。
+
+独立 `--verify` 不需要驱动缓存。它按完整 BOOT 摘要和档位识别五份历史包。新候选必须匹配重签后的驱动和资源清单摘要，同时通过完整 Project 比对与信任检查。TM02 继续使用原预编译插件。
 
 **首次构建请用[独立重建流程](../y700_build/README.md)**。它从原始 v4 和厂包生成 E、I，再用 `--rebuilt-i` 回读本次构建的内容。以下手工流程仍按历史 I 文件的固定摘要检查。
 
 在本仓库所在目录的上一级准备以下输入，全部留在 Git 之外。
 
 1. 按 I 版构建说明准备 `bin`、`work`、私有输入及当前树的 `y700_usb3/stock_phy.inc`。保留 I 版 `peripheral-build/i` 下的完整工作目录，包括 `combined/EFI/DARWIN`、`combined/project.packed`、`combined/project.trustcache`、`apps-exp/VERSION` 和 `host-deps`。实验锁定此次 I 构建的哈希。
-2. 将上游 v0.15.0 源码检出到 `turnip-upstream-015`。从同一发布下载 `prebuilt-manifest.json`、`erhai-prebuilt-kernel.tar.zst` 和 `erhai-prebuilt-userland.tar.zst`，放在 `turnip-inputs`。
+2. 按上节准备 elden 板级源码，并将上游 v0.15.0 源码检出到 `turnip-upstream-015`。从同一发布下载 `prebuilt-manifest.json`、`erhai-prebuilt-kernel.tar.zst` 和 `erhai-prebuilt-userland.tar.zst`，放在 `turnip-inputs`。
 3. 在仓库根目录执行下列命令。使用 I 版同一台 Mac 的 SDK 和 Unicorn 2.1.4。
 
 ```sh

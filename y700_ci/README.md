@@ -8,13 +8,13 @@ python3 -m pip install --only-binary=:all: --no-deps imageio-ffmpeg==0.6.0
 python3 -Bu y700_ci/run.py ../tm03-host-results
 ```
 
-[工作流](../.github/workflows/tm03-host.yml)只授予仓库读取权限。程序在临时目录按当前提交检出本项目，并按[锁定记录](baseline.toml)检出 v0.15.0 与既有 elden 板级源。优先使用仓库同级的 `turnip-upstream-015`、`chenyuhao0628-legion-y700`，不存在时仅向 GitHub 取对应的公开提交。已有目录缺少固定提交会失败。保留板级补丁摘要验证。未使用外部 Toolkit 或整套补丁。
+[工作流](../.github/workflows/tm03-host.yml)只授予仓库读取权限。程序在临时目录按当前提交检出本项目，并按[锁定记录](baseline.toml)检出 v0.15.0 与既有 elden 板级源。优先使用仓库同级的 `turnip-upstream-015`、`chenyuhao0628-legion-y700`，不存在时仅向 GitHub 取对应的公开提交。已有目录缺少固定提交会失败。保留板级补丁摘要验证。可用环境变量 `Y700_ELDEN_SOURCE` 指定已有本地 elden 检出的绝对目录。指定目录缺失时直接报错。CI 从该目录克隆并检出固定提交，测试子进程只读隔离副本。独立构建时冷屏和触控均使用同一检出，HEAD 须为 `7852d821cf7c3cbd8ce0e70f8d89fdf22c5aaf76`。板表、GOP、补丁 02 和 03 按实际消费项核对摘要。历史镜像摘要保持不变。未使用外部 Toolkit 或整套补丁。
 
 [套件清单](suites.toml)是执行入口。每次重新生成所需板级头文件，分组运行上游原版、仓库检查、02 对照、03 基础版、外设、PowerKit。上游条目在独立空目录中编译并执行，使用 ASan 和 UBSan。已有组合脚本继续按原顺序自行编译并运行模型，按一次集成检查记账，报告中标记为 `integrated`。保留原脚本的 sanitizer 选项，其中 GPU device 模型关闭 leak 检测。Swift、Python 和部分旧版检查不适用双 sanitizer。
 
 查看输出目录中的 `report.json` 和同名日志。报告记录实际源码提交、工具链、清单摘要、各项耗时和状态。编译失败的测试不会启动。缺失、超时、跳过、失败、空会话或记录不全均不能通过。测试数以本次执行清单为准，不能从文档或其他项目的套件数推断。
 
-[故障测试](test_gates.py)构造错误源码、失败进程、超时、缺少测试和错配镜像，检查过期稳定字段与证据等级。用 02、03 两条路径生成基础版和 PowerKit 四档参数，分别送入 Python 构建校验和 Swift OTA 解析器。原 `check.sh`、模块与签名验证继续独立执行。
+[故障测试](test_gates.py)构造错误源码、失败进程、超时、缺少测试和错配镜像，检查过期稳定字段与证据等级。按公开的 I 版参数和原始分界构造启动头与设备树，经过 02、03 两条路径的实际转换后，分别把基础版和 PowerKit 四档参数送入 Python 构建校验和 Swift OTA 解析器。原 `check.sh`、模块与签名验证继续独立执行。
 
 ## 本地第六轮镜像
 

@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Both sides of the production call with fake IOSurface, IOKit and MMIO.
+[[maybe_unused]] static unsigned startEpoch=7;
 #include "dp_model.inc"
+#ifdef Y700_TM03
+namespace sm8750dpout {
+bool start(const sm8750dp::DpExternalTiming &t,bool compressed=false) {
+    return start(t,compressed,&startEpoch,startEpoch);
+}
+}
+#endif
 using gopcompose::Rect;
 using y700frame::Present;
 constexpr int kIOReturnSuccess = 0;
@@ -9,6 +17,8 @@ namespace win = y700window;
 static std::vector<uint8_t> windows[2];
 static bool failMap, failPublish, failRelease;
 static bool pinned[2];
+static bool failSecondUnpin;
+static unsigned retiredWindows, retireAttempts, stoppedPins[2];
 #ifdef Y700_TM03
 static bool loseLayoutOnPin;
 static unsigned releases[2];
@@ -50,13 +60,30 @@ extern "C" bool y700_dp_window_publish(unsigned i) {
     assert(i<2 && !windows[i].empty() && lock.held);
     return !failPublish;
 }
-extern "C" bool y700_dp_windows_retire() {
-    assert(lock.held && !sm8750dpout::reg(sm8750dpout::kIntf0+sm8750dpout::kIntfStatus));
-    if (failRelease) return false;
-    pinned[0]=pinned[1]=false;
-    for (auto &w:windows) w.clear();
-    return true;
+namespace sm8750dpu {
+static IOLock panelLock, *gLock=&panelLock;
+static struct { void *buffer[2]; } dpMemory{};
+static struct {
+    bool dpPinned() { return pinned[0] || pinned[1]; }
+    bool dpUnpin(unsigned i) {
+        assert(lock.held && panelLock.held && !sm8750dpout::reg(sm8750dpout::kIntf0+sm8750dpout::kIntfStatus));
+        if (!i) ++retireAttempts;
+        if (!pinned[i]) return true;
+        if (failRelease || (i==1 && failSecondUnpin)) return false;
+        pinned[i]=false;
+        ++stoppedPins[i];
+        return true;
+    }
+    bool dpClose(decltype(dpMemory) &) {
+        assert(panelLock.held && !dpPinned());
+        if (failRelease) return false;
+        ++retiredWindows;
+        for (auto &w:windows) w.clear();
+        return true;
+    }
+} gFlipper;
 }
+#include "StopWindows.inc"
 
 struct IOSurface {
     y700frame::Image image;
@@ -108,6 +135,7 @@ struct NativeGopDisplay {
     bool extCompressed(IOSurface *, IOSurface *,const gopcompose::Overlay &,Rect);
 };
 #include "ExtPresent.inc"
+#include "test_stop.inc"
 
 int main() {
     using namespace sm8750dpout;
@@ -125,6 +153,7 @@ int main() {
     const auto qhd = mode({241700,2560,160,48,32,1440,41,3,5,true,false});
     const auto q240 = mode({972680,2560,160,48,32,1440,50,3,5,true,false});
     const auto uhd = mode({594000,3840,560,176,88,2160,90,8,10,true,true});
+    testStop(hd,qhd,q240,uhd);
     {
         // A high-rate QHD raster with a short vertical back porch needs
         // the fetch to begin in the preceding front porch.
@@ -221,6 +250,14 @@ int main() {
     stuckStop=true;
     stop();
     assert(active() && mapped && !start(qhd) && gScan.pending==A);
+    stuckStop=false;
+    const auto lowWrites=writes;
+    stop();
+    assert(active() && mapped && gScan.pending==A && gFrontPhys==B && writes==lowWrites);
+    reg(kCtl1+kCtlFlush)=0;
+    stuckStop=true;
+    stop();
+    assert(active() && mapped && gScan.pending==A && reg(kIntf0+kIntfStatus));
     stuckFlush=stuckStop=false;
 #ifdef Y700_TM03
     stuckActive=kCtl1+kCtlFetchActive;
@@ -457,6 +494,15 @@ int main() {
         stuckStop=true;
         stop();
         assert(active() && pinned[0] && pinned[1]);
+        const auto front=gFrontPhys, pending=gScan.pending;
+        const auto attempted=retireAttempts, retired=retiredWindows;
+        const auto p0=stoppedPins[0], p1=stoppedPins[1];
+        stuckStop=false;
+        stop();
+        resetFront();
+        assert(active() && pinned[0] && pinned[1] && gFrontPhys==front && gScan.pending==pending);
+        assert(!start(hd) && retireAttempts==attempted && !show() && !screen.extFlipPresent(screen.fExtPending));
+        reg(kCtl1+kCtlFlush)=0; // late acknowledgement, not polled by the producer
         stuckFlush=stuckStop=false;
 #if defined(Y700_DOCK_SLEEP) || defined(Y700_TM03)
         // INTF0 stopped, but the retiring CTL still reports a fetcher.
@@ -469,8 +515,32 @@ int main() {
 #endif
         stuckActive=UINT32_MAX;
 #endif
+        assert(retireAttempts==attempted);
+        stuckFlush=true;
+        const unsigned flushes=flushWrites;
+        stop();
+        assert(active() && pinned[0] && pinned[1] && retireAttempts==attempted && flushWrites==flushes+1);
+        assert(gFrontPhys==front && gScan.pending==pending && !start(hd));
+        stuckFlush=false;
+        failSecondUnpin=true;
+        stop();
+        assert(active() && !pinned[0] && pinned[1] && !start(hd) && retiredWindows==retired);
+        assert(stoppedPins[0]==p0+1 && stoppedPins[1]==p1 && gScan.pending==pending && gFrontPhys==front);
+        const auto afterPartial=writes;
+        for (auto value : {UINT32_MAX,1u}) {
+            reg(kCtl1+kCtlPipeActive)=value;
+            stop();
+            assert(active() && writes==afterPartial && pinned[1] && !pinned[0]);
+        }
+        reg(kCtl1+kCtlPipeActive)=0;
+#ifdef Y700_TM03
+        assert(bwWidth==width && bwHz==gTiming.refreshHz);
+#endif
+        failSecondUnpin=false;
         stop();
         assert(!active() && !pinned[0] && !pinned[1]);
+        assert(stoppedPins[0]==p0+1 && stoppedPins[1]==p1+1 && retiredWindows==retired+1);
+        assert(flushWrites==flushes+1 && !sm8750dpu::panelLock.held);
 #ifdef Y700_TM03
         assert(!bwWidth && !bwHz);
 #endif

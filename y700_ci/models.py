@@ -29,6 +29,7 @@ def model(name, out):
         cam = out/"src/drivers/soc/camera"
         common = ROOT/"y700-macos/drivers/common"
         run(sys.executable, "-B", cam/"tests/check-readonly.py")
+        run(sys.executable, "-B", "y700_camera/calibrated/test_cmio.py", out)
         run(sys.executable, "-B", "y700_camera/model.py", cam/"tests/camera_host.cpp", out/"model.h")
         for src in ("host.cpp", "calibrated/test.cpp"):
             run("clang++", "-std=c++20", *flags, "-I", cam, "-I", out, "-I", common/"include",

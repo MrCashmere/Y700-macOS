@@ -48,7 +48,7 @@ static inline uint64_t erhaiIspFocusScoreLinearScalar(const uint16_t *lin, uint3
 
 // Convenience wrapper: centered 30% x 30% ROI with noise coring threshold 6 (10-bit linear counts).
 static inline uint64_t erhaiIspFocusScoreCenter(const uint16_t *lin, uint32_t srcW, uint32_t srcH,
-                                                uint32_t *outMeanLuma)
+                                                int rotate180, uint32_t *outMeanLuma)
 {
   if (!lin || srcW < 8u || srcH < 8u) {
     if (outMeanLuma) *outMeanLuma = 0u;
@@ -58,5 +58,8 @@ static inline uint64_t erhaiIspFocusScoreCenter(const uint16_t *lin, uint32_t sr
   const uint32_t roiH = ((srcH * 3u) / 10u) & ~1u;
   const uint32_t roiX = ((srcW - roiW) / 2u) & ~1u;
   const uint32_t roiY = ((srcH - roiH) / 2u) & ~1u;
-  return erhaiIspFocusScoreLinearScalar(lin, srcW, srcH, roiX, roiY, roiW, roiH, 6u, outMeanLuma);
+  // Rear AF historically saw the 180-degree image. In the other view
+  // preserve those exact sensor pixels. X is dense, Y ends at y+h-2.
+  return erhaiIspFocusScoreLinearScalar(lin, srcW, srcH, rotate180 ? roiX : srcW - roiX - roiW,
+                                        rotate180 ? roiY : srcH - roiY - roiH + 1u, roiW, roiH, 6u, outMeanLuma);
 }

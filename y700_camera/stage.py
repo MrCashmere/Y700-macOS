@@ -28,6 +28,7 @@ def stage(out, calibrated=False):
         candidate = HERE / "calibrated"
         for header in candidate.glob("*.h"):
             shutil.copyfile(header, cam / header.name)
+        shutil.copyfile(REPO/"drivers/common/include/TouchRotation.h", cam/"TouchRotation.h")
         subprocess.run(["patch", "-s", "-p1", "-F0", "-i", str(candidate / "stream.patch")],
                        cwd=tree, check=True)
     spec = json.loads((cam / "Sm8750Camera.json").read_text())

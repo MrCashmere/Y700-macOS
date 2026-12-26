@@ -42,6 +42,7 @@ struct ErhaiTouchHID {
     bool geniDmaConfigureClockAndProbe(bool) { return dmaSeClocked = true; }
     void configureGeniDmaPins() { pins = true; }
     void configureBitbangPins() { pins = false; }
+    void mmioWr(void *, uint32_t, uint32_t) { assert(false); }
     bool geniDmaQuiesceSe() { ++stops; return true; }
     bool dmaDetachSmmu() { return true; }
     void dmaDropBackingIfSafe() {}
