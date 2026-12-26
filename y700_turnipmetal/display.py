@@ -106,6 +106,162 @@ def panel_rate(s):
     return s.replace(', fRefreshHz);', ', panelHz());')
 
 
+def band_pool(s):
+    # Append the only new data member after the private I timing fields.
+    s = once(s, 'using gopcompose::Job;', 'using gopcompose::Job;\nvoid *operator new(size_t, void *) noexcept;')
+    tail = '    unsigned fSwapInfoRead, fSwapInfoWrite;'
+    s = once(s, tail, tail + """
+    struct BandPool;
+    BandPool *fBands = nullptr;
+    BandPool *reserveBands(const gopcompose::Plan &, unsigned, uint32_t);
+    void releaseBands();""")
+    s = once(s, '    IOLockFree(fCopyLock);\n    fCopyLock = nullptr;\n}',
+             '    releaseBands();\n    IOLockFree(fCopyLock);\n    fCopyLock = nullptr;\n}')
+    s = once(s, '    uint32_t *pending;\n};', """    uint32_t *pending;
+    uint8_t *scratch;
+    uint32_t *line, *overlayScratch, *scaleRows;
+    gopscale::Axis *xmap;
+};
+
+""" + (HERE/'BandPool.inc').read_text())
+    s = once(s, 'BandResult *, IOLock *, uint32_t *);', 'BandResult *, const BandWork &);')
+    s = once(s, 'BandResult *result, IOLock *, uint32_t *)', 'BandResult *result, const BandWork &work)')
+    s = span(s, '    const uint64_t lineBytes =', '    const auto geometry =')
+    s = span(s, '    const uint64_t scratchBytes = scaled ?', '    gopscale::Rows scaleCache;', """    auto *line = work.line;
+    auto *scratch = work.scratch;
+    auto *overlayScratch = work.overlayScratch;
+    auto *scaleRows = work.scaleRows;
+    auto *xmap = work.xmap;
+""")
+    s = span(s, '    uint32_t *line = static_cast<uint32_t *>(IOMalloc(lineBytes));',
+             '    uint64_t mark = mach_absolute_time();')
+    s = span(s, '    if (scaleRows) IOFree(scaleRows, scaleBytes);', '\n}\n\nvoid NativeGopDisplay::copyBandThreadMain')
+    s = once(s, 'w->result, w->doneLock, w->pending);', 'w->result, *w);')
+    for index in ('i', '0'):
+        s = once(s, f'&results[{index}], bandLock, &pending);', f'&results[{index}], works[{index}]);')
+    s = span(s, '    BandWork works[16] = {};', '    unsigned bandCount = 0;', """    auto *bands = reserveBands(plan, workerCount, scaled ? baseRows.width : 0);
+    if (!bands) {
+        // A dropped swap cannot be the base of the next damage-only job.
+        if (!job.refresh && job.kind == Job::kFull) fPanel.current = false;
+        return true;
+    }
+    auto *works = bands->works;
+    auto *results = bands->results;
+""")
+    for cond in ('i < plan.count', 'j < count'):
+        s = once(s, cond + ' && bandCount < 16;', cond + ';')
+    # Drop borrowed row descriptors and stack pointers only after the join.
+    return once(s, '        aborted |= result.aborted;', '        aborted |= result.aborted;\n        works[i] = {};')
+
+
+def check_band_worker(obj):
+    code = sp.check_output(['llvm-objdump', '-dr', obj], text=True)
+    blocks = re.split(r'(?m)^[0-9a-fA-F]+ <', code)
+    worker, = [b for b in blocks if b.startswith('__ZN') and '11composeBandE' in b.splitlines()[0]]
+    if '_IOMalloc' in worker or '_IOFree' in worker or not re.search(r'\bdsb\s+sy\b', worker):
+        raise ValueError(f'{obj}: expected allocation-free composeBand with a WC store barrier')
+
+
+def retire_panel(s):
+    s = once(s, '    void releaseBands();', '''    void releaseBands();
+    bool fBootPending = false;
+    void updatePanelRetry(const Job &job, bool pending) {
+        // Without a base or an enabled refresh policy, only a pending
+        // retirement can make progress on the next VBL.
+        __atomic_store_n(&fUnfinished, pending || (job.base && fRefreshPolicy), __ATOMIC_RELEASE);
+    }
+    // A missing layer zero stops refresh jobs. Neither a failed copy nor
+    // an unfinished cursor may leave the previous base on the boot frame.
+    void clearDroppedBase(const Job &job) {
+        if (job.refresh || job.kind != Job::kFull || job.base || !fScanout) return;
+        for (uint64_t y = 0; y < fVideo.v_height; ++y) {
+            auto *row = reinterpret_cast<volatile uint32_t *>(fScanout + y * fVideo.v_rowBytes);
+            for (uint64_t x = 0; x < fVideo.v_width; ++x) row[x] = gopcompose::kBlack;
+        }
+        __asm__ volatile("dsb sy" ::: "memory");
+    }
+    static bool uncertainFlip(const Sm8750DpuFlipRequest &r) {
+        return r.result == kSm8750DpuFlipLatch || r.result == kSm8750DpuFlipFault;
+    }
+    bool retireToBoot(const Job &job, Sm8750DpuFlipRequest &request, bool copied) {
+        // Even the first flip can time out with a producer window pending.
+        const bool exposed = fPanel.flipped || __atomic_load_n(&fBootPending, __ATOMIC_ACQUIRE) || uncertainFlip(request);
+        const bool boot = dpuFlip(nullptr, &request);
+        const bool pending = !boot && (exposed || uncertainFlip(request));
+        if (boot) {
+            setFlippedSurface(nullptr, {});
+            fPanel.flipped = false;
+            fPanel.cursor = {};
+        }
+        if (!copied || !boot) {
+            fPanel.current = false;
+            updatePanelRetry(job, pending);
+        }
+        // A swap that removes layer zero can already have stopped software VBL.
+        if (!__atomic_exchange_n(&fBootPending, pending, __ATOMIC_ACQ_REL) && pending && fJobDone)
+            fJobDone->interruptOccurred(nullptr, nullptr, 0);
+        return boot;
+    }''')
+    s = once(s, '        gopcompose::abortedJob(fPanel, plan, onPanel);', '''        gopcompose::abortedJob(fPanel, plan, onPanel);
+        clearDroppedBase(job);
+        if (!job.refresh && plan.bootBack && (fDpu || fPanel.flipped)) retireToBoot(job, request, false);
+        else if (!job.refresh && !job.base) updatePanelRetry(job, false);''')
+    s = once(s, '        if (compose(plan, job, base, cursor, o, onPanel, &copied)) return;', '''        if (compose(plan, job, base, cursor, o, onPanel, &copied)) {
+            if (plan.bootBack) retireToBoot(job, request, false);
+            return;
+        }''')
+    s = once(s, '            bootBack = fallback.bootBack;', '            bootBack = fallback.bootBack;\n            clearDroppedBase(job);')
+    s = once(s, 'if (fallback.preserve) {', 'if (job.base && fallback.preserve) {')
+    s = once(s, '        __atomic_store_n(&fUnfinished, true, __ATOMIC_RELEASE);',
+             '        updatePanelRetry(job, __atomic_load_n(&fBootPending, __ATOMIC_ACQUIRE));')
+    s = span(s, '                Sm8750DpuFlipRequest request;\n                dpuFlip(nullptr, &request);',
+             '            static unsigned undrawn;', '''                Sm8750DpuFlipRequest request{};
+                if (retireToBoot(job, request, false))
+                    GOPLOG("flip mode: boot framebuffer restored (preserved %u)\\n", unsigned(preserved));
+            }
+''')
+    s = once(s, '''            if (!dpuFlip(nullptr, &request)) return;
+            setFlippedSurface(nullptr, {});''', '''            if (!retireToBoot(job, request, copied)) return;''')
+    s = once(s, 'if (display->completeInFlight() || wake)',
+             'if (display->completeInFlight() || wake || __atomic_load_n(&display->fBootPending, __ATOMIC_ACQUIRE))')
+    s = once(s, '    // The refresh countdown of the frame on screen', '''    const bool retiring = __atomic_load_n(&fBootPending, __ATOMIC_ACQUIRE);
+    if (retiring) {
+        IOLockLock(fCopyLock);
+        IOLockWakeup(fCopyLock, &fSlot, true);
+        IOLockUnlock(fCopyLock);
+    }
+    // The refresh countdown of the frame on screen''')
+    # The service may have disabled IRQs on a fault. Reuse the software VBL
+    # until the DPU confirms boot, even with no layer from which to redraw.
+    s = once(s, '        fHwVsyncLive && fVsyncEvent != nullptr,',
+             '        !retiring && fHwVsyncLive && fVsyncEvent != nullptr,')
+    s = once(s, '    while (!fCopyStop) {', '    Job job;\n    while (!fCopyStop) {')
+    s = once(s, '''        Job job;
+        if (!fPanelPower.canPresent() || !gopcompose::takeJob(fSlot, fBusy, &job)) {''',
+             '''        const bool retiring = __atomic_load_n(&fBootPending, __ATOMIC_ACQUIRE);
+        if (!fPanelPower.canPresent() || (!retiring && !gopcompose::takeJob(fSlot, fBusy, &job))) {''')
+    s = once(s, 'const bool retired = waitFrame(job, fence);', 'const bool retired = !retiring && waitFrame(job, fence);')
+    s = once(s, '        erhaiTrace(fTrace, kErhaiTraceFenceDone,', '        if (!retiring) erhaiTrace(fTrace, kErhaiTraceFenceDone,')
+    s = once(s, '        runJob(job, retired, covered, &flipped);', '''        if (retiring) {
+            Sm8750DpuFlipRequest request{};
+            retireToBoot(job, request, false);
+        } else runJob(job, retired, covered, &flipped);''')
+    s = once(s, '        uint64_t done = 0;', '''        if (__atomic_load_n(&fBootPending, __ATOMIC_ACQUIRE)) {
+            // Keep the busy job and its references. Power and stop requests
+            // may have arrived while the DPU call ran outside the lock.
+            if (!fCopyStop && !fPanelPower.pending)
+                IOLockSleep(fCopyLock, &fSlot, THREAD_UNINT);
+            continue;
+        }
+        uint64_t done = 0;''')
+    return once(s, '''    IOLockUnlock(fCopyLock);
+    if (fPanelNeedsWake || fPanelTouch)''', '''    const bool held = fBusy.serial != 0;
+    fBusy = {};
+    IOLockUnlock(fCopyLock);
+    if (held) releaseJob(job);
+    if (fPanelNeedsWake || fPanelTouch)''')
+
+
 def panel(s):
     s = panel_rate(s)
     setter = '    IOReturn set_digital_out_mode(unsigned int, unsigned int) override;'
@@ -126,28 +282,14 @@ def panel(s):
         plan.tryFlip = true;
     if (plan.tryFlip) {''')
     s = once(s, 'nullptr : base, &request, frameCovered,', 'nullptr : base, &request, tiled ? covered : frameCovered,')
-    s = once(s, '    if (fDamageMode && !*flipped', '''    if (tiled && !*flipped) {
-        // On completion WindowServer can reuse the preceding surface. Retire
-        // its scanout, including any late latch, before dropping our reference.
-        Sm8750DpuFlipRequest boot{};
-        if (dpuFlip(nullptr, &boot)) {
-            setFlippedSurface(nullptr, {});
-            fPanel.flipped = false;
-            fPanel.cursor = {};
-        }
-        fPanel.current = false;
-        __atomic_store_n(&fUnfinished, true, __ATOMIC_RELEASE);
+    s = once(s, '    if (fDamageMode && !*flipped', '''    // Even an empty damage plan can have attempted a direct flip.
+    if (!*flipped && uncertainFlip(request)) plan.bootBack = true;
+    if (!*flipped && (tiled || (plan.bootBack && !plan.count))) {
+        retireToBoot(job, request, false);
         return;
     }
     if (fDamageMode && !*flipped''')
-    # Mirror the DP worker allocation. The 16 inline jobs would consume
-    # 5840 bytes on the kernel stack. Workers stop using them before signalling.
-    s = once(s, '    BandWork works[16] = {};', '''
-    auto *works = static_cast<BandWork *>(IOMalloc(16 * sizeof(BandWork)));
-    if (!works) return true;
-    bzero(works, 16 * sizeof(BandWork));''')
-    s = once(s, '        aborted |= result.aborted;\n    }',
-             '        aborted |= result.aborted;\n    }\n    IOFree(works, 16 * sizeof(BandWork));')
+    s = retire_panel(band_pool(s))
     for arg, short in [('native-gop-display-builtin', 'yg'), ('native-gop-display-flip-lossless', 'yl'),
                        ('sm8750-dpu-flip', 'yf'), ('erhai-backlight', 'y7bl')]:
         s = once(s, f'"{arg}"', f'"{short}"')

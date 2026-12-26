@@ -72,6 +72,29 @@ def flip(old, new):
         before_flip = 'noteDecodeErrors();'
         during_watch = 'noteDecodeErrors();\n      if (current.flagsStride && st.decodeErrors)'
     s = once(s, '  void noteLatchTimeout(', decoder + '  void noteLatchTimeout(')
+    # Resume invalidates the shadow snapshot. A stopped engine cannot rely
+    # on it to retire a timed-out revert, even after CTL_FLUSH clears.
+    settled = '    if (!unlatched || (hw.rd(path.flushPa()) & mask)) return;'
+    s = once(s, settled, settled + '''
+    if (state == State::failed && !programmedValid) {
+      if (!path.ok || !path.count || !sameTarget(programmed, Target{})) return;
+      uint32_t active = 0;
+      for (unsigned i = 0; i < path.count; ++i) {
+        const auto &p = path.pipe[i];
+        const auto b = kMdp + kPipes[p.pipe].base;
+        active |= 1u << kPipes[p.pipe].activeBit;
+        if (hw.rd(b + kSrc0Addr) != p.addr[0] || hw.rd(b + kYStride0) != p.ystride0 ||
+            hw.rd(b + kSrcFormat) != p.format[0] || (hw.rd(b + kMultirect) & 1u) != unsigned(p.multirect) ||
+            (p.multirect && (hw.rd(b + kSrc1Addr) != p.addr[1] || hw.rd(b + kSrcFormatRec1) != p.format[1])) ||
+            (ubwcReady && (hw.rd(b + kOpMode) != plainRows[i].opMode ||
+                           hw.rd(b + kSrc2Addr) != plainRows[i].flagsAddress ||
+                           hw.rd(b + kYStride1) != plainRows[i].flagsStride))) return;
+      }
+      if (hw.rd(path.ctlPa() + kCtlPipeActive) != active ||
+          hw.rd(path.ctlPa() + kCtlFetchActive) != active) return;
+      current = Target{};
+      slots.shown = slots.pending = -1;
+    }''')
     s = once(s, '    if (scaleReady) {\n      programmed = Target{};', '''    static_assert(kPanelWidth == 1904 && kPanelHeight == 3040 && kSplashStride == 7616);
     ubwcReady = path.ctl == 0 && path.count == 2 && path.flushMask == 3 &&
                 s.ctls[0].layerActive == 3 && s.ctls[0].pipeActive == 0x30000;
@@ -131,6 +154,26 @@ def flip(old, new):
 
 
 def kernel(s, gop):
+    # A failed revert can disable flips while CTL0 still owns the old surface.
+    # Serialize this answer with the watch, panel pause and the last flush.
+    s = span(s, '  if (!__atomic_load_n(&gServing, __ATOMIC_ACQUIRE)) {',
+             '  IOLock *lock = __atomic_load_n(&gLock, __ATOMIC_ACQUIRE);')
+    s = once(s, '  const bool before = gFlipper.watching();', '''  if (!__atomic_load_n(&gServing, __ATOMIC_ACQUIRE)) {
+    r->result = kSm8750DpuFlipOff;
+    if (!r->surface && !r->keepBase) {
+      if (gFlipper.state == flip::State::failed && gFlipper.unlatched) gFlipper.settle();
+      const auto &f = gFlipper;
+      const bool busy = f.unlatched || f.current.surface || f.cursorCurrent.visible() ||
+                        f.slots.shown >= 0 || f.slots.pending >= 0 ||
+                        f.cursorSlots.shown >= 0 || f.cursorSlots.pending >= 0;
+      r->result = busy ? kSm8750DpuFlipLatch : kSm8750DpuFlipShown;
+    }
+    r->latchUs = r->workUs = r->latched = 0;
+    r->latchTimeAbs = r->latchSeq = 0;
+    IOLockUnlock(lock);
+    return true;
+  }
+  const bool before = gFlipper.watching();''')
     # Match the IOSurface symbols used by the pinned v0.15 display driver.
     declarations = [next(line for line in gop.splitlines() if (name+'(') in line and '__asm' in line)
                     for name in ('ioSurfaceMemory', 'ioSurfaceProhibitsUseCount',
@@ -248,9 +291,10 @@ def test(out):
     model = model.replace('2400u << 16 | 1696', '3040u << 16 | 952').replace('6784', '3808')
     model = once(once(model, 'r.width = 3392;', 'r.width = 1904;'), 'r.height = 2400;', 'r.height = 3040;')
     (out/'panel_model.inc').write_text(model)
-    tests = ['test_panel', 'test_windows']
+    body = (out/'DpuFlip.cpp').read_text()
+    (out/'FlipFunction.inc').write_text(section(body, 'void flipPanelEnd(', 'bool vsyncFunction('))
+    tests = ['test_panel', 'test_boot_reply', 'test_windows']
     if os.environ.get('Y700_TM03'):
-        body = (out/'DpuFlip.cpp').read_text()
         (out/'ScanoutRead.inc').write_text(section(body, 'IOReturn scanoutRead(', '// The flip and slice workers'))
         tests.append('test_readout')
     for name in tests:

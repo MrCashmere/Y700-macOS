@@ -81,6 +81,7 @@ def display_models(tmp):
     """Exercise the staged source without a kernel collection or a board image."""
     import panel
     import external
+    import test_bands
     out = tmp/'panel'
     panel.prepare(out, UP)
     panel.test(out)
@@ -95,6 +96,7 @@ def display_models(tmp):
         shutil.copyfile(src, work/src.name)
     external.prepare(work)
     external.test(work)
+    test_bands.test(work, (work/'Internal.cpp').read_text())
 
 
 def inputs(tmp):
@@ -178,6 +180,7 @@ def link(tmp, build, personality, w, kc, *, ports, powerkit):
     shutil.copytree(tmp/'native-kexts'/GPU, k/GPU)
     shutil.copyfile(tmp/'native-kexts/Sm8750Gpu.json', k/'Sm8750Gpu.json')
     board_firmware.install(w/'original-gpu', k/GPU, tmp/'desktop')
+    from display import check_band_worker
     display = tmp/'display'
     import panel
     panel.build(tmp/'panel', UP)
@@ -190,6 +193,7 @@ def link(tmp, build, personality, w, kc, *, ports, powerkit):
     panel.check_headers(tmp/'panel', display, *cold, *timing)
     panel.install(tmp/'panel', k)
     refresh.install(tmp, build, k)
+    check_band_worker(display/'NativeGopDisplay.o')
     refresh.verify_mode_block(display/'NativeGopDisplay.o', k/'NativeGopDisplay/Y700RefreshGop.o')
     dp = k/'Sm8750Dp'
     entries = json.loads((dp/'objects.json').read_bytes())
