@@ -162,7 +162,9 @@ def confirm_dual(s):
     # Snapshot both controls at the post-vote gate. A new read in the
     # programming loop would come after DSI shadow writes on both links.
     s = once(s, 'const uint32_t cfg = rd32(intf + kIntfConfig);', 'const uint32_t cfg = intfConfig[i];')
-    s = span(s, '    const uint32_t startLine =', '    const uint32_t dsiActV =', '''    uint32_t curLine = 0;
+    s = span(s, '    // 2. Wait for a safe active-scanout window', '    const uint32_t dsiActV =',
+             '''    // Wait up to 20 ms for both interfaces to be in active scanout.
+    uint32_t curLine = 0;
     unsigned tries = 0;
     while (tries < 400 && !activeWindow(curLine)) {
         ++tries;
@@ -170,8 +172,12 @@ def confirm_dual(s):
     }
     // The DP worker can hold the bandwidth lock across an RPMh settlement.
     // Recheck both links, CTL and scan lines before the first timing write.
-    if (tries == 400 || !y700_bw_mode(m->vtotal(), hz, false) ||
-        !refreshActive(intfConfig) || rd32(gRegs.ctl0+kCtlFlush) || !activeWindow(curLine)) {
+    if (tries == 400 || !y700_bw_mode(m->vtotal(), hz, false)) {
+        IOLockUnlock(lock);
+        return kIOReturnNotReady;
+    }
+    if (!refreshActive(intfConfig) || rd32(gRegs.ctl0+kCtlFlush) || !activeWindow(curLine)) {
+        y700_bw_abort_mode();
         IOLockUnlock(lock);
         return kIOReturnNotReady;
     }
@@ -200,7 +206,13 @@ def prepare(tmp, *, powerkit=False):
         body = patch_display.refresh(body)
     if os.environ.get('Y700_TM03'):
         body = '''extern "C" bool y700_bw_mode(unsigned, unsigned, bool);
+extern "C" void y700_bw_abort_mode();
 ''' + body
+        # Display-off resets the GOP period tracker. Wake queries the live
+        # subscription and a direct flip cancels all 30 refresh ticks.
+        body = once(body, 'if (current && req->op == kSm8750DpuVsyncRegister && req->callback)',
+                    '''if (current && (req->op == kSm8750DpuVsyncDisable ||
+                        (req->op == kSm8750DpuVsyncRegister && req->callback)))''')
         body = once(body, 'void publishRate(uint32_t hz) {', '''void publishRate(uint32_t hz) {
     y700_bw_mode(y700refresh::findByHz(hz)->vtotal(), hz, true);''')
         body = confirm_dual(body)

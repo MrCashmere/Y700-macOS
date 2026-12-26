@@ -147,6 +147,18 @@ static void testPanelScale() {
     // All negative geometries have enough backing, including the padded crop cases.
     FakeSurface large(0x930000000ull,7680*3042);
     auto half = frame(large,3840,952,1520);
+    // Successive frame starts, including tight/padded rows and same-size
+    // decoder changes. Each visible target must use a single combined flush.
+    for (const auto &mode : kModes) {
+        const auto origin = r.hw.nowUs();
+        unsigned n = 0;
+        for (auto q : {plain,scaled,compact,small,compressed,half,small,scaled,boot}) {
+            const auto due = origin + ++n*1000000ull/mode.hz;
+            r.hw.nextFrame = due;
+            show(q);
+            CHECK(r.hw.nowUs() == due);
+        }
+    }
     show(half);
     refuse(r,scaled,kSm8750DpuFlipSize,false);
     for (auto [w,h] : {std::pair{1523,2432},{950,1520},{952,1519},{1906,2432},{1524,3042},{1902,3037}})
@@ -180,7 +192,7 @@ static void testPanelScale() {
     verify(boot);
     refuse(r,small,kSm8750DpuFlipFormat);
 
-    // A missed flush can be replaced with boot or land late. Neither half may switch early.
+    // Drain before replacing with boot, or discover the late latch on the next request.
     for (bool late : {false,true}) {
         r.dpu.latchNever = true;
         CHECK(r.f.request(scaled,true) == kSm8750DpuFlipLatch && !scaled.latched);
@@ -188,10 +200,14 @@ static void testPanelScale() {
         CHECK(pending >= 0 && r.f.unlatched && r.dpu.pendingFlush == 3 && r.f.slots.shown < 0);
         for (unsigned i : {0u,1u}) CHECK(r.dpu.act(i,kSrc0Addr) == kSplash && r.dpu.act(i,kSrcSize) == dst);
         r.dpu.latchNever = false;
-        if (!late) { show(boot); continue; }
+        if (!late) {
+            show(boot);
+            CHECK(r.f.st.lateLatches == 1);
+            continue;
+        }
         r.dpu.frame();
         CHECK(r.f.request(scaled,true) == kSm8750DpuFlipShown && !scaled.latched);
-        CHECK(r.f.st.lateLatches == 1 && r.f.slots.shown == pending && r.f.slots.pending < 0);
+        CHECK(r.f.st.lateLatches == 2 && r.f.slots.shown == pending && r.f.slots.pending < 0);
         verify(scaled);
     }
 
@@ -249,6 +265,219 @@ static void testPanelScale() {
             p.f.revert("end");
             CHECK(!p.hw.liveCookies);
         }
+    }
+
+    // Same source size, different decoder state. A geometry-only readback
+    // cannot distinguish the two. Both directions must also work late.
+    for (unsigned lane : {0u,1u}) for (bool late : {false,true}) for (bool tiled : {false,true}) {
+        for (auto reg : {kSrc0Addr,kSrc2Addr,kYStride1,kOpMode,kSrcFormat,kUnpack,kUbwcStatic,
+                         kFetchConfig,kCdpCntl,kCreqLut0,kCreqLut1}) {
+            Rig p;
+            auto from = tiled ? scaled : small, to = tiled ? small : scaled;
+            CHECK(p.ready() && p.f.request(from,true) == kSm8750DpuFlipShown);
+            const auto shown = p.f.slots.shown;
+            p.dpu.dropOnce = pipe(lane)+reg;
+            p.dpu.latchNever = late;
+            CHECK(p.f.request(to,true) == kSm8750DpuFlipLatch && !to.latched);
+            p.dpu.latchNever = false;
+            p.dpu.frame();
+            p.f.settle();
+            CHECK(!p.dpu.dropOnce && p.f.slots.shown == shown && !p.f.st.lateLatches);
+            CHECK(p.f.current.flagsStride == (tiled ? 0u : 128u));
+            CHECK(p.f.request(to,true) == kSm8750DpuFlipShown && to.latched && !p.f.unlatched);
+            CHECK(p.dpu.act(lane,kOpMode) == (scale::kPixelExtension | unsigned(tiled)));
+            CHECK(p.dpu.act(lane,kSrc0Addr) == p.f.current.base && p.f.slots.pending < 0);
+            p.f.revert("end");
+            CHECK(!p.hw.liveCookies);
+        }
+    }
+
+    // VIG1 reports bad phase after both addresses actually latched. Further
+    // timeouts can overwrite pending. Filling the four windows must not
+    // translate the still-scanned IOVA to the fifth surface's pages.
+    {
+        Rig p;
+        CHECK(p.ready() && p.f.request(plain,true) == kSm8750DpuFlipShown);
+        p.hw.onVsyncIrq = [&] { p.dpu.regs[pipe(1)+0xa10] = 0; return false; };
+        CHECK(p.f.request(scaled,true) == kSm8750DpuFlipLatch && !scaled.latched);
+        p.hw.onVsyncIrq = {};
+        const auto live = p.dpu.act(0,kSrc0Addr);
+        CHECK(p.f.slots.pending >= 0 && live == sm::slotIova(unsigned(p.f.slots.pending)));
+        p.dpu.latchNever = true;
+        for (auto q : {small,compressed,next}) {
+            CHECK(p.f.request(q,true) == kSm8750DpuFlipLatch && !q.latched);
+            uint64_t actual = 0;
+            CHECK(a.refs && p.smmu.translate(live,&actual) && actual == a.pages[0]);
+            CHECK(p.dpu.act(1,kSrc0Addr) == live && p.dpu.lastFetch.front() == a.pages[0]);
+        }
+        p.dpu.latchNever = false;
+        CHECK(p.f.request(boot) == kSm8750DpuFlipShown && boot.latched && !p.f.unlatched);
+        CHECK(p.f.request(next,true) == kSm8750DpuFlipShown && next.latched);
+        p.f.revert("end");
+        CHECK(!p.hw.liveCookies);
+    }
+
+    // A pending base is not a cursor-only completion. Conversely a base
+    // retry with cursor Keep must preserve the last confirmed glyph.
+    {
+        Rig p;
+        FakeSurface glyph(0x940000000ull,64*256), other(0x950000000ull,64*256);
+        auto move = boot;
+        move.keepBase = 1;
+        move.cursor = curReq(&glyph,928,400);
+        CHECK(p.ready() && p.f.request(plain,true) == kSm8750DpuFlipShown);
+        p.dpu.latchNever = true;
+        CHECK(p.f.request(scaled,true) == kSm8750DpuFlipLatch);
+        const auto pending = p.f.slots.pending;
+        p.dpu.latchNever = false;
+        CHECK(p.f.request(move,true) == kSm8750DpuFlipLatch && !move.latched && p.f.unlatched);
+        p.dpu.frame();
+        CHECK(p.f.request(move,true) == kSm8750DpuFlipShown && move.latched);
+        CHECK(p.f.slots.shown == pending && p.f.slots.pending < 0 && p.f.current.base == p.dpu.act(1,kSrc0Addr));
+        const auto glyphSlot = p.f.cursorSlots.shown;
+        auto combined = small;
+        combined.cursor = curReq(&other,948,407);
+        p.dpu.dropOnce = pipe(8)+kSrc0Addr;
+        CHECK(p.f.request(combined,true) == kSm8750DpuFlipLatch && !combined.latched);
+        CHECK(p.f.cursorSlots.shown == glyphSlot && glyph.refs && other.refs);
+        CHECK(p.f.request(next,true) == kSm8750DpuFlipShown && next.latched);
+        CHECK(p.f.cursorSlots.shown == glyphSlot && p.f.cursorSlots.pending < 0);
+        CHECK(p.dpu.act(8,kSrc0Addr) == sm::cursorSlotIova(unsigned(glyphSlot)));
+        CHECK(p.dpu.act(8,kOutXy) == (400u<<16 | 928) && p.f.cursorCurrent.visible());
+        move.cursor = curReq(nullptr,0,0);
+        p.dpu.latchNever = true;
+        CHECK(p.f.request(move,true) == kSm8750DpuFlipLatch);
+        CHECK(p.f.request(move,true) == kSm8750DpuFlipLatch && !move.latched && p.f.cursorSlots.shown == glyphSlot);
+        p.dpu.latchNever = false;
+        CHECK(p.f.request(move,true) == kSm8750DpuFlipShown && move.latched && p.f.cursorSlots.shown < 0);
+        p.f.revert("end");
+        CHECK(!p.hw.liveCookies);
+    }
+
+    // A missed CTL write leaves correct shadows and the old active pipes.
+    // Exercise a single loss and a persistent failure, then recover.
+    {
+        struct Measured : HostHw {
+            using HostHw::HostHw;
+            bool loseFlush = false, edgeOnRestore = false;
+            unsigned reads = 0;
+            uint32_t rd(uint64_t pa) { ++reads; return HostHw::rd(pa); }
+            void wr(uint64_t pa,uint32_t v) {
+                if (!(loseFlush && pa == DpuModel::kFlush)) HostHw::wr(pa,v);
+                if (edgeOnRestore && pa == kMdp+kPipes[0].base+kSrcSize) {
+                    edgeOnRestore = false;
+                    CHECK(!dpu.pendingFlush);
+                    dpu.frame();
+                }
+            }
+        };
+        Rig p;
+        Measured hw{p.dpu,p.smmu,p.ram};
+        Flipper<Measured> f{hw};
+        f.cfg = p.f.cfg;
+        f.cfg.level = 4;
+        f.pages = p.pageList.data();
+        CHECK(f.ladder(p.s,p.m,false) && f.request(plain,true) == kSm8750DpuFlipShown);
+        p.dpu.dropOnce = DpuModel::kFlush;
+        CHECK(f.request(scaled,true) == kSm8750DpuFlipShown && scaled.latched && scaled.latchUs);
+        CHECK(p.dpu.act(0,kSrc0Addr) == f.current.base && p.dpu.act(1,kSrc0Addr) == f.current.base);
+        hw.reads = 0;
+        CHECK(f.request(next,true) == kSm8750DpuFlipShown && next.latched);
+        CHECK(hw.reads < 20); // address flips do not replay a full QSEED comparison
+        const auto live = f.current.base;
+        hw.loseFlush = true;
+        CHECK(f.request(boot) == kSm8750DpuFlipLatch && !boot.latched);
+        p.dpu.frame();
+        f.settle();
+        CHECK(f.unlatched && f.current.base == live && p.dpu.act(1,kSrc0Addr) == live && b.refs);
+        hw.loseFlush = false;
+        CHECK(f.request(boot) == kSm8750DpuFlipShown && boot.latched && !f.unlatched);
+        // A frame start immediately after VIG0's first restore write
+        // used to latch 952x3040 on the still-mapped 1524x2432 image.
+        for (auto back : {plain,boot}) {
+            p.dpu.latchNever = true;
+            CHECK(f.request(scaled,true) == kSm8750DpuFlipLatch);
+            p.dpu.latchNever = false;
+            hw.edgeOnRestore = true;
+            CHECK(f.request(back,true) == kSm8750DpuFlipShown && back.latched);
+            CHECK(!hw.edgeOnRestore && f.state == State::ready && !f.fsr() && !f.st.underruns);
+        }
+        f.revert("end");
+        CHECK(!hw.liveCookies);
+    }
+
+    // A missing source size used to fault against the smaller allocation
+    // during the first scan, before normal post-latch checks could run.
+    for (unsigned lane : {0u,1u}) {
+        Rig p;
+        CHECK(p.ready() && p.f.request(plain,true) == kSm8750DpuFlipShown);
+        const auto live = p.f.current;
+        const auto count = p.dpu.flushWrites;
+        p.dpu.dropOnce = pipe(lane)+kSrcSize;
+        CHECK(p.f.request(scaled,true) == kSm8750DpuFlipLatch && !scaled.latched);
+        CHECK(p.dpu.flushWrites == count && p.f.state == State::ready && !p.f.fsr());
+        CHECK(sameTarget(p.f.current,live) && p.dpu.act(lane,kSrc0Addr) == live.base);
+        CHECK(p.f.request(scaled,true) == kSm8750DpuFlipShown && scaled.latched);
+        p.f.revert("end");
+        CHECK(!p.hw.liveCookies);
+    }
+
+    // The old compressed frame can report an error while the new
+    // submission is waiting for its CTL drain. Never clear it by staging
+    // the next compressed surface, even on an identical-size retry.
+    for (unsigned lane : {0u,1u}) for (bool same : {false,true}) {
+        Rig p;
+        CHECK(p.ready() && p.f.request(plain,true) == kSm8750DpuFlipShown);
+        p.dpu.latchNever = true;
+        CHECK(p.f.request(small,true) == kSm8750DpuFlipLatch);
+        p.dpu.latchNever = false;
+        bool injected = false;
+        p.hw.onVsyncIrq = [&] {
+            if (!injected) p.dpu.regs[pipe(lane)+kUbwcError] = 1;
+            injected = true;
+            return false;
+        };
+        auto &q = same ? small : compressed;
+        const auto count = p.dpu.flushWrites;
+        CHECK(p.f.request(q,true) == kSm8750DpuFlipLatch && !q.latched);
+        CHECK(injected && p.dpu.flushWrites == count && p.f.st.lateLatches == 1 && p.f.st.decodeErrors == 1);
+        p.hw.onVsyncIrq = {};
+        CHECK(p.f.request(boot) == kSm8750DpuFlipShown && !p.f.current.surface);
+        CHECK(p.f.request(q,true) == kSm8750DpuFlipFormat && !q.latched);
+        CHECK(p.f.request(scaled,true) == kSm8750DpuFlipShown && scaled.latched);
+        p.f.revert("end");
+        CHECK(!p.hw.liveCookies);
+    }
+
+    // No prior shown slot on the first timed-out frame. The watch must
+    // discover the late latch and keep the mapping on a failed fault revert.
+    for (unsigned lane : {0u,1u}) {
+        Rig p;
+        auto big = frame(large,pitch);
+        CHECK(p.ready());
+        p.dpu.latchNever = true;
+        CHECK(p.f.request(big,true) == kSm8750DpuFlipLatch && p.f.watching());
+        p.dpu.latchNever = false;
+        p.dpu.frame();
+        p.f.watch();
+        CHECK(p.f.st.lateLatches == 1 && p.f.current.surface && p.f.slots.shown >= 0);
+        p.dpu.dropOnce = pipe(lane)+kSrc0Addr;
+        p.smmu.fault(p.f.current.base,3,2);
+        p.f.watch();
+        p.f.settle();
+        CHECK(p.f.state == State::failed && p.f.unlatched && p.f.smmuOn && large.refs);
+        CHECK(p.f.slots.shown >= 0 && p.f.current.surface && !p.dpu.dropOnce);
+        p.f.revert("end");
+        CHECK(!p.hw.liveCookies && !p.f.smmuOn);
+    }
+
+    for (bool prior : {false,true}) {
+        Rig p;
+        CHECK(p.ready() && p.f.request(scaled,true) == kSm8750DpuFlipShown);
+        if (prior) p.smmu.fault(p.f.current.base,3,2);
+        else p.smmu.faultAfter = 1;
+        CHECK(p.f.request(boot) == kSm8750DpuFlipFault && !boot.latched);
+        CHECK(p.f.state == State::failed && !p.f.current.surface && !p.f.smmuOn && !p.hw.liveCookies);
     }
 
     enum Fault { version0, version1, shifted, split, fourPipes, fetch, singleDsi, extraDsi };

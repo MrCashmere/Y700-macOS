@@ -16,7 +16,7 @@ bool fCopyAB = false, fPanelNeedsWake = false, fPanelTouch = false;
 bool fShotEnabled = true, fLastFlipped = false, fUnfinished = false;
 unsigned fCopyModeWanted = 0, fCopyMode = 0, fAbSwitches = 0;
 uint64_t fWakeLate = 0, fWakeMaxNs = 0, fCopyRequestTime = 0, fShotEpoch = 0;
-uint64_t fWaitSerial = 0, fDoneSerial = 0;
+uint64_t fWaitSerial = 0, fDoneSerial = 0, fPresentedContent = 0;
 bool fDpu = true, fFlipMode = true, fHwCursor = false, fDamageMode = true;
 bool fFrameCovered = true, fDamageAuditOff = false, fBacklightCallout = false;
 bool fAuditFailedNow = false;
@@ -30,6 +30,9 @@ BaseGeometry fFlippedGeometry{};
 unsigned mode = 0, boots = 0, released = 0, reads = 0, complete = 0;
 unsigned sleeps = 0, wakes = 0;
 bool allowBoot = false, softwareTick = false;
+#ifdef Y700_TM03
+enum { kBusyTile=24, kBusyExpiry, kBusyStop, kNewerSwap, kPauseWake, kWakeReplay, kWakeBusy, kLateRefresh, kNoBaseCursor };
+#endif
 
 void releaseSurfaceMaps() { assert(false); }
 void releaseJob(const Job &) { ++released; }
@@ -40,6 +43,18 @@ void setFlippedSurface(const RowSource *s, BaseGeometry) {
 bool waitFrame(const Job &job, uint32_t &) {
     if (!job.serial) return true; // preservation rechecks the previous surface
     ++reads;
+#ifdef Y700_TM03
+    if (mode >= kBusyTile && mode <= kNewerSwap && job.serial==2) {
+        assert(job.refresh == (reads>2));
+        return mode==kBusyTile && reads==4;
+    }
+    if (mode==kNewerSwap && job.serial==3) {
+        assert(job.refresh && fPanelPolls==1 && fBusy.serial==3 && !fSlot.busy);
+    }
+    if (mode==kPauseWake) assert(job.refresh == (reads>1));
+    if (mode==kWakeBusy && reads==2) return false;
+    if (mode==kNoBaseCursor) return false;
+#endif
     if ((mode == 20 || mode == 23) && job.serial == 1) return false;
     if (mode >= 16 && mode <= 19 && job.serial == 2) {
         assert(!job.base && job.overlay);
@@ -56,10 +71,28 @@ struct Image {
     bool compressed = false;
     bool tiled() const { return compressed; }
 };
-Image y700Image(const RowSource *s) { return {{}, s && s->format == kFormatBGRALossless}; }
+Image y700Image(const RowSource *s) {
+    const bool tiled = s && s->format == kFormatBGRALossless;
+    // The bands harness only names Layout::linear. A tiled source is never a row source.
+    return {static_cast<y700frame::Layout>(tiled), tiled};
+}
 bool dpuFlip(const RowSource *s, Sm8750DpuFlipRequest *r) {
     assert(fShotEpoch & 1);
     if (s) {
+#ifdef Y700_TM03
+        if (mode>=kBusyTile && mode<=kNewerSwap && reads==1) return true;
+        if (mode==kPauseWake && !wakes) {
+            assert(fPanelPower.request(false));
+            r->result=kSm8750DpuFlipPaused;
+            return false;
+        }
+        if (mode==kLateRefresh && reads==1) {
+            assert(fBusy.refresh);
+            fAbortSerial=fBusy.serial;
+            r->result=kSm8750DpuFlipLatch;
+            return false;
+        }
+#endif
         if (mode == 18) { r->result = kSm8750DpuFlipFormat; return false; }
         if (mode >= 9 && mode < 16) {
             r->result = (mode & 1) ? kSm8750DpuFlipLatch : kSm8750DpuFlipFault;
@@ -90,6 +123,7 @@ bool dpuFlip(const RowSource *s, Sm8750DpuFlipRequest *r) {
 bool y700_cursor_flip(void *, const RowSource *s, Sm8750DpuFlipRequest *r, bool, const BaseGeometry *,
                       bool, const RowSource *, const Overlay *, const Rect *) { return dpuFlip(s,r); }
 bool compose(const Plan &p, const Job &j, const RowSource *b, const RowSource *, const Overlay &, Rect, bool *copied) {
+    assert(!y700Image(b).tiled());
     const bool aborted = draw(p,j,b ? *b : RowSource{},copied);
     if (mode == 15 && p.damage) {
         assert(!aborted && *copied);
@@ -106,7 +140,7 @@ void runJob(const Job &job, bool retired, bool covered, bool *flipped) {
     const Rect whole = panelRect(uint32_t(fVideo.v_width),uint32_t(fVideo.v_height)), onPanel{};
     const BaseGeometry geometry{whole,whole};
     const Overlay o{};
-    const bool scaled = false, fullDue = false;
+    const bool scaled = job.geometry.source.w != 0, fullDue = false;
     const unsigned jobStart = 1;
     if (!retired) {
         const auto fallback = unfinishedBootBack(fPanel,job.refresh,shown,geometry,whole);
@@ -116,6 +150,9 @@ void runJob(const Job &job, bool retired, bool covered, bool *flipped) {
         assert(bootBack == fallback.bootBack);
         return;
     }
+#ifdef Y700_TM03
+    const bool retry=fUnfinished;
+#endif
 #include "RunJob.inc"
     (void)latched;
 }
@@ -146,7 +183,143 @@ template<class T> T at(NativeGopDisplay *,int) { return nullptr; }
 #undef erhaiTrace
 #undef GOPLOG
 
+#ifdef Y700_TM03
+void testPanelHold(unsigned scenario) {
+    mode=scenario;
+    gCopyThreads=1;
+    fTables->init();
+    uint32_t front[16]{}, producer[16]{};
+    const RowSource a{reinterpret_cast<uint8_t *>(producer),16,4,4,kFormatBGRA};
+    RowSource tile=a, later=a;
+    tile.format=kFormatBGRALossless;
+    fVideo={4,4,16};
+    fScanout=reinterpret_cast<uint8_t *>(front);
+    slotEvent=&fSlot;
+    allowBoot=mode!=kLateRefresh;
+    if (mode==kWakeBusy) {
+        fRefreshPolicy=kRefreshOff;
+        fPipe.refreshLeft=kRefreshTicks;
+        swap_begin_gated();
+        assert(!fPipe.refreshLeft);
+    }
+    auto submit=[&](const RowSource *s) {
+        SwapLayers layers{};
+        layers.mask=1;
+        layers.surface[0]=s;
+        LayerChange change{};
+        Job job=fPipe.swapJob(layers,false,0,true,&change);
+        const auto admitted=admitSwap(fSlot,fBusy,job,change,kDeferAlways);
+        assert(admitted.waitSerial==job.serial && admitted.offer==Offer::Taken);
+        if (flights.empty()) fWaitSerial=job.serial;
+        flights.push({nullptr,0,job.serial,0});
+        fPipe.pending=true;
+    };
+    auto retry=[&] {
+        Job j{},displaced{};
+        assert(fPipe.retryJob(fUnfinished,&j));
+        assert(offer(fSlot,j,&displaced)==Offer::Taken);
+    };
+    if (mode==kNoBaseCursor) {
+        fPanel.cursor={2,2,1,1};
+        front[10]=0xff123456u;
+        Job j{},displaced{};
+        j.kind=Job::kCursor;
+        j.overlay=&a;
+        j.serial=1;
+        assert(offer(fSlot,j,&displaced)==Offer::Taken);
+    } else if (mode==kLateRefresh) {
+        fPipe.layers.surface[0]=&a;
+        fPipe.layers.geometry.source={0,0,2,2};
+        fUnfinished=true;
+        retry();
+    } else submit(mode<=kNewerSwap ? &tile : &a);
+    unsigned step=0;
+    idle=[&] {
+        assert(++step<=kRefreshTicks+4 && !(fShotEpoch&1));
+        if (mode==kNoBaseCursor) {
+            assert(!fUnfinished && !boots && released==1 && fPanel.cursor.empty());
+            for (auto pixel : front) assert(pixel==kBlack);
+            fCopyStop=true;
+        } else if (mode==kLateRefresh) {
+            if (step==1) {
+                assert(fBusy.refresh && fBootPending && !released && !fDoneSerial && boots==1);
+                const auto before=slotWakeups;
+                jobDoneAction(this,nullptr,0);
+                assert(softwareTick && slotWakeups>before);
+                allowBoot=true;
+            } else {
+                assert(boots==2 && !panelHeld() && released==1 && fDoneSerial==1 && fUnfinished);
+                fCopyStop=true;
+            }
+        } else if (mode==kPauseWake) {
+            if (step==1) {
+                assert(sleeps==1 && fBusy.serial==1 && !released && !fDoneSerial && !boots);
+                assert(fPanelPower.request(true));
+            } else {
+                jobDoneAction(this,nullptr,0);
+                assert(wakes==1 && !panelHeld() && complete==1 && reads==2 && released==1);
+                assert(shown==&a && !boots && !fUnfinished);
+                fCopyStop=true;
+            }
+        } else if (step==1) {
+            jobDoneAction(this,nullptr,0);
+            assert(complete==1 && !fPipe.pending && !fPipe.refreshLeft);
+            if (mode==kWakeReplay || mode==kWakeBusy) {
+                assert(shown==&a && fPanelPower.request(false));
+            } else {
+                assert(shown==&tile);
+                submit(&a);
+            }
+        } else if (mode==kWakeReplay || mode==kWakeBusy) {
+            if (step==2) {
+                assert(sleeps==1 && fPanelPower.request(true));
+            } else if (step==3 || (mode==kWakeBusy && step==4)) {
+                jobDoneAction(this,nullptr,0);
+                assert(wakes==1 && fUnfinished && !fPipe.refreshLeft);
+                retry();
+            } else {
+                assert(shown==&a && reads==(mode==kWakeBusy ? 3u : 2u) && released==reads && !boots && !fUnfinished);
+                fCopyStop=true;
+            }
+        } else if (panelHeld()) {
+            assert(fBusy.serial==2 && fDoneSerial==1 && released==1 && !boots && shown==&tile);
+            jobDoneAction(this,nullptr,0);
+            assert(complete==1 && softwareTick && fPipe.pending);
+            if (mode==kBusyStop) fCopyStop=true;
+            if (mode==kNewerSwap) submit(&later);
+        } else {
+            jobDoneAction(this,nullptr,0);
+            assert(!fBusy.serial && !fPipe.pending && complete==released);
+            if (mode==kBusyExpiry) {
+                assert(reads==kRefreshTicks+2 && !shown && boots==1 && fUnfinished);
+            } else if (mode==kNewerSwap) {
+                assert(shown==&later && complete==3 && reads==3 && !boots && !fUnfinished);
+            } else {
+                assert(mode==kBusyTile && shown==&a && complete==2 && reads==4 && !boots && !fUnfinished);
+            }
+            fCopyStop=true;
+        }
+    };
+    copyLoop();
+    if (mode==kBusyStop) assert(complete==1 && released==2 && !fBusy.serial && !boots);
+    stopCopies();
+    assert(live.empty());
+    idle={};
+    slotEvent=nullptr;
+    gCopyThreads=6;
+}
+#endif
+
 void testRetirement(unsigned scenario) {
+#ifdef Y700_TM03
+    if (!scenario) {
+        for (unsigned test=kBusyTile; test<=kNoBaseCursor; ++test) {
+            NativeGopDisplay d;
+            d.testPanelHold(test);
+        }
+        puts("PASS TM03 busy tile: bounded poll, newer swap, stop, pause/wake, static replay and late refresh abort");
+    }
+#endif
     mode = scenario;
     const bool noRetirement = mode == 20 || mode == 23;
     const bool policyOff = mode == 21 || mode == 22;

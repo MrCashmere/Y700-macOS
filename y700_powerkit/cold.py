@@ -15,50 +15,87 @@ DPU = ROOT/'y700-macos/drivers/soc/display/Sm8750Dpu'
 
 
 def restore_scale(out, body):
-    # The I snapshot already saves the VIG geometry, phases and preload.
-    # Coefficient RAM is lost across MDSS collapse. Rebuild it from the
-    # same table as the panel driver before the first post-wake CTL flush.
-    source = ROOT.parent/'turnip-upstream-015/drivers/soc/display'/DPU.name
-    for name in ('DpuScale.h', 'DpuScaleLut.h'):
+    # Use the same layout and QSEED contracts as the TM03 producer.
+    upstream = ROOT.parent/'turnip-upstream-015/drivers'
+    source = upstream/'soc/display'/DPU.name
+    for name in ('DpuScale.h', 'DpuScaleLut.h', 'DpuUbwc.h'):
         shutil.copyfile(source/name, out/name)
-    shutil.copyfile(ROOT/'y700_turnipmetal/PanelScale.h', out/'PanelScale.h')
-    body = once(body, '#include "DpuSurvey.h"', '#include "DpuSurvey.h"\n#include "PanelScale.h"')
-    body = once(body, 'struct Snapshot {', '''struct Snapshot {
-  uint32_t scaleWidth = 0, scaleHeight = 0;''')
+    for name in ('PanelScale.h', 'Layout.h'):
+        shutil.copyfile(ROOT/'y700_turnipmetal'/name, out/name)
+    shutil.copyfile(upstream/'common/include/SurfacePixels.h', out/'SurfacePixels.h')
+    shutil.copyfile(patch_display.HERE/'ColdVig.inc', out/'ColdVig.inc')
+    shutil.copyfile(patch_display.HERE/'ColdCursor.h', out/'ColdCursor.h')
+    body = once(body, 'struct Snapshot {', 'struct Snapshot {\n  coldCursor::Saved cursorState{};')
+    body = once(body, '#include "DpuSurvey.h"', '''#include "DpuSurvey.h"
+#include "ColdCursor.h"
+#include "DpuUbwc.h"
+#include "PanelScale.h"
+#include "Layout.h"''')
+    body = once(body, 'inline uint32_t phyWord(', '#include "ColdVig.inc"\ninline uint32_t phyWord(')
+    clocks = '    s.gccAxi = io.rd(kGcc + kGccDispHfAxi);'
+    body = once(body, clocks, clocks + '''
+    if ((!branchOn(s.mdp) && !branchHwGated(s.mdp)) || s.mdpLut == ~0u || s.vsync == ~0u || s.gccAxi == ~0u)
+      return *why = "unusable panel clocks", false;
+    for (unsigned p = 0; p < 2; ++p)
+      if ((s.ccUse & (1u << p)) && (s.pll[p][0] == ~0u || s.pll[p][1] == ~0u))
+        return *why = "panel PLL rate unreadable", false;''')
     capture = '    for (unsigned k = 0; k < kDpu.n; ++k) s.dpu[k] = io.rd(kMdss + kDpu.off[k]);'
     body = once(body, capture, capture + '''
-    const auto saved = [&](uint64_t pa) -> uint32_t {
-      for (unsigned k = 0; k < kDpu.n; ++k)
-        if (kMdss + kDpu.off[k] == pa) return s.dpu[k];
-      return ~0u;
-    };
-    const uint64_t left = kMdp + kPipes[0].base, right = kMdp + kPipes[1].base;
-    const bool pair = (saved(kMdp + kCtlBase + kCtlPipeActive) & 0xf0000u) == 0x30000u;
-    const auto native = kPanelHeight << 16 | kPanelWidth / 2;
-    const bool scaled = saved(left + kSrcSize) != native || saved(right + kSrcSize) != native;
-    if (saved(left + 0xa04) == scale::kOpModeSeparableOpaque ||
-        saved(right + 0xa04) == scale::kOpModeSeparableOpaque ||
-        (pair && (scaled || ((saved(left + 0xa04) | saved(right + 0xa04)) & 1u)))) {
-      const uint32_t size = saved(left + kSrcSize);
-      s.scaleWidth = 2 * (size & 0xffffu);
-      s.scaleHeight = size >> 16;
-      if (!pair || (saved(kMdp + kCtlBase + kCtlFetchActive) & 0xf0000u) != 0x30000u ||
-          saved(kMdp + kCtlBase + kCtlIntfActive) != slices::kIntfFlushDsi ||
-          !panelScale::matches(saved, s.scaleWidth, s.scaleHeight))
-        return *why = "inconsistent panel scalers", false;
-    }''')
+    const auto saved = [&](uint64_t pa) { return vig::saved(s, pa); };
+    if (!s.cursorState.capture([&](uint64_t pa) { return coldCursor::dma(pa) ? io.rd(pa) : saved(pa); }))
+      return *why = "inconsistent panel cursor", false;
+    if (!vig::timing(s, saved)) return *why = "inconsistent panel timing", false;
+    if (!vig::matches(s, saved))
+      return *why = "inconsistent panel scalers", false;
+    if (saved(vig::pipe(0) + kSrcSize) != vig::native)
+      for (unsigned i = 0; i < 2; ++i)
+        if (io.rd(vig::pipe(i) + 0xa00) != scale::kQseed4Version)
+          return *why = "panel scaler unavailable", false;''')
+    # A cleared RCG update bit or a locked PLL alone cannot confirm its rate.
+    body = once(body, '    clear(cmd, kRcgRootEn);', '''    clear(cmd, kRcgRootEn);
+    constexpr auto rate = kRcgSrcMask | 0x1fu; // parent and half-integer divider
+    if ((i == kRcgMdp || i == kRcgAhb) && ((control(cmd + 4) ^ (park ? 0u : s.rcgCfg[i])) & rate))
+      return fail("unconfirmed panel clock source");''')
+    body = once(body, '      if ((s.ccUse & (1u << p)) && !pllOn(p)) return false;', '''      if (s.ccUse & (1u << p)) {
+        if (!pllOn(p)) return false;
+        for (unsigned k = 0; k < 2; ++k)
+          if (control(kDispCc + kCcPll[p] + kPllWords[k]) != s.pll[p][k])
+            return fail("unconfirmed panel PLL rate");
+      }''')
+    axi = '    wr(kGcc + kGccDispHfAxi, s.gccAxi);'
+    body = once(body, axi, axi + '''
+    const auto vote = control(kGcc + kGccDispHfAxi);
+    if (!r.ok || ((vote ^ s.gccAxi) & kCbcrEnable)) return fail("unconfirmed display AXI vote");''')
+    flush = '      wr(b + kCtlFlush, flush);'
+    body = once(body, flush, '      if (!r.ok) return false;\n' + flush + '\n      if (!r.ok) return false;')
     replay = '    for (unsigned k = kDpuUbwcWords; k < kDpu.n; ++k) wr(kMdss + kDpu.off[k], s.dpu[k]);'
-    return once(body, replay, replay + '''
-    if (s.scaleWidth) {
-      if (!r.ok || !panelScale::matches([this](uint64_t pa){ return control(pa); }, s.scaleWidth, s.scaleHeight))
-        return fail("unconfirmed panel scaling");
-      const uint64_t pair[] = {kMdp + kPipes[0].base, kMdp + kPipes[1].base};
-      const auto *lut = scale::kSepLut[scale::lutRow(dpuWord(pair[0]+0xa10), dpuWord(pair[0]+0xa14))];
-      for (const auto b : pair) {
-        for (unsigned j = 0; j < scale::kSepLutWords; ++j)
-          wr(b + 0xa00 + scale::kLutY + 4*j, lut[j]);
-        if (!r.ok) return false;
-        wr(b + scale::kLutCtrl, scale::kLutSwap);
+    body = once(body, '  if (!io.wr(kMdp + kTopIntr2En,', '''  if (!vig::restored(s, [&](uint64_t pa, uint32_t) { return io.rd(pa); }) ||
+      !s.cursorState.matches([&](uint64_t pa) { return io.rd(pa); })) return false;
+  if (!io.wr(kMdp + kTopIntr2En,''')
+    return once(body, replay, '''    const bool scaled = dpuWord(vig::pipe(0) + kSrcSize) != vig::native;
+    const auto mdp = control(kDispCc + kCcMdp);
+    if ((!branchOn(mdp) && !branchHwGated(mdp)) ||
+        (scaled && !vig::running(control(kDispCc + kCcMdpLut)))) return fail("panel clocks unavailable");
+    if (scaled)
+      for (unsigned i = 0; i < 2; ++i)
+        if (control(vig::pipe(i) + 0xa00) != scale::kQseed4Version) return fail("panel scaler unavailable");
+''' + replay + '''
+    const auto read = [this](uint64_t pa, uint32_t expected) {
+      // All ones can be data in a raw LUT. Controls were checked on entry.
+      return expected == ~0u ? io.rd(pa) : control(pa);
+    };
+    if (!r.ok || !vig::restored(s, read)) return fail("unconfirmed panel scaling");
+    if (!s.cursorState.restore(*this)) return fail("unconfirmed panel cursor");
+    if (scaled) {
+      const auto b = vig::pipe(0);
+      const auto *lut = scale::kSepLut[scale::lutRow(dpuWord(b+0xa10), dpuWord(b+0xa14))];
+      for (unsigned i = 0; i < 2; ++i)
+        for (unsigned j = 0; j < scale::kSepLutWords; ++j) {
+          wr(vig::pipe(i) + 0xa00 + scale::kLutY + 4*j, lut[j]);
+          if (!r.ok) return false;
+        }
+      for (unsigned i = 0; i < 2; ++i) {
+        wr(vig::pipe(i) + scale::kLutCtrl, scale::kLutSwap);
         if (!r.ok) return false;
       }
     }''')
@@ -85,25 +122,8 @@ def prepare(out):
     if os.environ.get('Y700_TM03_PANEL_144'):
         if not os.environ.get('Y700_TM03'):
             raise ValueError('144 Hz requires TM03')
-        # Losing one posted write can leave a wrong period despite advancing
-        # counters. Use the same six stable fields on entry and after start.
-        end = '  s.valid = true;\n  return true;'
-        body = once(header.read_text(), 'struct Snapshot {', '''constexpr bool panelTiming(unsigned k) {
-  constexpr uint64_t first = kMdp + kIntfBase + kIntfStride;
-  const uint64_t pa = kMdss + kDpu.off[k];
-  if (pa < first || pa >= first + 2*kIntfStride) return false;
-  const auto off = (pa-first) % kIntfStride;
-  return off == kIntfHsyncCtl || off == kIntfVsyncPeriod || off == kIntfVsyncWidth ||
-         off == kIntfDispVStart || off == kIntfDispVEnd || off == kIntfProgFetch;
-}
-struct Snapshot {''')
-        body = once(body, end, '''  if (depth >= kMdssDepth)
-    for (unsigned k = 0; k < kDpu.n; ++k)
-      if (panelTiming(k) && s.dpu[k] == ~0u) return *why = "INTF timing unreadable", false;
-''' + end)
-        header.write_text(once(body, '  if (!io.wr(kMdp + kTopIntr2En,', '''  for (unsigned k = 0; k < kDpu.n; ++k)
-    if (panelTiming(k) && io.rd(kMdss + kDpu.off[k]) != s.dpu[k]) return false;
-  if (!io.wr(kMdp + kTopIntr2En,'''))
+        # Preserve the five-mode build's diagnostic, checked by lab.check_panel_tables.
+        header.write_text(once(header.read_text(), '"inconsistent panel timing"', '"INTF timing unreadable"'))
     s = (DPU/'DpuSlices.cpp').read_text()
     s = once(s, '#include "DpuCold.h"', '''#include "DpuCold.h"
 #include "Sm8750PowerContract.h"
@@ -162,6 +182,19 @@ def test(out):
     wake = staged[staged.index('bool coldWake(unsigned seq,'):staged.index('void publishY700Ready(')]
     (out/'ColdActions.inc').write_text(power + wake + actions[actions.index('void sleepScanoutPostResume()'):])
     src = (DPU.parent/'tests/cold-path.cpp').read_text()
+    if os.environ.get('Y700_TM03'):
+        # The fault matrix repeatedly rebuilds the complete register map.
+        flags.append('-O1')
+        shutil.copyfile(patch_display.HERE/'test_vig.inc', out/'test_vig.inc')
+        src = once(src, 'static Boot boot(', '#include "test_vig.inc"\nstatic Boot boot(')
+        src = once(src, '  return b;', '''  for (auto [pa, value] : seedBoard(m, y700refresh::kModes[0])) b.words[pa] = value;
+  return b;''')
+        # The hardware version survives a power collapse, unlike the LUT.
+        src = once(src, '  void powerOnHosts()\n  {', '''  void powerOnHosts()
+  {
+    for (unsigned i = 0; i < 2; ++i) reg[kMdp+kPipes[i].base+0xa00] = scale::kQseed4Version;''')
+        # CTL0 flushes VIG0/1 and LM0/1 on Y700, not four VIGs and four LMs.
+        src = once(src, '== 0xa04603c7u', '== 0xa04200c3u')
     for edge, old, new in ((3,10000,11000), (4,10000,1000), (5,5000,3000)):
         key = f'up[{edge}].us - up[{edge-1}].us >= '
         src = once(src, key+str(old), key+str(new))

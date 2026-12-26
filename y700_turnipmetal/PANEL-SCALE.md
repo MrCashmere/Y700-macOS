@@ -13,8 +13,16 @@
 - [Layout.h](Layout.h) 与 [Wait.inc](Wait.inc) 约束整源、零起点、全屏目标和 GPU 完成条件。源宽必须为偶数，每个方向最多放大两倍。排除缩小、裁切和超出原生取数预算的请求。预算给水平接缝左右各留六个像素，压缩帧还计入标志区和分配填充。没有增加时钟或带宽请求。
 - 线性 BGRA 保留原行距、偏移及长度检查。仅对合格放大帧接受恰为宽度 × 4 且按 16 字节对齐的紧排行距。1524 像素的 6096 和 6144 两种行距都按真实值传递，6112 这类非紧排且未按 64 字节对齐的行距仍被拒绝。Linux 的 [线性平面计算](https://github.com/torvalds/linux/blob/master/drivers/gpu/drm/msm/disp/dpu1/dpu_formats.c#L63-L118) 以宽度乘像素字节数为交错 RGB 下限，[显示平面检查](https://github.com/torvalds/linux/blob/master/drivers/gpu/drm/msm/disp/dpu1/dpu_plane.c#L147-L171) 在垂直缩小时增加时钟需求。这些是实现参照，6096 字节行距及最高刷新率仍须实机确认。
 - 单平面 AGX 的存储布局由固定上游的 SurfacePixels 判定。1524 × 2432 UBWC 使用 128 字节标志行、77,824 字节标志区、6144 字节像素行、15,020,032 字节总长。只在确认 GPU 完成后提交。拒绝、超时或解码失败均不得将压缩字节按线性 BGRA 复制。缩放 UBWC 的 gop-shot 诊断仍受原生布局限制，会拒绝读取。
-- [固定 v0.15 源](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/c5dee36fa8637bc6b558168fc0609f5ae8750547/drivers/soc/display) 提供 DpuScale.h 和系数表。1524 列被分为 762 + 762，每路向中线补取 6 列。两侧水平步进均为 0x199d0a，初相分别为 0x1d0e85、0x1d0bb5。两路在一次 CTL0 flush 中锁存。几何变化和迟到锁存通过 [PanelScale.h](PanelScale.h) 再确认稳定配置，同尺寸普通换帧跳过重复检查。
+- [固定 v0.15 源](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/c5dee36fa8637bc6b558168fc0609f5ae8750547/drivers/soc/display) 提供 DpuScale.h 和系数表。1524 列被分为 762 + 762，每路向中线补取 6 列。两侧水平步进均为 0x199d0a，初相分别为 0x1d0e85、0x1d0bb5。两路在一次 CTL0 flush 中锁存。几何变化和迟到锁存通过 [PanelScale.h](PanelScale.h) 复核。普通同布局换帧核对两侧地址与行距，跳过缩放寄存器组的重复读取。
 - PowerKit panel/full 深度 3 休眠前验证快照，唤醒时在首次 CTL 提交前恢复两路各 33 个系数。稳定几何读回不符时保持暂停。系数存储和切表命令不作为可稳定读回的寄存器。
+
+## 切档与唤醒复审
+
+- [刷新率切换](RefreshCheck.inc) 在两路均进入有效扫描区后才改时序。60 和 120 Hz 的第 120 行仍在消隐期。切档获得带宽后再次核对两路状态和扫描行，首笔时序写入前若退出，撤回本次临时带宽请求，保留 DP 及之前未确认的请求。关屏清空周期估计后，唤醒重新提供 96 帧校准窗口。
+- [显示帧](Image.inc) 按实际平面区分线性与压缩。线性分配只需覆盖最后一个有效像素。顶层和普通 BGRA 平面的位置、行距必须一致。仅允许已确认布局的压缩平面转换成内部 UBWC 请求。缩放预算同时校验标志区与图块区下限。
+- [交换和重试](display.py) 在有压缩旧帧可保留时，对符合条件的暂时失败使用有限轮询。新交换覆盖等待中的交换时沿用剩余预算。底图刚完成、光标仍忙时单独退掉旧光标。取消刷新、面板暂停和退回启动缓冲期间，只有确认硬件不再读取旧帧才释放对应引用。唤醒后静态画面也会重提。
+- [锁存确认](PanelLatch.inc) 在缩放几何或压缩布局切换时检查待提交值，CTL 应答后再核对两路地址、行距、解码与几何。若旧命令尚未锁存，先等它结束并读取 UBWC 错误，再准备新提交。未确认时禁止驱逐对应平面的旧映射。若 SMMU 故障发生在等待旧命令期间，仅允许后续回退请求在面板已恢复、CTL 空闲、路由正确时完成回退，直翻保持关闭。
+- [PowerKit 双路恢复](../y700_powerkit/ColdVig.inc) 在断电前、首次 CTL 提交前、恢复中断前核对关键配置。两侧系数均写入成功后才切表。若硬件光标正在显示，还需[恢复 DMA4](../y700_powerkit/ColdCursor.h) 的像素地址、行距、几何与混合层关系。两路时序参考休眠时的固件值，保留每路独立的预取设置。
 
 ## 离线验证
 
@@ -22,12 +30,16 @@
 
 ```sh
 python3 -Bu y700_turnipmetal/lab.py --tm03 --host-only
+python3 -Bu y700_ci/models.py refresh
+python3 -Bu y700_ci/models.py panel144
 python3 -Bu y700_ci/models.py cold03
 python3 -Bu y700_ci/models.py cold144
 python3 -Bu y700_turnipmetal/lab.py --host-only
 ```
 
 [双 VIG 用例](test_scale_panel.inc) 检查相位、取样边界、行距、标志区、双路共同锁存、原生与压缩交替、错误几何、单侧丢写和回退。[GOP 用例](test_scale_gop.inc) 运行生成的 waitFrame、runJob 和 dpuFlip，从第一次 GPU 超时推进 31 个刷新周期，检查已显示帧不会再次切回启动缓冲。[冷恢复用例](../y700_powerkit/test_repeated.inc) 分别检查两种时钟来源、错误快照、静默丢写、系数上传失败和正常恢复。
+
+[模式切换](test_modes.cpp) 覆盖投票等待超窗、时序未确认和唤醒后的周期校准。[交换退场](test_retire.inc) 覆盖新帧替换、关屏、停机和重试上限。[光标与故障回退](test_boot_reply.cpp) 覆盖迟到提交后紧接故障及唤醒首个光标操作。主机模型可以模拟丢写、延后帧边界和断电，不能测量物理 MMIO 延迟、实际时钟或面板出光。
 
 ## 同机验收
 

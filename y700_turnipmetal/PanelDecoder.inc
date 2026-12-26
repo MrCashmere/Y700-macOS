@@ -3,9 +3,9 @@
 // Included in the staged Flipper. Keep servicing SMMU faults in watch()
 // even if this sample cannot confirm the two UBWC decoder states.
 bool decoderUnreadable = false;
-bool noteDecodeErrors()
+bool noteDecodeErrors(bool pendingTile = false)
 {
-    if (!current.flagsStride) return true;
+    if (!current.flagsStride && !pendingTile) return true;
     if (path.count != 2) return false;
     uint32_t bits = 0, failed = 0;
     for (unsigned i=0; i<2; ++i) {

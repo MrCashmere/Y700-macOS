@@ -29,6 +29,162 @@ static_assert(kTablePages == 214 && kSlotPages >= y700window::ptes);''')
   clean(t.cpu, size_t(kTableBytes));''')
 
 
+def panel_latch(s):
+    # Power and timing changes invalidate the programming cache, not the
+    # mapping still owned by a visible or unconfirmed cursor.
+    s = once(s, """    cursorProgrammedValid = false;
+    cursorCurrent = {};
+    cursorProgrammed = {};
+    cursorSlots.shown = cursorSlots.pending = -1;""", "    cursorProgrammedValid = false;")
+    # The DPU exposes shadow registers. A valid readback is necessary but
+    # cannot prove that CTL0 accepted the flush or that either VIG latched.
+    s = once(s, '  void programBase(const Target &t)',
+             '#include "PanelLatch.inc"\n  void programBase(const Target &t)')
+    s = once(s, '    const bool scaleChanged = !programmedValid || !sameScale(programmed, t);',
+             '''    if (unlatched && (pendingFlushMask & path.flushMask)) programmedValid = false;
+    const bool scaleChanged = !programmedValid || !sameScale(programmed, t);''')
+    s = once(s, '    const bool compressed = t.flagsStride != 0;\n    const bool layoutChanged',
+             '''    scalePending = scaleReady && (scaleChanged || !t.surface);
+    const bool compressed = t.flagsStride != 0;
+    const bool layoutChanged''')
+    # A further timeout can replace pending while either half still reads
+    # an older window. Reuse cached mappings or free slots, but do not evict
+    # on that plane until settle or a verified replacement (including boot).
+    s = once(s, '      if (slots.slot[s].key) evict(unsigned(s));',
+             '''      if (slots.slot[s].key && (pendingFlushMask & path.flushMask)) return refuse(r, kSm8750DpuFlipLatch);
+      if (slots.slot[s].key) evict(unsigned(s));''')
+    s = once(s, '      if (cursorSlots.slot[cs].key) evictCursor(unsigned(cs));',
+             '''      if (cursorSlots.slot[cs].key && (pendingFlushMask & ~path.flushMask)) return kSm8750DpuFlipLatch;
+      if (cursorSlots.slot[cs].key) evictCursor(unsigned(cs));''')
+
+    # If a frame boundary races the first sample, resubmit the identical
+    # shadow once. A second unobserved command is not proof of a late latch.
+    s = once(s, '  Latch waitLatch(uint64_t beforeSeq = 0, uint32_t waitMask = 0)',
+             '  Latch waitLatch(uint64_t beforeSeq = 0, uint32_t waitMask = 0, bool submitted = true, uint32_t spentUs = 0)')
+    s = once(s, '    const uint64_t t0 = hw.nowUs(), limit = uint64_t(cfg.latchMs) * 1000;',
+             '    const uint64_t t0 = hw.nowUs() - spentUs, limit = uint64_t(cfg.latchMs) * 1000;')
+    s = once(s, '      l.flush = hw.rd(path.flushPa());', '''      l.flush = hw.rd(path.flushPa());
+      if (submitted && !l.slices) {
+        flushObserved = !scaleReady;
+        if (scaleReady && !(l.flush & mask)) {
+          hw.wr(path.flushPa(), mask);
+          hw.barrier();
+          l.flush = hw.rd(path.flushPa());
+        }
+      }
+      if (l.flush != ~0u && (l.flush & mask) == mask) flushObserved = true;''')
+    s = once(s, '      if (!(l.flush & mask)) {', '''      if (!(l.flush & mask)) {
+        if (submitted && !flushObserved) return l;''')
+    s = once(s, '    Latch l = waitLatch(beforeSeq, path.flushMask);', '''    Latch l = waitLatch(beforeSeq, path.flushMask);
+    if (l.ok && !confirmScale(path.flushMask)) l.ok = false;''')
+    s = once(s, '    const uint32_t baseFlush = baseNext ? path.flushMask : 0u;', '''    const uint32_t baseFlush = baseNext ? path.flushMask : 0u;
+    if (!baseNext && (pendingFlushMask & path.flushMask)) return {};
+    // A late edge in programBase could pair native geometry with a small
+    // mapping. Drain the old command before touching either shadow, sharing
+    // one latch deadline. Waiting for an older flush must never re-arm it.
+    uint32_t spentUs = 0;
+    if (scaleReady && pendingFlushMask) {
+      const bool pendingTile = (pendingFlushMask & path.flushMask) && programmed.flagsStride;
+      if (hw.rd(path.flushPa()) & pendingFlushMask) {
+        vsyncOn();
+        const auto prior = waitLatch(hw.lastVsyncSeq(), pendingFlushMask, false);
+        vsyncOff();
+        if (!prior.ok) {
+          if (state == State::failed && smmuOn) bootDeferred = true;
+          return prior;
+        }
+        spentUs = prior.us;
+      }
+      // Also handle a latch between request() and the first CTL read.
+      // The new UBWC setup clears both error words, so inspect them now.
+      settle();
+      if (state == State::ready && baseNext && baseNext->surface &&
+          ((fsr() & smmu::kFsrFaults) || !noteDecodeErrors(pendingTile) ||
+           (baseNext->flagsStride && st.decodeErrors))) return {};
+    }
+    const bool retryCursor = (pendingFlushMask & ~path.flushMask) != 0;
+    auto previous = cursorProgrammed;
+    if (retryCursor) {
+      // Keep means the last confirmed cursor. Force a full DMA4 start or
+      // unstage, including LM0/1, even when the shadow already matches.
+      if (!curNext) {
+        curNext = &cursorCurrent;
+        nextCurSlot = cursorSlots.shown;
+      }
+      previous.half[0].active = !curNext->half[0].active;
+    }''')
+    s = once(s, 'cursor::flushMask(cursorProgrammed,', 'cursor::flushMask(previous,')
+    s = once(s, 'cursor::program(hw, path.ctlPa(), cursorProgrammed,', 'cursor::program(hw, path.ctlPa(), previous,')
+    # Check the new bounds before committing the pair. The post-latch
+    # check cannot prevent a stale native height from faulting against a
+    # smaller surface during the very first fetch.
+    s = once(s, """    hw.wr(path.flushPa(), mask);
+    hw.barrier();
+    Latch l = waitLatch(beforeSeq, mask);""", """    if (state == State::ready && scaleReady && baseNext &&
+        (scalePending || current.flagsStride != baseNext->flagsStride) &&
+        !baseMatches(*baseNext, scalePending)) {
+      programmedValid = false;
+      if (curFlush) cursorProgrammedValid = false;
+      flushObserved = false;
+      unlatched = true;
+      pendingFlushMask |= mask;
+      vsyncOff();
+      return {};
+    }
+    hw.wr(path.flushPa(), mask);
+    hw.barrier();
+    Latch l = waitLatch(beforeSeq, mask);""")
+    s = once(s, '    Latch l = waitLatch(beforeSeq, mask);', '''    Latch l = waitLatch(beforeSeq, mask, true, spentUs);
+    if (l.ok && !confirmScale(mask)) l.ok = false;''')
+    s = once(s, '        cursorCurrent = cursorProgrammed;', '''        if (retryCursor) {
+          cursorSlots.shown = nextCurSlot;
+          cursorSlots.pending = -1;
+        }
+        cursorCurrent = cursorProgrammed;''')
+    s = once(s, '    const uint32_t mask = baseFlush | curFlush;',
+             '    const uint32_t mask = baseFlush | curFlush | pendingFlushMask;')
+    s = once(s, '    if (!unlatched || (hw.rd(path.flushPa()) & mask)) return;',
+             '    if (!unlatched || !flushObserved || (hw.rd(path.flushPa()) & mask)) return;')
+    s = once(s, '      current = Target{};\n      slots.shown = slots.pending = -1;\n    }\n    unlatched = false;',
+             '''      if (!baseMatches(Target{}, true) || !cursorMatches({}, mask)) return;
+      current = Target{};
+      slots.shown = slots.pending = -1;
+      cursorCurrent = cursorProgrammed = {};
+      cursorSlots.shown = cursorSlots.pending = -1;
+      scalePending = false;
+    } else if (!confirmScale(mask)) return;
+    unlatched = false;''')
+    s = once(s, '    if (r.keepBase) return flipCursorOnly(r);', '''    if (r.keepBase && unlatched && ((pendingFlushMask & path.flushMask) || r.cursor.op == kSm8750DpuCursorKeep))
+      return refuse(r, kSm8750DpuFlipLatch);
+    if (r.keepBase) return flipCursorOnly(r);''')
+    s = once(s, '    const bool baseChanged = !(', '    const bool baseChanged = unlatched || !(')
+    s = once(s, '    const bool curChanged = pc.apply && (', '    const bool curChanged = pc.apply && (unlatched || ')
+    s = once(s, '    const bool curNewProgram = pc.apply && (', '    const bool curNewProgram = pc.apply && (unlatched || ')
+    s = once(s, '    const bool baseBoot = sameTarget(', '    const bool baseBoot = !unlatched && sameTarget(')
+    s = once(s, '    const bool curHidden = !cursorReady ||\n                           (cursorProgrammedValid',
+             '''    const bool curHidden = !cursorReady ||
+                           (!(pendingFlushMask & ~path.flushMask) && cursorProgrammedValid''')
+    # A pre-existing fault must go straight to revert, without arming
+    # another producer on the bad bank. Boot also needs a post-flush check:
+    # after the last surface goes away there may be no more watch callbacks.
+    s = once(s, '      if (!noteDecodeErrors()) return refuse(r, kSm8750DpuFlipLatch);',
+             '''      if (fsr() & smmu::kFsrFaults) {
+        revert("an SMMU fault before a flip");
+        return refuse(r, kSm8750DpuFlipFault);
+      }
+      if (!noteDecodeErrors()) return refuse(r, kSm8750DpuFlipLatch);''')
+    s = once(s, '    if (!l.ok) {   // the copied frame is not on the panel:',
+             '''    if (fsr() & smmu::kFsrFaults) {
+      revert("an SMMU fault returning to boot");
+      return refuse(r, kSm8750DpuFlipFault);
+    }
+    if (!l.ok) {   // the copied frame is not on the panel:''')
+    # A first frame can time out from boot, with no previously shown window.
+    watch = '(slots.shown >= 0 || cursorSlots.shown >= 0)'
+    assert s.count(watch) == 2
+    return s.replace(watch, '(unlatched || slots.shown >= 0 || cursorSlots.shown >= 0)')
+
+
 def panel_scale(s):
     # This board has exactly two 952x3040 source-split pipes. Reuse the
     # verified survey, then capture each scaler from the live boot layout.
@@ -46,39 +202,7 @@ def panel_scale(s):
     }
     if (scaleReady || ubwcReady) {''')
     s = once(s, 'if (!scaleReady) return refuse(r,', 'if (!scaleReady || !producerComplete) return refuse(r,')
-    # Check geometry changes, including a late latch, before releasing
-    # the previous slot. Unchanged-size frame flips need no extra reads.
-    s = once(s, '  void programBase(const Target &t)', '''  bool scalePending = false;
-  bool nativeGeometry(unsigned i) {
-    const auto b = kMdp + kPipes[i].base;
-    return hw.rd(b + kSrcSize) == scaling[i].value[0] && hw.rd(b + kSrcXy) == scaling[i].value[1] &&
-           hw.rd(b + kOutSize) == scaling[i].value[0] && hw.rd(b + kOutXy) == scaling[i].value[1] &&
-           hw.rd(b + 0xa04) == scaling[i].value[12];
-  }
-  bool confirmScale() {
-    if (!scalePending) return true;
-    if (!programmedValid) return false;
-    const bool ok = isScaled(programmed)
-      ? panelScale::matches([this](uint64_t pa){ return hw.rd(pa); }, programmed.sourceWidth, programmed.sourceHeight)
-      : nativeGeometry(0) && nativeGeometry(1);
-    if (ok) scalePending = false;
-    else programmedValid = false;
-    return ok;
-  }
-  void programBase(const Target &t)''')
-    s = once(s, '    const bool compressed = t.flagsStride != 0;',
-             '''    if (scaleReady && scaleChanged) scalePending = true;
-    const bool compressed = t.flagsStride != 0;''')
-    s = once(s, '    Latch l = waitLatch(beforeSeq, mask);',
-             '''    Latch l = waitLatch(beforeSeq, mask);
-    if (l.ok && !confirmScale()) l.ok = false;''')
-    s = once(s, '        active |= 1u << kPipes[p.pipe].activeBit;', '''        active |= 1u << kPipes[p.pipe].activeBit;
-        if (scaleReady && !nativeGeometry(i)) return;''')
-    s = once(s, '      slots.shown = slots.pending = -1;\n    }\n    unlatched = false;',
-             '''      slots.shown = slots.pending = -1;
-      scalePending = false;
-    } else if (!confirmScale()) return;
-    unlatched = false;''')
+    s = panel_latch(s)
     s = once(s, 'const auto image = y700frame::native(kPanelWidth, kPanelHeight);',
              'const auto image = y700frame::native(w, h);')
     s = once(s, 'if (!image.tiled() || r.width != image.width',
@@ -232,6 +356,9 @@ def kernel(s, gop):
     s = once(s, '  const bool before = gFlipper.watching();', '''  if (!__atomic_load_n(&gServing, __ATOMIC_ACQUIRE)) {
     r->result = kSm8750DpuFlipOff;
     if (!r->surface && !r->keepBase) {
+#ifdef Y700_TM03
+      gFlipper.finishDeferredBoot();
+#endif
       if (gFlipper.state == flip::State::failed && gFlipper.unlatched) gFlipper.settle();
       const auto &f = gFlipper;
       const bool busy = f.unlatched || f.current.surface || f.cursorCurrent.visible() ||

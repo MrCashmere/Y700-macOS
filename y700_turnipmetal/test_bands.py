@@ -55,6 +55,8 @@ def test(work, source, sanitizer='address,undefined', *, external=False):
         gate = part('    *copied = false;\n    for (unsigned i = 0; i < plan.count;', '    uint64_t partialLaps')
         geometry = gate + '    (void)full; (void)refresh;\n' + geometry
     else:
+        if '#define Y700_TM03 1' in source:
+            flags.append('-DY700_TM03=1')  # The extracted methods omit the translation unit's defines.
         run = part('    const bool frameCovered = job.refresh', '    if (fDamageMode && !*flipped')
         run += part('    if (!*flipped && plan.count && compose(', '    if (!*flipped && plan.full && plan.count)')
         run += part('    if (!*flipped && plan.full && plan.count)', '    // One count per content')
