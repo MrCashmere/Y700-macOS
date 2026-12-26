@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Host interfaces for the unmodified service methods in Poll.inc.
 #include <cerrno>
+#include <mutex>
+#include "Governor.h"
 
 static volatile int32_t sm8750_thermal_state = -1;
 static uint64_t uptime = 99;
@@ -17,7 +19,16 @@ int sysctl_handle_int(sysctl_oid *o, int *value, int, Request *req) {
     else req->value = *value;
     return req->error;
 }
-struct { unsigned fastSwitchReady=1, inputBoosts=0; } schedState;
+struct {
+    unsigned fastSwitchReady=1, inputBoosts=0;
+    std::mutex *fcLock[2]{};
+    governor::SchedutilDomain sched[2]{};
+} schedState;
+struct FcGuard {
+    std::lock_guard<std::mutex> held;
+    explicit FcGuard(std::mutex *l) : held(*l) {}
+};
+void nanoseconds_to_absolutetime(uint64_t ns, uint64_t *ticks) { *ticks=ns*24/1000; }
 #include "Controls.inc"
 
 enum { kIOPMCPUPowerLimitProcessorSpeedKey, kIOPMCPUPowerLimitProcessorCountKey,

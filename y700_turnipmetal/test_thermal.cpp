@@ -46,7 +46,11 @@ struct Service {
     void setProperty(const char *,const char *) {}
     int raw = -1, peak = -2049;
     unsigned peakWrites = 0, rawWrites = 0, speedWrites = 0, speed = 0;
+    int floorMode=-1, upUs=-1, downUs=-1;
     void setProperty(const char *name,uint64_t v,unsigned) {
+        if (!strcmp(name,"cpu-interactive-floor-mode")) floorMode=int(v);
+        if (!strcmp(name,"cpu-up-rate-limit-us")) upUs=int(v);
+        if (!strcmp(name,"cpu-down-rate-limit-us")) downUs=int(v);
         if (!strcmp(name,"thermal-raw-state")) { raw=int(v); ++rawWrites; }
         if (!strcmp(name,"hottest-cpu-deci-c")) { peak=int(v); ++peakWrites; }
         if (!strcmp(name,"cpu-speed-limit")) { speed=unsigned(v); ++speedWrites; }
@@ -276,6 +280,60 @@ static void writeControl(sysctl_oid *o, int value, int result=0, int error=0) {
     assert(!config(o,o->value,&r) && r.value==(result ? before : value));
 }
 
+static void rates() {
+    auto *floor=control("interactive_floor_mode");
+    auto *up=control("up_rate_limit_us"), *down=control("down_rate_limit_us");
+    assert(*floor->value==1 && !*up->value && *down->value==1000);
+    initRates();
+    for (const auto &ds : schedState.sched)
+        assert(!ds.upRateLimitAbs && ds.downRateLimitAbs==24000);
+    writeControl(floor,-1,EINVAL);
+    writeControl(floor,3,EINVAL);
+    for (int v : {0,2,1}) writeControl(floor,v);
+    for (auto *ctl : {up,down}) {
+        writeControl(ctl,-1,EINVAL);
+        writeControl(ctl,50001,EINVAL);
+        writeControl(ctl,200,EIO,EIO);
+        writeControl(ctl,200,EOPNOTSUPP);
+    }
+    std::mutex lock;
+    schedState.fcLock[0]=&lock;
+    auto consistent = [&] {
+        for (const auto &ds : schedState.sched) {
+            assert(ds.upRateLimitAbs==uint64_t(*up->value)*24);
+            assert(ds.downRateLimitAbs==uint64_t(*down->value)*24);
+        }
+    };
+    consistent();
+    for (auto *ctl : {up,down}) for (int us : {50000,1,0,45}) {
+        writeControl(ctl,us);
+        consistent();
+    }
+    auto write = [&](int base) {
+        for (int i=0;i<2000;++i) {
+            auto *o=i%2 ? up : down;
+            Request w{true,base+i};
+            assert(config(o,o->value,&w)==0);
+        }
+    };
+    std::thread a(write,10), b(write,30000);
+    a.join(); b.join();
+    consistent();
+    Service dev;
+    writeControl(floor,2);
+    writeControl(up,750);
+    writeControl(down,3500);
+    dev.tick(1000);
+    assert(dev.floorMode==2 && dev.upUs==750 && dev.downUs==3500);
+    writeControl(floor,1);
+    writeControl(up,0);
+    writeControl(down,1000);
+    dev.tick(2000);
+    assert(dev.floorMode==1 && !dev.upUs && dev.downUs==1000);
+    schedState.fcLock[0]=nullptr;
+    puts("PASS rate bounds, missing lock, two-domain publication and 4000 concurrent writes");
+}
+
 static void rollback() {
     auto *ctl = control("thermal_smooth");
     assert(*ctl->value==1);
@@ -400,6 +458,7 @@ static void cadence() {
 }
 
 int main() {
+    rates();
     cycle();
     rollback();
     cadence();

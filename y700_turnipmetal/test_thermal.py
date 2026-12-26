@@ -22,6 +22,7 @@ def records(exe):
     data = exe.read_bytes()
     assert data.count(thermal.TAG) == 1 and thermal.PARAMETERS in data
     current = thermal.PARAMETERS + b'\0'.join(thermal.PORTS) + b'\0thermal-raw-state\0thermal_smooth\0'
+    current += b'interactive_floor_mode\0up_rate_limit_us\0down_rate_limit_us\0'
     legacy = b'\0'.join(thermal.OLD)
     thermal.verify(current)
     for a, b in zip(thermal.PORTS[:2], thermal.PORTS[2:], strict=True):
@@ -29,7 +30,8 @@ def records(exe):
         exchanged = current.replace(a, b'@'*len(a)).replace(b, a).replace(b'@'*len(a), b)
         refusal(exchanged)
     refusal(thermal.PARAMETERS)
-    refusal(current.replace(b'thermal_smooth', b''))
+    for control in thermal.CONTROLS:
+        refusal(current.replace(control.encode(), b''))
     refusal(current.replace(b'thermal-raw-state', b''))
     refusal(legacy)
     refusal(current + legacy)
@@ -74,7 +76,8 @@ def model(folder):
     read = part('void Sm8750Thermal::readConnectors()', 'void Sm8750Thermal::applyClassPolicy()')
     (d/'Reader.inc').write_text(read.replace('Sm8750Thermal::', ''))
     controls = part('constexpr unsigned kThermalPeriodMs', 'uint64_t nowUs(')
-    controls += part('int config SYSCTL_HANDLER_ARGS {', 'void setArray(')
+    controls += part('uint64_t rateTicks(', 'void setArray(')
+    controls += 'void initRates() {\n' + part('    publishRate(&upRateLimitUs,', '    for (auto *oid : controls)') + '}\n'
     (d/'Controls.inc').write_text(controls)
     methods = part('    envelope::GpuVote gpuVote{};', '    int publishedThermalState')
     methods += part('void Sm8750Thermal::publishThermalPressure(', 'void Sm8750Thermal::scaleCpu(')
@@ -87,10 +90,13 @@ def model(folder):
             '-I', tm03.COMMON/'include', tm03.HERE/'test_thermal.cpp', '-o', exe], check=True)
     sp.run([exe], check=True, timeout=30)
     records(exe)
-    sp.run(['clang++', '-std=c++20', '-O1', '-Wall', '-Wextra', '-Werror',
-            '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-I', d,
-            '-I', tm03.COMMON/'include', d/'tests/pressure_filter.cpp', '-o', d/'pressure'], check=True)
-    sp.run([d/'pressure'], check=True, timeout=30)
+    for name in ('pressure_filter','thermal_tuning'):
+        sp.run(['clang++', '-std=c++20', '-O1', '-Wall', '-Wextra', '-Werror',
+                '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-I', d,
+                '-I', tm03.COMMON/'include', d/'tests'/(name+'.cpp'), '-o', d/name], check=True)
+        sp.run([d/name], check=True, timeout=30)
+    import test_governor
+    test_governor.model(d)
 
 
 if __name__ == '__main__':
