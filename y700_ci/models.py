@@ -23,6 +23,24 @@ def model(name, out):
         recipe, = [t for t in tests if t["name"] == "wifi-datapath"]
         sp.run(["bash", "-euo", "pipefail", "-c", recipe["run"]], cwd=ROOT/"y700-macos",
                env=dict(os.environ, OUT=str(out)), check=True)
+    elif name == "bluetooth":
+        board = ROOT/"y700-macos"
+        recipes = tomllib.loads((board/"tests/host-tests.toml").read_text())["test"]
+        src = "drivers/soc/bluetooth/tests/sleep_resume_host.cpp"
+        original = (board/src).read_text()
+        marker = "  // Buffer 3 RX bytes in SE6 FIFO before suspend."
+        assert original.count(marker) == 1
+        replay = (ROOT/"y700_ci/test_bt_park.inc").read_text()
+        (out/"park.cpp").write_text('#include "HciH4.h"\n' + original.replace(marker, replay + marker))
+        for case in ("bluetooth-hci-shim", "bluetooth-h4-decoder-replay", "bluetooth-sleep-resume"):
+            recipe, = [r["run"] for r in recipes if r["name"] == case]
+            if case == "bluetooth-sleep-resume":
+                assert recipe.count(src) == 1
+                recipe = recipe.replace(src, '"$OUT/park.cpp"')
+            assert "-fsanitize=address,undefined" in recipe and "-fno-sanitize-recover=all" in recipe
+            sp.run(["bash", "-euo", "pipefail", "-c", recipe], cwd=board,
+                   env=dict(os.environ, OUT=str(out)), check=True)
+            print("PASS I", case)
     elif name == "camera":
         from y700_camera import stage
         stage.stage(out, calibrated=True)
