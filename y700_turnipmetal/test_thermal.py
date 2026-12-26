@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
-"""Exercise connector reads and the TSENS/critical part of the staged service."""
+"""Exercise connector reads and the actual staged poll and publication methods."""
 from pathlib import Path
 import os
 import subprocess as sp
@@ -21,7 +21,7 @@ def refusal(data, archive=None):
 def records(exe):
     data = exe.read_bytes()
     assert data.count(thermal.TAG) == 1 and thermal.PARAMETERS in data
-    current = thermal.PARAMETERS + b'\0'.join(thermal.PORTS)
+    current = thermal.PARAMETERS + b'\0'.join(thermal.PORTS) + b'\0thermal-raw-state\0thermal_smooth\0'
     legacy = b'\0'.join(thermal.OLD)
     thermal.verify(current)
     for a, b in zip(thermal.PORTS[:2], thermal.PORTS[2:], strict=True):
@@ -29,6 +29,8 @@ def records(exe):
         exchanged = current.replace(a, b'@'*len(a)).replace(b, a).replace(b'@'*len(a), b)
         refusal(exchanged)
     refusal(thermal.PARAMETERS)
+    refusal(current.replace(b'thermal_smooth', b''))
+    refusal(current.replace(b'thermal-raw-state', b''))
     refusal(legacy)
     refusal(current + legacy)
     refusal(current + thermal.PARAMETERS)
@@ -71,13 +73,24 @@ def model(folder):
     (d/'Connector.inc').write_text(store + query)
     read = part('void Sm8750Thermal::readConnectors()', 'void Sm8750Thermal::applyClassPolicy()')
     (d/'Reader.inc').write_text(read.replace('Sm8750Thermal::', ''))
-    (d/'Critical.inc').write_text(part('    bool critical = false;', '    if (doXo) {'))
+    controls = part('constexpr unsigned kThermalPeriodMs', 'uint64_t nowUs(')
+    controls += part('int config SYSCTL_HANDLER_ARGS {', 'void setArray(')
+    (d/'Controls.inc').write_text(controls)
+    methods = part('    envelope::GpuVote gpuVote{};', '    int publishedThermalState')
+    methods += part('void Sm8750Thermal::publishThermalPressure(', 'void Sm8750Thermal::scaleCpu(')
+    methods += part('void Sm8750Thermal::poll()', 'void Sm8750Thermal::cleanup()')
+    methods += 'void resetPressure() {\n' + part('    if (gpuVote.acceptedKhz) gpuCeiling(0);', '    cleanup();\n    IOService::stop')
+    (d/'Poll.inc').write_text(methods.replace('Sm8750Thermal::', '') + '}\n')
     exe = d/'thermal-board'
     sp.run(['clang++', '-std=c++20', '-O1', '-Wall', '-Wextra', '-Werror',
             '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-I', d,
             '-I', tm03.COMMON/'include', tm03.HERE/'test_thermal.cpp', '-o', exe], check=True)
     sp.run([exe], check=True, timeout=30)
     records(exe)
+    sp.run(['clang++', '-std=c++20', '-O1', '-Wall', '-Wextra', '-Werror',
+            '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-I', d,
+            '-I', tm03.COMMON/'include', d/'tests/pressure_filter.cpp', '-o', d/'pressure'], check=True)
+    sp.run([d/'pressure'], check=True, timeout=30)
 
 
 if __name__ == '__main__':
