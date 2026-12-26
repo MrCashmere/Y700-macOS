@@ -25,6 +25,8 @@ unsigned fFlips = 0, fCursorJobs = 0, fRefreshAborts = 0, fFlipCopies = 0, fCurs
 unsigned fRefreshPolicy = kRefreshUncovered;
 int fCursorX = 0, fCursorY = 0;
 const RowSource *shown = nullptr;
+const RowSource *&fFlippedSurface = shown;
+BaseGeometry fFlippedGeometry{};
 unsigned mode = 0, boots = 0, released = 0, reads = 0, complete = 0;
 unsigned sleeps = 0, wakes = 0;
 bool allowBoot = false, softwareTick = false;
@@ -107,7 +109,6 @@ void runJob(const Job &job, bool retired, bool covered, bool *flipped) {
     const bool scaled = false, fullDue = false;
     const unsigned jobStart = 1;
     if (!retired) {
-        auto *fFlippedSurface = shown;
         const auto fallback = unfinishedBootBack(fPanel,job.refresh,shown,geometry,whole);
         bool preserved = false, bootBack = false;
         fPanel.current = false;

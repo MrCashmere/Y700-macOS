@@ -14,6 +14,56 @@ COMMON = ROOT/'y700-macos/drivers/common'
 DPU = ROOT/'y700-macos/drivers/soc/display/Sm8750Dpu'
 
 
+def restore_scale(out, body):
+    # The I snapshot already saves the VIG geometry, phases and preload.
+    # Coefficient RAM is lost across MDSS collapse. Rebuild it from the
+    # same table as the panel driver before the first post-wake CTL flush.
+    source = ROOT.parent/'turnip-upstream-015/drivers/soc/display'/DPU.name
+    for name in ('DpuScale.h', 'DpuScaleLut.h'):
+        shutil.copyfile(source/name, out/name)
+    shutil.copyfile(ROOT/'y700_turnipmetal/PanelScale.h', out/'PanelScale.h')
+    body = once(body, '#include "DpuSurvey.h"', '#include "DpuSurvey.h"\n#include "PanelScale.h"')
+    body = once(body, 'struct Snapshot {', '''struct Snapshot {
+  uint32_t scaleWidth = 0, scaleHeight = 0;''')
+    capture = '    for (unsigned k = 0; k < kDpu.n; ++k) s.dpu[k] = io.rd(kMdss + kDpu.off[k]);'
+    body = once(body, capture, capture + '''
+    const auto saved = [&](uint64_t pa) -> uint32_t {
+      for (unsigned k = 0; k < kDpu.n; ++k)
+        if (kMdss + kDpu.off[k] == pa) return s.dpu[k];
+      return ~0u;
+    };
+    const uint64_t left = kMdp + kPipes[0].base, right = kMdp + kPipes[1].base;
+    const bool pair = (saved(kMdp + kCtlBase + kCtlPipeActive) & 0xf0000u) == 0x30000u;
+    const auto native = kPanelHeight << 16 | kPanelWidth / 2;
+    const bool scaled = saved(left + kSrcSize) != native || saved(right + kSrcSize) != native;
+    if (saved(left + 0xa04) == scale::kOpModeSeparableOpaque ||
+        saved(right + 0xa04) == scale::kOpModeSeparableOpaque ||
+        (pair && (scaled || ((saved(left + 0xa04) | saved(right + 0xa04)) & 1u)))) {
+      const uint32_t size = saved(left + kSrcSize);
+      s.scaleWidth = 2 * (size & 0xffffu);
+      s.scaleHeight = size >> 16;
+      if (!pair || (saved(kMdp + kCtlBase + kCtlFetchActive) & 0xf0000u) != 0x30000u ||
+          saved(kMdp + kCtlBase + kCtlIntfActive) != slices::kIntfFlushDsi ||
+          !panelScale::matches(saved, s.scaleWidth, s.scaleHeight))
+        return *why = "inconsistent panel scalers", false;
+    }''')
+    replay = '    for (unsigned k = kDpuUbwcWords; k < kDpu.n; ++k) wr(kMdss + kDpu.off[k], s.dpu[k]);'
+    return once(body, replay, replay + '''
+    if (s.scaleWidth) {
+      if (!r.ok || !panelScale::matches([this](uint64_t pa){ return control(pa); }, s.scaleWidth, s.scaleHeight))
+        return fail("unconfirmed panel scaling");
+      const uint64_t pair[] = {kMdp + kPipes[0].base, kMdp + kPipes[1].base};
+      const auto *lut = scale::kSepLut[scale::lutRow(dpuWord(pair[0]+0xa10), dpuWord(pair[0]+0xa14))];
+      for (const auto b : pair) {
+        for (unsigned j = 0; j < scale::kSepLutWords; ++j)
+          wr(b + 0xa00 + scale::kLutY + 4*j, lut[j]);
+        if (!r.ok) return false;
+        wr(b + scale::kLutCtrl, scale::kLutSwap);
+        if (!r.ok) return false;
+      }
+    }''')
+
+
 def prepare(out):
     out.mkdir()
     board = elden.panel(out)
@@ -30,6 +80,8 @@ def prepare(out):
     header = out/'DpuCold.h'
     header.write_text(once(patch_display.capture(header.read_text()), 's = Snapshot();',
                            'static constexpr Snapshot clean{}; s = clean;'))
+    if os.environ.get('Y700_TM03'):
+        header.write_text(restore_scale(out, header.read_text()))
     if os.environ.get('Y700_TM03_PANEL_144'):
         if not os.environ.get('Y700_TM03'):
             raise ValueError('144 Hz requires TM03')

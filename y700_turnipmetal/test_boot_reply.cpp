@@ -59,6 +59,9 @@ int main() {
     CHECK(!d.f.programmedValid && d.f.unlatched);
     const auto ctl = d.f.path.ctlPa();
     for (auto reg : {ctl+kCtlFetchActive, ctl+kCtlPipeActive, kMdp+kPipes[0].base+kSrc0Addr,
+#ifdef Y700_TM03
+                     kMdp+kPipes[0].base+kSrcSize, kMdp+kPipes[1].base+kSrcXy, kMdp+kPipes[1].base+0xa04,
+#endif
                      kMdp+kPipes[1].base+kSrcFormat, kMdp+kPipes[1].base+kYStride0,
                      kMdp+kPipes[1].base+kOpMode, kMdp+kPipes[0].base+kMultirect,
                      kMdp+kPipes[0].base+kSrc2Addr, kMdp+kPipes[1].base+kYStride1}) {

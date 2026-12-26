@@ -177,6 +177,14 @@ def retire_panel(s):
     static bool uncertainFlip(const Sm8750DpuFlipRequest &r) {
         return r.result == kSm8750DpuFlipLatch || r.result == kSm8750DpuFlipFault;
     }
+    void preservePanel(const gopcompose::UnfinishedBootBack &fallback, bool &preserved) {
+        if (!fallback.preserve || y700Image(fFlippedSurface).layout != y700frame::Layout::linear) return;
+        auto previous = fallback.job;
+        previous.refresh = true;
+        uint32_t fence = 0;
+        if (waitFrame(previous, fence))
+            compose(fallback.plan, fallback.job, fFlippedSurface, nullptr, gopcompose::Overlay{}, Rect{}, &preserved);
+    }
     bool retireToBoot(const Job &job, Sm8750DpuFlipRequest &request, bool copied) {
         // Even the first flip can time out with a producer window pending.
         const bool exposed = fPanel.flipped || __atomic_load_n(&fBootPending, __ATOMIC_ACQUIRE) || uncertainFlip(request);
@@ -205,7 +213,8 @@ def retire_panel(s):
             return;
         }''')
     s = once(s, '            bootBack = fallback.bootBack;', '            bootBack = fallback.bootBack;\n            clearDroppedBase(job);')
-    s = once(s, 'if (fallback.preserve) {', 'if (job.base && fallback.preserve) {')
+    s = span(s, '                if (fallback.preserve) {', '                Sm8750DpuFlipRequest request;',
+             '                if (job.base) preservePanel(fallback, preserved);\n')
     s = once(s, '        __atomic_store_n(&fUnfinished, true, __ATOMIC_RELEASE);',
              '        updatePanelRetry(job, __atomic_load_n(&fBootPending, __ATOMIC_ACQUIRE));')
     s = span(s, '                Sm8750DpuFlipRequest request;\n                dpuFlip(nullptr, &request);',
@@ -265,7 +274,14 @@ def panel(s):
         const auto image = y700Image(surface);
         if (image.layout == y700frame::Layout::invalid) return false;
         if (image.tiled()) {
-            if (!normalized || geometry || !producerComplete) return false;
+            if (!normalized || !producerComplete) return false;
+#ifdef Y700_TM03
+            if (geometry && (!y700frame::panelUpscale(image.width, image.height, image.bytes) ||
+                             geometry->source != gopcompose::panelRect(image.width, image.height) ||
+                             geometry->destination != gopcompose::panelRect(1904, 3040))) return false;
+#else
+            if (geometry) return false;
+#endif
             request->format = y700frame::kUbwc;
             request->offset = image.offset;
             request->rowBytes = image.pitch;
@@ -276,9 +292,26 @@ def panel(s):
         plan.tryFlip = true;
     if (plan.tryFlip) {''')
     s = once(s, 'nullptr : base, &request, frameCovered,', 'nullptr : base, &request, tiled ? covered : frameCovered,')
+    if os.environ.get('Y700_TM03'):
+        # A retry of a timed-out frame completed its own GPU wait. The
+        # previous swap's fFrameCovered remains false until another swap.
+        s = once(s, 'tiled ? covered : frameCovered,', '(tiled || scaled) ? covered : frameCovered,')
     s = once(s, '    if (fDamageMode && !*flipped', '''    // Even an empty damage plan can have attempted a direct flip.
+#ifdef Y700_TM03
+    // A successful VBL retry can leave refresh ticks queued. A scaled
+    // surface already being scanned needs no work on those ticks.
+    if (tiled && scaled && fPanel.flipped && !plan.tryFlip && !plan.count) return;
+#endif
     if (!*flipped && uncertainFlip(request)) plan.bootBack = true;
     if (!*flipped && (tiled || (plan.bootBack && !plan.count))) {
+#ifdef Y700_TM03
+        // Never blend tiled bytes. On a definite refusal, keep a readable
+        // previous frame on the boot buffer before retiring its surface.
+        if (tiled && scaled && !job.refresh && !uncertainFlip(request) && fPanel.flipped) {
+            bool preserved = false;
+            preservePanel(gopcompose::unfinishedBootBack(fPanel, false, fFlippedSurface, fFlippedGeometry, whole), preserved);
+        }
+#endif
         retireToBoot(job, request, false);
         return;
     }

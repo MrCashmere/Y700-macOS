@@ -8,6 +8,15 @@ namespace y700frame {
 constexpr uint32_t kUbwc = 0x55425743u;
 enum class Layout { invalid, linear, ubwc };
 
+// Keep the native display vote at every refresh rate. No vertical
+// downsampling, at most 2x enlargement, and allow six extra RGB samples
+// on each side of the seam. A tiled allocation includes metadata/padding.
+constexpr unsigned seamSamples = 6;
+constexpr bool panelUpscale(uint64_t w, uint64_t h, uint64_t tiledBytes = 0) {
+    if (w < 952 || w > 1904 || (w & 1u) || h < 1520 || h > 3040) return false;
+    return (tiledBytes ? tiledBytes : w*h*4) <= 1904ull*3040*4 - 2*seamSamples*h*4;
+}
+
 struct Image {
     Layout layout = Layout::invalid;
     uint32_t width = 0, height = 0, pitch = 0, flagsPitch = 0;

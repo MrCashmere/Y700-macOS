@@ -5,6 +5,14 @@
 #include <initializer_list>
 
 int main() {
+    static_assert(y700frame::panelUpscale(1524,2432));
+    static_assert(y700frame::panelUpscale(1524,2432,15020032));
+    static_assert(y700frame::panelUpscale(1692,2702,18780160));
+    static_assert(!y700frame::panelUpscale(1904,3040));
+    static_assert(!y700frame::panelUpscale(2176,3474));
+    static_assert(!y700frame::panelUpscale(2538,4054));
+    static_assert(!y700frame::panelUpscale(1902,3037));
+    static_assert(!y700frame::panelUpscale(1890,3040,23445504));
     using namespace y700frame;
     static_assert(displayDeadline(100, 200, false) == 300);
     static_assert(displayDeadline(100, 200, true) == 100);

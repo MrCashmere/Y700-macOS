@@ -29,6 +29,76 @@ static_assert(kTablePages == 214 && kSlotPages >= y700window::ptes);''')
   clean(t.cpu, size_t(kTableBytes));''')
 
 
+def panel_scale(s):
+    # This board has exactly two 952x3040 source-split pipes. Reuse the
+    # verified survey, then capture each scaler from the live boot layout.
+    s = once(s, '#include "DpuScale.h"', '#include "PanelScale.h"')
+    s = span(s, '    scaleReady = path.count == 4;', '    static_assert(kPanelWidth == 1904')
+    s = once(s, '    if (scaleReady || ubwcReady) {', '''    static_assert(scale::kHalfSupportH + 1 == y700frame::seamSamples);
+    scaleReady = ubwcReady && s.ctls[0].fetchActive == 0x30000 && s.ctls[0].intfActive == 6;
+    for (unsigned i = 0; i < path.count && scaleReady; ++i) {
+      auto &saved = scaling[i];
+      const auto b = kMdp + kPipes[path.pipe[i].pipe].base;
+      scaleReady = scale::capture(hw, b, saved, kPanelWidth, kPanelHeight) &&
+                   saved.x == i * (kPanelWidth / 2) && !saved.y &&
+                   saved.w == kPanelWidth / 2 && saved.h == kPanelHeight &&
+                   saved.value[2] == plainRows[i].opMode && hw.rd(b + kOutXy) == saved.x;
+    }
+    if (scaleReady || ubwcReady) {''')
+    s = once(s, 'if (!scaleReady) return refuse(r,', 'if (!scaleReady || !producerComplete) return refuse(r,')
+    # Check geometry changes, including a late latch, before releasing
+    # the previous slot. Unchanged-size frame flips need no extra reads.
+    s = once(s, '  void programBase(const Target &t)', '''  bool scalePending = false;
+  bool nativeGeometry(unsigned i) {
+    const auto b = kMdp + kPipes[i].base;
+    return hw.rd(b + kSrcSize) == scaling[i].value[0] && hw.rd(b + kSrcXy) == scaling[i].value[1] &&
+           hw.rd(b + kOutSize) == scaling[i].value[0] && hw.rd(b + kOutXy) == scaling[i].value[1] &&
+           hw.rd(b + 0xa04) == scaling[i].value[12];
+  }
+  bool confirmScale() {
+    if (!scalePending) return true;
+    if (!programmedValid) return false;
+    const bool ok = isScaled(programmed)
+      ? panelScale::matches([this](uint64_t pa){ return hw.rd(pa); }, programmed.sourceWidth, programmed.sourceHeight)
+      : nativeGeometry(0) && nativeGeometry(1);
+    if (ok) scalePending = false;
+    else programmedValid = false;
+    return ok;
+  }
+  void programBase(const Target &t)''')
+    s = once(s, '    const bool compressed = t.flagsStride != 0;',
+             '''    if (scaleReady && scaleChanged) scalePending = true;
+    const bool compressed = t.flagsStride != 0;''')
+    s = once(s, '    Latch l = waitLatch(beforeSeq, mask);',
+             '''    Latch l = waitLatch(beforeSeq, mask);
+    if (l.ok && !confirmScale()) l.ok = false;''')
+    s = once(s, '        active |= 1u << kPipes[p.pipe].activeBit;', '''        active |= 1u << kPipes[p.pipe].activeBit;
+        if (scaleReady && !nativeGeometry(i)) return;''')
+    s = once(s, '      slots.shown = slots.pending = -1;\n    }\n    unlatched = false;',
+             '''      slots.shown = slots.pending = -1;
+      scalePending = false;
+    } else if (!confirmScale()) return;
+    unlatched = false;''')
+    s = once(s, 'const auto image = y700frame::native(kPanelWidth, kPanelHeight);',
+             'const auto image = y700frame::native(w, h);')
+    s = once(s, 'if (!image.tiled() || r.width != image.width',
+             '''if (!image.tiled() || (upscale && !y700frame::panelUpscale(w, h, image.bytes)) ||
+        r.width != image.width''')
+    s = once(s, 'tiled ? y700frame::native(kPanelWidth, kPanelHeight)', 'tiled ? y700frame::native(sw, sh)')
+    s = once(s, '  if (r.format == y700frame::kUbwc) {', '''  const bool upscale = y700frame::panelUpscale(w, h) && !r.sourceX && !r.sourceY &&
+                       r.sourceWidth == w && r.sourceHeight == h && r.width == w && r.height == h;
+  if ((w != kPanelWidth || h != kPanelHeight || r.sourceX || r.sourceY) && !upscale) {
+    n.result = kSm8750DpuFlipSize;
+    return n;
+  }
+  const bool compact = upscale && r.rowBytes == uint64_t(w) * 4 && !(r.rowBytes % 16);
+  if (r.format == y700frame::kUbwc) {''')
+    # A 1524-pixel BGRA row can be 6096 bytes. Never round it to a padded
+    # pitch, which would shift the beginning of every subsequent line.
+    return once(s, 'r.rowBytes % kRowAlign) n.result = kSm8750DpuFlipStride;',
+                '(r.rowBytes % kRowAlign && !compact)) n.result = kSm8750DpuFlipStride;')
+
+
 def flip(old, new):
     # Keep the I ladder, cursor handling, fault rollback and V5 request size.
     s = once(old, '#include "DpuScale.h"', '''#include "DpuScale.h"
@@ -60,8 +130,8 @@ def flip(old, new):
   ubwc::PlainRows plainRows[4];
   bool ubwcReady = false;''')
     program = section(new, '  void programBase(', '  void program(const Target')
-    # V5 uses the two source-split pipes, without the 4-pipe QSEED mode.
-    program = once(program, 'scale::kPixelExtension', '(1u << 31)')
+    if not os.environ.get('Y700_TM03'):
+        program = once(program, 'scale::kPixelExtension', '(1u << 31)')
     s = span(s, '  void programBase(', '  void program(const Target', program)
     if os.environ.get('Y700_TM03'):
         decoder = '#include "PanelDecoder.inc"\n'
@@ -138,6 +208,7 @@ def flip(old, new):
         toBoot(boot);
       }''')
     if os.environ.get('Y700_TM03'):
+        s = panel_scale(s)
         s = once(s, '    const smmu::EnableResult r = smmu::enableBank(', '''    if (!dpRememberRoute(m)) {
       hw.note("Y700 DPU: SMMU route changed since survey");
       return false;
@@ -225,6 +296,11 @@ def prepare(out, up):
     src = up/SOC
     for name in ('DpuUbwc.h', 'DpuScaleLut.h'):
         shutil.copyfile(src/name, out/name)
+    if os.environ.get('Y700_TM03'):
+        # v0.15 computes one phase progression across the split, including
+        # the neighbouring samples that the filter needs at the seam.
+        shutil.copyfile(src/'DpuScale.h', out/'DpuScale.h')
+        shutil.copyfile(HERE/'PanelScale.h', out/'PanelScale.h')
     shutil.copyfile(up/'drivers/common/include/SurfacePixels.h', out/'SurfacePixels.h')
     board_header(out)
     staged = flip((I/'DpuFlip.h').read_text(), (src/'DpuFlip.h').read_text())
@@ -237,6 +313,11 @@ def prepare(out, up):
     if os.environ.get('Y700_TM03'):
         import shot
         body = shot.dpu(body)
+        body = once(body, '  const bool ready = gFlipper.state == flip::State::ready;\n  IOLockUnlock(lock);',
+                    '''  const bool ready = gFlipper.state == flip::State::ready;
+  const bool scaling = ready && gFlipper.scaleReady;
+  IOLockUnlock(lock);
+  owner->setProperty("Y700QseedScaleReady", scaling);''')
         shutil.copyfile(up/'drivers/common/include/Sm8750Bandwidth.h', out/'Sm8750Bandwidth.h')
         body = once(body, '  gOwner = owner;', '''  gOwner = owner;
   y700_bw_sleep(false);''')
@@ -272,6 +353,9 @@ def test(out):
     model = once(model, '  bool syncStuck = false,', '  uint32_t dropReg = ~0u;\n  bool syncStuck = false,')
     model = once(model, '    writes.push_back({off, v});',
                  '    if (off == dropReg) return;\n    writes.push_back({off, v});')
+    model = once(model, '  bool latchNever = false,', '  uint64_t dropOnce = 0;\n  bool latchNever = false,')
+    model = once(model, '    writes.push_back({pa, v});',
+                 '    if (pa == dropOnce) { dropOnce = 0; return; }\n    writes.push_back({pa, v});')
     model = once(model, '  int refs = 0;', '  int refs = 0, uses = 0;')
     model = once(model, '  void smmuWr(uint32_t off, uint32_t v)', '''
   bool dpUse(void *s, void *md) {
@@ -286,7 +370,8 @@ def test(out):
     model = once(model, 'kOutSize, kOutXy, kMultirect}', '''kOutSize, kOutXy, kMultirect, kSrc2Addr, kYStride1,
                          kOpMode, kUnpack, kUbwcStatic, kFetchConfig, kCdpCntl, kCreqLut0, kCreqLut1}''')
     model = once(model, 'set(b + kSrcXy, v && variant == 0 ? 1696 : 0);',
-                 '''set(b + kSrcXy, v && variant == 0 ? 952 : 0);
+                 '''set(b + 0xa00, scale::kQseed4Version);
+      set(b + kSrcXy, v && variant == 0 ? 952 : 0);
       set(b + kOutXy, v ? 952 : 0);''')
     model = model.replace('2400u << 16 | 1696', '3040u << 16 | 952').replace('6784', '3808')
     model = once(once(model, 'r.width = 3392;', 'r.width = 1904;'), 'r.height = 2400;', 'r.height = 3040;')
@@ -295,11 +380,22 @@ def test(out):
     (out/'FlipFunction.inc').write_text(section(body, 'void flipPanelEnd(', 'bool vsyncFunction('))
     tests = ['test_panel', 'test_boot_reply', 'test_windows']
     if os.environ.get('Y700_TM03'):
+        # Exercise the producer as well as the consumer. A hand-built V5
+        # request alone misses early rejections in waitFrame and dpuFlip.
+        import display
+        internal = display.panel(display.adapt((ROOT/'y700-macos'/display.GOP).read_text(), ''))
+        send = section(internal, 'bool NativeGopDisplay::dpuFlip(', '// On the work loop: a job swaps wait for')
+        (out/'PanelSend.inc').write_text(send)
+        (out/'PanelOwner.inc').write_text(section(internal, '    bool fBootPending = false;', '    // A missing layer zero') +
+                                         section(internal, '    static bool uncertainFlip(', '\n};'))
+        (out/'PanelRun.inc').write_text(section(internal, 'void NativeGopDisplay::runJob(',
+                                                 'IOService *NativeGopDisplay::ensureGpu()'))
         (out/'ScanoutRead.inc').write_text(section(body, 'IOReturn scanoutRead(', '// The flip and slice workers'))
         tests.append('test_readout')
     for name in tests:
         sp.run(['/usr/bin/clang++', '-std=c++20', '-Wall', '-Wextra', '-Werror', '-fsanitize=address,undefined',
                 '-fno-sanitize-recover=all', '-I', out, '-I', HERE, '-I', I, '-I', I/'tests',
+                '-I', I.parent/'NativeGopDisplay', '-I', ROOT.parent/'turnip-upstream-015/drivers/soc/gpu',
                 HERE/(name+'.cpp'), '-o', out/name], check=True)
         sp.run([out/name], check=True)
 

@@ -8,7 +8,7 @@
 namespace repeated {
 struct Display : Model {
   bool loseDownAck = false;
-  uint64_t inaccessible = 0, lostStore = 0;
+  uint64_t inaccessible = 0, lostStore = 0, refusedStore = 0;
   unsigned badWrites = 0;
   bool failedRead = false;
   uint32_t rd(uint64_t pa) {
@@ -18,6 +18,7 @@ struct Display : Model {
   }
   bool wr(uint64_t pa, uint32_t v, int link = -1) {
     if (failedRead) ++badWrites;
+    if (pa == refusedStore) return false;
     // A posted write reaches the bus but never latches in the controller.
     if (pa == lostStore && ((pa != kDsi[0]+kDsiCtrl && pa != kDsi[1]+kDsiCtrl) ||
                           (v & panel::kCtrlVideo))) return true;
@@ -177,6 +178,70 @@ void restoreRates(uint32_t parent) {
   CHECK(seq == 10);
 }
 #endif
+#ifdef Y700_TM03
+void restoreScale(uint32_t parent) {
+  const uint64_t ctl = kMdp + kCtlBase;
+  const uint64_t pair[] = {kMdp + kPipes[0].base, kMdp + kPipes[1].base};
+  const uint32_t stable[] = {0xa04, 0xa10, 0xa20, 0xa90, kSrcXy, 0x100};
+  for (unsigned mode = 0; mode < 19; ++mode) {
+    reset(parent);
+    auto &reg = gColdIo.reg;
+    reg[ctl+kCtlPipeActive] = reg[ctl+kCtlFetchActive] = 0x30000;
+    reg[ctl+kCtlLayerActive] = 3;
+    for (unsigned i = 0; i < 2; ++i) {
+      const auto b = pair[i];
+      reg[b+kOutXy] = reg[b+kSrcXy] = 952*i;
+      reg[b+kOutSize] = reg[b+kSrcSize] = (3040u<<16) | 952u;
+      reg[b+0xa04] = 0;
+      if (mode) {
+        scale::Saved dst{};
+        dst.x = i*952; dst.w = 952; dst.h = 3040;
+        struct Writer {
+          void wr(uint64_t pa,uint32_t value) { gColdIo.reg[pa] = value; }
+        } hw;
+        CHECK(!scale::program(hw,b,dst,1524,2432,1904,3040,0,0));
+      }
+    }
+    if (mode == 2) reg[pair[1]+0xa10] = 0;
+    if (mode >= 11 && mode < 17) gColdIo.inaccessible = pair[1]+stable[mode-11];
+    if (mode == 17) reg[pair[0]+0xa04] = reg[pair[1]+0xa04] = 0;
+    if (mode == 18) reg[ctl+kCtlFetchActive] = 1u << 16;
+    enter(7);
+    if (mode == 2 || mode >= 11) {
+      CHECK(!gColdOff && !gColdSleepVote && !snapshot.valid && gColdIo.gdscOn());
+      CHECK(y7Cycle.cancel(3,gSleepState,gColdOff,snapshot.depth,gColdFailed));
+      noViolations(gColdIo);
+      continue;
+    }
+    CHECK(gColdOff && gColdSleepVote && !gColdFailed);
+    gColdIo.collapseMmcx();
+    if (mode >= 5) gColdIo.lostStore = pair[1]+stable[mode-5];
+    if (mode == 3) gColdIo.refusedStore = pair[0]+0xb40;
+    if (mode == 4) gColdIo.refusedStore = pair[1]+scale::kLutCtrl;
+    auto &stores = gColdIo.stored;
+    stores.clear();
+    sleepScanoutPostResume();
+    const auto flush = std::find(stores.begin(),stores.end(),ctl+kCtlFlush);
+    noViolations(gColdIo);
+    if (mode >= 2) {
+      CHECK(paused && gColdFailed && !y7Cycle.rebuilds && flush == stores.end());
+      continue;
+    }
+    CHECK(!paused && !gColdFailed && irqs(7) && y7Cycle.rebuilds == 1 && flush != stores.end());
+    for (unsigned i = 0; i < 2; ++i) {
+      const auto b = pair[i];
+      const auto swap = std::find(stores.begin(),stores.end(),b + scale::kLutCtrl);
+      if (!mode) { CHECK(swap == stores.end()); continue; }
+      CHECK(swap < flush && gColdIo.get(b+scale::kLutCtrl) == scale::kLutSwap);
+      CHECK(gColdIo.get(b+0xa90) == (i ? 0x1d0bb5 : 0x1d0e85));
+      for (unsigned j = 0; j < scale::kSepLutWords; ++j) {
+        const auto pa = b + 0xb00 + 4*j;
+        CHECK(std::find(stores.begin(),swap,pa) != swap && gColdIo.get(pa) == scale::kSepLut[0][j]);
+      }
+    }
+  }
+}
+#endif
 void exercise() {
   for (auto parent : {kAhbOnXo,kAhbOnPll1}) {
 #ifdef Y700_TM03_PANEL_144
@@ -184,6 +249,7 @@ void exercise() {
 #endif
     lostFeedback(parent);
 #ifdef Y700_TM03
+    restoreScale(parent);
     for (auto status : {Sm8750MmOk, Sm8750MmBusy, Sm8750MmNoLevel}) {
       for (unsigned drops : {0u,1u,2u}) {
         reset(parent);

@@ -22,7 +22,18 @@ bool NativeGopDisplay::waitFrame(const Job &job, uint32_t &fence)
         if (image.layout == y700frame::Layout::linear) return true;
         if (!image.tiled() || raw != job.base || raw == job.overlay) return false;
 #ifdef Y700_TURNIP_PANEL
-        return fFlipMode && image.width == 1904 && image.height == 3040;
+        if (!fFlipMode) return false;
+#ifdef Y700_TM03
+        if (y700frame::panelUpscale(image.width, image.height, image.bytes)) {
+            const auto *surface = static_cast<const IOSurface *>(raw);
+            const auto g = gopscale::resolve(job.geometry, image.width, image.height, 1904, 3040);
+            return g.source == gopcompose::panelRect(image.width, image.height) &&
+                   g.destination == gopcompose::panelRect(1904, 3040) &&
+                   ioSurfaceCompressionTypeOfPlane(surface, 0) == SurfaceCompressionAgx &&
+                   ioSurfacePlaneBytesPerElement(surface, 0) == 4;
+        }
+#endif
+        return image.width == 1904 && image.height == 3040;
 #else
         return extFrameActive(image.width,image.height) && y700frame::backing(image,image.offset+image.bytes);
 #endif

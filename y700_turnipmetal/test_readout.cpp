@@ -88,6 +88,15 @@ int main() {
     gPanelPaused=true;
     assert(run()==kIOReturnNotReadable);
     gPanelPaused=false;
+    // The diagnostic ABI exports native UBWC only. Never describe a
+    // reduced canvas as the larger, native-size metadata/pixel pair.
+    const auto original = gFlipper.current;
+    gFlipper.current.sourceWidth = 1524;
+    gFlipper.current.sourceHeight = 2432;
+    gFlipper.current.stride = 6144;
+    gFlipper.current.base = gFlipper.current.flags + 77824;
+    assert(run()==kIOReturnNotReadable && !calls);
+    gFlipper.current = original;
     allowUse=false;
     assert(run()==kIOReturnNotReadable);
     allowUse=true;
