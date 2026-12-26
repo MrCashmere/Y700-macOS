@@ -212,7 +212,10 @@ static void rejections() {
             assert(x.send(0,true));
             x.refresh(field,timeout);
             assert(!x.b.queued && !x.c.requested && !x.c.canRequest(x.now));
-            if (field>=PbmChgCtrlEn) assert(x.b.optional_errors==1);
+            if (field>=PbmChgCtrlEn) {
+                assert(x.b.optional_errors==1 && !x.b.errors);
+                assert(x.b.timeouts==unsigned(timeout));
+            }
         }
     }
     const int invalid[][2] = {{PbmTemperature,4300},{PbmTemperature,-1},{PbmHealth,2},{PbmCapacity,0},
