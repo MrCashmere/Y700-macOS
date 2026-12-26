@@ -67,7 +67,8 @@ static inline const ErhaiCameraCalibration *eldenBegin(EldenCapture *c, io_conne
   return c->cal.valid && c->cal.sensor == sensor ? &c->cal : NULL;
 }
 
-static inline void eldenFocus(EldenCapture *c, io_connect_t conn, const Sm8750CameraLiveFrame *f, const uint16_t *lin)
+static inline void eldenFocus(EldenCapture *c, io_connect_t conn, const Sm8750CameraLiveFrame *f,
+                              const uint16_t *lin, int rotate180)
 {
   if (!c->focusing || f->sensor != kSm8750CameraRear) return;
   if (c->pending) {
@@ -83,7 +84,7 @@ static inline void eldenFocus(EldenCapture *c, io_connect_t conn, const Sm8750Ca
   }
   uint16_t dac = 0;
   uint32_t luma = 0;
-  const uint64_t score = erhaiIspFocusScoreCenter(lin, f->width, f->height, &luma);
+  const uint64_t score = erhaiIspFocusScoreCenter(lin, f->width, f->height, rotate180, &luma);
   // A blank preview has no peak. Starting a sweep here would lock at zero
   // sharpness with no luma or contrast baseline to detect an uncovered lens.
   if (!score && c->af.phase == kErhaiAfIdle) return;

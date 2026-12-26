@@ -20,6 +20,7 @@ if [[ ${1:-} == --calibrated ]]; then
         -I"$cam" -I"$ext" -I"$out" -I"$common/include" -I"$common/rpmh" \
         calibrated/test.cpp -o "$out/calibration"
     "$out/calibration"
+    "$python" calibrated/test_cmio.py "$out"
     clang -fobjc-arc -fblocks -Wall -Wextra -Werror -O1 -fsanitize=address,undefined -fno-sanitize-recover=all \
         -I"$cam" -I"$out/src/userland/camera" calibrated/client_test.m \
         -framework AppKit -framework Foundation -o "$out/client"

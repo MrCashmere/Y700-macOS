@@ -82,6 +82,8 @@ Optional TB322FC ports from chenyuhao0628/legion-y700-gen4-macos
   y700-macos/drivers/soc/ufs/LICENSE for the original ShengUfs code.
   The camera calibration and focus algorithms from 07 are adapted to the
   local clients and capture session. See y700_camera/NOTICE.md.
+  The calibrated CMIO extension follows the two landscape orientations
+  and delivery cadence of patch 07 at 83aa233d03b0a86bd0238aac1eca308c4946f5bf.
   y700_touch_dma/core.patch retains the original local routing adapter.
   The staged SPI, SMMU and tests now use patch 03 from
   7852d821cf7c3cbd8ce0e70f8d89fdf22c5aaf76 with local DMA stop handling

@@ -61,6 +61,13 @@ for rel in ('usr/local/bin/erhai-camera', 'Applications/ErhaiCamera.app/Contents
     binary = out / 'install' / rel
     require('arm64e' in subprocess.check_output(['file', str(binary)], text=True), f'{rel}: architecture')
     require((marker in binary.read_bytes()) == calibrated, f'{rel}: calibration mismatch with driver')
+    follows = calibrated and binary.name == 'ErhaiCameraExtension'
+    for key in (b'ErhaiTouchHID', b'erhai-touch-rotation'):
+        require((b'\0'+key+b'\0' in binary.read_bytes()) == follows, f'{rel}: wrong rotation reader')
+    if follows:
+        imports = subprocess.check_output(['/usr/bin/nm','-uj',binary],text=True).splitlines()
+        require('_IORegistryEntryCreateCFProperty' in imports and '_CFNumberIsFloatType' in imports,
+                'missing display angle read or type check')
     entitlements = plistlib.loads(subprocess.check_output(
         ['/usr/bin/codesign', '-d', '--entitlements', ':-', str(binary)], stderr=subprocess.DEVNULL))
     require(entitlements.get('org.erhai.camera.client') is True, f'{rel}: entitlement')
