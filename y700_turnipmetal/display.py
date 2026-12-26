@@ -106,7 +106,7 @@ def panel_rate(s):
     return s.replace(', fRefreshHz);', ', panelHz());')
 
 
-def band_pool(s):
+def band_pool(s, work_start, storage):
     # Append the only new data member after the private I timing fields.
     s = once(s, 'using gopcompose::Job;', 'using gopcompose::Job;\nvoid *operator new(size_t, void *) noexcept;')
     tail = '    unsigned fSwapInfoRead, fSwapInfoWrite;'
@@ -133,21 +133,15 @@ def band_pool(s):
     auto *scaleRows = work.scaleRows;
     auto *xmap = work.xmap;
 """)
-    s = span(s, '    uint32_t *line = static_cast<uint32_t *>(IOMalloc(lineBytes));',
-             '    uint64_t mark = mach_absolute_time();')
+    # The external IOMFB has its VBL gate immediately after this error block.
+    start = s.index('    uint32_t *line = static_cast<uint32_t *>(IOMalloc(lineBytes));')
+    end = '        result->aborted = true;\n        return;\n    }\n'
+    s = once(s, s[start:s.index(end, start) + len(end)], '')
     s = span(s, '    if (scaleRows) IOFree(scaleRows, scaleBytes);', '\n}\n\nvoid NativeGopDisplay::copyBandThreadMain')
     s = once(s, 'w->result, w->doneLock, w->pending);', 'w->result, *w);')
     for index in ('i', '0'):
         s = once(s, f'&results[{index}], bandLock, &pending);', f'&results[{index}], works[{index}]);')
-    s = span(s, '    BandWork works[16] = {};', '    unsigned bandCount = 0;', """    auto *bands = reserveBands(plan, workerCount, scaled ? baseRows.width : 0);
-    if (!bands) {
-        // A dropped swap cannot be the base of the next damage-only job.
-        if (!job.refresh && job.kind == Job::kFull) fPanel.current = false;
-        return true;
-    }
-    auto *works = bands->works;
-    auto *results = bands->results;
-""")
+    s = span(s, work_start, '    unsigned bandCount = 0;', storage)
     for cond in ('i < plan.count', 'j < count'):
         s = once(s, cond + ' && bandCount < 16;', cond + ';')
     # Drop borrowed row descriptors and stack pointers only after the join.
@@ -289,7 +283,16 @@ def panel(s):
         return;
     }
     if (fDamageMode && !*flipped''')
-    s = retire_panel(band_pool(s))
+    s = band_pool(s, '    BandWork works[16] = {};', """    auto *bands = reserveBands(plan, workerCount, scaled ? baseRows.width : 0);
+    if (!bands) {
+        // A dropped swap cannot be the base of the next damage-only job.
+        if (!job.refresh && job.kind == Job::kFull) fPanel.current = false;
+        return true;
+    }
+    auto *works = bands->works;
+    auto *results = bands->results;
+""")
+    s = retire_panel(s)
     for arg, short in [('native-gop-display-builtin', 'yg'), ('native-gop-display-flip-lossless', 'yl'),
                        ('sm8750-dpu-flip', 'yf'), ('erhai-backlight', 'y7bl')]:
         s = once(s, f'"{arg}"', f'"{short}"')

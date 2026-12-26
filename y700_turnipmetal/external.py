@@ -6,7 +6,7 @@ import os
 import shutil
 import subprocess as sp
 import sys
-from display import GOP, HERE, ROOT, once, span
+from display import GOP, HERE, ROOT, band_pool, once, span
 
 
 def service(s):
@@ -150,6 +150,37 @@ constexpr uint32_t config2(const IntfTiming &t) { return config2(t.wide); }''')
 
 
 def display(s):
+    # I already moved its work array off the kernel stack. Replace the
+    # matching allocation and free only in this final TurnipMetal stage.
+    work = '    auto *works = static_cast<BandWork *>(IOMalloc(16 * sizeof(BandWork)));'
+    s = band_pool(s, work, '''    constexpr unsigned rectangles = sizeof(plan.rect) / sizeof(plan.rect[0]);
+    BandWork blank[rectangles]{};
+    BandResult blankResult[rectangles]{};
+    auto *works = blank;
+    auto *results = blankResult;
+    if (!haveBase) {
+        // No retained base can repaint these pixels. Run one slice per
+        // rectangle inline, sharing the copy thread's rows in sequence.
+        workerCount = 1;
+        for (unsigned i = 0; i < plan.count; ++i) {
+            blank[i].scratch = fRow;
+            blank[i].line = fLine;
+            blank[i].overlayScratch = fOverlayRow;
+        }
+    } else {
+        auto *bands = reserveBands(plan, workerCount, scaled ? baseRows.width : 0);
+        if (!bands) {
+            // A retime, static frame or cursor move may have no later swap.
+            if (!job.refresh && job.kind == Job::kFull) fPanel.current = false;
+            __atomic_store_n(&fUnfinished, job.base != nullptr, __ATOMIC_RELEASE);
+            return true;
+        }
+        works = bands->works;
+        results = bands->results;
+    }
+''')
+    s = once(s, 'IOLock *bandLock = bandCount > 1 ?', 'IOLock *bandLock = haveBase && bandCount > 1 ?')
+    s = once(s, '    IOFree(works, 16 * sizeof(BandWork));\n', '')
     s = once(s, '#include "Frame.h"', '#include "Frame.h"\n#include "DpFrame.h"')
     s = s.replace('Sm8750DpExtFlip', 'Sm8750DpExtFrame')
     s = once(s, '    bool extFlipPresent();', '''    bool fExtTiled = false;

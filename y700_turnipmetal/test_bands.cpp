@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
-// The Python driver extracts these three includes from the real generated GOP.
+// The Python driver extracts the methods from the real generated GOP.
 #include "CopyRows.h"
 #include "GopScale.h"
 #include "GopPanelPower.h"
@@ -14,18 +14,26 @@
 #include <map>
 #include <mutex>
 #include <thread>
+#include <type_traits>
 #include <vector>
 
 using namespace gopcompose;
+#ifdef Y700_TURNIP_DP
+#include "DisplayCopy.h"
+#include "DpFrame.h"
+#else
 namespace y700frame { enum class Layout {linear}; }
+#endif
 static std::mutex heap;
 static std::map<void *, size_t> live;
 static unsigned allocations, frees;
 static bool refuseMemory;
+static size_t allowance = SIZE_MAX;
 void *IOMalloc(size_t n) {
     std::lock_guard guard(heap);
     ++allocations;
-    if (refuseMemory) return nullptr;
+    if (refuseMemory || n > allowance) return nullptr;
+    if (allowance != SIZE_MAX) allowance -= n;
     void *p = malloc(n);
     assert(p && live.emplace(p,n).second);
     memset(p, 0xa5, n);
@@ -89,7 +97,7 @@ uint64_t mach_absolute_time() { return 1; }
 void absolutetime_to_nanoseconds(uint64_t t, uint64_t *ns) { *ns = t; }
 
 struct NativeGopDisplay {
-    struct { uint64_t v_width, v_height, v_rowBytes; } fVideo{};
+    struct { uint64_t v_width, v_height, v_rowBytes, v_depth = 32; } fVideo{};
     uint8_t *fScanout = nullptr;
     uint64_t fAbortSerial = 0;
     Tables tables;
@@ -98,7 +106,11 @@ struct NativeGopDisplay {
     IOLock *fCopyLock = IOLockAlloc();
     Slot fSlot;
     bool fCopyStop = false, fCopyThreadDone = false;
+#ifdef Y700_TURNIP_DP
+#include "test_dp_owner.inc"
+#else
 #include "test_retire.inc"
+#endif
     void stopCopies();
 #include "Members.inc"
     bool draw(const Plan &plan, const Job &job, const RowSource &baseRows, bool *copied,
@@ -128,6 +140,9 @@ void check(bool ok, const char *what) {
     if (!ok) { fprintf(stderr, "FAIL %s\n", what); ++errors; }
 }
 
+#ifdef Y700_TURNIP_DP
+#include "test_dp_bands.inc"
+#else
 int main() {
     for (unsigned mode=0; mode<24; ++mode) {
         NativeGopDisplay display;
@@ -274,3 +289,4 @@ int main() {
     if (errors) return 1;
     puts("PASS staged bands: warm linear/scaled, 18 slices, OOM repaint, abort, private rows and stop");
 }
+#endif

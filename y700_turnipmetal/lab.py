@@ -97,6 +97,7 @@ def display_models(tmp):
     external.prepare(work)
     external.test(work)
     test_bands.test(work, (work/'Internal.cpp').read_text())
+    test_bands.test(work, (work/external.GOP).read_text(), external=True)
 
 
 def inputs(tmp):
@@ -193,7 +194,6 @@ def link(tmp, build, personality, w, kc, *, ports, powerkit):
     panel.check_headers(tmp/'panel', display, *cold, *timing)
     panel.install(tmp/'panel', k)
     refresh.install(tmp, build, k)
-    check_band_worker(display/'NativeGopDisplay.o')
     refresh.verify_mode_block(display/'NativeGopDisplay.o', k/'NativeGopDisplay/Y700RefreshGop.o')
     dp = k/'Sm8750Dp'
     entries = json.loads((dp/'objects.json').read_bytes())
@@ -207,6 +207,7 @@ def link(tmp, build, personality, w, kc, *, ports, powerkit):
         shutil.copyfile(obj, dp/obj.name)
     for name in ('NativeGopDisplay', 'Y700ExternalDisplay'):
         obj = display/(name+'.o')
+        check_band_worker(obj)
         check_calls(obj)
         data = obj.read_bytes()
         assert b'sm8750-gpu-frame' in data
