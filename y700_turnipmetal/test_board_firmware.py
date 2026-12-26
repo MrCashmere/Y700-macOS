@@ -3,12 +3,40 @@
 from pathlib import Path
 from contextlib import redirect_stdout
 import io
+import json
 import tempfile
 import unittest
 import board_firmware as fw
 
 
 class FirmwareTests(unittest.TestCase):
+    def test_display_fileset(self):
+        from test_video_firmware import collection
+        import tm03
+
+        drivers = tm03.BOARD/'drivers'
+
+        def bundle(path):
+            return json.loads((drivers/path).read_text())['bundle']
+
+        panel = (bundle('soc/display/dpu/Sm8750Dpu.json'), b'__TEXT', b'Y700 UBWC VIG0/1: ready')
+        gop = (bundle('soc/display/gop/NativeGopDisplay.json'), b'__TEXT', b'gop')
+        lamp = bundle('board/erhai/backlight/ErhaiBacklight.json')
+        self.assertEqual(lamp, 'org.erhai.driver.Backlight')
+        marker = b'Y700BL: AW99706A at 76 id=%x'
+        wrong = ('org.erhai.driver.ErhaiBacklight', b'__TEXT', marker)
+
+        def verify(*entries):
+            image = collection(panel, gop, *entries)
+            fw.verify_display_segments(dict(tm03.segments(image, include_kernel=True)))
+
+        verify((lamp, b'__TEXT', marker))
+        for entries in ((), (wrong,), ((lamp, b'__TEXT_EXEC', marker),)):
+            with self.subTest(entries=entries), self.assertRaisesRegex(ValueError, 'Backlight'):
+                verify(*entries)
+        with self.assertRaisesRegex(ValueError, 'missing Y700'):
+            verify((lamp, b'__TEXT', b'no marker'), wrong)
+
     def test_display_owner(self):
         pieces = [b'Y700 UBWC VIG0/1: %s', b'gop', b'Y700BL: AW99706A at 76 id=%x']
         fw.verify_display(*pieces)

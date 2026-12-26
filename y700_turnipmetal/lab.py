@@ -311,8 +311,7 @@ def check_kernel(release, candidate, desktop, personality, *, touch_dma_base=Non
         import stereo
         stereo.verify(segments[stereo.MODULE, b'__TEXT'][1])
         check_panel_tables(segments)
-        board_firmware.verify_display(segments['Sm8750Dpu', b'__TEXT'][1], segments['NativeGopDisplay', b'__TEXT'][1],
-                                      segments['ErhaiBacklight', b'__TEXT'][1])
+        board_firmware.verify_display_segments(segments)
     print('PASS paired GPU, both displays and I peripherals')
 
 

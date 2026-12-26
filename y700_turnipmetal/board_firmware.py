@@ -36,6 +36,17 @@ def validate(provider, release, files):
         raise ValueError('unexpected VendorFirmware ABI or code change')
 
 
+def verify_display_segments(segments):
+    def text(owner):
+        try:
+            return segments[owner, b'__TEXT'][1]
+        except KeyError as exc:
+            raise ValueError('missing display __TEXT for '+owner) from exc
+
+    # Fileset keys are bundle suffixes. ErhaiBacklight is the build directory.
+    verify_display(text('Sm8750Dpu'), text('NativeGopDisplay'), text('Backlight'))
+
+
 def verify_display(dpu, gop, backlight):
     # A match elsewhere in the collection cannot identify the panel owner.
     for module in (dpu, gop, backlight):
