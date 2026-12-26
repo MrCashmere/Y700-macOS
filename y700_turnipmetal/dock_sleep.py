@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 """Protect a live controller loan across a stale port report, after the I comparison."""
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess as sp
-from display import ROOT, once
+from display import HERE, ROOT, once
 
 DP = ROOT/'y700_dp'
 POWER = ROOT/'y700_power'
@@ -26,7 +27,14 @@ def dual_source(s):
         y700_port_status(1,0);''')
 
 
-def power_source(s):
+def power_source(s, *, idle=False):
+    if idle:
+        s = '#include "DockInputs.h"\n#include "DockRoute.h"\n'+s
+        s = once(s, 'static void wakeWorker()', '#include "DockIdle.inc"\nstatic void wakeWorker()')
+        s = once(s, '        Frame packet;', '        syncDockIdle();\n        Frame packet;')
+        s = once(s, '    service->registerService();', '    service->registerService();\n    dockRegister();')
+        stop = '    void stop(IOService *provider) override {'
+        s = once(s, stop, stop+'\n        erhaipower::dockStop();')
     s = once(s, '#include "Y700Pan.h"', '#include "PanReconnect.h"')
     s = once(s, 'constexpr unsigned slots = 32;', 'constexpr unsigned slots = y700pan::capacity;')
     # These messages would be discarded by dispatch anyway. Keep them
@@ -103,21 +111,28 @@ def power_source(s):
 ''' + marker)
 
 
-def host_source(s):
+def host_source(s, *, idle=False):
     # publishPort() describes today's witnesses. PortSession can still own
     # xHCI while they are stale. Cover the actual loan from before release
     # to confirmed device reclaim, including failed starts and held returns.
     s = once(s, '#include "HostLoan.h"', '#include "HostLoan.h"\n#include <libkern/c++/OSBoolean.h>')
     begin = '        note("usb-a2b loan BEGIN'
-    s = once(s, begin, '        self->setProperty("Y700HostSleepGuard", kOSBooleanTrue);\n'+begin)
+    loan = '        self->setProperty("Y700HostSleepGuard", kOSBooleanTrue);\n'
+    returned = 'self->setProperty("Y700HostSleepGuard", kOSBooleanFalse);'
+    if idle:
+        s = '#include "DockInputs.h"\n'+s
+        role = '  self->setProperty("sm8750-usbhost-role", roleName(v.role.role));'
+        s = once(s, role, '  y700_dock_activity(DockRole,v.role.role==Role::host);\n'+role)
+        loan = '        y700_dock_activity(DockLoan,true);\n'+loan
+        returned = '{ '+returned+' y700_dock_activity(DockLoan,false); }'
+    s = once(s, begin, loan+begin)
     for indent, step in ((10, 'gLoan.returned(gReturnSafe, gReturnSafe, reclaimed);'),
                          (6, 'y700Returned(gLoan, rs, ended, stopped, reclaimed);')):
-        s = once(s, step, step+'\n'+' '*indent+'if (gLoan.phase == LoanPhase::device) '
-                 'self->setProperty("Y700HostSleepGuard", kOSBooleanFalse);')
+        s = once(s, step, step+'\n'+' '*indent+'if (gLoan.phase == LoanPhase::device) '+returned)
     return s
 
 
-def host_guard(w, k):
+def host_guard(w, k, idle):
     from additions import check_calls
     from board import kernel, here, usb, soc, power, drivers
     from host_build import host
@@ -126,7 +141,7 @@ def host_guard(w, k):
     assert json.loads((dest.parent/'objects.json').read_bytes()).count(
         '/build/native-kexts/Sm8750UsbHost/Sm8750UsbHost.o') == 1
     source = w/'DockHost.cpp'
-    source.write_text(host_source((w/'Y700Host.cpp').read_text()))
+    source.write_text(host_source((w/'Y700Host.cpp').read_text(), idle=idle))
     obj = w/'DockHost.o'
     shutil.copyfile(dest, obj)
     kernel(source, obj, [w, here, usb, host, ROOT/'y700_usb3', soc/'dp', power/'Sm8750Power', power,
@@ -136,6 +151,31 @@ def host_guard(w, k):
     for key in (b'Y700HostSleepGuard', b'sm8750-usb-handoff', b'sm8750-usb-domain', b'yuh', b'yhh'):
         assert data.count(b'\0'+key+b'\0') == 1, key
     obj.replace(dest)
+
+
+def verify_idle(k):
+    """Check both installed clients and the final charge or telemetry build."""
+    from energy import out
+    power = k/'ErhaiPower'
+    activity = '_y700_dock_activity'
+    for module in ('Sm8750UsbHost', 'Sm8750Dp'):
+        assert activity in out('llvm-nm', '-uj', k/module/(module+'.o')).split(), module
+    service = set(out('llvm-nm', '-uj', power/'ErhaiPower.o').split())
+    readers = {'_y700_dock_listen', '_y700_dock_users'}
+    assert readers <= service
+    assert readers | {activity} <= set(out('llvm-nm', '-gUj', power/'ports.o').split())
+    for call in ('createPMAssertion', 'releasePMAssertion'):
+        assert any(call in name for name in service), call
+    print('PASS TM03 dock idle publishers and power worker')
+
+
+def verify_reason(segments, archive):
+    import thermal
+    marker = b'Y700 USB host or DisplayPort dock\0'
+    expected = 0 if thermal.historical(archive) else 1
+    if (segments['ErhaiPower', b'__TEXT'][1].count(marker) != expected or
+            sum(data.count(marker) for (_, seg), (_, data) in segments.items() if seg == b'__TEXT') != expected):
+        raise ValueError('wrong TM03 dock assertion reason or owner')
 
 
 def install(w, k):
@@ -151,11 +191,19 @@ def install(w, k):
     assert json.loads((owner.parent/'objects.json').read_bytes()).count(
         '/build/native-kexts/ErhaiPower/ports.o') == 1
     wrapper = w/'DockPorts.cpp'
-    wrapper.write_text('#define Y700_DOCK_SLEEP 1\n#include "' + str(ROOT/'y700_peripherals/ports.cpp') + '"\n')
+    idle = bool(os.environ.get('Y700_TM03'))
+    if idle:
+        for header in ('DockInputs.h', 'DockInputs.inc', 'DockIdle.inc', 'DockRoute.h'):
+            with (w/header).open('xb') as stream:
+                stream.write((HERE/header).read_bytes())
+    wrapper.write_text('#define Y700_DOCK_SLEEP 1\n#include "' + str(ROOT/'y700_peripherals/ports.cpp') + '"\n' +
+                       ('#include "DockInputs.inc"\n' if idle else ''))
     replacement = w/'DockPorts.o'
     sdk(wrapper, replacement)
     exports, auth = abi(owner)
     hints = {'_y700_dp_attached', '_y700_dp_alt_mode'}
+    if idle:
+        hints.update(('_y700_dock_activity', '_y700_dock_users', '_y700_dock_listen'))
     assert not exports & hints
     assert abi(replacement) == (exports | hints, auth)
     assert '_y700_pan_reset' in out('llvm-nm', '-u', replacement)
@@ -163,7 +211,7 @@ def install(w, k):
     # The staged power source is compiled below by power_telemetry.install.
     source = w/'ErhaiPower.cpp'
     assert source.resolve() == source and source.stat().st_nlink == 1
-    source.write_text(power_source(source.read_text()))
+    source.write_text(power_source(source.read_text(), idle=idle))
     dual = k/'ErhaiPower/Y700Dual.o'
     assert dual.resolve() == dual and dual.stat().st_nlink == 1
     new = w/'DockDual.c'
@@ -193,6 +241,6 @@ def install(w, k):
     check_calls(obj)
     assert b'Y700DPSleepGuard' in obj.read_bytes()
     assert b'Y700HostSleepGuard' in obj.read_bytes()
-    host_guard(w, k)
+    host_guard(w, k, idle)
     obj.replace(dest)
     print('PASS arm64e docked short-press policy, original wake and undocked actions')

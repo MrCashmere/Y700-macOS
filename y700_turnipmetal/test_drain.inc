@@ -9,6 +9,81 @@
     assert(dp.online && dp.bridge.checks==checks+1 && dp.bridge.starts==1);
     assert(!dp.pending && !dp.retry.ticks);
     auto test=[&](const char *name) { return !strcmp(argv[1],name); };
+#ifdef Y700_DOCK_SLEEP
+#ifdef Y700_IDLE_TEST
+    if (test("guard-producer") || test("guard-hub") || test("guard-usb") || test("guard-conflict")) {
+        dockState=dockRunning;
+        dockIdle=1;
+        assert(wantDockIdle());
+        pan[14]=pan[20]=0;
+        publish();
+        omitCallback=true;
+        pan[14]=test("guard-usb") ? 1 : 3;
+        pan[20]=test("guard-hub") ? 4 : 0x44;
+        if (test("guard-conflict")) pan[18]=2;
+        beforeCommit=pan;
+        dp.run();
+        assert(!beforeCommit && !dp.pending && !dp.guard && !y700_dock_users());
+        const bool attached=test("guard-producer") || test("guard-hub");
+        assert(wantDockIdle()==attached);
+        dp.poll();
+        dp.run();
+        assert(dp.guard==attached && wantDockIdle()==attached);
+        return 0;
+    }
+    if (test("guard-commit")) {
+        assert(dp.guard && y700_dock_users()==DockDisplay);
+        y700_dock_listen([] {
+            if (!y700_dock_users()) { ++releases; late+=accepted; }
+        });
+        pan[14]=pan[20]=0;
+        publish();
+        pan[14]=3;
+        pan[20]=0x44;
+        atUnlock=pan;
+        dp.run();
+        assert(accepted && !atUnlock && dp.pending && !late);
+        assert(!dp.guard && !y700_dock_users() && releases==1);
+        dp.run();
+        assert(dp.online && dp.guard && y700_dock_users()==DockDisplay && releases==1);
+        return 0;
+    }
+#endif
+    if (test("guard-epoch") || test("guard-rise") || test("guard-missed") || test("guard-reset")) {
+        assert(dp.guard && dp.lease.lanes);
+        if (test("guard-reset")) {
+            y700_pan_reset();
+            y700_port_status(1,0);
+            dp.poll();
+            dp.run();
+            assert(!dp.guard && !dp.lease.lanes && !dp.dock.shared && !dp.pending);
+            return 0;
+        }
+        pan[14]=pan[20]=0;
+        publish();
+        omitCallback=test("guard-missed");
+        const bool rise=test("guard-rise") || omitCallback;
+        if (rise) { pan[14]=3; pan[20]=0x44; }
+        afterSnapshot=pan;
+        dp.run();
+        assert(!afterSnapshot && dp.pending && !dp.draining);
+        if (!rise) assert(dp.lease.lanes && dp.online);
+        assert(dp.guard);
+        if (rise) {
+            dp.run();
+            assert(dp.guard && dp.online && dp.lease.lanes);
+            return 0;
+        }
+        sm8750dpout::stuck=true;
+        assert(dp.setPowerState(sm8750power::kOff,nullptr)>0);
+        dp.run();
+        assert(dp.guard && dp.draining && dp.sleepAck && !dp.acks);
+        sm8750dpout::stuck=false;
+        dp.run();
+        assert(!dp.guard && !dp.draining && !dp.lease.lanes && !dp.dock.shared && dp.acks==1);
+        return 0;
+    }
+#endif
     if (test("stop-low") || test("drain-low") || test("prepare-low")) {
         const auto ticket=loans.available();
         assert(ticket && loans.pin(ticket));

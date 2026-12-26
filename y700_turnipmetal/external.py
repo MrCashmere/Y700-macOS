@@ -51,6 +51,32 @@ def service(s):
                 s->menu.requested=choice;
             else s->menu.finish(s->next,''')
     s = once(s, '            if (!s->pending) {', '            if (!s->pending && !s->draining) {')
+    if os.environ.get('Y700_TM03'):
+        s = '#ifdef Y700_DOCK_SLEEP\n#include "DockInputs.h"\n#endif\n'+s
+        s = once(s, 'if (docked) s->setProperty("Y700DPSleepGuard", kOSBooleanTrue);',
+                 '''if (docked) {
+                y700_dock_activity(DockDisplay,true);
+                s->setProperty("Y700DPSleepGuard", kOSBooleanTrue);
+            }''')
+        s = span(s, '#ifdef Y700_DOCK_SLEEP\n            if (!docked', '            // A wake may have arrived',
+                 '''            IOLockLock(s->lock);
+#ifdef Y700_DOCK_SLEEP
+            // A detach can become obsolete even before its replacement
+            // callback arrives. Keep both guards through the next pass.
+            if (!docked && s->refreshPort()) s->signal();
+            const bool detached=!docked && !s->draining && !s->lease.lanes && !s->dock.shared &&
+                                s->reports.sequence==state.sequence;
+#endif
+''')
+        unlock = '            IOLockUnlock(s->lock);\n            IOLockUnlock(s->scanLock);'
+        s = once(s, unlock, '''#ifdef Y700_DOCK_SLEEP
+            // Commit both guards before record() accepts another cable.
+            if (current && detached) {
+                s->setProperty("Y700DPSleepGuard", kOSBooleanFalse);
+                y700_dock_activity(DockDisplay,false,state.sequence);
+            }
+#endif
+'''+unlock)
     s = once(s, '"Sm8750DpExtFlip"', '"Sm8750DpExtFrame"')
     s = once(s, 'flip ? !erhaidpext::frame(address)', 'flip ? !b || (address && !erhaidpext::frame(address))')
     # The original menu permits a vblank gate on single-buffer rasters.
@@ -519,6 +545,7 @@ extern "C" bool y700_bw_dp(uint32_t width, uint32_t vt, uint32_t hz) {
     wide.mkdir()
     sp.run([sys.executable, '-B', ROOT/'y700_dp/prepare.py', wide], check=True)
     shutil.copyfile(HERE/'DpExtTm03.h', wide/GOP.parent/'DpExt.h')
+    shutil.copyfile(HERE/'DockRoute.h', wide/'drivers/soc/dp/DockRoute.h')
     shutil.copyfile(HERE/'DpOutputPolicyTm03.h', wide/'drivers/soc/dp/Y700Dp.h')
     shutil.copyfile(HERE/'SplitPlanTm03.h', wide/'drivers/soc/dp/SplitPlan.h')
     sp.run([sys.executable, '-B', ROOT/'y700_dp/test_wide.py', wide],

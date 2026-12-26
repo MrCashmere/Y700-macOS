@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Host slices of the staged bridge and the ordinary and dock workers."""
 from display import HERE, ROOT, once
+import os
 import subprocess as sp
 
 
@@ -64,6 +65,19 @@ def workers(stage, dp, flags):
     src = (dp/'Sm8750Dp.cpp').read_text()
     fixture = (ROOT/'y700_dp/test_worker.cpp').read_text()
     loop = src[src.index('    IOLock *lock ='):src.index('public:')]
+    if os.environ.get('Y700_TM03'):
+        commit = '            if (current && detached) {'
+        loop = once(loop, commit, commit+'\n                if (beforeCommit) notifyLow(beforeCommit);')
+        release = '            IOLockUnlock(s->lock);\n            IOLockUnlock(s->scanLock);'
+        loop = once(loop, release, '''            IOLockUnlock(s->lock);
+#ifdef Y700_DOCK_SLEEP
+            if (atUnlock) {
+                notifyLow(atUnlock);
+                assert(s->pending);
+                accepted=true;
+            }
+#endif
+            IOLockUnlock(s->scanLock);''')
     (work/'service.inc').write_text(once(loop, 'for (;;) {', 'for (int pass=0;pass<1;++pass) {'))
     (work/'framebuffer.inc').write_text(src[src.index('// Poll and copy a coherent table'):
                                            src.index('        }\n        if (name && name->isEqualTo("Sm8750DpTiming"))')])
@@ -120,6 +134,33 @@ int observedLease() {
     head += 'static void first(void *,const Sm8750PortEvent *) {}\n'
     head += fixture[fixture.index('int main() {'):fixture.index('    const auto old=loans.available();')]
     head = once(head, 'int main() {', 'int main(int argc,char **argv) {\n    assert(argc==2);')
+    if os.environ.get('Y700_TM03'):
+        idle = (HERE/'DockIdle.inc').read_text()
+        decision = idle[:idle.index('static void dockKick()')] + idle[idle.index('static bool wantDockIdle()'):
+                                                                   idle.index('// Only the existing power worker')]
+        head = '''#define Y700_IDLE_TEST 1
+#ifdef Y700_DOCK_SLEEP
+#include "PanReconnect.h"
+#include "DockRoute.h"
+#include "DockInputs.inc"
+using IOPMDriverAssertionID=uint64_t;
+''' + decision + '''
+static const unsigned char *atUnlock, *beforeCommit;
+static bool accepted;
+static unsigned releases, late;
+#endif
+'''+head
+        head = once(head, 'guard=value;', '''{
+#ifdef Y700_DOCK_SLEEP
+            assert(value || !accepted);
+#endif
+            guard=value;
+        }''')
+        head = once(head, 'worker(this,0);', '''worker(this,0);
+#ifdef Y700_DOCK_SLEEP
+        assert(guard == bool(y700_dock_users() & DockDisplay));
+#endif
+''')
     (work/'drain.cpp').write_text(head+'#include "test_drain.inc"\n}\n')
     events = work/'events.o'
     port, = (ROOT/'y700-macos/drivers/soc/power').glob('*/PortEvents.h')
@@ -127,10 +168,12 @@ int observedLease() {
             '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-I', ROOT/'y700-macos/drivers/common/include',
             '-I', port.parent, '-c', ROOT/'y700_dual/Y700Events.c', '-o', events], check=True)
     for variant in ([], ['-DY700_DOCK_SLEEP']):
-        sp.run(['/usr/bin/clang++', *flags, '-Wall', '-Wextra', '-Werror', *variant, '-DPORT_MODEL',
+        sp.run(['/usr/bin/clang++', *flags, '-Wall', '-Wextra', '-Werror', *variant, '-DPORT_MODEL', '-I', ROOT/'y700_dual',
                 '-I', port.parent, work/'drain.cpp', ROOT/'y700_peripherals/ports.cpp',
                 events, '-o', work/'drain'], check=True)
-        for case in ('irq','mode','obsolete','fallback','retry','terminal','report','wake','ack-event','close','exhaust',
+        guard = (['guard-producer','guard-hub','guard-usb','guard-conflict','guard-commit',
+                  'guard-missed','guard-reset','guard-epoch','guard-rise'] if variant and os.environ.get('Y700_TM03') else [])
+        for case in (*guard,'irq','mode','obsolete','fallback','retry','terminal','report','wake','ack-event','close','exhaust',
                      'mute','revoke','revoke-high','low-high','low-fail','train-low','stop-low','drain-low',
                      'prepare-low', *(['panel'] if variant else [])):
             sp.run([work/'drain', case], check=True, timeout=30)

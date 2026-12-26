@@ -52,6 +52,7 @@ def host_tests(tmp):
     run(sys.executable, '-B', HERE/'test_panel_board.py')
     run(sys.executable, '-B', HERE/'test_refresh_table.py')
     if os.environ.get('Y700_TM03'):
+        run(sys.executable, '-B', HERE/'test_dock_idle.py')
         tm03.video_tests(tmp/'tm03')
         tm03.model_tests(tmp)
         shot.test(UP, tmp/'shot')
@@ -236,6 +237,9 @@ def link(tmp, build, personality, w, kc, *, ports, powerkit):
                  video_core=tmp/'tm03'/(board_firmware.VIDEO+'.o'))
     if ports:
         ports.verify(candidate)
+        if os.environ.get('Y700_TM03'):
+            import dock_sleep
+            dock_sleep.verify_idle(k)
     return candidate
 
 
@@ -269,6 +273,9 @@ def check_kernel(release, candidate, desktop, personality, *, touch_dma_base=Non
     print('PASS I VPU driver and Project path, length, SHA-256 and two yvv markers in video __TEXT')
     if os.environ.get('Y700_TM03'):
         tm03.verify(candidate, archive, video_core=video_core)
+        if touch_dma_base is not None:
+            import dock_sleep
+            dock_sleep.verify_reason(segments, archive)
     boot_policy.verify_graphics(segments[GPU, b'__TEXT'][1], segments['com.apple.kernel', b'__TEXT_EXEC'][1])
     if os.environ.get('Y700_TM03'):
         check_panel_tables(segments)

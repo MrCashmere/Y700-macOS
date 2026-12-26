@@ -7,7 +7,8 @@ from board import here, repo, drivers, soc, usb, power, kernel, edit
 
 host = soc/'usb/host/Sm8750UsbHost'
 
-def build(w,k):
+def stage(w):
+    """Generate the public host source independently of the board PHY input."""
     sp.run([sys.executable,'-B',host.parent/'board-header.py',
             repo/'boards/erhai/board.toml',w/'ErhaiUsbHostBoard.h'],check=True)
     name='Sm8750UsbcContract.h'
@@ -48,9 +49,6 @@ def build(w,k):
       if (loanEndBars(ended)) rs.failedThisConnection = true; // not again until the partner goes away''',
            '''      y700Returned(gLoan, rs, ended, stopped, reclaimed);
       if (reclaimed) gTrace.end();''')
-    dock=here.parent/'y700_usb3'
-    if sha256((dock/'stock_phy.inc').read_bytes()).hexdigest()!='01f21ebd0ee602d02e178b476b184efdc330785f37de60cb45f2c88c2ce3b9e2':
-        raise ValueError('expected TB322FC tuning from y700_usb3/stock_phy.py')
     s=edit(s,'SYSCTL_DECL(_kern);','''#include "Y700Gen2.h"
 #include "coexist/Cable.h"
 #include "DpPort.h"
@@ -72,6 +70,13 @@ SYSCTL_DECL(_kern);''')
     if (gLive.active && mixed->busy()) earliest(nowMs()+100);''')
     path=w/'Y700Host.cpp'
     path.write_text(s)
+    return path
+
+def build(w,k):
+    dock=here.parent/'y700_usb3'
+    if sha256((dock/'stock_phy.inc').read_bytes()).hexdigest()!='01f21ebd0ee602d02e178b476b184efdc330785f37de60cb45f2c88c2ce3b9e2':
+        raise ValueError('expected TB322FC tuning from y700_usb3/stock_phy.py')
+    path=stage(w)
     obj=k/'Sm8750UsbHost/Sm8750UsbHost.o'
     kernel(path,obj,[w,here,usb,host,dock,soc/'dp',power/'Sm8750Power',power,
                      *(drivers/'common'/p for p in ('log','smmu','rpmh','spmi','irq'))])
