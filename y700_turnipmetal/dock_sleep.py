@@ -12,11 +12,25 @@ POWER = ROOT/'y700_power'
 POLICY = ROOT/'y700-macos/drivers/common/policy/Sm8750Policy'
 
 
-def dual_source(s):
+def dual_source(s, *, idle=False):
     # A transport probe is not a detach. Each actual channel reset and
     # UCSI relink invalidates both ports once, before draining the inbox.
     s = once(s, '{ ports = (typeof(ports)){0}; y700_port_status(1,0); y700_port_status(2,0); }',
              'ports = (typeof(ports)){0};')
+    if idle:
+        s = once(s, '} ports;', '''    uint64_t decided_ms;
+    unsigned reason, seq, generation, failures, connector, flags;
+} ports;
+#include "UsbDecision.inc"''')
+        failure = '        sm8750_contract_fail(c, SM8750_CONTRACT_CHANGED, 0);'
+        s = once(s, failure, failure+'\n        remember_usb(c, Y7UsbMuxFailed, now);')
+        commit = '    sm8750_contract_publish(c, now);\n'
+        s = once(s, commit+'        sm8750_contract_refresh(c);',
+                 commit+'        remember_usb(c, Y7UsbNone, c->updated_ms);\n        sm8750_contract_refresh(c);')
+        s = once(s, commit+'    return 2;', commit+'''    const unsigned reason = pure_pd_charger ? Y7UsbPower : !data ? Y7UsbNone :
+        other_pc && usb_host ? Y7UsbPreferred : partner == 1 ? Y7UsbPc : Y7UsbPeripheral;
+    remember_usb(c, reason, c->updated_ms);
+    return 2;''')
     # Only a validated STATUS can grant the route. A conflicting VERIFY
     # can still revoke it before the codec reports CONTRACT_CHANGED.
     return once(s, 'if(c->stage==Sm8750ContractStatus)y700_port_status(c->connector,flags);',
@@ -29,8 +43,10 @@ def dual_source(s):
 
 def power_source(s, *, idle=False):
     if idle:
-        s = '#include "DockInputs.h"\n#include "DockRoute.h"\n'+s
+        s = '#include "DockInputs.h"\n#include "DockRoute.h"\n#include "UsbRoute.h"\n'+s
         s = once(s, 'static void wakeWorker()', '#include "DockIdle.inc"\nstatic void wakeWorker()')
+        s = once(s, 'static Session session;', 'static Session session;\n#include "UsbPublish.inc"')
+        s = once(s, '        publishPresence();', '        publishPresence();\n        syncUsbRoute();')
         s = once(s, '        Frame packet;', '        syncDockIdle();\n        Frame packet;')
         s = once(s, '    service->registerService();', '    service->registerService();\n    dockRegister();')
         stop = '    void stop(IOService *provider) override {'
@@ -163,6 +179,8 @@ def verify_idle(k):
     service = set(out('llvm-nm', '-uj', power/'ErhaiPower.o').split())
     readers = {'_y700_dock_listen', '_y700_dock_users'}
     assert readers <= service
+    assert '_y700_data_route' in service
+    assert '_y700_data_route' in out('llvm-nm', '-gUj', power/'Y700Dual.o').split()
     assert readers | {activity} <= set(out('llvm-nm', '-gUj', power/'ports.o').split())
     for call in ('createPMAssertion', 'releasePMAssertion'):
         assert any(call in name for name in service), call
@@ -171,11 +189,11 @@ def verify_idle(k):
 
 def verify_reason(segments, archive):
     import thermal
-    marker = b'Y700 USB host or DisplayPort dock\0'
     expected = 0 if thermal.historical(archive) else 1
-    if (segments['ErhaiPower', b'__TEXT'][1].count(marker) != expected or
-            sum(data.count(marker) for (_, seg), (_, data) in segments.items() if seg == b'__TEXT') != expected):
-        raise ValueError('wrong TM03 dock assertion reason or owner')
+    for marker in (b'Y700 USB host or DisplayPort dock\0', b'Y700DataRoute\0'):
+        if (segments['ErhaiPower', b'__TEXT'][1].count(marker) != expected or
+                sum(data.count(marker) for (_, seg), (_, data) in segments.items() if seg == b'__TEXT') != expected):
+            raise ValueError('wrong TM03 dock marker or owner')
 
 
 def install(w, k):
@@ -193,7 +211,10 @@ def install(w, k):
     wrapper = w/'DockPorts.cpp'
     idle = bool(os.environ.get('Y700_TM03'))
     if idle:
-        for header in ('DockInputs.h', 'DockInputs.inc', 'DockIdle.inc', 'DockRoute.h'):
+        import dock_domain
+        dock_domain.install(w, k)
+        for header in ('DockInputs.h', 'DockInputs.inc', 'DockIdle.inc', 'DockRoute.h',
+                       'UsbDecision.inc', 'UsbPublish.inc', 'UsbRoute.h'):
             with (w/header).open('xb') as stream:
                 stream.write((HERE/header).read_bytes())
     wrapper.write_text('#define Y700_DOCK_SLEEP 1\n#include "' + str(ROOT/'y700_peripherals/ports.cpp') + '"\n' +
@@ -215,12 +236,14 @@ def install(w, k):
     dual = k/'ErhaiPower/Y700Dual.o'
     assert dual.resolve() == dual and dual.stat().st_nlink == 1
     new = w/'DockDual.c'
-    new.write_text(dual_source((w/'Dual.c').read_text()))
+    new.write_text(dual_source((w/'Dual.c').read_text(), idle=idle))
     sp.run(['/usr/bin/clang', '-target', 'arm64e-apple-macosx26.0', '-mkernel', '-O2', '-ffreestanding',
             '-ffixed-x18', '-mno-red-zone', '-fno-jump-tables', '-mgeneral-regs-only', '-fno-builtin',
             '-Wall', '-Wextra', '-Werror', '-Wno-sign-conversion', '-Wno-shorten-64-to-32',
             '-I', w, '-c', new, '-o', replacement], check=True)
-    assert abi(dual) == abi(replacement)
+    exports, auth = abi(dual)
+    assert '_y700_data_route' not in exports
+    assert abi(replacement) == (exports | ({'_y700_data_route'} if idle else set()), auth)
     assert '_y700_port_status' in out('llvm-nm', '-u', replacement)
     replacement.replace(dual)
     print('PASS long-edge UCSI admission, Verify revocation and PAN notification owner')

@@ -30,19 +30,21 @@ def readback():
     from y700_ci import evidence
     key = ('ErhaiPower', b'__TEXT')
     other = ('Other', b'__TEXT')
-    marker = b'Y700 USB host or DisplayPort dock\0'
+    idle, route = b'Y700 USB host or DisplayPort dock\0', b'Y700DataRoute\0'
+    marker = idle + route
     pins = evidence.baseline()['boot_sha256']
     with patch.dict(os.environ, {}, clear=True):
         dock_sleep.verify_reason({key: (0, b'')}, ('panel', pins['panel']))
         dock_sleep.verify_reason({key: (0, marker)}, None)
-        for raw, misplaced in ((b'',marker), (marker*2,b''), (marker[:-1],b''), (marker,marker), (b'',b'')):
+        for raw, misplaced in ((b'',marker), (marker*2,b''), (marker[:-1],b''), (marker,marker), (b'',b''),
+                               (idle,b''), (route,b''), (route,idle), (idle,route), (marker+route,b'')):
             for archive in (None, ('panel', pins['full'])):
                 try:
                     dock_sleep.verify_reason({key: (0, raw), other: (0, misplaced)}, archive)
                 except ValueError:
                     continue
                 raise AssertionError('accepted unpaired dock marker')
-    print('PASS exact historical profile, fresh owner and ten wrong idle markers')
+    print('PASS exact historical profile, fresh owner and twenty wrong dock markers')
 
 
 def test(w):
@@ -58,6 +60,8 @@ def test(w):
     plain = p.read_text()
     build.prepare(w)
     for s in (plain, p.read_text()):
+        assert s.count('#include "UsbPublish.inc"') == s.count('syncUsbRoute();') == 1
+        assert 'publishPresence();\n        syncUsbRoute();\n        IOLockLock(runtime.lock);' in s
         assert s.count('syncDockIdle();') == s.count('dockRegister();') == s.count('dockStop();') == 1
         assert s.index('if (!registered)') < s.index('    for (;;) {\n        syncDockIdle();') < s.index('        Frame packet;')
         assert s.index('if (!ch) return false;') < s.index('service->registerService();') < s.index('dockRegister();')
