@@ -59,6 +59,7 @@ def board_tests():
         run(sys.executable, '-B', HERE/'test_dock_idle.py')
         run(sys.executable, '-B', HERE/'test_dock_domain.py')
         run(sys.executable, '-B', HERE/'test_usb_route.py')
+        run(sys.executable, '-B', HERE/'sensor_list.py')
         run(sys.executable, '-B', HERE/'test_texture.py')
         run(sys.executable, '-B', HERE/'test_texture_bundle.py')
 
