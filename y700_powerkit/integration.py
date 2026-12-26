@@ -100,6 +100,20 @@ def boot_tree(head, tree, profile):
 
 APP = Path('opt/erhai/Applications/ErhaiStatus.app')
 STATUS = APP/'Contents/MacOS/ErhaiStatus'
+# Signed executable shared by the four archived TM03 PowerKit 05 profiles.
+ARCHIVED_MENU = '3e79e8fb675560c20bb4736099cf8128765342eee01822b1a100a1dc5c241556'
+
+
+def expected_menu(inventory, archive):
+    # Keep the complete local resource inventory. Only a standalone readback
+    # with a matching whole BOOT and policy may select the historical binary.
+    if str(STATUS) not in inventory:
+        raise ValueError('missing staged PowerKit status executable')
+    if os.environ.get('Y700_TM03') and archive and archive[0] in PROFILES:
+        import thermal
+        if thermal.historical(archive):
+            return {**inventory, str(STATUS): ARCHIVED_MENU}
+    return inventory
 
 
 def strip_streams(root, meta, dest):

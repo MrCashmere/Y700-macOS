@@ -137,7 +137,8 @@ def check_project(tmp, payload, tc, base_tc, scratch=None, *, archive=None):
         expected = texture_bundle.expected(expected, NEW, archive)
     changed = [NEW/'Contents'/name for _, name in CHANGES]+[PROBE]
     if (tmp/'original-status.app').is_dir():
-        from y700_powerkit.integration import STATUS, check_app, strip_streams
+        from y700_powerkit.integration import STATUS, check_app, expected_menu, strip_streams
+        expected = expected_menu(expected, archive)
         strip_streams(root, meta, scratch/'status-readback-streams')
         actual = project.inventory(root)
         check_app(root)

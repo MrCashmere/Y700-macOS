@@ -54,6 +54,32 @@ class Bundle(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         expected(archive,bad)
 
+    def test_menu(self):
+        from y700_powerkit import integration as kit
+        exe = str(kit.STATUS)
+        current = {exe: 'a'*64, 'resource': 'original'}
+        history = {exe: '3e79e8fb675560c20bb4736099cf8128765342eee01822b1a100a1dc5c241556',
+                   'resource': 'original'}
+        pins = evidence.baseline()['boot_sha256']
+        self.assertEqual(set(kit.PROFILES), set(pins)-{'base'})
+        for tm03 in (False, True):
+            with patch.dict(os.environ, {'Y700_TM03':'1'} if tm03 else {}, clear=True):
+                self.assertEqual(kit.expected_menu(current, None), current)
+                for profile in (*kit.PROFILES, 'base', 'unknown'):
+                    for owner, digest in [*pins.items(), ('new', '0'*64)]:
+                        archive = (profile, digest)
+                        with self.assertRaises(ValueError):
+                            kit.expected_menu({'resource':'original'}, archive)
+                        old = tm03 and profile in kit.PROFILES and owner==profile
+                        actual = kit.expected_menu(current, archive)
+                        self.assertEqual(actual, history if old else current)
+                        self.assertNotEqual(actual, current if old else history)
+                        self.assertEqual(kit.expected_menu(current, None), current)
+                        for var in ('Y700_TM03_PANEL_144', 'Y700_TOUCH_VARIANT'):
+                            with patch.dict(os.environ, {var:'1'}):
+                                self.assertEqual(kit.expected_menu(current, archive), current)
+        self.assertEqual(current, {exe: 'a'*64, 'resource': 'original'})
+
     def test_cache(self):
         data = b'synthetic'
         digest = hashlib.sha256(data).hexdigest()
