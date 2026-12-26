@@ -227,7 +227,8 @@ def link(tmp, build, personality, w, kc, *, ports, powerkit):
         if log.exists():
             print(*log.read_text().splitlines()[-5:], sep='\n')
         raise
-    check_kernel(build.release, candidate, tmp/'desktop', personality, touch_dma_base=kc if ports else None)
+    check_kernel(build.release, candidate, tmp/'desktop', personality, touch_dma_base=kc if ports else None,
+                 video_core=tmp/'tm03'/(board_firmware.VIDEO+'.o'))
     if ports:
         ports.verify(candidate)
     return candidate
@@ -241,7 +242,7 @@ def check_panel_tables(segments):
         assert (b'INTF timing unreadable' in dpu) == bool(refresh.panel_flags())
 
 
-def check_kernel(release, candidate, desktop, personality, *, touch_dma_base=None, archive=None):
+def check_kernel(release, candidate, desktop, personality, *, touch_dma_base=None, archive=None, video_core=None):
     release.check_collection(candidate, touch_dma_base=touch_dma_base)
     board_firmware.verify(candidate, desktop)
     assert b'NativeAdrenoMetalDevice' not in candidate
@@ -262,7 +263,7 @@ def check_kernel(release, candidate, desktop, personality, *, touch_dma_base=Non
     board_firmware.verify_video(segments, desktop, tm03.BOARD)
     print('PASS I VPU driver and Project path, length, SHA-256 and two yvv markers in video __TEXT')
     if os.environ.get('Y700_TM03'):
-        tm03.verify(candidate, archive)
+        tm03.verify(candidate, archive, video_core=video_core)
     boot_policy.verify_graphics(segments[GPU, b'__TEXT'][1], segments['com.apple.kernel', b'__TEXT_EXEC'][1])
     if os.environ.get('Y700_TM03'):
         check_panel_tables(segments)

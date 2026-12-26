@@ -7,9 +7,12 @@ import shutil
 import subprocess as sp
 import struct
 import sys
+import tempfile
 
 from display import HERE, ROOT, once, span
 import thermal
+import vpu
+import board_firmware
 
 BOARD = ROOT/'y700-macos'
 UP = ROOT.parent/'turnip-upstream-015'
@@ -22,7 +25,7 @@ def run(*args, **kw):
     sp.run(args, check=True, **kw)
 
 
-def stage(out):
+def stage_video(out):
     out.mkdir()
     video = out/'video'
     shutil.copytree(VIDEO, video)
@@ -113,6 +116,12 @@ inline bool unlock(Caller &c)
   auto &b = p->reply;'''))
     run(sys.executable, '-B', VIDEO/'video-pin.py', BOARD/'boards/erhai/board.toml',
         BOARD/'pins/vendor-firmware.lock.toml', out/'ErhaiVideoBoard.h')
+    vpu.stage(video)
+    return video
+
+
+def stage(out):
+    video = stage_video(out)
     for tree in (BOARD, UP):
         pin = tomllib.loads((tree/'pins/kernel.lock.toml').read_text())['xnu']['commit']
         if pin != 'ac9718fb1af618d5ce8678d0dc6e8a58f252216f':
@@ -200,7 +209,10 @@ inline std::atomic<unsigned> waits;''')
 
 
 def video_tests(out):
+    import test_vpu
     video = stage(out)
+    test_vpu.build(out, video, COMMON)
+    test_vpu.run(out)
     for name in ('direct_host.cpp', 'vt_contract_host.cpp', 'EncHostFixture.h'):
         shutil.copyfile(SOC/'video/tests'/name, video/'tests'/name)
     session_fixture(video)
@@ -224,7 +236,7 @@ def video_tests(out):
     print('PASS TM03 GPU wait, wait failure without a read or leaked surface, 4 KiB decode allocation')
 
 
-def compile_kernel(out, video):
+def kernel_flags(out, video):
     headers = Path(sp.check_output(['xcrun', '--show-sdk-path'], text=True).strip())/'System/Library/Frameworks/Kernel.framework/Headers'
     flags = ['-target', 'arm64e-apple-macosx26.0', '-std=c++20', '-mkernel', '-fapple-kext',
              '-fno-c++-static-destructors', '-fstack-usage', '-ffreestanding', '-fno-exceptions', '-fno-rtti',
@@ -235,6 +247,18 @@ def compile_kernel(out, video):
              '-I', video/'vt', '-I', SOC/'gpu']
     for part in ('log', 'mdt', 'scm', 'include', 'smmu'):
         flags.extend(['-I', COMMON/part])
+    return flags
+
+
+def compile_core(out, video):
+    obj = out/(vpu.VIDEO+'.o')
+    run('/usr/bin/clang++', *kernel_flags(out, video), '-c', video/(vpu.VIDEO+'.cpp'), '-o', obj)
+    return obj
+
+
+def compile_kernel(out, video):
+    flags = kernel_flags(out, video)
+    compile_core(out, video)
     src = out/'thermal'/(thermal.MODULE+'.cpp')
     run('/usr/bin/clang++', *flags, '-c', src, '-o', out/(src.stem+'.o'))
     for src in (video/'vt/Sm8750VideoVTEncHost.cpp', video/'vt/Sm8750VideoVTHost.cpp'):
@@ -243,22 +267,27 @@ def compile_kernel(out, video):
 
 def install(out, k):
     from additions import check_calls
+    import test_vpu
     # Keep the upstream object as an ABI witness only.
     original = out.parent/'native-kexts'/thermal.MODULE
     assert tomllib.loads((UP/'boards/erhai/board.toml').read_text())['thermal'] == (
         tomllib.loads((BOARD/'boards/erhai/board.toml').read_text())['thermal'])
     assert (original.parent/'Sm8750Thermal.json').read_bytes() == (k/'Sm8750Thermal.json').read_bytes()
     assert (original/'objects.json').read_bytes() == (k/'Sm8750Thermal/objects.json').read_bytes()
+    test_vpu.run(out, out.parent/'desktop/Library/Firmware'/board_firmware.MEMBER)
     compile_kernel(out, out/'video')
     replacements = []
-    for module, name, sym in [('Sm8750Video', 'Sm8750VideoVTEncHost', '_sm8750_gpu_frame_wait'),
+    for module, name, sym in [(vpu.VIDEO, vpu.VIDEO, None),
+                              ('Sm8750Video', 'Sm8750VideoVTEncHost', '_sm8750_gpu_frame_wait'),
                               ('Sm8750Video', 'Sm8750VideoVTHost', None),
                               ('Sm8750Thermal', 'Sm8750Thermal', '_sm8750_bandwidth')]:
         obj = out/(name+'.o')
         dest = k/module/obj.name
         assert dest.is_file()
         assert json.loads((dest.parent/'objects.json').read_text()).count('/build/native-kexts/'+module+'/'+obj.name) == 1
-        if sym:
+        if name == vpu.VIDEO:
+            vpu.check_object(obj, dest)
+        elif sym:
             assert sym in sp.check_output(['llvm-nm', '-u', obj], text=True).split()
         else:
             assert b'IOSurfaceAllocSize' in obj.read_bytes()
@@ -272,7 +301,7 @@ def install(out, k):
         replacements.append((obj, dest))
     for obj, dest in replacements:
         shutil.copyfile(obj, dest)
-    print('PASS TM03 VT hosts, source-built elden thermal service and CPU votes, existing module list')
+    print('PASS TM03 VPU core, VT hosts, source-built elden thermal service and CPU votes, existing module list')
 
 
 def model_tests(tmp):
@@ -337,9 +366,21 @@ def destinations(code):
             yield start + 4*i + 4*((word & 0x1ffffff) - (word & 0x2000000))
 
 
-def verify(kc, archive=None):
+def verify(kc, archive=None, *, video_core=None):
     parts = dict(segments(kc))
     thermal.verify(parts[thermal.MODULE, b'__TEXT'][1], archive)
+    if not thermal.historical(archive):
+        if video_core is None:
+            # Standalone readback has no original build directory. Recreate
+            # only this object with the same public staging and toolchain.
+            with tempfile.TemporaryDirectory() as folder:
+                out = Path(folder)/'tm03'
+                pattern = vpu.signature(compile_core(out, stage_video(out)))
+        else:
+            pattern = vpu.signature(video_core)
+        code = parts[vpu.VIDEO, b'__TEXT_EXEC'][1]
+        vpu.check_link(code, pattern, destinations((0, code)))
+        print('PASS staged VPU failure function and direct branch in video __TEXT_EXEC')
     for module, marker in (('Sm8750Video', b'Y700 TM03 surface read failed id'),
                            ('Sm8750Video', b'Y700 TM03 GPU wait or input lock failed'),
                            ('Sm8750Video', b'Y700 TM03 zero-copy unlock failed'),

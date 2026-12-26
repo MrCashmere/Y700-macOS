@@ -177,15 +177,19 @@ def stage(out, upstream):
                             '#include "ThermalAbi.h"\n#include "EldenThermal.h"\nusing namespace sm8750thermal;'))
 
 
-def verify(data, archive=None):
-    # Only a readback of the exact, previously published profile can carry
-    # the old board. Never admit an old object into a new link or experiment.
+def historical(archive):
+    # The same complete BOOT digest identifies the old thermal and VPU pair.
     if archive and not (os.environ.get('Y700_TM03_PANEL_144') or os.environ.get('Y700_TOUCH_VARIANT')):
         profile, digest = archive
-        if digest == evidence.baseline()['boot_sha256'][profile]:
-            if TAG in data or any(p not in data for p in OLD) or any(p in data for p in PORTS):
-                raise ValueError('unexpected historical thermal module')
-            return
+        return digest == evidence.baseline()['boot_sha256'][profile]
+    return False
+
+
+def verify(data, archive=None):
+    if historical(archive):
+        if TAG in data or any(p not in data for p in OLD) or any(p in data for p in PORTS):
+            raise ValueError('unexpected historical thermal module')
+        return
     if data.count(TAG) != 1 or PARAMETERS not in data:
         raise ValueError('wrong elden thermal trips or connector channels')
     service = data.replace(PARAMETERS, b'')
