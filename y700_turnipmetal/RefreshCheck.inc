@@ -26,7 +26,28 @@ bool refreshActive(uint32_t (&config)[2]) {
 bool activeWindow(uint32_t &left) {
     left = rd32(gRegs.intf[0]+kIntfLineCount);
     const uint32_t right = rd32(gRegs.intf[1]+kIntfLineCount);
-    return left>=120 && left<=2500 && right>=120 && right<=2500;
+    if (left<120 || left>2500 || right<120 || right>2500) return false;
+    // A flip can release CTL0 right at the frame edge. At 60/120 Hz
+    // line 120 is still in the back porch. Once past the longest porch
+    // we can also repair an uncertain or mismatched source timing.
+    constexpr auto lastStart = [] {
+        uint32_t line = 0;
+        for (const auto &mode : y700refresh::kModes)
+            if (mode.vbp > line) line = mode.vbp;
+        return y700refresh::kLinkVsync + line;
+    }();
+    if (left > lastStart && right > lastStart) return true;
+    // Keep the earlier window for the short-porch modes only when both
+    // live interfaces and their DSI hosts agree with the published rate.
+    if (timingUnconfirmed) return false;
+    const auto *src = y700refresh::findByHz(__atomic_load_n(&gRegs.currentHz, __ATOMIC_ACQUIRE));
+    if (!src || left <= y700refresh::kLinkVsync + src->vbp ||
+                right <= y700refresh::kLinkVsync + src->vbp) return false;
+    for (unsigned i=0; i<2; ++i)
+        if (rd32(gRegs.intf[i]+kIntfHsyncCtl) != src->intfHsyncCtl() ||
+            rd32(gRegs.intf[i]+kIntfDispVStart) != src->intfDispVStart() ||
+            rd32(gRegs.dsi[i]+kDsiActiveV) != src->dsiActiveV()) return false;
+    return true;
 }
 
 enum class TimingCheck { matched, different, unreadable };
