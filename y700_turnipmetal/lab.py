@@ -25,7 +25,7 @@ INPUT = ROOT.parent/'turnip-inputs'
 BASE = ROOT.parent/'peripheral-build/i'
 REV = 'c5dee36fa8637bc6b558168fc0609f5ae8750547'
 MANIFEST = '736fc66795c260da2d1326521eb51e64f2adb5efe2a8530b0be5147862df3a52'
-BASE_KC = '49e30c5d3d449efc82d7a8f986f31cf6df34065bec7c62cf25780f7a42f624bf'
+BASE_KC = 'acbf044dacb6f382d16a43cca3e2f46958aff41c5dd5951c5b81b623e6a19ec6'
 BASE_PROJECT = '5b0f9d9cf5bbd826524b65bc11e7a0fc57a0f580dc66efa0291bb6ec80d2a957'
 COMPILER = 'f5775f746d02857e6f1ace20d943bf94a41dfc41c8e7e0d53d972a3782c0da4d'
 GPU = 'Sm8750Gpu'
@@ -281,8 +281,12 @@ def check_panel_tables(segments):
         assert (b'INTF timing unreadable' in dpu) == bool(refresh.panel_flags())
 
 
-def check_kernel(release, candidate, desktop, personality, *, touch_dma_base=None, archive=None, video_core=None):
-    release.check_collection(candidate, touch_dma_base=touch_dma_base)
+def check_kernel(release, candidate, desktop, personality, *, touch_dma_base=None, archive=None, video_core=None,
+                 legacy_base=False):
+    import previous_release
+    version = release.PREVIOUS if previous_release.matches(archive) else release.VERSION
+    release.check_collection(candidate, touch_dma_base=touch_dma_base, version=version,
+                             base_version=release.PREVIOUS if legacy_base else version)
     board_firmware.verify(candidate, desktop)
     assert b'NativeAdrenoMetalDevice' not in candidate
     for tag in (b'TurnipMetalDevice', b'sm8750-gpu-frame', b'y700_cursor_path', b'Y700ActiveRefreshHz',
@@ -324,7 +328,7 @@ def main():
     group.add_argument('--tools', type=Path, metavar='NEW_DIR', help='build the TM03 panel PNG utility only')
     group.add_argument('--host-only', action='store_true', help='run host tests (--ports also needs the local DP ABI input)')
     group.add_argument('--boot', type=Path, metavar='NEW_DIR', help='write a checked local candidate')
-    group.add_argument('--verify', type=Path, metavar='DIR', help='read back without a KC rebuild (PowerKit rebuilds its menu and OTA tool)')
+    group.add_argument('--verify', type=Path, metavar='DIR', help='read back without a KC rebuild (rebuild the current menu and any PowerKit tools)')
     parser.add_argument('--rebuilt-i', action='store_true', help='revalidate a local factory I build')
     parser.add_argument('--ports', action='store_true', help='test or trial-link the board ports without publishing')
     parser.add_argument('--powerkit', choices=('safe', 'charge', 'panel', 'full', 'all'),
@@ -391,8 +395,6 @@ def main():
             return
         sys.path.insert(0, str(ROOT/'y700_peripherals'))
         os.environ['Y700_BUILD_OUT'] = str(tmp)
-        (tmp/'apps-exp').mkdir()
-        shutil.copyfile(BASE/'apps-exp/VERSION', tmp/'apps-exp/VERSION')
         for name in ('private', 'camera', 'perf'):
             (tmp/name).symlink_to((BASE/name).resolve(), target_is_directory=True)
         personality = inputs(tmp)
@@ -404,8 +406,7 @@ def main():
             import receipt
             boot_id, project_id = receipt.reload(BASE, BASE_KC)
         desktop(tmp, project, personality, project_id, verifying=bool(args.verify))
-        if args.powerkit:
-            ports.stage_menu(tmp)
+        boot_image.stage_release(tmp, BASE, args.verify, args.powerkit, boot_id)
         if args.verify:
             return boot_image.readback(tmp, BASE, args.verify.resolve(), personality, check_kernel,
                                        expected_boot=boot_id, powerkit=args.powerkit)

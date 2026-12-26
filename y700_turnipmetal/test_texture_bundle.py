@@ -80,6 +80,30 @@ class Bundle(unittest.TestCase):
                                 self.assertEqual(kit.expected_menu(current, archive), current)
         self.assertEqual(current, {exe: 'a'*64, 'resource': 'original'})
 
+    def test_release_identity(self):
+        import previous_release as prior
+        from y700_powerkit import integration as kit
+        menu = {str(kit.STATUS): 'a'*64}
+        self.assertEqual(len(set(prior.CANDIDATES.values())), 7)
+        for (variant, profile), digest in prior.CANDIDATES.items():
+            archive = profile, digest
+            self.assertFalse(prior.matches(archive))
+            flags = {'Y700_TM03_PANEL_144':'1'} if variant == '144' else {'Y700_TOUCH_VARIANT':variant}
+            with patch.dict(os.environ, {'Y700_TM03':'1', **flags}):
+                self.assertTrue(prior.matches(archive))
+                self.assertFalse(prior.thermal.historical(archive))
+                self.assertFalse(prior.matches((profile, '0'*64)))
+                self.assertFalse(prior.matches(('base' if profile != 'base' else 'safe', digest)))
+                self.assertEqual(kit.expected_menu(menu, archive) != menu, profile != 'base')
+                with patch.dict(os.environ, {'Y700_TM03_PANEL_144':'1', 'Y700_TOUCH_VARIANT':'gpio'}):
+                    self.assertFalse(prior.matches(archive))
+            with patch.dict(os.environ, Y700_TM03='1'):
+                self.assertFalse(prior.matches(archive))
+        with patch.dict(os.environ, Y700_TM03='1'):
+            for profile, digest in evidence.baseline()['boot_sha256'].items():
+                self.assertTrue(prior.matches((profile, digest)))
+                self.assertFalse(prior.matches(('unknown', digest)))
+
     def test_cache(self):
         data = b'synthetic'
         digest = hashlib.sha256(data).hexdigest()

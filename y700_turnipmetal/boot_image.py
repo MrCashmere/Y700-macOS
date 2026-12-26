@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build a local TurnipMetal candidate from I and re-open the published bytes."""
+from datetime import date
 from pathlib import Path
+import hashlib
 import os
 import plistlib
 import shutil
@@ -14,6 +16,7 @@ import project
 import project_owner
 import verify
 import y700_release as release
+import previous_release
 from y700_build.publication import publish as publish_new
 from project import gate, packed, run, sha
 
@@ -30,6 +33,60 @@ CHANGES = (
     ('Info.plist', 'Info.plist'),
     ('_CodeSignature/CodeResources', '_CodeSignature/CodeResources'),
 )
+
+
+IDENTITY = Path(release.IDENTITY)
+METADATA = tuple(IDENTITY/name for name in ('VERSION', 'NOTICE', 'README', 'README.en'))
+
+
+def stage_release(tmp, base, verify_path, profile, expected_boot):
+    """Keep the original I Project intact. Prepare a signed current desktop in its copy."""
+    from y700_powerkit import integration as kit
+    root = tmp/'desktop'
+    if verify_path and expected_boot == BASE_BOOT and os.environ.get('Y700_TM03'):
+        verify_path = verify_path.resolve()
+        names = kit.PROFILES if profile == 'all' else (profile or 'base',)
+        # Select the older Project only after identifying every complete BOOT.
+        old = []
+        for name in names:
+            path = verify_path/name if profile == 'all' else verify_path
+            boot = path/EFI/'BOOT.BIN'
+            if not boot.is_file() or boot.resolve() != boot:
+                raise ValueError('missing or indirect BOOT')
+            with boot.open('rb') as stream:
+                old.append(previous_release.matches((name, hashlib.file_digest(stream, 'sha256').hexdigest())))
+        if any(old):
+            if not all(old):
+                raise ValueError('mixed PowerKit release versions')
+            if profile:
+                kit.strip_streams(root, project_owner.listing(tmp/'project.img'), tmp/'menu-streams')
+                run('codesign', '--verify', '--deep', '--strict', root/kit.APP)
+                shutil.copytree(root/kit.APP, tmp/'original-status.app')
+            return
+    if expected_boot != BASE_BOOT:
+        # A fresh factory I already carries its verified revision and build date.
+        if profile:
+            kit.stage_menu(tmp)
+        else:
+            (tmp/'apps-exp').mkdir()
+        shutil.copyfile(base/'apps-exp/VERSION', tmp/'apps-exp/VERSION')
+        assert (root/METADATA[0]).read_bytes() == (tmp/'apps-exp/VERSION').read_bytes()
+        release.read_version(tmp/'apps-exp/VERSION')
+        return
+    kit.stage_menu(tmp, powerkit=bool(profile))
+    before = tmp/'original-identity'
+    before.mkdir()
+    for file in METADATA:
+        shutil.copyfile(root/file, before/file.name)
+        shutil.copyfile(tmp/'apps-exp'/file.name, root/file)
+    print('PASS staged TB322FC', release.VERSION, 'Project and signed menu')
+
+
+def release_tree(tmp, tree):
+    if (tmp/'original-identity').is_dir():
+        revision = release.read_version(tmp/'apps-exp/VERSION')
+        return release.stamp_tree(tree, revision, source=release.previous_firmware())
+    return tree
 
 
 def modules(kc):
@@ -89,8 +146,8 @@ def write_project(tmp, out, tc):
     assert img.resolve() == img and img.is_file() and img.stat().st_nlink == 1
     assert project.inventory(root/NEW/'Contents').keys() == {b for _, b in CHANGES}
     trust = graphics_trust(tmp, tc, root)
-    # Only attach the disposable regular file created by lab.desktop. Reusing
-    # the six existing inodes preserves root ownership and directory metadata.
+    # Update only existing inodes in the disposable Project file. This keeps
+    # ownership and directory metadata intact, including the release files.
     run('/usr/bin/hdiutil', 'attach', '-imagekey', 'diskimage-class=CRawDiskImage',
         '-owners', 'off', '-nobrowse', '-noautoopen', '-mountpoint', mount, img)
     try:
@@ -110,6 +167,13 @@ def write_project(tmp, out, tc):
         assert (mount/PROBE).resolve() == mount/PROBE
         assert (mount/PROBE).read_bytes() == (tmp/'original-probe').read_bytes()
         (mount/PROBE).write_bytes((root/PROBE).read_bytes())
+        if (tmp/'original-identity').is_dir():
+            for file in METADATA:
+                target = mount/file
+                assert target.resolve() == target and target.stat().st_nlink == 1
+                assert target.read_bytes() == (tmp/'original-identity'/file.name).read_bytes()
+                target.write_bytes((root/file).read_bytes())
+                target.chmod(0o644)
         if (tmp/'original-status.app').is_dir():
             from y700_powerkit.integration import write_menu
             write_menu(tmp, mount)
@@ -123,7 +187,7 @@ def write_project(tmp, out, tc):
     print('PASS Project APFS roundtrip, signed graphics inventory and unchanged system layers')
 
 
-def check_project(tmp, payload, tc, base_tc, scratch=None, *, archive=None):
+def check_project(tmp, payload, tc, base_tc, scratch=None, *, archive=None, powerkit=None):
     scratch = scratch or tmp
     img = scratch/'readback.img'
     img.write_bytes(project.unpack(payload))
@@ -137,18 +201,37 @@ def check_project(tmp, payload, tc, base_tc, scratch=None, *, archive=None):
         expected = texture_bundle.expected(expected, NEW, archive)
     changed = [NEW/'Contents'/name for _, name in CHANGES]+[PROBE]
     if (tmp/'original-status.app').is_dir():
-        from y700_powerkit.integration import STATUS, check_app, expected_menu, strip_streams
-        expected = expected_menu(expected, archive)
+        from y700_powerkit.integration import APP, STATUS, check_app, expected_menu, strip_streams
+        if powerkit:
+            expected = expected_menu(expected, archive)
         strip_streams(root, meta, scratch/'status-readback-streams')
         actual = project.inventory(root)
-        check_app(root)
-        changed.append(STATUS)
+        if powerkit:
+            check_app(root)
+        else:
+            run('codesign', '--verify', '--deep', '--strict', root/APP)
+        changed.extend((STATUS, APP/'Contents/Info.plist'))
+    if (tmp/'original-identity').is_dir():
+        changed.extend(METADATA)
+        # The rebuild day may differ from the day of independent verification.
+        # All other identity bytes, including the revision, must match exactly.
+        if archive:
+            version = root/METADATA[0]
+            release.read_version(version)
+            day = version.read_text().splitlines()[2].removeprefix('built=')
+            assert date.fromisoformat(day).isoformat() == day
+            lines = (tmp/'apps-exp/VERSION').read_text().splitlines()
+            lines[2] = 'built='+day
+            expected[str(METADATA[0])] = sha(('\n'.join(lines)+'\n').encode())
     for index, file in enumerate(changed):
         entry = meta[str(file)]
         assert entry['User ID'] == entry['Group ID'] == '0' and entry['Links'] == '1', file
         executable = file == PROBE or file.name in ('TurnipMetal', 'libAdrenoCompiler.dylib', 'ErhaiStatus')
         assert entry['Mode'] == ('-rwxr-xr-x' if executable else '-rw-r--r--'), file
         stream = str(file)+':com.apple.provenance'
+        if file in METADATA:
+            assert stream not in meta
+            expected.pop(stream, None)
         if stream in actual and stream not in expected:
             # 7zz extracts macOS provenance xattrs as colon-suffixed siblings.
             # Never accept a real file in the volume under that name.
@@ -184,6 +267,7 @@ def readback(tmp, base, path, personality, check_kernel, expected=None, *, expec
         return
     head, tree, rd, tc, original_modules = baseline(base, expected_boot)
     head = graphics_head(head)
+    tree = release_tree(tmp, tree)
     if powerkit:
         from y700_powerkit import integration
         tree = integration.boot_tree(head, tree, powerkit)
@@ -207,6 +291,10 @@ def readback(tmp, base, path, personality, check_kernel, expected=None, *, expec
             raise ValueError('BOOT changed while reading its payload')
         at += size
     archive = (powerkit or 'base', digest) if expected is None else None
+    if expected_boot == BASE_BOOT:
+        previous = previous_release.matches(archive)
+        if previous == (tmp/'original-identity').is_dir():
+            raise ValueError('BOOT does not match staged release')
     assert all((kc, dt, ramdisk, trust)) and dt == tree and data[16:1040] == head
     if expected is not None:
         assert kc == expected
@@ -233,10 +321,11 @@ def readback(tmp, base, path, personality, check_kernel, expected=None, *, expec
     scratch = tmp/('readback-'+powerkit) if powerkit else tmp
     if powerkit:
         scratch.mkdir()
-    root = check_project(tmp, payload, trust, tc, scratch, archive=archive)
+    root = check_project(tmp, payload, trust, tc, scratch, archive=archive, powerkit=powerkit)
     if powerkit:
         old = gate.payload(base/'combined'/EFI/'BOOT.BIN')[0]
-        check_kernel(release, kc, root, personality, touch_dma_base=old, archive=archive)
+        check_kernel(release, kc, root, personality, touch_dma_base=old, archive=archive,
+                     legacy_base=expected_boot == BASE_BOOT)
         integration.verify(kc)
     else:
         check_kernel(release, kc, root, personality, archive=archive)
@@ -259,6 +348,7 @@ def readback(tmp, base, path, personality, check_kernel, expected=None, *, expec
 def create(tmp, base, build, kernel, destination, personality, check_kernel, *, expected_boot=BASE_BOOT, powerkit=None):
     head, tree, rd, tc, _ = baseline(base, expected_boot)
     head = graphics_head(head)
+    tree = release_tree(tmp, tree)
     if powerkit:
         from y700_powerkit import integration
     out = tmp/'combined'

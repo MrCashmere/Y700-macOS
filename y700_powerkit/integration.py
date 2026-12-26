@@ -103,6 +103,8 @@ def boot_tree(head, tree, profile):
 APP = Path('opt/erhai/Applications/ErhaiStatus.app')
 STATUS = APP/'Contents/MacOS/ErhaiStatus'
 # Signed executable shared by the four archived TM03 PowerKit 05 profiles.
+A16_MENU = '11f9959e05ef5e4d258fcdc1acec6bf848ab63a92f958294f53c8c077807e1c0'
+ARCHIVED_OTA = '2dbc7a335e36feef98790a4ba4a153e1c25fb8cfdc793dc0fe150136beca1bf2'
 ARCHIVED_MENU = '3e79e8fb675560c20bb4736099cf8128765342eee01822b1a100a1dc5c241556'
 
 
@@ -113,8 +115,11 @@ def expected_menu(inventory, archive):
         raise ValueError('missing staged PowerKit status executable')
     if os.environ.get('Y700_TM03') and archive and archive[0] in PROFILES:
         import thermal
+        import previous_release
         if thermal.historical(archive):
             return {**inventory, str(STATUS): ARCHIVED_MENU}
+        if previous_release.matches(archive):
+            return {**inventory, str(STATUS): A16_MENU}
     return inventory
 
 
@@ -143,7 +148,7 @@ def check_app(root):
     assert (root/'opt/erhai/bin/boot-switch').is_file()
 
 
-def stage_menu(tmp):
+def stage_menu(tmp, *, powerkit=True):
     import desktop
     import project
     import project_owner
@@ -151,23 +156,36 @@ def stage_menu(tmp):
     strip_streams(root, project_owner.listing(tmp/'project.img'), tmp/'menu-streams')
     sp.run(['codesign', '--verify', '--deep', '--strict', root/APP], check=True)
     shutil.copytree(root/APP, tmp/'original-status.app')
-    desktop.build(tmp/'power-menu', True, powerkit=True)
-    source = tmp/'power-menu'/APP.name
-    binary = STATUS.relative_to(APP)
+    desktop.build(tmp/'apps-exp', True, powerkit=powerkit)
+    source = tmp/'apps-exp'/APP.name
     before, after = project.inventory(root/APP), project.inventory(source)
-    assert {k for k in before.keys() | after.keys() if before.get(k) != after.get(k)} == {str(binary)}
-    shutil.copyfile(source/binary, root/STATUS)
-    check_app(root)
-    print('PASS signed menu, unmodified resources and boot health service')
+    changed = {k for k in before.keys() | after.keys() if before.get(k) != after.get(k)}
+    allowed = {str(STATUS.relative_to(APP)), 'Contents/Info.plist'}
+    assert changed <= allowed, changed
+    if powerkit:
+        assert str(STATUS.relative_to(APP)) in changed, 'missing PowerKit menu replacement'
+    import y700_release as release
+    info = plistlib.loads((source/'Contents/Info.plist').read_bytes())
+    assert info['CFBundleVersion'] == info['CFBundleShortVersionString'] == release.VERSION
+    assert info['Y700Release'] == release.SERIES
+    for name in changed:
+        shutil.copyfile(source/name, root/APP/name)
+    if powerkit:
+        check_app(root)
+    else:
+        sp.run(['codesign', '--verify', '--deep', '--strict', root/APP], check=True)
+    print('PASS signed release menu, unmodified resources')
 
 
 def write_menu(tmp, mount):
-    target = mount/STATUS
-    assert mount.resolve() == mount and target.resolve() == target and target.stat().st_nlink == 1
-    assert target.read_bytes() == (tmp/'original-status.app'/STATUS.relative_to(APP)).read_bytes()
-    target.write_bytes((tmp/'desktop'/STATUS).read_bytes())
-    target.chmod(0o755)
-    check_app(mount)
+    assert mount.resolve() == mount
+    for file in (APP/'Contents/Info.plist', STATUS):
+        target = mount/file
+        assert target.resolve() == target and target.stat().st_nlink == 1
+        assert target.read_bytes() == (tmp/'original-status.app'/file.relative_to(APP)).read_bytes()
+        target.write_bytes((tmp/'desktop'/file).read_bytes())
+        target.chmod(0o755 if file == STATUS else 0o644)
+    sp.run(['codesign', '--verify', '--deep', '--strict', mount/APP], check=True)
 
 
 def verify_ota(tmp, boot, digest):
@@ -191,7 +209,11 @@ def check_set(tmp, path, *, verified=None):
     from project import gate, sha
     tool = path/'tools/y700-ota'
     # A self-consistent manifest alone cannot identify a replacement CLI.
-    assert tool.read_bytes() == (tmp/'ota/y700-ota').read_bytes(), 'OTA tool differs from local build'
+    import previous_release
+    if verified and set(verified) == set(PROFILES) and all(previous_release.matches(item) for item in verified.items()):
+        assert sha(tool.read_bytes()) == ARCHIVED_OTA
+    else:
+        assert tool.read_bytes() == (tmp/'ota/y700-ota').read_bytes(), 'OTA tool differs from local build'
     assert (tool.parent/'y700-ota-LICENSE.txt').read_bytes() == (ROOT/'LICENSES/legion-y700-gen4-macos.txt').read_bytes()
     if os.environ.get('Y700_TM03'):
         import shot
