@@ -22,12 +22,16 @@ def touch_dependency(apple):
         return plistlib.dumps({'_PrelinkInfoDictionary': apple+rows})
 
     base = packed()
+    old = base.replace(version.encode(), release.PREVIOUS.encode())
+    release.check_collection(old, version=release.PREVIOUS)
     release.check_collection(base)
     rows[0]['OSBundleLibraries'][names[1]] = version
     release.check_collection(packed(), touch_dma_base=base)
     # A count alone would also accept a different provider or a change
     # to an unrelated existing edge.
-    invalid = [(packed(), None), (base, base)]
+    release.check_collection(packed(), touch_dma_base=old, base_version=release.PREVIOUS)
+    invalid = [(packed(), None), (base, base), (old, None), (packed(), old),
+               (packed().replace(version.encode(), release.PREVIOUS.encode(), 1), base)]
     # A second entry with the same ID and no libraries leaves the set of
     # names and the dependency count unchanged. Check both inputs.
     duplicate = dict(rows[0], OSBundleLibraries={})
@@ -82,15 +86,17 @@ def main():
     else:
         raise AssertionError("Accepted USB audio with no library list")
     touch_dependency(rows)
-    assert release.VERSION == '0.14.9' and release.SERIES == 'I'
+    assert release.VERSION == '0.15.0' and release.SERIES == 'I'
     assert (release.ROOT/'y700-macos/VERSION').read_text().strip() == '0.14.0'
     commit = '123456789abc'
     record = release.FIRMWARE_KEY + struct.pack('<I', len(release.BASE)) + release.BASE
     loader = b'firmware-version'.ljust(32, b'\0') + struct.pack('<I', 4) + b'abc\0'
     updated = release.stamp_tree(record + loader, commit)
-    assert updated[36:80] == b'Y700-macOS TB322FC I v0.14.9 (123456789abc)\0'
+    assert updated[36:80] == b'Y700-macOS TB322FC I v0.15.0 (123456789abc)\0'
+    old = record.replace(release.BASE, release.previous_firmware())
+    assert release.stamp_tree(old + loader, commit, source=release.previous_firmware()) == updated
     assert updated[:36] == record[:36] and updated[80:] == loader
-    for bad in (b'', record + record, record[:-1], updated, record.replace(b'0.14.0', b'0.14.1')):
+    for bad in (b'', old, record + record, record[:-1], updated, record.replace(b'0.14.0', b'0.14.1')):
         try:
             release.stamp_tree(bad, commit)
         except ValueError:
@@ -110,7 +116,7 @@ def main():
             assert meta['NSHumanReadableCopyright'].endswith('Upstream')
             assert meta['NSHumanReadableCopyright'].count('MrCashmere ·') == 1
             assert release.LICENSE.read_bytes() in (out/'NOTICE').read_bytes()
-    print('PASS Y700 I v0.14.9, bounded firmware identity, app metadata and upstream notices')
+    print('PASS Y700 I v0.15.0, bounded firmware identity, app metadata and upstream notices')
 
 
 if __name__ == '__main__':

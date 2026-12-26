@@ -64,14 +64,22 @@ let diskSizes: Set<UInt64> = [208_718_004_224, 464_630_317_056]
 let profile = "TB322FC-TM02-v1"
 let minBoot = 80*1024*1024
 let maxBoot = 300*1024*1024
-let firmwarePrefix = "Y700-macOS TB322FC I v0.14.9 ("
+let firmwarePrefix = "Y700-macOS TB322FC I v"
 
-func validFirmware(_ value: String) -> Bool {
-    guard value.hasPrefix(firmwarePrefix), value.hasSuffix(")") else { return false }
-    let revision = String(value.dropFirst(firmwarePrefix.count).dropLast())
-    return revision == "local-source" || (revision.utf8.count == 12 &&
-        revision.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) })
+func firmwareVersion(_ value: String) -> String? {
+    for version in ["0.15.0", "0.14.9"] {
+        let prefix = firmwarePrefix + version + " ("
+        guard value.hasPrefix(prefix), value.hasSuffix(")") else { continue }
+        let revision = value.dropFirst(prefix.count).dropLast()
+        if revision == "local-source" || (revision.utf8.count == 12 &&
+            revision.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) })) {
+            return version
+        }
+    }
+    return nil
 }
+
+func validFirmware(_ value: String) -> Bool { firmwareVersion(value) != nil }
 
 // No inheritance of arbitrary boot switches from another board. The TM02 aliases
 // yuh/yhh/yha and native PTN3222 support are intentionally different from Elden's.
@@ -171,7 +179,7 @@ func checkTrust(_ tc: Data) throws {
                 "unsupported system trust layers")
 }
 
-func checkKernel(_ kc: Data, ota: Bool) throws {
+func checkKernel(_ kc: Data, ota: Bool, version: String) throws {
     try require(try kc.u32(0) == 0xfeedfacf && kc.u32(4) == 0x0100000c
                 && kc.u32(12) == 12 && kc.u32(20) <= kc.count-32, "expected arm64 MH_FILESET")
     let key = Data("<key>_PrelinkInfoDictionary</key>".utf8)
@@ -193,8 +201,8 @@ func checkKernel(_ kc: Data, ota: Bool) throws {
     for row in rows {
         guard let id = row["CFBundleIdentifier"] as? String else { throw Refusal("unnamed kernel module") }
         if !id.hasPrefix(prefix) { continue }
-        try require(expected.remove(id) != nil && row["CFBundleVersion"] as? String == "0.14.9"
-                    && row["CFBundleShortVersionString"] as? String == "0.14.9", "unexpected driver \(id)")
+        try require(expected.remove(id) != nil && row["CFBundleVersion"] as? String == version
+                    && row["CFBundleShortVersionString"] as? String == version, "unexpected driver \(id)")
     }
     try require(expected.isEmpty, "incomplete TM02 driver set")
     var tags = ["Y700 PTN3222: host=", "Y700 UCSI: sibling", "Y700 FSA4480 addr=", "Y700 DIO4480 port ",
@@ -226,11 +234,13 @@ func checkBundle(_ bytes: Data, ota: Bool, liveSize: UInt64? = nil) throws -> UI
     let dt = try bytes.field(1040+kc.count,sizes[1])
     let rd = try bytes.field(1040+kc.count+dt.count,sizes[2])
     let tc = try bytes.field(bytes.count-sizes[3],sizes[3])
-    try require(dt.has("lenovo,elden") && dt.has("qcom,sm8750")
-                && validFirmware(try dt.property("system-firmware-version")), "unsupported TB322FC firmware")
+    guard dt.has("lenovo,elden"), dt.has("qcom,sm8750"),
+          let version = firmwareVersion(try dt.property("system-firmware-version")) else {
+        throw Refusal("unsupported TB322FC firmware")
+    }
     try checkArguments(head+" "+dt.property("erhai-boot-args"), ota:ota)
     let seed = try checkRamdisk(rd,liveSize:liveSize)
     try checkTrust(tc)
-    try checkKernel(kc, ota:ota)
+    try checkKernel(kc, ota:ota, version:version)
     return seed
 }

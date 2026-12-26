@@ -1,4 +1,4 @@
-# Y700 四代 I 版 v0.14.9 · USB 外设与数字音频
+# Y700 四代 I 版 v0.15.0 · USB 外设与数字音频
 
 **仅限原平板及匹配的 E 启动环境。** 包内含本机校准、私有固件和系统组件，请勿公开或用在其他设备。
 
@@ -14,7 +14,7 @@
 
 ## 文件与使用范围
 
-「关于 Y700-macOS」可核对 I 版 v0.14.9、MrCashmere 署名与 MITNC 全文。
+「关于 Y700-macOS」可核对 I 版 v0.15.0、MrCashmere 署名与 MITNC 全文。
 
 - MrCashmere 在本分支中独立新增且标有 `LicenseRef-MITNC-1.0` 的代码遵循 [MIT No Claude 1.0](https://github.com/MrCashmere/Y700-macOS/blob/main/LICENSES/LicenseRef-MITNC-1.0.txt)。上游及第三方材料保留各自许可。本机更新包请勿转发。
 - `EFI/DARWIN/BOOT.BIN` 包含 917f843、b938cc8 的板级功能和五项外设实验驱动。它是引导程序读取的文件，不能作为分区镜像写入。

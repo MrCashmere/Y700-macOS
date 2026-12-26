@@ -10,9 +10,11 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = (ROOT / 'VERSION').read_text().strip()
-if not re.fullmatch(r'0\.14\.([1-9]|1[0-9]|2[0-6])', VERSION):
-    raise ValueError('Expected 0.14.N with N in 1..26 for this release series')
-SERIES = chr(64 + int(VERSION.split('.')[-1]))
+# The letter describes the hardware integration, not the SemVer patch field.
+SERIES = 'I'
+PREVIOUS = '0.14.9'
+if VERSION != '0.15.0':
+    raise ValueError('Unexpected TB322FC release version')
 LABEL = f'Y700-macOS {SERIES}'
 REPO = 'MrCashmere/Y700-macOS'
 IDENTITY = 'Library/Application Support/onepluspad-2pro-macos'
@@ -30,19 +32,27 @@ def revision():
     return 'local-source'
 
 
-def firmware(commit):
+def firmware(commit, *, version=VERSION):
+    if version not in (VERSION, PREVIOUS):
+        raise ValueError('Unexpected board version')
     if not re.fullmatch(r'[a-f0-9]{12}|local-source', commit):
         raise ValueError('Unexpected board revision')
-    return f'Y700-macOS TB322FC {SERIES} v{VERSION} ({commit})\0'.encode()
+    return f'Y700-macOS TB322FC {SERIES} v{version} ({commit})\0'.encode()
 
 
-def stamp_tree(tree, commit):
+def stamp_tree(tree, commit, *, source=BASE):
     # Only the board identity changes. Do not touch the adjacent loader ID.
-    old = FIRMWARE_KEY + struct.pack('<I', len(BASE)) + BASE
+    old = FIRMWARE_KEY + struct.pack('<I', len(source)) + source
     value = firmware(commit)
-    if tree.count(FIRMWARE_KEY) != 1 or tree.count(old) != 1 or len(value) != len(BASE):
+    if (source not in (BASE, previous_firmware()) or tree.count(FIRMWARE_KEY) != 1 or
+            tree.count(old) != 1 or len(value) != len(BASE) or len(source) != len(BASE)):
         raise ValueError('Unexpected E firmware property or board label size')
     return tree.replace(old, old[:-len(BASE)] + value)
+
+
+def previous_firmware():
+    # Only the original, pinned I input uses this board revision.
+    return firmware('5ec89c0fac51', version=PREVIOUS)
 
 
 def stage(apps):
@@ -98,31 +108,36 @@ def dependencies(rows, local):
     return set(edges)
 
 
-def local_drivers(rows):
+def local_drivers(rows, version=VERSION):
     entries = [row for row in rows if row['CFBundleIdentifier'].startswith('org.erhai.driver.')]
     local = {row['CFBundleIdentifier']: row for row in entries}
     assert len(entries) == len(local) == 30, 'missing or duplicate local driver'
     for name, row in local.items():
-        assert row['CFBundleVersion'] == row['CFBundleShortVersionString'] == VERSION, name
-        assert row.get('OSBundleCompatibleVersion', VERSION) == VERSION, name
+        assert row['CFBundleVersion'] == row['CFBundleShortVersionString'] == version, name
+        assert row.get('OSBundleCompatibleVersion', version) == version, name
     return local
 
 
-def check_collection(kc, *, touch_dma_base=None):
+def check_collection(kc, *, touch_dma_base=None, version=VERSION, base_version=None):
+    if base_version is None:
+        base_version = version
+    assert version in (VERSION, PREVIOUS) and base_version in (version, PREVIOUS)
     rows = collection_rows(kc)
     from usb_accessories import check
     check(rows)
-    local = local_drivers(rows)
+    local = local_drivers(rows, version)
     deps = dependencies(rows, local)
-    assert all(v == VERSION for _, _, v in deps)
+    assert all(v == version for _, _, v in deps)
     if touch_dma_base is None:
         assert len(deps) == 47
     else:
         # DMA shares the platform SMMU owner. No other local dependency can change.
         base_rows = collection_rows(touch_dma_base)
-        assert local.keys() == local_drivers(base_rows).keys()
+        assert local.keys() == local_drivers(base_rows, base_version).keys()
         base = dependencies(base_rows, local)
-        extra = ('org.erhai.driver.ErhaiTouch', 'org.erhai.driver.ARMPlatformStandIn', VERSION)
-        assert len(base) == 47 and extra not in base
-        assert deps == base | {extra}, (deps - base, base - deps)
-    print('PASS', LABEL, VERSION, len(local), 'local drivers and', len(deps), 'versioned dependencies')
+        extra = ('org.erhai.driver.ErhaiTouch', 'org.erhai.driver.ARMPlatformStandIn', version)
+        assert len(base) == 47
+        assert all(v == base_version for _, _, v in base)
+        normalized = {(owner, provider, version) for owner, provider, _ in base}
+        assert extra not in normalized and deps == normalized | {extra}
+    print('PASS', LABEL, version, len(local), 'local drivers and', len(deps), 'versioned dependencies')

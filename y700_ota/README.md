@@ -1,9 +1,11 @@
 <!-- SPDX-License-Identifier: BSD-2-Clause-Patent -->
-# TB322FC TurnipMetal 02 机内启动包更新
+# TB322FC TurnipMetal 02 / 03 机内启动包更新
 
 `y700-ota` 仅管理本机 FAT32 启动卷里的 `EFI/DARWIN/BOOT.BIN` 和 `BOOT.PREV.BIN`。包内的内核、驱动和 Project 会一起更新。工具没有网络下载、改分区、刷 Android 引导或更新 macOS 系统盘的功能。它不会更改登录和锁屏设置，也不会自动重启。当前通过了主机离线验证，仍需在可恢复的测试机上确认 FSKit、写入、掉电与故障回退。
 
 ## 构建和离线检查
+
+v0.15.0 工具可识别 TB322FC I 系列 v0.14.9 和 v0.15.0，要求候选设备树与全部 30 个本地驱动的版本一致。旧版工具只识别 v0.14.9。验证新候选时使用新工具，仍须满足原有 PowerKit、设备、容量、启动参数和信任层限制。
 
 在项目根目录使用 Apple Silicon Mac、Xcode 命令行工具和 macOS SDK。签名为本地 ad hoc 签名。二进制分发需附上同目录产出的许可文件。
 

@@ -510,6 +510,16 @@ func testPolicy() throws {
     try ok(!powerSafe("Battery Power 49%") && powerSafe("Battery Power 50%"),"50% boundary")
     try ok(!powerSafe("AC Power") && !powerSafe("Battery Power 101%") && !powerSafe("99%"),"unknown power")
     try refuses("bad digest") { _ = try checkedDigest(String(repeating:"G",count:64)) }
+    for version in ["0.14.9", "0.15.0"] {
+        for rev in ["local-source", "abcdef012345"] {
+            let fw = firmwarePrefix + version + " (" + rev + ")"
+            try ok(validFirmware(fw) && firmwareVersion(fw) == version, "paired firmware identity")
+        }
+    }
+    for bad in ["0.15.1 (abcdef012345)", "0.14.8 (abcdef012345)", "0.15.0 (1234)",
+                "0.15.0 (ABCDEF012345)", "0.15.0 (local-source)junk"] {
+        try ok(!validFirmware(firmwarePrefix + bad), "invalid firmware identity")
+    }
     try refuses("empty image") { try checkBundle(Data(),ota:true) }
     try refuses("truncated bundle header") { _ = try Data([0,1]).u32(0) }
     try refuses("invalid packed disk") { _ = try checkRamdisk(Data(repeating:0,count:64)) }
@@ -596,6 +606,10 @@ func testImage(_ file: String) throws {
     let seed = try checkBundle(data,ota:false)
     let sizes = try (0..<4).map { try data.u32(4*$0) }
     let tree = try data.field(1040+sizes[0],sizes[1])
+    let version = firmwareVersion(try tree.property("system-firmware-version"))
+    try refuses("mixed ADT and driver versions") {
+        try checkKernel(data.field(1040,sizes[0]), ota:false, version:version == "0.15.0" ? "0.14.9" : "0.15.0")
+    }
     let cmd = try data.field(16,1024).cstring()+" "+tree.property("erhai-boot-args")
     let rd = try data.field(1040+sizes[0]+sizes[1],sizes[2])
     try refuses("cross-capacity image") { _ = try checkRamdisk(rd,liveSize:seed == 208_718_004_224 ? 464_630_317_056 : 208_718_004_224) }
