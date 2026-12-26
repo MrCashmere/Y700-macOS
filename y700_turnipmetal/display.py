@@ -296,13 +296,15 @@ def retire_panel(s):
     s = once(s, '''            if (!dpuFlip(nullptr, &request)) return;
             setFlippedSurface(nullptr, {});''', '''            if (!retireToBoot(job, request, copied)) return;''')
     if os.environ.get('Y700_TM03'):
-        # finishSwap can wake an all-completed waiter while the published
-        # count still includes this swap. No VBL is guaranteed at idle.
-        s = once(s, """    if (completed && fInFlight.empty())
-        fPipe.swapDone(__atomic_load_n(&fLastFlipped, __ATOMIC_ACQUIRE));""",
-                 """    if (completed && fInFlight.empty()) {
-        fPipe.swapDone(__atomic_load_n(&fLastFlipped, __ATOMIC_ACQUIRE));
-        wakeSwapWaiters();
+        # finishSwap may wake an all-completed waiter before the last
+        # in-flight count is published. Recheck when all family queues
+        # are empty, under the same lock used to arm the wait.
+        s = once(s, """    if (fSubmittingSwaps == 0 && fSwapTimeline.outstandingCount) {
+        fSwapTimeline.reconcileIdleQueue();
+        thread_wakeup(reinterpret_cast<event_t>(&fSwapTimeline));
+    }""", """    if (fSubmittingSwaps == 0) {
+        if (fSwapTimeline.outstandingCount) fSwapTimeline.reconcileIdleQueue();
+        if (fSwapWaitActive) thread_wakeup(reinterpret_cast<event_t>(&fSwapTimeline));
     }""")
     s = once(s, 'if (display->completeInFlight() || wake)',
              'if (display->completeInFlight() || wake || display->panelHeld())')

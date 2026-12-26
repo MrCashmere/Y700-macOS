@@ -35,11 +35,12 @@ class PanelBoard(unittest.TestCase):
         source = (ROOT/'y700-macos'/display.GOP).read_text()
         with patch.dict('os.environ', Y700_TM03='1'):
             s = display.panel(display.adapt(source, ""))
-        finish = s.split('bool NativeGopDisplay::completeInFlight()', 1)[1].split('\n}', 1)[0]
-        count = finish.index('__atomic_store_n(&fInFlightCount, fInFlight.count, __ATOMIC_RELEASE);')
-        empty = finish.index('if (completed && fInFlight.empty())', count)
-        self.assertLess(finish.index('swap_complete_gated();'), count)
-        self.assertLess(finish.index('fPipe.swapDone(', empty), finish.index('wakeSwapWaiters();', empty))
+        idle = s.split('void NativeGopDisplay::reconcileIdle_gated()', 1)[1].split('\n}', 1)[0]
+        ready = idle.index('if (fSubmittingSwaps == 0) {')
+        wake = idle.index('if (fSwapWaitActive) thread_wakeup(', ready)
+        self.assertLess(idle.index('IOLockLock(lock);'), ready)
+        self.assertLess(idle.index('fSwapTimeline.reconcileIdleQueue();'), wake)
+        self.assertLess(wake, idle.index('IOLockUnlock(lock);'))
 
     def test_rate_publication(self):
         s = refresh.panel_modes((refresh.REFRESH/"gop_refresh.cpp").read_text())
