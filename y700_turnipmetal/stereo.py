@@ -45,6 +45,10 @@ def test():
         raise AssertionError('accepted incorrect amplifier implementation')
     with tempfile.TemporaryDirectory() as tmp:
         w = Path(tmp)
+        # Keep the actual guard, acquisition and restoration. Only substitute
+        # the physical pins and transfer engine in the host translation unit.
+        bus = (ROOT/'y700_av/bus.hpp').read_text()
+        (w/'Bus.inc').write_text(bus[bus.index('struct Wire {'):bus.rindex('\n}')])
         code = once((ROOT/'y700_av/amps.cpp').read_text(), '#include "bus.hpp"', '')
         (w/'Stereo.inc').write_text(code)
         (w/'profile.inc').write_text('''static constexpr Reg profile[2][4]={
@@ -52,7 +56,7 @@ def test():
 ''')
         sp.run(['/usr/bin/clang++','-std=c++17','-O1','-Wall','-Wextra','-Werror',
                 '-fsanitize=address,undefined','-fno-sanitize-recover=all',
-                '-I',w,HERE/'test_stereo.cpp','-o',w/'stereo'],check=True)
+                '-I',w,'-I',ROOT/'y700-macos/drivers/common/include',HERE/'test_stereo.cpp','-o',w/'stereo'],check=True)
         sp.run([w/'stereo'],check=True)
 
 
