@@ -80,6 +80,7 @@ struct NativeGopDisplay {
     uint64_t fCopyRequestTime=0, fCopiesSkipped=0, fDeferNs=0, fDeferMaxNs=0;
     uint64_t fPendingRelbufAbs=0, fLastLatchAbs=0;
     bool fBootPending=false, fCopyStop=false, fFlipMode=true, fLastFlipped=true;
+    unsigned fPanelPolls=0;
     bool fPowerPublished=false, fPowerPublishedOn=false, fDpuPanel=false, fBacklightCallout=false;
     uint32_t fPanelSystem=0, fPanelAPI=0;
     static constexpr unsigned kIOMessageServicePropertyChange=1;
@@ -327,7 +328,7 @@ static void masksAndOwnership() {
 }
 
 static void guardAndWrap() {
-    for (unsigned guard=0;guard<3;++guard) {
+    for (unsigned guard=0;guard<4;++guard) {
         NativeGopDisplay d;
         auto &s=d.surfaces;
         for (unsigned i=0;i<13;++i) { d.submit(2,&s[i%3]); d.drain(); }
@@ -337,6 +338,7 @@ static void guardAndWrap() {
         if (guard==0) d.fBootPending=true;
         if (guard==1) d.fPanelPower.request(false);
         if (guard==2) d.fCopyStop=true;
+        if (guard==3) d.fPanelPolls=1;
         std::vector<unsigned> expected;
         for (unsigned i=0;i<14;++i) {
             const bool mixed=i==2 || i==9;
@@ -346,6 +348,7 @@ static void guardAndWrap() {
         assert(!d.fDropped && d.fInFlightCount==15 && !held->finishes);
         // Restore a valid admission context to drain the synthetic fixture.
         d.fBootPending=d.fCopyStop=false;
+        d.fPanelPolls=0;
         if (guard==1) {
             d.fPanelPower.request(true);
             bool on=false;

@@ -19,20 +19,25 @@ def build(out, source):
     # Keep the existing read-only sysctl model and the real forwarding symbols.
     probe = (refresh/'test_cursor_probe.cpp').read_text().split('static SwapLayers layers')[0]
     (out/'Probe.inc').write_text(probe)
-    endpoint = (HERE/'test_boot_reply.cpp').read_text().split('int main()')[0]
-    (out/'Endpoint.inc').write_text(endpoint)
+    endpoint = (HERE/'test_boot_reply.cpp').read_text()
+    end = endpoint.index('\n};', endpoint.index('struct Endpoint : Rig'))
+    (out/'Endpoint.inc').write_text(endpoint[:end+3]+'\n')
     receiver = source[source.index('bool NativeGopDisplay::dpuFlip('):]
     (out/'SendCursor.inc').write_text(receiver[receiver.index('\n{'):receiver.index('\n}')+2])
     (out/'CursorBoot.inc').write_text(part('    static bool uncertainFlip(', '\n};'))
     run = part('    const bool frameCovered = job.refresh', '        if (flipOk) {')
+    # runJob returns void. This slice reports whether the call was accepted.
+    idle = 'if (fPanel.flipped && !plan.tryFlip && !plan.count) return;'
+    run = display.once(run, idle, idle.replace('return;', 'return false;'))
     (out/'FrameCursor.inc').write_text(run+'''
         response = request;
         if (flipOk) {
-            fPanel.flipped=true;
-            fPanel.cursor=onPanel;
+            if (!plan.cursorOnlyFlip) setFlippedSurface(base, geometry);
+            gopcompose::commitJob(fPanel, plan, true, onPanel);
         }
         return flipOk;
     }
+    (void)tiled;
     (void)copied;
     (void)latched;
     return false;
