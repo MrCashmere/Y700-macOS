@@ -300,12 +300,16 @@ def commands(kc, header):
 
 
 def segments(kc, *, include_kernel=False):
+    seen = set()
     for kind, pos, size in commands(kc, 0):
         if kind != 0x80000035:  # LC_FILESET_ENTRY
             continue
         header, key = struct.unpack_from('<QI', kc, pos+16)
         assert 32 <= key < size
-        name = kc[pos+key:pos+size].split(b'\0', 1)[0].decode()
+        raw, terminator, _ = kc[pos+key:pos+size].partition(b'\0')
+        if not terminator:
+            raise ValueError('unterminated kernel collection bundle identifier')
+        name = raw.decode()
         kernel = name == 'com.apple.kernel'
         if not name.startswith('org.erhai.driver.') and not (include_kernel and kernel):
             continue
@@ -317,7 +321,11 @@ def segments(kc, *, include_kernel=False):
                 continue
             vm, span, offset, length = struct.unpack_from('<QQQQ', kc, at+24)
             assert offset + length <= len(kc) and length <= span
-            yield (name if kernel else name.split('.')[-1], section), (vm, kc[offset:offset+length])
+            owner = (name.removeprefix('org.erhai.driver.'), section)
+            if owner in seen:
+                raise ValueError('duplicate kernel collection segment: '+name)
+            seen.add(owner)
+            yield owner, (vm, kc[offset:offset+length])
 
 
 def destinations(code):
