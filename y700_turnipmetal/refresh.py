@@ -54,13 +54,41 @@ def verify_table(data, module):
                 raise ValueError(f'{module}: extra adjacent timing')
 
 
+def verify_mode_block(gop, timings):
+    # Slots in the desktop IOMFB ABI, relative to the existing mode setter.
+    slots = {
+        '__ZN16NativeGopDisplay20set_digital_out_modeEjj': 291,
+        '__ZNK16NativeGopDisplay9get_blockEP4taskjjPKyjPhm': 333,
+        '__ZN16NativeGopDisplay14get_block_sizeEP4taskjPj': 339,
+    }
+    relocs = sp.check_output(['otool', '-rv', gop], text=True).splitlines()
+    origins = []
+    for symbol, slot in slots.items():
+        row, = [r for r in relocs if ' AUTH ' in r and r.split()[-1] == symbol]
+        origins.append(int(row.split()[0], 16) - slot*8)
+    name = '_y700_active_timing'
+    exports = sp.check_output(['llvm-nm', '-gj', '--defined-only', timings], text=True).split()
+    if len(set(origins)) != 1 or name not in exports or not any(
+            ' BR26 ' in r and r.split()[-1] == name for r in relocs):
+        raise ValueError('GOP mode query slots or timing lookup missing')
+
+
 def panel_modes(s):
     # Use the I layout verified by display.py, not the v0.15 object offsets.
-    s = span(s, '// Hook 1:', '// Hook 2:', '''// The caller owns the array and releases it on any partial failure.
+    s = span(s, '// Hook 1:', '// Hook 2:', '''static uint32_t panelHz(const void *self) {
+    return __atomic_load_n(&cfield<uint32_t>(self, kOffRefreshHz), __ATOMIC_ACQUIRE);
+}
+
+extern "C" uint32_t y700_active_timing(const void *self) {
+    const auto *mode = y700refresh::findByHz(panelHz(self));
+    return mode ? mode->timingId : 0;
+}
+
+// The caller owns the array and releases it on any partial failure.
 extern "C" uint32_t y700_setup_timings(void *timings, void *colors, const void *self) {
     const auto width = cfield<uint64_t>(self, kOffVideoWidth);
     const auto height = cfield<uint64_t>(self, kOffVideoHeight);
-    const auto *active = y700refresh::findByHz(cfield<uint32_t>(self, kOffRefreshHz));
+    const auto *active = y700refresh::findByHz(panelHz(self));
     if (width != y700refresh::kPanelWidth || height != y700refresh::kPanelHeight ||
         !active || !appendExtraTiming(timings, colors, width, height, *active)) return 0;
     for (const auto &mode : y700refresh::kModes)
@@ -69,6 +97,12 @@ extern "C" uint32_t y700_setup_timings(void *timings, void *colors, const void *
 }
 
 ''')
+    s = once(s, 'uint32_t curHz = cfield<uint32_t>(self, kOffRefreshHz);', 'uint32_t curHz = panelHz(self);')
+    s = once(s, 'const uint32_t curHz = field<uint32_t>(self, kOffRefreshHz);',
+             'const uint32_t curHz = panelHz(self);')
+    s = once(s, '        field<uint32_t>(self, kOffRefreshHz) = m->hz;\n', '')
+    s = once(s, '        field<uint64_t>(self, kOffLastVsyncNotifyAbs) = 0;', '''        field<uint64_t>(self, kOffLastVsyncNotifyAbs) = 0;
+        __atomic_store_n(&field<uint32_t>(self, kOffRefreshHz), m->hz, __ATOMIC_RELEASE);''')
     s = once(s, 'curHz < 30u || curHz > 240u', '!y700refresh::findByHz(curHz)')
     s = once(s, '    if (m->hz != curHz) {', '''    // One built-in display, serialized by its work-loop gate. After an
     // uncertain switch even the old reported mode needs a new transaction.

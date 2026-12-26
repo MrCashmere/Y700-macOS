@@ -103,6 +103,9 @@ void wr32(uintptr_t addr,uint32_t val){
 #endif
     }
 }
+static unsigned priorID, committedID, queries;
+static void expectBlock(unsigned);
+static void assertReset();
 extern "C" {
 void IOLog(const char *, ...){}
 #ifdef Y700_TM03
@@ -143,13 +146,22 @@ void osObjectRelease(void *obj){
 }
 bool ioRegSetPropNum(void *,const char *key,uint64_t val,unsigned bits){
     assert(bits==32);
+    if (committedID && std::strcmp(key, "DPTimingModeId")==0) {
+        assert(val == committedID);
+        assertReset();
+        expectBlock(committedID);
+        ++queries;
+        return false;
+    }
     props[key]=val;
     return true;
 }
 void *nativeGopDpuService(void *d,bool){return fault==NoService?nullptr:d;}
 IOReturn ioServiceCallPlatformFn(void *,const char *name,bool,void *hz,void *,void *,void *){
     int32_t res=-1;
+    if (priorID) { expectBlock(priorID); ++queries; }
     assert(y700_dpu_vsync_or_refresh(name,hz,&res));
+    if (priorID) { expectBlock(priorID); ++queries; }
     return res;
 }
 bool dpuVsyncFunction(const void *,void *,IOReturn *){return false;}
@@ -162,10 +174,59 @@ void *ioDeviceMemoryWithRange(uint64_t p,uint64_t){return reinterpret_cast<void 
 void *ioMemoryDescriptorMap(void *p,uint32_t){return p;}
 uintptr_t ioMemoryMapGetVirtualAddress(void *p){return reinterpret_cast<uintptr_t>(p);}
 }
-alignas(16) std::array<unsigned char,16384> object;
-void *ctx=object.data();
+struct task {} client;
+const unsigned long long parameter = 17;
+struct IOMobileFramebufferLegacy {
+    virtual IOReturn get_block_size(task *who, unsigned block, unsigned *size) {
+        assert(who == &client && block == 9 && size);
+        *size = 1;
+        return 21;
+    }
+    virtual IOReturn get_block(task *who, unsigned block, unsigned off, const unsigned long long *args,
+                               unsigned count, unsigned char *out, unsigned long bytes) const {
+        assert(who == &client && block == 9 && off == 13 && args == &parameter && count == 1 && bytes == 1);
+        *out = 0x5a;
+        return 22;
+    }
+};
+struct NativeGopDisplay final : IOMobileFramebufferLegacy {
+    static constexpr uint32_t kColorID = y700refresh::kColorID;
+    alignas(16) std::array<unsigned char,16384> bytes;
+#include "ModeBlock.inc"
+} display;
+void *ctx = &display;
+
+static void expectBlock(unsigned id) {
+    unsigned size = 0;
+    assert(!display.get_block_size(&client,0x41,&size) && size == 44);
+    uint8_t buf[46];
+    memset(buf,0xa5,sizeof buf);
+    assert(!display.get_block(&client,0x41,0,nullptr,0,buf+1,size));
+    const uint32_t expected[11] = {0,100,id};
+    assert(buf[0] == 0xa5 && buf[45] == 0xa5 && !memcmp(buf+1,expected,44));
+}
+static void assertReset() {
+    for (auto off : {kOffVblDue,kOffPeriodWindowStart,kOffPeriodLastEdge,kOffCalibratedPeriodAbs,kOffLastVsyncNotifyAbs})
+        assert(!field<uint64_t>(ctx,off));
+    assert(!field<uint32_t>(ctx,kOffPeriodSteps) && !field<uint64_t>(ctx,kOffPeriodAbs));
+}
+static void blockErrors() {
+    unsigned size = 0;
+    uint8_t buf[45]{};
+    assert(display.get_block_size(&client,9,&size) == 21 && size == 1);
+    assert(display.get_block(&client,9,13,&parameter,1,buf,size) == 22 && buf[0] == 0x5a);
+    memset(buf,0xa5,sizeof buf);
+    assert(display.get_block_size(&client,0x41,nullptr) == kIOReturnBadArgument);
+    assert(display.get_block(&client,0x41,0,nullptr,0,nullptr,44) == kIOReturnBadArgument);
+    for (auto n : {0ul,43ul,45ul,~0ul})
+        assert(display.get_block(&client,0x41,0,nullptr,0,buf,n) == kIOReturnBadArgument);
+    assert(display.get_block(&client,0x41,1,nullptr,0,buf,44) == kIOReturnBadArgument);
+    field<uint32_t>(ctx,kOffRefreshHz) = 73;
+    assert(display.get_block(&client,0x41,0,nullptr,0,buf,44) == kIOReturnNotReady);
+    for (auto byte : buf) assert(byte == 0xa5);
+}
 void setup(const HardwareMode &a){
-    object.fill(0); props.clear(); modes.clear();regs.clear();fault=OK;writes=0;
+    display.bytes.fill(0); props.clear(); modes.clear();regs.clear();fault=OK;writes=0;
 #ifdef Y700_TM03
     change=Change::None;
     delayTicks=0;
@@ -222,6 +283,7 @@ void setup(const HardwareMode &a){
     assert(props["Y700ActiveRefreshHz"]==a.hz);
 }
 void expectMode(const HardwareMode &a){
+    expectBlock(a.timingId);
     assert(locks==0 && field<uint32_t>(ctx,kOffRefreshHz)==a.hz);
     assert(props["DPTimingModeId"]==a.timingId && props["Y700ActiveRefreshHz"]==a.hz);
     uint64_t w[6]={};
@@ -233,6 +295,27 @@ void expectMode(const HardwareMode &a){
 }
 int main(){
     assert(ensureMapped());
+    blockErrors();
+    for (const auto &a : kModes) for (const auto &b : kModes) {
+        if (a.hz == b.hz) continue;
+        setup(a);
+        for (auto off : {kOffVblDue,kOffPeriodWindowStart,kOffPeriodLastEdge,kOffCalibratedPeriodAbs,kOffLastVsyncNotifyAbs})
+            field<uint64_t>(ctx,off) = 42;
+        field<uint32_t>(ctx,kOffPeriodSteps) = 7;
+        field<uint64_t>(ctx,kOffPeriodAbs) = 42;
+        priorID = a.timingId;
+        committedID = b.timingId;
+        queries = 0;
+        assert(y700_set_digital_out_mode(ctx,kColorID,b.timingId) == kIOReturnNoResources);
+        assert(queries == 3 && props["DPTimingModeId"] == a.timingId);
+        expectBlock(b.timingId);
+        priorID = committedID = 0;
+        assert(!y700_set_digital_out_mode(ctx,kColorID,a.timingId));
+        expectMode(a);
+    }
+    assert(!y700_set_digital_out_mode(ctx,kColorID,1000));
+    expectMode(kModes[0]);
+    puts("PASS mode block 0x41, exact size, forwarding, transaction snapshots and property failure");
     // Replay the same numeric requests against both independently built ABIs.
     for (unsigned i=0; i<kModeCount; ++i) {
         setup(kModes[0]);

@@ -89,7 +89,27 @@ def adapt(s, declarations):
     return s
 
 
+def panel_rate(s):
+    # The copy worker can read the nominal period outside the display work loop.
+    s = once(s, '    uint32_t fRefreshHz;', """    uint32_t fRefreshHz;
+    uint32_t panelHz() const { return __atomic_load_n(&fRefreshHz, __ATOMIC_ACQUIRE); }
+    uint32_t nominalHz() const {
+        const uint32_t hz = panelHz();
+        return hz ? hz : 60u;
+    }""")
+    s = once(s, '    fRefreshHz = sm8750dpu::kModes[0].hz;',
+             '    __atomic_store_n(&fRefreshHz, sm8750dpu::kModes[0].hz, __ATOMIC_RELEASE);')
+    s = once(s, 'display->fRefreshHz ? display->fRefreshHz : 60u', 'display->nominalHz()')
+    s = s.replace('(fRefreshHz ? fRefreshHz : 60u)', 'nominalHz()')
+    s = once(s, '1000000000ULL / fRefreshHz, &period', '1000000000ULL / panelHz(), &period')
+    s = once(s, 'fRefreshHz, fWidthMM, fHeightMM', 'panelHz(), fWidthMM, fHeightMM')
+    return s.replace(', fRefreshHz);', ', panelHz());')
+
+
 def panel(s):
+    s = panel_rate(s)
+    setter = '    IOReturn set_digital_out_mode(unsigned int, unsigned int) override;'
+    s = once(s, setter, setter + '\n#include "ModeBlock.inc"')
     s = '#define Y700_TURNIP_PANEL 1\n' + s
     s = once(s, '        request->format = layout.format;', '''        request->format = layout.format;
         const auto image = y700Image(surface);
@@ -133,6 +153,7 @@ def panel(s):
         s = once(s, f'"{arg}"', f'"{short}"')
     s = once(s, 'using gopcompose::Rect;', '''using gopcompose::Rect;
 extern "C" uint32_t y700_setup_timings(void *, void *, const void *);
+extern "C" uint32_t y700_active_timing(const void *);
 extern "C" IOReturn y700_get_timing_attributes_gated(const void *, uint64_t *, bool);
 extern "C" IOReturn y700_set_digital_out_mode(void *, uint32_t, uint32_t);
 extern "C" void y700_cursor_register(struct sysctl_oid *);

@@ -56,7 +56,7 @@ python3 -B y700_turnipmetal/lab.py --tm03 --tools ../turnip-build/TB322FC-TM03-t
 
 - [lab.py](lab.py) 核对发布清单和两个压缩包的哈希，整包替换旧插件及其 Vulkan 库，保留新插件配套的编译器、缓存标识和签名。更新 Y700 原有路径下的探针，确认固件加载器相同。新旧 Project 文件树逐文件比较。
 - 先复现 E 和 I 内核，再按 v0.15.0 清单接入 GPU 模块。[board_firmware.py](board_firmware.py) 复用 I 版两份完整的 VendorFirmware.o，检查 ZAP 摘要字段之外的字节与上游一致。核对 GMU、SQE、AQE 与联想 ZAP 的长度和摘要，驱动仍执行原有加载校验。保留联想板级电源、DPU、面板、DP 输出、USB、音频、相机等实现。旧 GPU 的稀疏空闲调度未移植到新版。
-- [refresh.py](refresh.py) 移植当前档位优先和失败重试逻辑，继续使用 I 版字段布局、内屏事务锁及 Display I3 空闲策略。切换时检查 CTL0 锁存、帧计数、两路 INTF 的水平与垂直时序以及两路 DSI 总量。未经确认的切换不更新上报档位，再次请求旧档位也会重试。[test_modes.cpp](test_modes.cpp) 运行 16 种档位组合、96 个失败恢复场景，以及重复缺少同步沿、右路水平时序异常和时序列表分配失败测试。
+- [refresh.py](refresh.py) 移植当前档位优先和失败重试逻辑，继续使用 I 版字段布局、内屏事务锁及 Display I3 空闲策略。切换时检查 CTL0 锁存、帧计数、两路 INTF 的水平与垂直时序以及两路 DSI 总量。未经确认的切换不更新上报档位，再次请求旧档位也会重试。内屏通过 [0x41 模式块](ModeBlock.inc)返回最近确认的颜色和 Timing ID。查询复用刷新对象的时序表，其他块沿用 IOMFB 接口，外屏实现保持独立。[test_modes.cpp](test_modes.cpp) 运行 16 种档位组合、96 个失败恢复场景，以及重复缺少同步沿、右路水平时序异常和时序列表分配失败测试。
 - [display.py](display.py) 在临时目录重建内屏及外屏显示驱动。内屏通过源码调用原有 60、90、120、165 Hz 切换和光标统计，编译时校验 I 版的字段布局。两个显示实例都在复制线程用 [GpuFrame](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/c5dee36fa8637bc6b558168fc0609f5ae8750547/drivers/soc/gpu/GpuFrame.h) 等待当前底图及叠加层，超时、无服务或压缩布局不支持时跳过帧。回退到上一帧时再次检查该帧。
 - [Frame.h](Frame.h) 与上游 Metal 端共用 [SurfacePixels.h](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/c5dee36fa8637bc6b558168fc0609f5ae8750547/drivers/common/include/SurfacePixels.h)。同一像素格式可能有两种布局。以 1904 × 3040、单平面 AGX、偏移 0 为例，紧凑线性像素占 23,152,640 字节。当分配量达到 23,445,504 字节，生产者可能改用 UBWC。这是构造样本，还没有本机 WindowServer 的分配记录。
 

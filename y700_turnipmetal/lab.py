@@ -190,6 +190,7 @@ def link(tmp, build, personality, w, kc, *, ports, powerkit):
     panel.check_headers(tmp/'panel', display, *cold, *timing)
     panel.install(tmp/'panel', k)
     refresh.install(tmp, build, k)
+    refresh.verify_mode_block(display/'NativeGopDisplay.o', k/'NativeGopDisplay/Y700RefreshGop.o')
     dp = k/'Sm8750Dp'
     entries = json.loads((dp/'objects.json').read_bytes())
     for unit in ('Sm8750Dp', 'Sm8750DpBridge', 'Sm8750DpOut'):

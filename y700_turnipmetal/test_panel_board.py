@@ -5,7 +5,9 @@ import sys
 import tempfile
 import unittest
 
+import display
 import panel
+import refresh
 from display import ROOT
 
 sys.path.insert(0, str(ROOT))
@@ -13,6 +15,37 @@ from y700_powerkit import cold
 
 
 class PanelBoard(unittest.TestCase):
+    def test_panel_mode_owner(self):
+        source = (ROOT/"y700-macos"/display.GOP).read_text()
+        common = display.adapt(source, "")
+        body = display.panel(common)
+        self.assertEqual(body.count('#include "ModeBlock.inc"'), 1)
+        self.assertNotIn("ModeBlock.inc", common)
+        self.assertNotIn("refresh_table.h", body)
+        self.assertIn("uint32_t y700_active_timing(const void *);", body)
+        self.assertEqual(body.count("__builtin_offsetof(NativeGopDisplay,"), 12)
+        # All concurrent panel rate loads, including the copy worker, use one snapshot.
+        for line in body.splitlines():
+            code = line.split("//", 1)[0]
+            if "fRefreshHz" in code:
+                self.assertTrue(any(word in code for word in ("__atomic_", "__builtin_offsetof", "uint32_t fRefreshHz;")), code)
+
+    def test_rate_publication(self):
+        s = refresh.panel_modes((refresh.REFRESH/"gop_refresh.cpp").read_text())
+        state = [line for line in s.splitlines() if "(self, kOffRefreshHz)" in line]
+        self.assertEqual(len(state), 2)
+        self.assertIn("__atomic_load_n", state[0])
+        self.assertIn("__ATOMIC_ACQUIRE", state[0])
+        self.assertIn("__atomic_store_n", state[1])
+        self.assertIn("__ATOMIC_RELEASE", state[1])
+        setter = s[s.index("IOReturn y700_set_digital_out_mode("):]
+        start = setter.index("if (retry) {")
+        end = setter.index(state[1])
+        for field in ("kOffVblDue", "kOffPeriodWindowStart", "kOffPeriodLastEdge", "kOffPeriodSteps",
+                      "kOffPeriodAbs", "kOffCalibratedPeriodAbs", "kOffLastVsyncNotifyAbs"):
+            self.assertIn(field, setter[start:end])
+        self.assertLess(end, setter.index("ioRegSetPropNum("))
+
     def test_stages(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp).resolve()
