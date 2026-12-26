@@ -14,6 +14,7 @@ import project
 import project_owner
 import verify
 import y700_release as release
+from y700_build.publication import publish as publish_new
 from project import gate, packed, run, sha
 
 BASE_BOOT = '915d343fe1fb84841cf59318d70ea4401b4c5f749a89261b09a4466b5a593eee'
@@ -122,7 +123,7 @@ def write_project(tmp, out, tc):
     print('PASS Project APFS roundtrip, signed graphics inventory and unchanged system layers')
 
 
-def check_project(tmp, payload, tc, base_tc, scratch=None):
+def check_project(tmp, payload, tc, base_tc, scratch=None, *, archive=None):
     scratch = scratch or tmp
     img = scratch/'readback.img'
     img.write_bytes(project.unpack(payload))
@@ -131,6 +132,9 @@ def check_project(tmp, payload, tc, base_tc, scratch=None):
     root = scratch/'readback'
     actual = project.extract(img, root)
     expected = project.inventory(tmp/'desktop')
+    if os.environ.get('Y700_TM03'):
+        import texture_bundle
+        expected = texture_bundle.expected(expected, NEW, archive)
     changed = [NEW/'Contents'/name for _, name in CHANGES]+[PROBE]
     if (tmp/'original-status.app').is_dir():
         from y700_powerkit.integration import STATUS, check_app, strip_streams
@@ -226,7 +230,7 @@ def readback(tmp, base, path, personality, check_kernel, expected=None, *, expec
     scratch = tmp/('readback-'+powerkit) if powerkit else tmp
     if powerkit:
         scratch.mkdir()
-    root = check_project(tmp, payload, trust, tc, scratch)
+    root = check_project(tmp, payload, trust, tc, scratch, archive=archive)
     if powerkit:
         old = gate.payload(base/'combined'/EFI/'BOOT.BIN')[0]
         check_kernel(release, kc, root, personality, touch_dma_base=old, archive=archive)
@@ -273,7 +277,5 @@ def create(tmp, base, build, kernel, destination, personality, check_kernel, *, 
                      expected_boot=expected_boot, powerkit=name)
         if powerkit == 'all':
             integration.finish_set(tmp, path)
-        if destination.exists() or destination.is_symlink():
-            raise FileExistsError(destination)
-        path.rename(destination)
+        publish_new(path, destination)
     print('PASS verified local candidate', destination)

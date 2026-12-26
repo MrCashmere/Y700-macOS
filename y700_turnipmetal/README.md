@@ -172,6 +172,10 @@ python3 -Bu y700_turnipmetal/texture_driver.py /path/to/mesa.git /path/to/new/Tu
 
 ## 完整离线链接
 
+新 TM03 构建（含 PowerKit 和 `--ports`）使用[签名配对检查](texture_bundle.py)。首次手工链接前运行 `python3 -Bu y700_build/pipeline.py fetch` 准备公开输入，并按上节准备编译环境。位于 `../cache/` 的驱动缓存缺失时，`lab.py` 仅从本地固定源码重编。它先核对发行包，再在临时副本中替换驱动并重签。编译器、缓存身份和 Info.plist 都沿用原文件。
+
+独立 `--verify` 不需要驱动缓存。它按完整 BOOT 摘要和档位识别五份历史包。新候选必须匹配重签后的驱动和资源清单摘要，同时通过完整 Project 比对与信任检查。TM02 继续使用原预编译插件。
+
 **首次构建请用[独立重建流程](../y700_build/README.md)**。它从原始 v4 和厂包生成 E、I，再用 `--rebuilt-i` 回读本次构建的内容。以下手工流程仍按历史 I 文件的固定摘要检查。
 
 在本仓库所在目录的上一级准备以下输入，全部留在 Git 之外。

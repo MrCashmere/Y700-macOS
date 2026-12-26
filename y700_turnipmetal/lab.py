@@ -54,6 +54,7 @@ def host_tests(tmp):
     if os.environ.get('Y700_TM03'):
         run(sys.executable, '-B', HERE/'test_dock_idle.py')
         run(sys.executable, '-B', HERE/'test_texture.py')
+        run(sys.executable, '-B', HERE/'test_texture_bundle.py')
         tm03.video_tests(tmp/'tm03')
         tm03.model_tests(tmp)
         shot.test(UP, tmp/'shot')
@@ -136,7 +137,7 @@ def inputs(tmp):
     return spec['personalities']['AGXAccelerator']
 
 
-def desktop(tmp, project, personality, expected_project=BASE_PROJECT):
+def desktop(tmp, project, personality, expected_project=BASE_PROJECT, *, verifying=False):
     # Exercise the replacement in an extracted copy of I. Keep the signed
     # plug-in together with its own compiler, shader identity and helper.
     packed = BASE/'combined/project.packed'
@@ -151,7 +152,11 @@ def desktop(tmp, project, personality, expected_project=BASE_PROJECT):
     assert old.resolve() == old and not (extensions/PLUGIN).exists()
     old.rename(tmp/'original.bundle')
     graphics = tmp/'graphics'
-    bundle = shutil.copytree(graphics/PLUGIN, extensions/PLUGIN)
+    if os.environ.get('Y700_TM03') and not verifying:
+        import texture_bundle
+        bundle = texture_bundle.install(graphics/PLUGIN, extensions/PLUGIN)
+    else:
+        bundle = shutil.copytree(graphics/PLUGIN, extensions/PLUGIN)
     probe = helpers/'erhai-metal-probe'
     assert probe.is_file() and digest(helpers/'adreno-firmware') == digest(graphics/'adreno-firmware')
     probe.rename(tmp/'original-probe')
@@ -372,7 +377,7 @@ def main():
             sys.path.insert(0, str(ROOT/'y700_build'))
             import receipt
             boot_id, project_id = receipt.reload(BASE, BASE_KC)
-        desktop(tmp, project, personality, project_id)
+        desktop(tmp, project, personality, project_id, verifying=bool(args.verify))
         if args.powerkit:
             ports.stage_menu(tmp)
         if args.verify:

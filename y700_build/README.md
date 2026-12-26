@@ -20,6 +20,10 @@
 
 ## 在空目录构建
 
+TM03 的首次构建需要[重编 Metal 驱动的工具链](../y700_turnipmetal/README.md#从源码重编-metal-驱动)。在运行 `tm` 或 `all` 的 Python 环境中准备这些依赖。编译在独立进程中进行，使用调用者的环境。I 的 Unicorn 依赖仍由原构建流程加载。
+
+显式 `fetch` 会把固定的 Mesa 提交取到上一级 `cache/`。离线使用时，脚本会检查本地 Git 对象并确认能完整展开。`tm` 和 `all` 用同一份输入生成按摘要命名的驱动缓存。已有文件摘要不符时会报错并保留文件。仅构建 E、I 或回读旧包时无需新增的 Mesa 输入。
+
 完整链接和回读使用 Apple Silicon Mac、macOS 26.5 Kernel.framework 头文件、Xcode Command Line Tools、Homebrew、Python 3.11+，以及可以运行 `codesign`、`hdiutil` 和挂载 APFS 文件镜像的环境。实测 Python 3.12，保持 Python 断言开启。先安装 `brew install dtc zstd`。确保默认 `python3` 满足版本要求。如果在 Debian x64 运行，可做源码检查、下载、导入（需系统安装 7zz）、容量和系统盘检查。镜像阶段需要上述 Mac 环境。
 
 在新的空父目录执行，使用无空格路径。主仓库需要完整历史，不能直接下载 GitHub 源码 ZIP 或浅克隆。下列命令只在电脑上处理文件。

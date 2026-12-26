@@ -67,6 +67,94 @@ class Workspace(unittest.TestCase):
         board_source.publish(staged, dest)
         self.assertTrue(dest.is_dir() and not staged.exists())
 
+    def test_metal_stages(self):
+        import metal_source
+        self.addCleanup(os.umask, os.umask(0o077))
+        with contextlib.chdir(fetch.SRC), mock.patch.dict(os.environ, PYTHONPATH="build-tools"), \
+                mock.patch("board_source.prepare"), mock.patch.object(pipeline,"fetch"), \
+                mock.patch.object(pipeline,"run",side_effect=RuntimeError("stop at integration suite")), \
+                mock.patch.object(pipeline,"py"), mock.patch.object(pipeline.platform,"machine",return_value="arm64"), \
+                mock.patch.object(pipeline.platform,"system",return_value="Darwin"), \
+                mock.patch.object(metal_source,"prepare") as prepare, mock.patch.object(metal_source.bundle,"cached") as cached:
+            for stage in ("fetch","tm","all","host","verify"):
+                os.environ["PYTHONPATH"] = "build-tools"
+                prepare.reset_mock()
+                cached.reset_mock()
+                with mock.patch.object(sys,"argv",["pipeline.py",stage,"--offline"]):
+                    if stage in ("all","host"):
+                        with self.assertRaisesRegex(RuntimeError,"stop at integration suite"):
+                            pipeline.main()
+                    else:
+                        pipeline.main()
+                if stage in ("host","verify"):
+                    prepare.assert_not_called()
+                else:
+                    prepare.assert_called_once_with(True)
+                if stage in ("tm","all"):
+                    self.assertEqual(cached.call_args.kwargs["env"]["PYTHONPATH"],"build-tools")
+                    self.assertEqual(os.environ["PYTHONPATH"],str(pipeline.I/"host-deps"))
+                else:
+                    cached.assert_not_called()
+
+    def test_metal_source(self):
+        import metal_source as source
+        cache = self.root.resolve()/"cache"
+        pin = sp.check_output(["git","-C",fetch.SRC,"rev-parse","HEAD"],text=True).strip()
+        env = {"GIT_CONFIG_COUNT":"1", "GIT_CONFIG_KEY_0":f"url.{fetch.SRC.as_uri()}.insteadOf",
+               "GIT_CONFIG_VALUE_0":source.URL, "GIT_ALLOW_PROTOCOL":"file"}
+        with mock.patch.dict(os.environ,env), mock.patch.object(source.bundle,"CACHE",cache), \
+                mock.patch.object(source.bundle.driver,"MESA",pin):
+            dest = source.bundle.store_path()
+            with self.assertRaises(ValueError):
+                source.prepare(True)
+            self.assertFalse(dest.exists())
+            source.prepare(False)
+            self.assertTrue(dest.is_dir())
+            with mock.patch.dict(os.environ,GIT_ALLOW_PROTOCOL=""):
+                source.prepare(True)
+            other = self.root/"real"
+            dest.rename(other)
+            dest.symlink_to(other)
+            with self.assertRaises(ValueError):
+                source.prepare(True)
+            dest.unlink()
+            def race(stage, target):
+                target.mkdir()
+                publication(stage, target)
+            publication = source.publish
+            with mock.patch.object(source,"publish",race), self.assertRaises(FileExistsError):
+                source.prepare(False)
+            self.assertEqual(list(cache.iterdir()),[dest])
+            self.assertEqual(list(dest.iterdir()),[])
+            dest.rmdir()
+            sp.run(["git","init","--bare","-q",dest],check=True)
+            # Only the ref lives in this mirror. A healthy external object
+            # directory must not make its offline verification succeed.
+            ref = dest/"refs/verified/mesa"
+            ref.parent.mkdir()
+            ref.write_text(pin+"\n")
+            if (other/"shallow").is_file():
+                (dest/"shallow").write_bytes((other/"shallow").read_bytes())
+            objects = str(other/"objects")
+            for key in ("GIT_ALTERNATE_OBJECT_DIRECTORIES","GIT_OBJECT_DIRECTORY"):
+                with mock.patch.dict(os.environ,{key:objects}), self.assertRaises((ValueError,sp.CalledProcessError)):
+                    source.prepare(True)
+            alt = dest/"objects/info/alternates"
+            alt.parent.mkdir(exist_ok=True)
+            alt.write_text(objects+"\n")
+            with self.assertRaises(ValueError):
+                source.prepare(True)
+            with mock.patch.object(source.sp,"run",side_effect=AssertionError("borrowed objects")), self.assertRaises(ValueError):
+                source.bundle.cached()
+            alt.unlink()
+            # A real commit object alone does not supply its tree.
+            payload = sp.check_output(["git","-C",fetch.SRC,"cat-file","commit",pin])
+            digest = sp.check_output(["git","-C",dest,"hash-object","-w","--stdin","-t","commit"],input=payload)
+            self.assertEqual(digest.decode().strip(),pin)
+            sp.run(["git","-C",dest,"update-ref","refs/verified/mesa",pin],check=True)
+            with self.assertRaisesRegex(ValueError,"incomplete Mesa source"):
+                source.prepare(True)
+
     def test_board_snapshot(self):
         import board_source
         ci = board_source.ci
