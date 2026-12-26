@@ -99,6 +99,22 @@ static void pressure() {
     restart.refresh(); restart.write(10,0); restart.refresh();
     assert(restart.c.observedHold);
 
+    // The transport may finish at the deadline. Only a live request can
+    // enter readback and no transport answer alone confirms the new value.
+    for (bool clear : {false,true}) for (int delay : {-1,2499,2500,2501}) {
+        Replay tx;
+        assert(tx.send(clear?0:1,clear)); tx.refresh();
+        assert(pagani_bm_next(&tx.b,tx.tx)==24);
+        tx.prepareReply();
+        const auto at=tx.c.issuedAt;
+        assert(at>0 && erhai_battery_receive(&tx.b,tx.rx,24)==PbmSetDone);
+        tx.c.ack(tx.b,delay<0 ? at-1 : at+unsigned(delay));
+        const bool timely=delay>=0 && delay<=2500;
+        assert(tx.c.verifying==(clear && timely));
+        assert(tx.c.fccReadback==(!clear && timely));
+        assert(!tx.c.verified && !tx.c.observedHold && !tx.b.queued);
+        assert(erhai_battery_receive(&tx.b,tx.rx,24)==PbmIgnored);
+    }
     // PBM replies are drained before the pump's timeout handler. An old
     // success response must be rejected even when it wins that race.
     for (bool clear : {false,true}) for (bool woke : {false,true}) {

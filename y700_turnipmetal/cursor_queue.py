@@ -92,7 +92,7 @@ inline void drop(IOMobileFramebufferLegacy *display, IOMFBSwapIORequest *s)
     unsigned removed=0;
     if (fDefer==gopcompose::kDeferAlways && admission.hadJob && admission.offer==gopcompose::Offer::Merged &&
         (layers.mask&2u) && !fCopyStop && fPanelPower.canPresent() && (!fPowerPublished || fPowerPublishedOn) &&
-        !__atomic_load_n(&fBootPending,__ATOMIC_ACQUIRE)) {
+        !panelHeld()) {
         const uint64_t taken=fBusy.serial>fDoneSerial ? fBusy.serial : fDoneSerial;
         removed=fInFlight.supersede(taken,admission.displaced.serial,superseded);
     }

@@ -15,6 +15,9 @@ constexpr uint32_t maximum = scanout(1904, 3120, 165);
 struct State {
     uint32_t panel = maximum, dp = 0;
     bool sleeping = false;
+    // One panel transaction at a time under the flip lock. A DP update
+    // may still land between a successful prepare and its final checks.
+    uint32_t beforeMode = 0;
     constexpr Vote vote() const {
         uint32_t total = (sleeping ? 0 : panel) + dp;
         // 800 MB/s minimum per channel, or both concurrent rasters over four channels.
@@ -22,10 +25,16 @@ struct State {
     }
     void mode(uint32_t total, uint32_t hz, bool confirmed) {
         const auto next = scanout(1904, total, hz);
+        beforeMode = confirmed ? 0 : panel;
         panel = confirmed ? next : maxRate(panel, next);
+    }
+    void abortMode() {
+        if (beforeMode) panel = beforeMode;
+        beforeMode = 0;
     }
 };
 }
 extern "C" bool y700_bw_mode(uint32_t lines, uint32_t hz, bool confirmed);
+extern "C" void y700_bw_abort_mode();
 extern "C" bool y700_bw_dp(uint32_t width, uint32_t lines, uint32_t hz);
 extern "C" bool y700_bw_sleep(bool stopped);

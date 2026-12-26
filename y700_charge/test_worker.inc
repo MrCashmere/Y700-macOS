@@ -84,7 +84,42 @@ static void load(Replay &x) {
     publishCharge(clockMs);
 }
 
+static void requestMatrix() {
+    // These are the exact property sets received by the staged IOService.
+    // The displayed USB route is never authority to change a charge mode.
+    const char *keys[]={"elden-charge-mode", "elden-clear-fw-charge-ctrl",
+                        "elden-clear-input-generation", "erhai-charge-limit",
+                        "erhai-input-suspend", "Y700DataRoute"};
+    unsigned attempts=0, accepted=0;
+    for (bool enabled : {false,true}) {
+        Replay source(enabled);
+        for (auto caller : {CallerPrivilege::None, CallerPrivilege::Console, CallerPrivilege::Root})
+        for (unsigned mask=0; mask<64; ++mask) for (uint64_t value : {0ull,1ull,2ull,3ull,4ull,1ull<<32}) {
+            load(source);
+            who=caller;
+            OSNumber argument, input;
+            argument.value=value;
+            input.value=y700charge.inputGeneration;
+            OSDictionary request;
+            for (unsigned i=0; i<6; ++i)
+                if (mask & (1u<<i)) request.fields[keys[i]]=i==2 ? &input : &argument;
+            const auto result=chargeRequest(&request);
+            const bool valid=enabled && caller!=CallerPrivilege::None &&
+                             ((mask==1 && value<4) || (mask==6 && value==1));
+            assert((result==kIOReturnSuccess)==valid && !locked);
+            assert(notified==valid && refreshNow==valid && !session.battery.queued);
+            assert(y700charge.requested==(valid && mask==6));
+            assert(uint64_t(y700charge.mode)==(valid && mask==1 ? value : 0));
+            accepted+=valid;
+            ++attempts;
+        }
+    }
+    assert(attempts==2304 && accepted==10);
+    puts("PASS 2304 request combinations, only four modes and a generation-bound clear accepted");
+}
+
 static void exercise() {
+    requestMatrix();
     Replay x;
     load(x);
     assert(labels["EldenChargeControlStatus"]=="ready" && ints["EldenFwCtrlClearAllowed"]);

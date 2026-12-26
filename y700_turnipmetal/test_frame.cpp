@@ -3,9 +3,36 @@
 #include <cassert>
 #include <cstdio>
 #include <initializer_list>
+#include "test_image.inc"
 
 int main() {
+    static_assert(y700frame::panelUpscale(1524,2432));
+    static_assert(y700frame::panelUpscale(1524,2432,15020032));
+    static_assert(y700frame::panelUpscale(1692,2702,18780160));
+    static_assert(!y700frame::panelUpscale(1904,3040));
+    static_assert(!y700frame::panelUpscale(2176,3474));
+    static_assert(!y700frame::panelUpscale(2538,4054));
+    static_assert(!y700frame::panelUpscale(1902,3037));
+    static_assert(!y700frame::panelUpscale(1890,3040,23445504));
     using namespace y700frame;
+    // Native active raster including two six-pixel seam allowances.
+    static_assert(panelUpscale(1892,3040) && !panelUpscale(1894,3040));
+    static_assert(panelUpscale(1904,3020) && !panelUpscale(1904,3021));
+    static_assert(panelUpscale(1904,2976,native(1904,2976).bytes));
+    static_assert(!panelUpscale(1904,2977,native(1904,2977).bytes));
+    // Counting only visible pixels and flags would miss 7680-byte tile rows.
+    static_assert(panelUpscale(1858,3040) && !panelUpscale(1858,3040,1858ull*3040*4+98304));
+    static_assert(!panelUpscale(1524,2432,15020031));
+    static_assert(!panelUpscale(1904,3040,1) && !panelUpscale(1890,3040,UINT64_MAX));
+    static_assert(!panelUpscale(UINT64_MAX,1520) && !panelUpscale(952,UINT64_MAX));
+    image_test::exercise();
+
+    // 16 KiB aligned allocation. The non-page-aligned plane offset selects
+    // AGX rows and the last visible pixel ends at the allocation boundary.
+    SurfacePlane last{64,1904,3040,7680,4,1,SurfaceCompressionAgx,1,23347200};
+    assert(!surfacePixels(last).flagsBytesPerRow && rows(last));
+    --last.surfaceBytes;
+    assert(!rows(last));
     static_assert(displayDeadline(100, 200, false) == 300);
     static_assert(displayDeadline(100, 200, true) == 100);
     static_assert(displayDeadline(100, 0, false) == 100);

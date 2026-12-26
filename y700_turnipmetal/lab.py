@@ -44,8 +44,12 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def host_tests(tmp):
-    # Run only the host models in the pinned, unmodified v0.15 checkout.
+def require_upstream():
+    assert output('git', '-C', UP, 'rev-parse', 'HEAD') == REV
+    assert not output('git', '-C', UP, 'status', '--porcelain')
+
+
+def board_tests():
     run(sys.executable, '-B', HERE/'test_board_firmware.py')
     run(sys.executable, '-B', HERE/'test_video_firmware.py')
     run(sys.executable, '-B', HERE/'test_gpu_boot.py')
@@ -55,11 +59,20 @@ def host_tests(tmp):
         run(sys.executable, '-B', HERE/'test_dock_idle.py')
         run(sys.executable, '-B', HERE/'test_dock_domain.py')
         run(sys.executable, '-B', HERE/'test_usb_route.py')
+        run(sys.executable, '-B', HERE/'sensor_list.py')
+        run(sys.executable, '-B', HERE/'stereo.py')
         run(sys.executable, '-B', HERE/'test_texture.py')
         run(sys.executable, '-B', HERE/'test_texture_bundle.py')
-        tm03.video_tests(tmp/'tm03')
-        tm03.model_tests(tmp)
-        shot.test(UP, tmp/'shot')
+
+
+def media_tests(tmp):
+    # The thermal model consumes the same staged headers as video.
+    tm03.video_tests(tmp/'tm03')
+    tm03.model_tests(tmp)
+    shot.test(UP, tmp/'shot')
+
+
+def gpu_tests(tmp):
     tests = tomllib.loads((UP/'tests/host-tests.toml').read_text())['test']
     extra = ('thermal-envelope-governor', 'metal-conformance') if os.environ.get('Y700_TM03') else ()
     for name in (*extra, 'metal-hazards', 'metal-retirement', 'metal-notifications', 'metal-coded-variants',
@@ -83,6 +96,13 @@ def host_tests(tmp):
         '-I', UP/'drivers/soc/gpu', '-I', UP/'drivers/common/include',
         HERE/'test_frame.cpp', '-o', tmp/'test_frame')
     run(tmp/'test_frame')
+
+
+def host_tests(tmp):
+    board_tests()
+    if os.environ.get('Y700_TM03'):
+        media_tests(tmp)
+    gpu_tests(tmp)
 
 
 def display_models(tmp):
@@ -194,6 +214,8 @@ def link(tmp, build, personality, w, kc, *, ports, powerkit):
         ports.install(w, k, tmp/'desktop')
     (k/GPU).rename(w/'original-gpu')
     if os.environ.get('Y700_TM03'):
+        import stereo
+        stereo.check_object(k)
         tm03.install(tmp/'tm03', k)
     shutil.copytree(tmp/'native-kexts'/GPU, k/GPU)
     shutil.copyfile(tmp/'native-kexts/Sm8750Gpu.json', k/'Sm8750Gpu.json')
@@ -286,7 +308,10 @@ def check_kernel(release, candidate, desktop, personality, *, touch_dma_base=Non
             dock_sleep.verify_reason(segments, archive)
     boot_policy.verify_graphics(segments[GPU, b'__TEXT'][1], segments['com.apple.kernel', b'__TEXT_EXEC'][1])
     if os.environ.get('Y700_TM03'):
+        import stereo
+        stereo.verify(segments[stereo.MODULE, b'__TEXT'][1])
         check_panel_tables(segments)
+        board_firmware.verify_display_segments(segments)
     print('PASS paired GPU, both displays and I peripherals')
 
 
@@ -345,8 +370,7 @@ def main():
     if args.boot:
         if args.boot.exists() or args.boot.is_symlink() or ROOT in args.boot.resolve().parents:
             parser.error('choose a new output directory outside the repository')
-    assert output('git', '-C', UP, 'rev-parse', 'HEAD') == REV
-    assert not output('git', '-C', UP, 'status', '--porcelain')
+    require_upstream()
     with tempfile.TemporaryDirectory(prefix='y700-turnip-') as folder:
         tmp = Path(folder).resolve()
         if args.tools:

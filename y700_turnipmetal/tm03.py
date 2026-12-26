@@ -13,6 +13,7 @@ from display import HERE, ROOT, once, span
 import thermal
 import vpu
 import board_firmware
+import sensor_list
 
 BOARD = ROOT/'y700-macos'
 UP = ROOT.parent/'turnip-upstream-015'
@@ -299,6 +300,7 @@ def install(out, k):
         assert peak < 4096, (name, peak)
         assert b'___chkstk_darwin' not in obj.read_bytes()
         replacements.append((obj, dest))
+    sensor_list.install(out/'sensor-loader', k)
     for obj, dest in replacements:
         shutil.copyfile(obj, dest)
     print('PASS TM03 VPU core, VT hosts, source-built elden thermal service and CPU votes, existing module list')
@@ -368,8 +370,15 @@ def destinations(code):
 
 def verify(kc, archive=None, *, video_core=None):
     parts = dict(segments(kc))
+    # The I firmware prefix patch retains the parked, non-IBS H4 transport.
+    bt = parts['Sm8750Bluetooth', b'__TEXT'][1]
+    for marker in (b'fixed 3200000, IBS disabled', b'system sleep: UART parked at',
+                   b'system wake: UART restored at', b'bt-path1: H4 stats'):
+        if marker not in bt:
+            raise ValueError('unexpected I Bluetooth transport in TM03')
     thermal.verify(parts[thermal.MODULE, b'__TEXT'][1], archive)
     if not thermal.historical(archive):
+        sensor_list.verify(parts[sensor_list.MODULE, b'__TEXT'][1])
         if video_core is None:
             # Standalone readback has no original build directory. Recreate
             # only this object with the same public staging and toolchain.

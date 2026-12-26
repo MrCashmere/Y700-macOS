@@ -1,12 +1,24 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Compile the generated streaming path with RAM-backed MMIO and a mock DPU."""
 from pathlib import Path
-import os
 import subprocess
 import sys
 
+if len(sys.argv) not in (2, 3) or (len(sys.argv) == 3 and sys.argv[2] != '--turnip'):
+    raise SystemExit('usage: test_wide.py OUT [--turnip]')
+turnip = len(sys.argv) == 3
 out = Path(sys.argv[1]).resolve()
 dp = out / 'drivers/soc/dp'
+# The I fixture runs inside PowerKit too. Its UHD storage format implies
+# two pixels per clock only in I, independent of the parent environment.
+here = Path(__file__).resolve().parent
+source = here.parent / 'y700_turnipmetal' if turnip else here
+for staged, alternate in ((dp.parent / 'display/NativeGopDisplay/DpExt.h', 'DpExtTm03.h'),
+                          (dp / 'SplitPlan.h', 'SplitPlanTm03.h'),
+                          (dp / 'Y700Dp.h', 'DpOutputPolicyTm03.h')):
+    if staged.read_bytes() != (source / (alternate if turnip else staged.name)).read_bytes():
+        raise ValueError('DP timing fixture does not match ' + staged.name)
+
 drivers = Path(__file__).resolve().parent.parent / 'y700-macos/drivers'
 cpp = (dp / 'Sm8750DpBridge.cpp').read_text()
 head = (dp / 'Sm8750DpBridge.h').read_text()
@@ -141,7 +153,7 @@ int main(){
     puts("Y700 DP bridge: full MSA/TU, pixel0 MND, P0 1/2ppc, fallback and fault injection passed");
 }
 '''
-if os.environ.get('Y700_TM03'):
+if turnip:
     old = '''    verify(b,edid_detail::vicTiming(93),148500,11,100,12015,11,40,40);
     verify(b,edid_detail::vicTiming(97),297000,11,50,24030,22,40,24);
 '''

@@ -176,9 +176,11 @@ def check_project(tmp, payload, tc, base_tc, scratch=None, *, archive=None):
 def readback(tmp, base, path, personality, check_kernel, expected=None, *, expected_boot=BASE_BOOT, powerkit=None):
     if powerkit == 'all':
         from y700_powerkit import integration
+        verified = {}
         for name in integration.PROFILES:
-            readback(tmp, base, path/name, personality, check_kernel, expected, expected_boot=expected_boot, powerkit=name)
-        integration.check_set(tmp, path)
+            verified[name] = readback(tmp, base, path/name, personality, check_kernel, expected,
+                                      expected_boot=expected_boot, powerkit=name)
+        integration.check_set(tmp, path, verified=verified if expected is None else None)
         return
     head, tree, rd, tc, original_modules = baseline(base, expected_boot)
     head = graphics_head(head)
@@ -251,6 +253,7 @@ def readback(tmp, base, path, personality, check_kernel, expected=None, *, expec
     else:
         run(sys.executable, '-B', project.here.parent/'analysis_y700/verify_touch.py', boot)
     print('PASS BOOT.BIN', len(data), 'bytes.', powerkit or 'I', 'device tree, Data seed, sensors, DP and peripherals')
+    return digest
 
 
 def create(tmp, base, build, kernel, destination, personality, check_kernel, *, expected_boot=BASE_BOOT, powerkit=None):

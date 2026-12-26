@@ -1,8 +1,17 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
+#define Y700_USB_STATUS 1
 #import "PowerStatus.h"
 #include <assert.h>
-int main(void) {
+#include "test_usb.inc"
+int main(int argc, const char **argv) {
     @autoreleasepool {
+        usbStatus();
+        if (argc>1) {
+            BOOL zh=!strcmp(argv[1],"zh");
+            assert(zh || !strcmp(argv[1],"en"));
+            assert([NSLocalizedString(@"header.more.tip",nil) isEqual:(zh?@"更多选项":@"More Options")]);
+            assert([y7UsbLines(nil,0)[0] isEqual:(zh?@"USB-C · 未知":@"USB-C · Unknown")]);
+        }
         assert(!y7ModeReady(nil) && !y7MayClear(nil));
         assert([y7Degrees(nil,1000) isEqual:@"—"]);
         assert([y7Degrees(@3250,100) isEqual:@"32.5 °C"]);

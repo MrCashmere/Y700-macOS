@@ -51,6 +51,12 @@ bash y700_dual/test_power_telemetry.sh --estimates
 
 [交叉故障回放](test_pressure.inc) 覆盖双口交替期间的 36 组读数异常、热暂停与低电接管、连续 12 次重连、休眠后迟到应答、较低最大电流与后续超时、六项固件探针分别失败或数值异常等情形。
 
+### 请求边界
+
+工作线程模型逐项组合六种属性、权限、开关和输入值。菜单报告的 USB 数据口不会授权充电写入。只有模式请求或携带有效供电代次的独立清除请求能进入下一步。应答期限包括第 2500 毫秒，超过期限或时钟回退时仍需按原策略处理。固件可选字段的非零结果单计，传输超时另有超时计数。
+
+当前构建保留通用 ChargeModel 类型以兼容传输和唤醒接口。PowerKit 用 BoardCharge 执行板级决策，未启用通用 Cell 的计时控制。修改通用容量常量无法改变这条执行路径。
+
 ## 来源
 
 [EldenChargeLimit.h](EldenChargeLimit.h)、[上游模型测试](upstream_tests.cpp)、板级识别与协议适配参考 [chenyuhao0628/legion-y700-gen4-macos 的补丁 05，63bb0b66](https://github.com/chenyuhao0628/legion-y700-gen4-macos/blob/63bb0b66/patches/v0.15.0-elden/05-power-charge-thermal.patch)。Copyright (c) 2026 chenyuhao0628 and contributors. Portions derived from onepluspad-2pro-macos, copyright (c) 2026 yzddMr6 and contributors. 见 [BSD-2-Clause-Patent 许可及免责声明](../LICENSES/legion-y700-gen4-macos.txt) 和 [NOTICE](../NOTICE)。

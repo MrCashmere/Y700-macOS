@@ -62,15 +62,32 @@ struct Caller {
     uint32_t serial=0;
 
     explicit Caller(IOService &s) : fDpu(&s),fDpuFlipSymbol(s.gSymbol) {}
-    bool fBootPending=false, retry=false;
+    bool fBootPending=false, retryPending=false, fBootScaled=false, fPanelRejected=false;
+    IOSurface *fFlippedSurface=nullptr;
+    BaseGeometry fFlippedGeometry{};
+    struct { unsigned v_width=kPanelWidth, v_height=kPanelHeight; } fVideo;
     unsigned released=0;
     struct Completion {
         unsigned signals=0;
         void interruptOccurred(void *,void *,unsigned) { ++signals; }
     } done;
     Completion *fJobDone=&done;
-    void setFlippedSurface(void *s, const BaseGeometry &) { CHECK(!s); ++released; }
-    void updatePanelRetry(const Job &,bool pending) { retry=pending; }
+    void setFlippedSurface(IOSurface *s, const BaseGeometry &geometry) {
+        if (!s) { CHECK(fFlippedSurface); ++released; }
+        fFlippedSurface=s;
+        fFlippedGeometry=geometry;
+    }
+    void updatePanelRetry(const Job &,bool pending) { retryPending=pending; }
+    bool waitFrame(const Job &j,uint32_t &) {
+        CHECK(j.refresh && j.base==fFlippedSurface);
+        return true;
+    }
+    bool compose(const Plan &p,const Job &j,IOSurface *s,IOSurface *glyph,const Overlay &,Rect,bool *saved) {
+        CHECK(p.full && p.bootBack && j.base==s && s==fFlippedSurface && !glyph);
+        CHECK(y700Image(s).layout==y700frame::Layout::linear);
+        *saved=true;
+        return false;
+    }
 #include "CursorBoot.inc"
     bool submit(IOSurface *surface,Sm8750DpuFlipRequest *request,bool producerComplete,const BaseGeometry *geometry,
                 bool keepBase,IOSurface *cursorSurface,const Overlay *cursorOverlay,const Rect *cursorOnPanel)
@@ -94,7 +111,7 @@ struct Caller {
         auto *cursor=static_cast<IOSurface *>(const_cast<void *>(job.overlay));
         const Overlay o{cursor!=nullptr,job.x1,job.y1,{0,0,64,64}};
         const auto onPanel=overlayOnPanel(o,kPanelWidth,kPanelHeight);
-        const bool scaled=false,fullDue=false;
+        const bool scaled=false,fullDue=false,retry=fUnfinished;
 #include "FrameCursor.inc"
     }
 };
@@ -212,15 +229,16 @@ static void paired(bool tiled) {
     auto redraw=g.job(3,&base,&glyph);
     CHECK(!g.frame(redraw) && !g.response.latched && d.op==3);
     CHECK(shown>=0 && d.f.cursorSlots.pending==shown && glyph.refs && d.f.unlatched);
-    CHECK(!g.retireToBoot(redraw,r,!tiled) && d.op==1 && g.fBootPending && g.retry);
-    CHECK(g.fPanel.flipped && !g.released && g.done.signals==1);
+    CHECK(!g.retireToBoot(redraw,r,!tiled) && d.op==1 && g.fBootPending && g.retryPending);
+    CHECK(g.fPanel.flipped && g.fFlippedSurface==&base && !g.released && g.done.signals==1);
     d.gPanelPaused=true;
     d.dpu.latchNever=false;
     d.dpu.frame();
     CHECK(!g.retireToBoot(redraw,r,false) && g.fBootPending && g.done.signals==1);
     CHECK(!g.released && g.fPanel.flipped && base.refs && glyph.refs);
     d.flipPanelEnd(false);
-    CHECK(g.retireToBoot(redraw,r,false) && !g.fBootPending && !g.retry && g.released==1);
+    CHECK(g.retireToBoot(redraw,r,false) && !g.fBootPending && !g.retryPending && g.released==1);
+    CHECK(!g.fFlippedSurface);
     CHECK(!g.fPanel.flipped && !d.f.unlatched && !d.f.current.surface && !d.f.cursorCurrent.visible());
     status(2,13,1,1,9,4,6,9,2,2);
     CHECK(!d.dpu.refusedStores);

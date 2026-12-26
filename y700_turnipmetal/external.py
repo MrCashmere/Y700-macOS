@@ -548,8 +548,7 @@ extern "C" bool y700_bw_dp(uint32_t width, uint32_t vt, uint32_t hz) {
     shutil.copyfile(HERE/'DockRoute.h', wide/'drivers/soc/dp/DockRoute.h')
     shutil.copyfile(HERE/'DpOutputPolicyTm03.h', wide/'drivers/soc/dp/Y700Dp.h')
     shutil.copyfile(HERE/'SplitPlanTm03.h', wide/'drivers/soc/dp/SplitPlan.h')
-    sp.run([sys.executable, '-B', ROOT/'y700_dp/test_wide.py', wide],
-           env=dict(os.environ, Y700_TM03='1'), check=True)
+    sp.run([sys.executable, '-B', ROOT/'y700_dp/test_wide.py', wide, '--turnip'], check=True)
     for variant in ([], ['-DY700_DOCK_SLEEP']):
         sp.run(['/usr/bin/clang++', *flags, *variant, HERE/'test_external.cpp', '-o', work/'test_dp'], check=True)
         sp.run([work/'test_dp'], check=True)

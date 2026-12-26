@@ -8,22 +8,25 @@
 #include <map>
 #include <string>
 #include <vector>
-#ifdef Y700_TM03_PANEL_144
+#ifdef Y700_TM03
+#include "../y700-macos/drivers/soc/display/NativeGopDisplay/GopRefresh.h"
 #include "Bandwidth.h"
 static y700bw::State shared;
 #endif
 static bool bandwidthReady = true;
 #ifdef Y700_TM03
 namespace { void settled(); }
-static unsigned published;
+static unsigned published, cancelled, forwardedFrames;
+extern "C" void y700_bw_abort_mode() {
+    ++cancelled;
+    shared.abortMode();
+}
 #endif
 extern "C" bool y700_bw_mode(unsigned lines, unsigned hz, bool confirmed) {
     assert((hz == 60 && lines == 6800) || (hz == 120 && lines == 3400) ||
            ((hz == 90 || hz == 165) && lines == 3120) || (hz == 144 && lines == 3575));
-#ifdef Y700_TM03_PANEL_144
-    if (confirmed || bandwidthReady) shared.mode(lines,hz,confirmed);
-#endif
 #ifdef Y700_TM03
+    if (confirmed || bandwidthReady) shared.mode(lines,hz,confirmed);
     if (confirmed) ++published;
     else if (bandwidthReady) settled();
 #endif
@@ -190,7 +193,18 @@ IOReturn ioServiceCallPlatformFn(void *,const char *name,bool,void *hz,void *,vo
     if (priorID) { expectBlock(priorID); ++queries; }
     return res;
 }
+#ifdef Y700_TM03
+bool dpuVsyncFunction(const void *name,void *arg,IOReturn *result){
+    assert(osSymbolIsEqualTo(name,kSm8750DpuVsyncFunction));
+    auto &r = *static_cast<Sm8750DpuVsyncRequest *>(arg);
+    forwardedFrames = r.idleFrames;
+    r.irqLive = !paused;
+    *result = kIOReturnSuccess;
+    return true;
+}
+#else
 bool dpuVsyncFunction(const void *,void *,IOReturn *){return false;}
+#endif
 void *dpuFlipTransactionLock(){return &locks;}
 #ifdef Y700_POWERKIT
 bool y700_scanout_blocked(){assert(locks==1);return paused;}
@@ -319,6 +333,78 @@ void expectMode(const HardwareMode &a){
     assert(y700_get_timing_attributes_gated(ctx,w,false)==1);
     assert(w[0]==(1ull<<32)/165 && w[2]==(1ull<<32)/60 && w[4]==0 && w[5]==0);
 }
+#ifdef Y700_TM03
+unsigned vsyncWindow(unsigned op, unsigned frames=0) {
+    Sm8750DpuVsyncRequest r{};
+    r.size=sizeof r;
+    r.version=kSm8750DpuVsyncVersion;
+    r.op=op;
+    r.idleFrames=frames;
+    IOReturn result=-1;
+    assert(y700_dpu_vsync_or_refresh(kSm8750DpuVsyncFunction,&r,&result));
+    assert(!result && r.idleFrames==frames && r.irqLive==!paused);
+    return forwardedFrames;
+}
+
+void wakeCalibration() {
+    for (const auto &m : kModes) {
+        setup(m);
+        assert(!applyRefreshHz(m.hz));
+        constexpr auto activity=kSm8750DpuVsyncActivity;
+        const unsigned normal=(m.hz+3)/4;
+        assert(vsyncWindow(activity)==96 && vsyncWindow(activity)==normal);
+        // The subscription survives display-off. The first successful
+        // direct flip clears refreshLeft, so no later ticks renew the IRQ.
+        for (bool duringPause : {false,true}) {
+            assert(!vsyncWindow(kSm8750DpuVsyncDisable));
+            if (duringPause) {
+                paused=true;
+                vsyncWindow(activity);
+                paused=false;
+            }
+            assert(!vsyncWindow(kSm8750DpuVsyncQuery));
+            assert(vsyncWindow(activity,7)==7);
+            const unsigned window=vsyncWindow(activity);
+            goprefresh::VblankPeriodTracker tracker{};
+            const auto period=goprefresh::periodNs(m.hz);
+            for (unsigned i=1; i<=window; ++i) tracker.record(i*period, period);
+            assert(window==96 && tracker.calibrated() && tracker.periodAbs==period);
+            assert(vsyncWindow(activity)==normal && !writes);
+        }
+    }
+    puts("PASS TM03 wake calibration without re-registration or refresh copies, then normal idle");
+}
+
+void scanWindow() {
+    for (const auto &a : kModes) {
+        setup(a);
+        assert(!applyRefreshHz(a.hz));
+        const bool early=a.hz!=120 && a.hz!=60;
+        const unsigned first=early ? 120 : 335;
+        assert(first*a.htotal()>a.intfDispVStart() && 2501*a.htotal()<=a.intfDispVEnd()+1);
+        uint32_t line=0;
+        for (unsigned i=0; i<2; ++i) {
+            const auto base=gRegs.intf[i];
+            auto &scan=regs[base+kIntfLineCount];
+            for (auto n : {0u,119u,120u,122u,333u,334u,335u,2500u,2501u,~0u}) {
+                scan=n;
+                assert(activeWindow(line)==(n>=first && n<=2500));
+            }
+            scan=122;
+            timingUnconfirmed=true;
+            assert(!activeWindow(line));
+            timingUnconfirmed=false;
+            for (auto word : {base+kIntfHsyncCtl,base+kIntfDispVStart,gRegs.dsi[i]+kDsiActiveV}) {
+                regs[word]^=1;
+                assert(!activeWindow(line));
+                regs[word]^=1;
+            }
+            scan=500;
+        }
+    }
+    puts("PASS dual active lines, back porch, short-porch modes, uncertain and divergent timings");
+}
+#endif
 }
 int main(){
     assert(ensureMapped());
@@ -403,6 +489,8 @@ int main(){
     printf("PASS no timing register access while asleep, %u invalid GDSC/INTF/DSI cases blocked\n",5*pairs);
 #endif
 #ifdef Y700_TM03
+    wakeCalibration();
+    scanWindow();
     unsigned configCases = 0;
     for (const auto &a : kModes) for (const auto &b : kModes) {
         if (a.hz == b.hz) continue;
@@ -473,7 +561,8 @@ int main(){
                               Change::PeerBlank,Change::LostClock,Change::PendingFlush}) {
             setup(a);
             assert(!applyRefreshHz(a.hz));
-            const auto previous=published;
+            const auto previous=published, aborts=cancelled;
+            const auto oldVote=shared.panel;
             writes=0;
             change=inject;
             const auto ret=y700_set_digital_out_mode(ctx,kColorID,b.timingId);
@@ -486,7 +575,9 @@ int main(){
                 continue;
             }
             expectMode(a);
-            assert(timingUnconfirmed==!preflight);
+            assert(timingUnconfirmed==!preflight && cancelled==aborts+unsigned(preflight));
+            const auto targetVote=y700bw::scanout(1904,b.vtotal(),b.hz);
+            assert(shared.panel==(preflight ? oldVote : y700bw::maxRate(oldVote,targetVote)));
             change=Change::None;
             regs[kDispCcGdscPage]=0x80000000;
             regs[kIntf1Pa+kIntfLineCount]=regs[kIntf2Pa+kIntfLineCount]=500;
@@ -512,7 +603,6 @@ int main(){
     fflush(stdout);
     assert(cases==16*directed && preflightCases==4*directed && !mismatches && !unsafe && !late);
     puts("PASS TM03 refresh dual counters, rollover, delayed peer, timing readback and post-vote window");
-#ifdef Y700_TM03_PANEL_144
     for (auto dp : {0u, y700bw::scanout(2560,1481,240), y700bw::scanout(3840,2250,60)}) {
         shared.dp=dp;
         for (const auto &a:kModes) for (const auto &b:kModes) {
@@ -529,8 +619,7 @@ int main(){
         }
     }
     shared.dp=0;
-    puts("PASS five panel rates and shared vote with no DP, QHD240 and UHD60");
-#endif
+    puts("PASS all panel rates and shared vote with no DP, QHD240 and UHD60");
 #endif
     unsigned failcases=0, tested=0, transitions=0;
     for(const auto &a:kModes) for(const auto &b:kModes){

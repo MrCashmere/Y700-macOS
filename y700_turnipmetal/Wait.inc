@@ -17,16 +17,44 @@ bool NativeGopDisplay::waitFrame(const Job &job, uint32_t &fence)
 #endif
     GpuFrame frame = {{job.base, job.overlay}, deadline, due, period, 0, 0};
     IOReturn status = kIOReturnNotReady;
+#if defined(Y700_TURNIP_PANEL) && defined(Y700_TM03)
+    // Distinguish metadata a later GPU poll cannot fix from a busy producer.
+    fPanelRejected = job.base || job.overlay;
+#endif
     bool ok = y700frame::ready(frame, [&](const void *raw) {
         const auto image = y700Image(static_cast<const IOSurface *>(raw));
+#if defined(Y700_TURNIP_PANEL) && defined(Y700_TM03)
+        if (raw == job.base) {
+            const auto *surface = static_cast<const IOSurface *>(raw);
+            const auto w = uint32_t(ioSurfaceWidth(surface)), h = uint32_t(ioSurfaceHeight(surface));
+            const auto g = gopscale::resolve(job.geometry, w, h, 1904, 3040);
+            // Only an omitted rectangle may default to the whole frame. resolve()
+            // also normalizes malformed ROIs, which must never become valid flips.
+            if ((job.geometry.source != Rect{} && job.geometry.source != g.source) ||
+                (job.geometry.destination != Rect{} && job.geometry.destination != g.destination)) return false;
+            if (image.tiled() && (g.source != gopcompose::panelRect(w, h) ||
+                                  g.destination != gopcompose::panelRect(1904, 3040))) return false;
+        }
+#endif
         if (image.layout == y700frame::Layout::linear) return true;
         if (!image.tiled() || raw != job.base || raw == job.overlay) return false;
 #ifdef Y700_TURNIP_PANEL
-        return fFlipMode && image.width == 1904 && image.height == 3040;
+        if (!fFlipMode) return false;
+#ifdef Y700_TM03
+        if (y700frame::panelUpscale(image.width, image.height, image.bytes)) {
+            const auto *surface = static_cast<const IOSurface *>(raw);
+            return ioSurfaceCompressionTypeOfPlane(surface, 0) == SurfaceCompressionAgx &&
+                   ioSurfacePlaneBytesPerElement(surface, 0) == 4;
+        }
+#endif
+        return image.width == 1904 && image.height == 3040;
 #else
         return extFrameActive(image.width,image.height) && y700frame::backing(image,image.offset+image.bytes);
 #endif
     }, [&](GpuFrame &request) {
+#if defined(Y700_TURNIP_PANEL) && defined(Y700_TM03)
+        fPanelRejected = false;
+#endif
         IOService *gpu = ensureGpu();
         if (!gpu || !fGpuFrameSymbol) return false;
         status = gpu->callPlatformFunction(fGpuFrameSymbol, false, &request, nullptr, nullptr, nullptr);

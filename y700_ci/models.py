@@ -17,12 +17,48 @@ def run(*args):
 
 def model(name, out):
     flags = ["-Wall", "-Wextra", "-Werror", "-O1", "-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
-    if name == "wifi":
+    if name in ("tm03-board", "tm03-media", "tm03-gpu", "tm03-display"):
+        import lab
+        if not __debug__:
+            raise RuntimeError("assertions required")
+        lab.require_upstream()
+        os.umask(0o077)
+        os.environ.pop("Y700_TOUCH_VARIANT", None)
+        os.environ.pop("Y700_TM03_PANEL_144", None)
+        os.environ["Y700_TM03"] = "1"
+        if name == "tm03-board":
+            lab.refresh.prepare(out)
+            lab.board_tests()
+        elif name == "tm03-media":
+            lab.media_tests(out)
+        elif name == "tm03-gpu":
+            lab.gpu_tests(out)
+        else:
+            lab.display_models(out)
+    elif name == "wifi":
         # Use the board sources that actually ship in I for this control.
         tests = tomllib.loads((ROOT/"y700-macos/tests/host-tests.toml").read_text())["test"]
         recipe, = [t for t in tests if t["name"] == "wifi-datapath"]
         sp.run(["bash", "-euo", "pipefail", "-c", recipe["run"]], cwd=ROOT/"y700-macos",
                env=dict(os.environ, OUT=str(out)), check=True)
+    elif name == "bluetooth":
+        board = ROOT/"y700-macos"
+        recipes = tomllib.loads((board/"tests/host-tests.toml").read_text())["test"]
+        src = "drivers/soc/bluetooth/tests/sleep_resume_host.cpp"
+        original = (board/src).read_text()
+        marker = "  // Buffer 3 RX bytes in SE6 FIFO before suspend."
+        assert original.count(marker) == 1
+        replay = (ROOT/"y700_ci/test_bt_park.inc").read_text()
+        (out/"park.cpp").write_text('#include "HciH4.h"\n' + original.replace(marker, replay + marker))
+        for case in ("bluetooth-hci-shim", "bluetooth-h4-decoder-replay", "bluetooth-sleep-resume"):
+            recipe, = [r["run"] for r in recipes if r["name"] == case]
+            if case == "bluetooth-sleep-resume":
+                assert recipe.count(src) == 1
+                recipe = recipe.replace(src, '"$OUT/park.cpp"')
+            assert "-fsanitize=address,undefined" in recipe and "-fno-sanitize-recover=all" in recipe
+            sp.run(["bash", "-euo", "pipefail", "-c", recipe], cwd=board,
+                   env=dict(os.environ, OUT=str(out)), check=True)
+            print("PASS I", case)
     elif name == "camera":
         from y700_camera import stage
         stage.stage(out, calibrated=True)
@@ -37,9 +73,11 @@ def model(name, out):
                 ROOT/"y700_camera"/src, "-o", out/"test")
             run(out/"test")
     elif name == "menu":
+        from y700_powerkit import test_usb_locale
         run("clang", "-fobjc-arc", *flags, "-framework", "Foundation",
             "y700_powerkit/test_menu.m", "-o", out/"menu")
         run(out/"menu")
+        test_usb_locale.check(out/"menu")
     elif name in ("cold02", "cold03", "refresh", "panel144", "cold144"):
         from y700_powerkit import cold
         import refresh

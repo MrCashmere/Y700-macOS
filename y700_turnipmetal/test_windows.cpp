@@ -82,6 +82,12 @@ static void exercise(bool second) {
         const auto alloc=pool.allocations;
         CHECK(f.dpOpen(pool,width,height) && f.dpHeld && pool.pinned && f.dpPages==n);
         CHECK(f.dpOpen(pool,width,height) && pool.allocations==alloc+2);
+#ifdef Y700_TM03
+        CHECK(f.dpWindowLive(win::first,width,height));
+        CHECK(!f.dpWindowLive(win::first+4096,width,height));
+        CHECK(!f.dpWindowLive(win::direct(0),width,height));
+        CHECK(!f.dpWindowLive(win::first,width==2560?3840:2560,width==2560?2160:1440));
+#endif
         CHECK(r.ram.coherent() && sameTarget(scan,f.current));
         CHECK(std::equal(previous.begin(),previous.end(),r.ram.cpu.begin()));
         for (unsigned i=0; i<2; ++i) {
@@ -134,7 +140,16 @@ static void exercise(bool second) {
 #ifdef Y700_TM03
             const auto writes=r.smmu.writes.size();
             auto &route=r.smmu.regs[sm::s2crOffset(f.plan.group)];
+            CHECK(f.dpWindowLive(win::direct(i),width,height));
+            for (unsigned offset : {0u,pixels-1,pixels}) {
+                auto &entry=f.dpPtes(win::count+i)[offset];
+                const auto saved=entry;
+                entry=0;
+                CHECK(!f.dpWindowLive(win::direct(i),width,height));
+                entry=saved;
+            }
             route^=1u<<24;
+            CHECK(!f.dpWindowLive(win::direct(i),width,height));
             CHECK(!f.dpUnpin(i) && producer.uses==2-int(i) && producer.refs==producer.uses);
             CHECK(r.smmu.writes.size()==writes && sm::lookup(f.tables,win::direct(i)).ok);
             route^=1u<<24;

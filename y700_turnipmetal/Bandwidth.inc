@@ -40,6 +40,11 @@ extern "C" bool y700_bw_mode(uint32_t lines, uint32_t hz, bool confirmed) {
     return y700bw::submit([=](auto &s){ s.mode(lines,hz,confirmed); },
                           confirmed ? y700bw::Reason::publish : y700bw::Reason::prepare);
 }
+extern "C" void y700_bw_abort_mode() {
+    // Only before the first timing store. Preserve the current DP request
+    // and any higher floor retained for an earlier unconfirmed switch.
+    y700bw::submit([](auto &s){ s.abortMode(); }, y700bw::Reason::publish);
+}
 extern "C" bool y700_bw_dp(uint32_t width, uint32_t lines, uint32_t hz) {
     if (width && (width > 3840 || !lines || lines > 8192 || !hz || hz > 240)) return false;
     return y700bw::submit([=](auto &s){ s.dp = y700bw::scanout(width,lines,hz); },

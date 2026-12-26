@@ -108,6 +108,8 @@ PowerKit for TB322FC from chenyuhao0628/legion-y700-gen4-macos
   scheduler callbacks and their host tests from patch 05. The local
   service rechecks demand under the domain lock. The Thermistor.h table
   retains its individual licence below.
+  y700_turnipmetal/sensor_list.py adapts the vendor JSON list lookup in
+  patch 05 at 7852d821, retaining the local I loader and pack format.
   y700_turnipmetal/vpu.py and test_vpu.* adapt the pre-PAS VideoBringup
   cleanup and host cases in patch 06 of b1f341c61dc03eefbe94d38952e7ccbea9d7f5aa.
   The local port also pairs the I boot arguments, DMA readiness and

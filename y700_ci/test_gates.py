@@ -8,6 +8,7 @@ import struct
 import subprocess as sp
 import sys
 import tempfile
+import tomllib
 import unittest
 from unittest.mock import patch
 
@@ -392,6 +393,44 @@ class Gates(unittest.TestCase):
         self.assertTrue(complete(["suite"], [ok]))
         with self.assertRaises(ValueError):
             plan({"upstream": [], "groups": {}})
+
+    def test_tm03_groups(self):
+        suites = tomllib.loads((ROOT/"y700_ci/suites.toml").read_text())
+        names, _ = plan(suites)
+        group = suites["groups"]["tm03"]
+        for name in ("board", "media", "gpu", "display"):
+            self.assertEqual(names.count("tm03."+name), 1)
+            with patch.dict(group):
+                del group[name]
+                with self.assertRaises(ValueError):
+                    plan(suites)
+                group[name] = group["board" if name != "board" else "gpu"]
+                with self.assertRaises(ValueError):
+                    plan(suites)
+
+    def test_upstream_execution_record(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder)
+            env = dict(os.environ, OUT=folder)
+            recipe = {'run': 'cc -fsanitize=address,undefined test.c -o $OUT/t && $OUT/t'}
+            for label, body, status in [('silent', 'return 0;', 'pass'), ('failure', 'return 42;', 'exit 42'),
+                                        ('skipped', 'puts("SKIP fixture"); return 0;', 'skipped: SKIP fixture')]:
+                (out/'test.c').write_text('#include <stdio.h>\nint main(void) {' + body + '}\n')
+                log = out/(label+'.log')
+                row = exercise(label, out, out, env, log, recipe=recipe)
+                self.assertEqual(row['run'], status)
+                binary = hashlib.sha256((out/'t').read_bytes()).hexdigest()
+                self.assertEqual(row['executable_sha256'], binary)
+                self.assertEqual(log.read_text().splitlines()[-1],
+                                 f'[runner] {label} compile=pass executable_sha256={binary} run={status}')
+                self.assertEqual(complete([label], [row]), label=='silent')
+            missing = {'run': 'true -fsanitize=address,undefined && $OUT/t'}
+            empty = out/'empty'
+            empty.mkdir()
+            row = exercise('missing', empty, empty, dict(env, OUT=str(empty)), out/'missing.log', recipe=missing)
+            self.assertEqual(row['run'], 'not-run')
+            self.assertNotIn('executable_sha256', row)
+            self.assertFalse(complete(['missing'], [row]))
 
     def test_broken_suites(self):
         with tempfile.TemporaryDirectory() as folder:

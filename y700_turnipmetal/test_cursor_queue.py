@@ -36,13 +36,14 @@ def build(work, source, sanitizer='address,undefined'):
     done += function('void NativeGopDisplay::publishDisplayPower(')
     done += 'void powerChange() {\n' + part('    bool on = at<uint32_t>(this, kSystemPowerState)',
                                            '    if (on == fDisplayOn)') + '}\n'
-    (work/'Methods.inc').write_text(member+'\n'+done)
+    held = part('    bool panelHeld() const {', '    void updatePanelRetry(')
+    (work/'Methods.inc').write_text(member+'\n'+held+done)
     notify = source[source.index('IOReturn NativeGopDisplay::notify_swap_done_gated('):]
     (work/'Notify.inc').write_text(notify[notify.index('    finishSwap(swapID);'):notify.index('#if NATIVE_GOP_IOMFB_ABI')])
     inc = ROOT/'y700-macos'/GOP.parent
     exe = work/'cursor-model'
     sp.run(['/usr/bin/clang++', '-std=c++20', '-O1', '-Wall', '-Wextra', '-Werror',
-            '-fno-sanitize-recover=all', '-fsanitize='+sanitizer, '-DNATIVE_GOP_IOMFB_ABI=2',
+            '-fno-sanitize-recover=all', '-fsanitize='+sanitizer, '-DNATIVE_GOP_IOMFB_ABI=2', '-DY700_TM03=1',
             '-I', work, '-I', inc, '-I', inc.parent, HERE/'test_cursor_queue.cpp', '-o', exe], check=True)
     return exe
 
