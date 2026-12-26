@@ -73,7 +73,13 @@ def exercise(name, cwd, out, env, log, *, recipe=None, script=None, timeout=180)
         row["compile"] = phase(["bash", "-euo", "pipefail", "-c", match[1]], cwd, env, log, timeout)
         if row["compile"] != "pass":
             return row
-        run = [out/"t"]
+        binary = out/"t"
+        if binary.is_symlink() or not binary.is_file() or not binary.stat().st_size or not os.access(binary, os.X_OK):
+            row["compile"] = "missing executable"
+            return row
+        with binary.open("rb") as stream:
+            row["executable_sha256"] = hashlib.file_digest(stream, "sha256").hexdigest()
+        run = [binary]
     elif script:
         row["compile"] = "integrated"
         run = ["bash", "-euo", "pipefail", "-c", script]
@@ -88,6 +94,12 @@ def exercise(name, cwd, out, env, log, *, recipe=None, script=None, timeout=180)
             row["run"] = "skipped: "+skipped[0][:250]
         elif script and not output.strip():
             row["run"] = "empty session"
+    # Some upstream assertion binaries are silent on success. Record the
+    # executable and observed outcome only after checking the original output.
+    if recipe is not None:
+        with log.open("a", encoding="utf-8") as stream:
+            stream.write(f"\n[runner] {name} compile={row['compile']} "
+                         f"executable_sha256={row['executable_sha256']} run={row['run']}\n")
     return row
 
 
