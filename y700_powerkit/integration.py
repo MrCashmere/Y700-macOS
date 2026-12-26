@@ -187,7 +187,7 @@ def checksums(path):
     return ''.join(result)
 
 
-def check_set(tmp, path):
+def check_set(tmp, path, *, verified=None):
     from project import gate, sha
     tool = path/'tools/y700-ota'
     # A self-consistent manifest alone cannot identify a replacement CLI.
@@ -195,10 +195,13 @@ def check_set(tmp, path):
     assert (tool.parent/'y700-ota-LICENSE.txt').read_bytes() == (ROOT/'LICENSES/legion-y700-gen4-macos.txt').read_bytes()
     if os.environ.get('Y700_TM03'):
         import shot
+        import thermal
+        historical = verified is not None and all(thermal.historical((name, verified[name]))
+                                                   for name in PROFILES)
         app = tool.parent/'gop-shot'
-        built = tmp/'shot/gop-shot'
+        built = tmp/('archived-shot' if historical else 'shot')/'gop-shot'
         if not built.exists():
-            shot.tool(ROOT.parent/'turnip-upstream-015', built.parent)
+            shot.tool(ROOT.parent/'turnip-upstream-015', built.parent, historical=historical)
         assert app.read_bytes() == built.read_bytes(), 'gop-shot differs from local build'
         sp.run(['codesign', '--verify', '--strict', app], check=True)
     assert checksums(path) == (path/'SHA256SUMS').read_text()
@@ -207,6 +210,8 @@ def check_set(tmp, path):
     for name in PROFILES:
         boot = path/name/'EFI/DARWIN/BOOT.BIN'
         kc, _, rd, tc = gate.payload(boot)
+        if verified is not None and sha(boot.read_bytes()) != verified[name]:
+            raise ValueError('PowerKit BOOT changed after profile verification')
         identities.add((sha(kc), sha(rd), sha(tc)))
     assert len(identities) == 1
     print('PASS all four policies share KC, Project, seed and trust cache')

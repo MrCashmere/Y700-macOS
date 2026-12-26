@@ -60,7 +60,7 @@ def gop(s, work, up):
     return once(s, 'Root-only native panel scanout debugging', 'Y700 TM03 UBWC root-only native panel readout')
 
 
-def tool(up, out):
+def tool(up, out, *, historical=False):
     source = up/'userland/gop-shot'
     out.mkdir()
     header(up, out)
@@ -72,6 +72,35 @@ def tool(up, out):
     const size_t payload = bytes - sizeof *raw;''')
     dec = once(dec, '        [blit copyFromBuffer:', '        if (!blit) return EIO;\n        [blit copyFromBuffer:')
     dec = once(dec, '        [blit waitForFence:', '        if (!blit) return EIO;\n        [blit waitForFence:')
+    if not historical:
+        client = out/'gop-shot.c'
+        s = once(client.read_text(), '    GopShotHeader *frame = malloc(size);',
+                 '''    if (size <= sizeof(GopShotHeader) || size > GOP_SHOT_MAX_BYTES) return EPROTO;
+    const size_t capacity = size;
+    GopShotHeader *frame = malloc(capacity);''')
+        marker = '    if (!error && size > sizeof *frame && frame->format == GOP_SHOT_UBWC) {'
+        s = once(s, marker, '''    if (!error && (size > capacity || size <= sizeof *frame)) error = EPROTO;
+''' + marker)
+        client.write_text(s)
+        # Do not expose a partially initialized result or copy rounded-up
+        # backing bytes. The public header describes tightly packed rows.
+        dec = once(dec, '    if (!plain || !plain_bytes || !y700_raw_valid(raw, bytes)) return EPROTO;',
+                   '''    if (!plain || !plain_bytes) return EPROTO;
+    *plain = NULL;
+    *plain_bytes = 0;
+    if (!y700_raw_valid(raw, bytes)) return EPROTO;''')
+        dec = once(dec, '    if (gop_shot_frame_bytes(width, height, plain_bytes))',
+                   '''    size_t decoded;
+    if (gop_shot_frame_bytes(width, height, &decoded))''')
+        dec = once(dec, 'newBufferWithLength:*plain_bytes - sizeof *raw',
+                   'newBufferWithLength:decoded - sizeof *raw')
+        dec = once(dec, '        GopShotHeader *frame = malloc(*plain_bytes);',
+                   '''        const size_t pixels = decoded - sizeof *raw;
+        const void *contents = out.contents;
+        if (!contents || out.length != pixels) return EIO;
+        GopShotHeader *frame = malloc(decoded);''')
+        dec = once(dec, 'memcpy(frame + 1, out.contents, out.length);',
+                   'memcpy(frame + 1, contents, pixels);\n        *plain_bytes = decoded;')
     (out/'Decompress.m').write_text(dec)
     app = out/'gop-shot'
     sp.run(['/usr/bin/clang', '-O2', '-arch', 'arm64', '-mmacosx-version-min=14.0', '-fobjc-arc',
@@ -85,6 +114,13 @@ def tool(up, out):
 
 def test(up, out):
     tool(up, out)
+    source = (out/'gop-shot.c').read_text()
+    start = source.index('static int read_frame(')
+    (out/'ReadFrame.inc').write_text(source[start:source.index('\nint main(', start)])
+    sp.run(['/usr/bin/clang', '-std=c11', '-O1', '-Wall', '-Wextra', '-Werror',
+            '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-I', out,
+            HERE/'test_shot_client.c', '-o', out/'test_client'], check=True)
+    sp.run([out/'test_client'], check=True)
     sp.run(['/usr/bin/clang++', '-std=c++20', '-Wall', '-Wextra', '-Werror', '-O1',
             '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-I', up/'drivers/common/include',
             '-I', out, HERE/'test_shot.cpp', '-o', out/'test_shot'], check=True)
