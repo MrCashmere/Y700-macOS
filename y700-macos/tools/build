@@ -1516,7 +1516,7 @@ def bundle(output, inputs, layout, recipe=None, esp_files=None, dry_run=False, d
         else:
             run(*command, env=child_env)
 
-    # Everything a later step would fail on is checked before the first one runs.
+    # Check shared requirements here. Only a disk cache miss needs unshare -r in volumes.build.
     problems = runpy.run_path(str(REPO / 'tools/build-support/preflight.py'))['check'](
         output, inputs, PIN, digest, prebuilt=prebuilt is not None)
     if problems:
@@ -1525,7 +1525,7 @@ def bundle(output, inputs, layout, recipe=None, esp_files=None, dry_run=False, d
             print('  - ' + problem, file=sys.stderr)
         sys.exit(1)
     mode_note = 'prebuilt release mode: no Xcode, KDK or Docker' if prebuilt is not None else 'source build mode'
-    print(f'==> Preflight: host tools, KVM, disk space and inputs are in place ({mode_note})', flush=True)
+    print(f'==> Preflight: shared host tools, KVM, disk space and inputs are in place ({mode_note})', flush=True)
     if prebuilt is not None:
         if dry_run:
             print(f'==> Prebuilt release hydration ({prebuilt})', flush=True)

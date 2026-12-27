@@ -136,6 +136,21 @@ def prepare_guest(work, inputs, guest, *, need_headers=True):
     return root
 
 
+def require_disk_namespace():
+    """Only a new system disk runs mkapfs under unshare -r (image/system_disk.py)."""
+    if sys.platform != 'linux':
+        return
+    if not shutil.which('unshare'):
+        sys.exit('host: unshare not found (APFS image assembly; Debian/Ubuntu package util-linux)')
+    try:
+        probe = subprocess.run(['unshare', '-r', 'true'], capture_output=True, text=True)
+    except OSError as error:
+        sys.exit(f'host: unshare -r cannot start ({error})')
+    if probe.returncode:
+        reason = probe.stderr.strip() or probe.stdout.strip() or f'exit {probe.returncode}'
+        sys.exit(f'host: unshare -r failed ({reason.splitlines()[-1]}) for APFS image assembly')
+
+
 def build(output, inputs, recipe, size, *, digests=None, root_identity=None, cryptex_in_system=False):
     """size: the system disk's size in MiB. digests and root_identity key the product cache (desktop.py)."""
     source_lock = REPO / 'pins/apple.lock.toml'
@@ -207,6 +222,7 @@ def build(output, inputs, recipe, size, *, digests=None, root_identity=None, cry
         restored = key is not None and pc['restore_tree'](cache_root, 'disk', key, items, hardlink_items=('disk.img',),
                                                            sparse_items=('disk.img',), private=True) is not None
         if not restored:
+            require_disk_namespace()
             ensure_apple({'OS', 'Cryptex1,SystemOS', 'Cryptex1,AppOS'})
             run_volume('Disk', ['--size-mib', str(size), *(['--cryptex-in-system'] if cryptex_in_system else [])])
             if key is not None:

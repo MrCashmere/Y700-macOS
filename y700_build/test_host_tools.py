@@ -8,6 +8,7 @@ from pathlib import Path
 import platform
 import runpy
 import shutil
+import stat
 import struct
 import subprocess as sp
 import sys
@@ -55,41 +56,154 @@ class Requirements(unittest.TestCase):
             self.assertIn('together', parse('boot', '--data-seed', 'seed', '--persistent-data', '--esp'))
 
     def test_namespace_preflight(self):
-        check = runpy.run_path(str(REPO/'tools/build-support/preflight.py'))['check']
-        pins = tomllib.loads((REPO/'pins/kernel-build.lock.toml').read_text())
+        build = runpy.run_path(str(REPO/'tools/build-support/volumes.py'))['build']
+        failures = {'absent': 'unshare not found .*util-linux', 'refused': r'unshare -r failed \(permission denied\)',
+                    'stdout only': r'unshare -r failed \(disabled\)', 'silent': r'unshare -r failed \(exit 2\)',
+                    'cannot start': 'unshare -r cannot start .*not executable'}
         for prebuilt in (False, True):
-            for case in ('available', 'absent', 'refused', 'cannot start', 'darwin'):
+            for case in ('available', *failures, 'darwin'):
                 with self.subTest(case=case, prebuilt=prebuilt), tempfile.TemporaryDirectory() as tmp:
-                    probes = []
+                    root = Path(tmp)
+                    events = []
+                    guest = MagicMock(return_value=root)
+                    verify = MagicMock()
+                    stage = MagicMock()
 
                     def command(args, **kw):
-                        if args[0] == 'unshare':
-                            probes.append(args)
+                        if args == ['unshare', '-r', 'true']:
+                            self.assertEqual(kw, dict(capture_output=True, text=True))
+                            events.append('probe')
                             if case == 'cannot start':
                                 raise OSError('not executable')
+                            if case in ('stdout only', 'silent'):
+                                return sp.CompletedProcess(args, 2, 'disabled' if case == 'stdout only' else '', '')
                             if case == 'refused':
-                                return sp.CompletedProcess(args, 1, '', 'permission denied')
-                        elif args[0] not in ('tar', 'cc'):
-                            raise AssertionError(args)
-                        return sp.CompletedProcess(args, 0, 'GNU tar', '')
+                                return sp.CompletedProcess(args, 1, '', 'unshare:\npermission denied\n')
+                            return sp.CompletedProcess(args, 0, '', '')
+                        self.assertNotIn(case, failures, 'reached Apple inputs before checking unshare')
+                        self.assertTrue(kw['check'])
+                        if args[:3] == [sys.executable, REPO/'tools/fetch-inputs.py', 'fetch']:
+                            events.append('fetch')
+                            return sp.CompletedProcess(args, 0)
+                        self.assertEqual(args[:3], [sys.executable, REPO/'image/build_volumes.py', 'Disk'])
+                        events.append('Disk')
+                        raise sp.CalledProcessError(1, args)
+
+                    which = MagicMock(return_value=None if case == 'absent' else '/fixture/unshare')
+                    with patch.object(sys, 'platform', 'darwin' if case == 'darwin' else 'linux'), \
+                            patch.dict(os.environ, APFS_PREBUILT_DIR=tmp if prebuilt else '', ERHAI_PRODUCT_CACHE=tmp), \
+                            patch.object(shutil, 'which', which), patch.object(sp, 'run', command), \
+                            patch.dict(build.__globals__, prepare_guest=guest, verify_apple_file=verify, stage_encrypted=stage):
+                        if case not in failures:
+                            # A successful probe must still propagate failure of the actual Disk command.
+                            with self.assertRaises(sp.CalledProcessError):
+                                build(root, root, None, 65536)
+                            self.assertEqual(events, ([] if case == 'darwin' else ['probe']) + ['fetch']*3 + ['Disk'])
+                            self.assertEqual(verify.call_count, 3)
+                            self.assertEqual(guest.call_args.kwargs['need_headers'], not prebuilt)
+                        else:
+                            with self.assertRaisesRegex(SystemExit, failures[case]):
+                                build(root, root, None, 65536)
+                            self.assertEqual(events, [] if case == 'absent' else ['probe'])
+                            self.assertFalse((root/'volumes/apple.lock.toml').exists())
+                            stage.assert_not_called()
+                            verify.assert_not_called()
+                            guest.assert_not_called()
+                    if case == 'darwin':
+                        which.assert_not_called()
+                    else:
+                        which.assert_called_once_with('unshare')
+
+    def test_bundle_disk_reuse_without_user_namespaces(self):
+        main = runpy.run_path(str(REPO/'tools/build'))['main']
+        preflight = runpy.run_path(str(REPO/'tools/build-support/preflight.py'))
+        volumes = runpy.run_path(str(REPO/'tools/build-support/volumes.py'))['build']
+        size = runpy.run_path(str(REPO/'tools/installer/layout.py'))['disk_capacity_mib']('macos')
+        real_load, real_stat = runpy.run_path, Path.stat
+        rejected = {'missing cpio': 'cpio not found', 'missing inputs': 'download Xcode', 'darwin': 'x86_64 Linux'}
+        for update in (False, True):
+            for case in ('local', 'restored', 'miss', 'incomplete', 'wrong size', *rejected):
+                with self.subTest(update=update, case=case), tempfile.TemporaryDirectory() as tmp:
+                    root = Path(tmp).resolve()
+                    work = root/'desktop/volumes'
+                    mode = ['--from-source'] if case == 'missing inputs' else ['--prebuilt', 'auto']
+                    args = ['tools/build', 'bundle', '--inputs', tmp, '--output', tmp, '--layout', 'macos',
+                            *mode, *(['--update-only'] if update else [])]
+                    events = []
+                    files = {'disk.img', 'scratch-disk.img'} if case == 'incomplete' else set()
+                    if case in ('local', 'wrong size'):
+                        files = {'disk.img', 'disk.json', 'scratch-disk.img'}
+
+                    def file_stat(path, **kw):
+                        if path.parent == work and path.name in files:
+                            return MagicMock(st_mode=stat.S_IFREG, st_size=(size << 20) - (case == 'wrong size'))
+                        return real_stat(path, **kw)
+
+                    def unlink(path, *, missing_ok):
+                        self.assertEqual(path.parent, work)
+                        files.remove(path.name)
+
+                    def restore(cache, category, key, items, **kw):
+                        self.assertTrue(kw['private'])
+                        events.append(category)
+                        if category == 'disk':
+                            return {} if case == 'restored' else None
+                        self.assertEqual(category, 'apple-trustcache')
+                        return {}
+
+                    def load(path):
+                        if Path(path).name == 'preflight.py':
+                            return preflight
+                        if Path(path).name == 'prebuilt.py':
+                            return {'hydrate': lambda *_: root}
+                        if Path(path).name == 'product_cache.py':
+                            return {'resolve': lambda _: root, 'restore_tree': restore, 'prune': lambda _: None}
+                        return real_load(path)
 
                     def which(name):
-                        return None if name == 'unshare' and case == 'absent' else '/fixture/'+name
+                        if name == 'unshare':
+                            events.append('lookup')
+                            if case == 'restored':
+                                return None
+                        return None if name == 'cpio' and case == 'missing cpio' else '/fixture/'+name
 
-                    with patch.object(sys, 'platform', 'darwin' if case == 'darwin' else 'linux'), \
+                    def command(args, **kw):
+                        if args == ['tar', '--version'] or args[:2] == ['cc', '-E']:
+                            return sp.CompletedProcess(args, 0, 'GNU tar', '')
+                        self.assertEqual(args, ['unshare', '-r', 'true'])
+                        events.append('probe')
+                        return sp.CompletedProcess(args, 1, '', 'permission denied')
+
+                    def step(python, tool, target, *args, env):
+                        if tool == REPO/'tools/installer-build' or target == 'kernel':
+                            return
+                        self.assertEqual(target, 'desktop')
+                        events.append(target)
+                        with patch.object(Path, 'unlink', unlink), patch.dict(os.environ, APFS_PREBUILT_DIR=env['APFS_PREBUILT_DIR']):
+                            volumes(root/'desktop', root, None, size, digests={'Data': 'data'}, root_identity='root')
+                        raise StopIteration  # Stop before any packaging.
+
+                    host = 'darwin' if case == 'darwin' else 'linux'
+                    hit = case in ('local', 'restored')
+                    with patch.object(sys, 'platform', host), patch.object(sys, 'argv', args), \
                             patch.object(platform, 'machine', return_value='x86_64'), patch.object(os, 'access', return_value=True), \
                             patch.object(shutil, 'which', which), patch.object(sp, 'run', command), \
-                            patch.dict(check.__globals__, library=lambda name: True, static_busybox=lambda: True,
-                                       apple_members=lambda *_: [], docker_problems=lambda _: [], free_gib=lambda _: (1000, tmp)):
-                        issues = check(Path(tmp), Path(tmp), pins, sha256, prebuilt=prebuilt)
-                    self.assertEqual(probes, [] if case in ('absent', 'darwin') else [['unshare', '-r', 'true']])
-                    relevant = [msg for msg in issues if 'unshare' in msg]
-                    if case in ('available', 'darwin'):
-                        self.assertEqual(relevant, [])
+                            patch.object(runpy, 'run_path', load), patch.dict(main.__globals__, run=step), \
+                            patch.object(Path, 'stat', file_stat), patch.object(sys, 'stdout', io.StringIO()), \
+                            patch.object(sys, 'stderr', io.StringIO()) as errors, \
+                            patch.dict(preflight['check'].__globals__, library=lambda _: True, static_busybox=lambda: True,
+                                       apple_members=lambda *_: [], docker_problems=lambda _: [], free_gib=lambda _: (1000, tmp)), \
+                            self.assertRaises(StopIteration if hit else SystemExit) as stopped:
+                        main()
+                    if case in rejected:
+                        self.assertIn(rejected[case], errors.getvalue())
+                        self.assertEqual(events, [])
+                    elif hit:
+                        self.assertEqual(events, ['desktop'] + (['disk'] if case == 'restored' else []) + ['apple-trustcache'])
                     else:
-                        self.assertEqual(len(relevant), 1)
-                        self.assertIn({'absent': 'not found', 'refused': 'permission denied',
-                                       'cannot start': 'not executable'}[case], relevant[0])
+                        self.assertRegex(str(stopped.exception), 'unshare -r failed .*permission denied')
+                        self.assertEqual(events, ['desktop', 'disk', 'lookup', 'probe'])
+                        self.assertFalse((work/'apple.lock.toml').exists())
 
 
 class FileIdentity(unittest.TestCase):

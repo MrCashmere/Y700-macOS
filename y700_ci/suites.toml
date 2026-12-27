@@ -238,5 +238,8 @@ wifi-tx = "python3 -B y700_perf/wifi/test.py"
 "candidates.ring-isolate17" = ["y700_turnipmetal/scheduler/", "y700_ci/comparison.py", "y700_turnipmetal/scheduler/test_device.cpp", "y700_turnipmetal/scheduler/test_finish.mm", "y700_turnipmetal/scheduler/test_irq.cpp", "y700_turnipmetal/scheduler/test_power.cpp"]
 "gates.unitoolkit" = ["UniToolKit/", "VERSION", "NOTICE", "LICENSES/LicenseRef-MITNC-1.1.txt"]
 "gates.host-tools" = ["y700-macos/tools/build", "y700-macos/tools/build-support/preflight.py",
+                      "y700-macos/tools/build-support/product_cache.py", "y700-macos/tools/build-support/Dockerfile",
+                      "y700-macos/pins/apple.lock.toml", "y700-macos/pins/kernel-build.lock.toml",
+                      "y700-macos/pins/image-tools.lock.toml", "y700-macos/boards/erhai/board.toml",
                       "build_y700_macos.py", "y700-macos/image/system_disk.py", "y700-macos/tools/build-support/volumes.py",
                       "y700-macos/tools/installer-pack", "y700-macos/tools/installer/"]
