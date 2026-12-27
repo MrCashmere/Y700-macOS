@@ -33,6 +33,8 @@ def stage_video(out):
     # Keep the I board, VPU transport and firmware. Both VT hosts use the same layout contract.
     for f in ('VideoZeroCopy.h', 'vt/Sm8750VideoVTContract.h', 'vt/Sm8750VideoVTEncHost.cpp'):
         shutil.copyfile(SOC/'video'/f, video/f)
+    # Only the TM03 decoder and its host models read this staged contract.
+    run('git', 'apply', '--no-index', '--whitespace=error', HERE/'open_gop.patch', cwd=video)
     vt = video/'vt'
     caller = vt/'Sm8750VideoVTCallerSurface.h'
     body = span(caller.read_text(), 'inline void lock(Caller &c,', 'inline void release(Caller &c)', '''inline bool lock(Caller &c, uint32_t options)
@@ -150,6 +152,15 @@ inline std::atomic<unsigned> waits;''')
     fixture.write_text(once(stubs, '    auto *m = new IOMemoryMap();', '    ++mapped; auto *m = new IOMemoryMap();'))
     surface = video/'tests/vt_surface_host.cpp'
     decoder = (video/'vt/Sm8750VideoVTHost.cpp').read_text()
+    # Exercise the real dsts buffer and dfrm admission against the pinned wire fixtures.
+    contract = video/'tests/vt_contract_host.cpp'
+    (contract.parent/'VTStart.inc').write_text(
+        decoder[decoder.index('constexpr int kBadData ='):decoder.index('Session *find(Client *c,')] +
+        decoder[decoder.index('bool send(Client *c,'):decoder.index('bool status(Client *c,')] +
+        decoder[decoder.index('bool descriptor(Client *c,'):decoder.index('void inventory(Client *c,')])
+    shutil.copyfile(HERE/'media_tests/test_start.inc', contract.parent/'test_start.inc')
+    contract.write_text(once(contract.read_text(), 'int main() {',
+                             '#include "test_start.inc"\nint main() {\n  start_test::run();'))
     begin = decoder.index('bool copyFrame(Session *s,')
     end = decoder.index('uint64_t nowUs()', begin)
     (surface.parent/'DecodeCopies.inc').write_text(decoder[begin:end])

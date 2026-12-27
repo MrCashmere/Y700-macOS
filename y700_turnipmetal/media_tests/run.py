@@ -71,9 +71,9 @@ def replay(ff, path, binary, fixture, reference):
             fixture.extend(media[:size])
             media = media[size:]
     assert not media and sorted(timeline) == list(range(24))
-    normalized = [path.with_name(f"normalized-{i}.hevc") for i in range(4)]
+    normalized = [path.with_name(f"normalized-{i}.hevc") for i in range(5)]
     sp.run([binary, *normalized], input=fixture, check=True)
-    for stream, start in zip(normalized, (0, 8, 16, 8), strict=True):
+    for stream, start in zip(normalized, (0, 8, 16, 8, 8), strict=True):
         assert frames(ff, stream) == reference[start:], stream.name
     print("PASS TM03 normalized Main10 streams match all visible reference frames")
 
@@ -92,6 +92,13 @@ def tests(tmp):
 
     (tmp/"Admit.inc").write_text(extract("constexpr int kBadData =", "struct Client {") +
                                  extract("int admit(Session *s,", "// A dfrm,"))
+    (tmp/"Null.inc").write_text(extract("        if((flags&2)||s->frame.noOutput){",
+                                       "        }else if(s->frame.index<") + "        }\n")
+    (tmp/"Fallback.inc").write_text(extract("          uint64_t dbufTok=s->currentToken;",
+                                           "        }\n      }\n    }\n    if(s->zcReady"))
+    (tmp/"Supply.inc").write_text(extract("    if(s->zcReady&&!s->current", "    // A dropped initial RASL"))
+    (tmp/"ResetSurfaces.inc").write_text(extract("  s->zcReady=false;s->zcDbufPending=false;",
+                                                "  for(auto &in:s->inputs)"))
     for source in (video/"tests/hevc_random_access_host.cpp", HERE/"replay.cpp"):
         sp.run(["clang++", "-std=c++17", "-O1", "-Wall", "-Wextra", "-Werror",
                 "-fsanitize=address,undefined", "-fno-sanitize-recover=all",

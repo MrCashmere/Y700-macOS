@@ -1,0 +1,379 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Origin: https://github.com/yzddmr6/onepluspad-2pro-macos/commit/32a9fa3deff9f7996e004aefed2a1113872d8717
+# Copyright (c) 2026 yzddmr6 and contributors. Adapted to the staged Y700 video tree.
+# Origin: https://github.com/yzddmr6/onepluspad-2pro-macos/commit/613ea5390bfc8c5334b3ec41c4b05c6b2fc2083c
+# Origin: https://github.com/yzddmr6/onepluspad-2pro-macos/commit/e91190e28d1a74db33fcb0b68c9901d8b1f8146c
+# Origin: https://github.com/yzddmr6/onepluspad-2pro-macos/commit/ae6610131377ea7d7201af7ab36d15968813e029
+# TDsr and bounded descriptor/sample padding only. Keep G28 admission and native submit ABI.
+# Original files retain their UniXNU origin and copyright.
+
+diff --git a/VideoSession.h b/VideoSession.h
+--- a/VideoSession.h
++++ b/VideoSession.h
+@@ -524,7 +524,10 @@
+             continue;
+           if (type == 0x06000001 || type == 0x06000002 || type == 0x06000004) {
+             frameError = true;
+-            fail(kErrHfi, type, flags, port, p[5], b[2]);
++            // Corrupt data and an overflow are about one picture (iris_hfi_gen2_response.c:208-215): the stream goes on.
++            if (type == 0x06000001 || !streaming || cleanup ||
++                (layout.general && layout.codec != caps::CodecId::Avc && layout.codec != caps::CodecId::Hevc))
++              fail(kErrHfi, type, flags, port, p[5], b[2]);
+           }
+           if (type == 0x06000006) {
+             if (!drainSent)
+@@ -760,6 +763,17 @@
+     const bool isAvc = !layout.general || layout.codec == caps::CodecId::Avc;
+     const bool isVp9OrAv1 = layout.general && (layout.codec == caps::CodecId::Vp9 || layout.codec == caps::CodecId::Av1);
+     const bool noShow = streaming && !isAvc && (picture & hfi::kHfiPictureNoshow);
++    if (streaming && !cleanup && !r.error && frameError && !(v[10] & 0x10000000)) {
++      // An unusable picture (V4L2_BUF_FLAG_ERROR in iris_hfi_gen2_response.c:113): the frame completes without an image.
++      const uint64_t returnedToken = uint64_t(v[8]) | (uint64_t(v[9]) << 32);
++      if (!rawStarted || v[6] || b->readonly || outputCount == stream::Credits || !ledger.picture(returnedToken, b->index)) {
++        fail(kErrHfi, Buffers, p[2], p[4], p[5], header); return;
++      }
++      outputs[(outputHead + outputCount) % stream::Credits] = {returnedToken, b->index, 0, b->extSlot};
++      ++outputCount; ++r.decoded;
++      deadline = o.hw.nowUs() + 5000000;
++      return;
++    }
+     if (!v[7] && !noShow) {
+       if (v[10] & 0x10000000)
+         return;
+diff --git a/tests/stream_host.cpp b/tests/stream_host.cpp
+--- a/tests/stream_host.cpp
++++ b/tests/stream_host.cpp
+@@ -91,7 +91,7 @@
+     inputPending[index]=false;reply({packet(Buffers,0,1,5,b)});
+   }
+   unsigned freeRaw() const {for(unsigned i=0;i<n;++i)if(rawPending[i])return i;return 64;}
+-  void output(uint64_t token,uint32_t picture=2,uint32_t flags=0,unsigned index=64,bool unknown=false) {
++  void output(uint64_t token,uint32_t picture=2,uint32_t flags=0,unsigned index=64,bool unknown=false,uint32_t info=0) {
+     if(index==64)index=freeRaw();
+     CHECK(index<raws.size()&&!raws[index].empty());
+     if(index>=raws.size()||raws[index].empty())return;
+@@ -102,7 +102,9 @@
+     auto *base=arena.data()+b[2]-kArenaBase;
+     for(unsigned y=0;y<240;++y)for(unsigned x=0;x<320;++x)base[y*384+x]=uint8_t(token+x+y);
+     for(unsigned y=0;y<120;++y)for(unsigned x=0;x<320;++x)base[kUvOffset+y*384+x]=uint8_t((token>>8)+x+y);
+-    reply({packet(Buffers,0,2,5,b),packet(0x03000162,0,2,1,{picture})});
++    std::vector<Words> packets={packet(Buffers,0,2,5,b),packet(0x03000162,0,2,1,{picture})};
++    if(info)packets.push_back(packet(info,2,2,0));
++    reply(packets);
+   }
+   void emptyLast() {
+     const unsigned index=freeRaw();CHECK(index<raws.size());if(index>=raws.size())return;
+@@ -486,6 +488,27 @@
+   CHECK(f.tx.retireNoOutput(999)==-22&&f.tx.retireNoOutput(81)==0&&f.tx.retireNoOutput(81)==-22);
+   CHECK(f.tx.drainStatus()==1&&f.tx.ledger.pending==0);f.close();
+ }
++// Data corrupt (0x06000002) and overflow (0x06000004) spoil one picture, as the RASL pictures after a jump to a CRA.
++static void corruptPictureTests() {
++  for(uint32_t info:{0x06000002u,0x06000004u}) {
++    Fixture f;f.start(91);f.peer.output(91,2);f.pump();f.releaseAll();
++    const uint8_t au[]={0,0,0,1,0x41,0x9a,0x22};SelfTest<Peer>::OutputFrame out;
++    CHECK(f.tx.streamSubmit(au,sizeof au,92)==0&&f.tx.streamSubmit(au,sizeof au,93)==0);f.pump();
++    f.peer.output(92,2,0,64,false,info);f.pump();
++    CHECK(f.tx.popOutput(out)&&out.token==92&&out.index!=~0u&&!out.bytes&&f.tx.releaseOutput(out.index,out.token)==0);
++    f.peer.output(93,2);f.pump();
++    CHECK(f.tx.popOutput(out)&&out.token==93&&out.bytes&&f.tx.releaseOutput(out.index,out.token)==0);
++    CHECK(!f.tx.r.error&&!f.tx.ledger.pending&&f.tx.ledger.loansEmpty()&&f.peer.opens==1&&!f.peer.closes);
++    f.drain();f.close();
++  }
++  for (bool readonly : {true, false}) {
++    Fixture bad;bad.start(95);
++    bad.peer.output(readonly?95:96,2,readonly?0x10:0,64,false,0x06000002);
++    CHECK(bad.tx.pump()!=0 && bad.tx.r.error && !bad.tx.outputCount);
++    bad.tx.shutdown();
++  }
++  Fixture f;f.start(94);f.peer.output(94,2,0,64,false,0x06000001);CHECK(f.tx.pump()!=0&&f.tx.r.error);f.tx.shutdown();
++}
+ static void capacityTests() {
+   Fixture f;f.start(1);f.pump();const uint8_t au[]={0,0,0,1,0x41,0x9a,0x22};
+   for(unsigned token=2;token<=8;++token){CHECK(f.tx.streamSubmit(au,sizeof au,token)==0);f.pump();}
+@@ -657,7 +680,7 @@
+   finishDispositionTests();
+   admissionPublication();
+   profileAbiTests();
+-  ledgerTests();guestTests();ownerTests();persistentTests();firstPscTests();omittedPscTests();delayedGuestTests();drainPictureTests();noOutputTests();capacityTests();
++  ledgerTests();guestTests();ownerTests();persistentTests();firstPscTests();omittedPscTests();delayedGuestTests();drainPictureTests();noOutputTests();corruptPictureTests();capacityTests();
+   for(unsigned i=0;i<16;++i)negativeTests(i);
+   staleRetiredTests();timeoutTests(true);timeoutTests(false);cancelTests();idleTests();
+   std::printf("V6 persistent host: %s (real HFI parser/ledger; scripted peer, never hardware evidence)\n",failures?"FAIL":"PASS");return failures?1:0;
+diff --git a/vt/Sm8750VideoCodec.h b/vt/Sm8750VideoCodec.h
+--- a/vt/Sm8750VideoCodec.h
++++ b/vt/Sm8750VideoCodec.h
+@@ -276,9 +276,10 @@
+   return true;
+ }
+
+-inline uint32_t normalize(const uint8_t *p, uint32_t n, uint8_t *out, uint32_t cap, const Config &c, bool prepend) {
++inline uint32_t normalize(const uint8_t *p, uint32_t n, uint8_t *out, uint32_t cap, const Config &c, bool prepend,
++                          bool craRestart = false) {
+   switch (c.kind) {
+-  case CodecId::Hevc: return hevc::normalize(p, n, out, cap, c.hevc, prepend);
++  case CodecId::Hevc: return hevc::normalize(p, n, out, cap, c.hevc, prepend, craRestart);
+   case CodecId::Avc:  return avc::normalize(p, n, out, cap, c.avc, prepend);
+   case CodecId::Vp9: {
+     if (!out || !vp9::normalized(p, n, c.vp9) || n > cap) return 0;
+diff --git a/vt/Sm8750VideoHEVC.h b/vt/Sm8750VideoHEVC.h
+--- a/vt/Sm8750VideoHEVC.h
++++ b/vt/Sm8750VideoHEVC.h
+@@ -526,7 +526,8 @@
+ }
+ inline bool accessUnit(const uint8_t *p, uint32_t n, const Config &c, Picture *picture = nullptr) { return walk(p, n, c, false, picture); }
+ inline bool normalized(const uint8_t *p, uint32_t n, const Config &c, Picture *picture = nullptr) { return walk(p, n, c, true, picture); }
+-inline uint32_t normalize(const uint8_t *p, uint32_t n, uint8_t *out, uint32_t cap, const Config &c, bool prepend) {
++inline uint32_t normalize(const uint8_t *p, uint32_t n, uint8_t *out, uint32_t cap, const Config &c, bool prepend,
++                          bool craRestart = false) {
+   if (!out || !accessUnit(p, n, c)) return 0;
+   const uint32_t prefix = prepend ? c.parameterBytes() : 0;
+   if (n > cap || prefix > cap - n || prefix + n > MaxAu) return 0;
+@@ -534,7 +535,11 @@
+   if (prepend) memcpy(out, c.sets, c.setBytes);
+   for (uint32_t in = 0; in < n;) {
+     const uint32_t length = uint32_t(p[in]) << 24 | uint32_t(p[in + 1]) << 16 | uint32_t(p[in + 2]) << 8 | p[in + 3];
+-    memcpy(out + at, start, 4); memcpy(out + at + 4, p + in + 4, length); in += 4 + length; at += 4 + length;
++    memcpy(out + at, start, 4); memcpy(out + at + 4, p + in + 4, length);
++    // H.265 8.1.3 HandleCraAsBlaFlag: rewrite only verified CRA headers in the normalized copy.
++    if (craRestart && ((p[in + 4] >> 1) & 63) == 21)
++      out[at + 4] = uint8_t((p[in + 4] & 0x81) | (16 << 1));
++    in += 4 + length; at += 4 + length;
+   }
+   return at;
+ }
+diff --git a/vt/Sm8750VideoVTContract.h b/vt/Sm8750VideoVTContract.h
+--- a/vt/Sm8750VideoVTContract.h
++++ b/vt/Sm8750VideoVTContract.h
+@@ -99,6 +99,12 @@
+                         p.boolean(true), p.integer(kMaxCanvasSide), p.integer(kMaxCanvasSide), p.integer(kMaxCanvasSide * 2)};
+   return p.dict(keys, values, sizeof(keys) / sizeof(keys[0]));
+ }
++constexpr uint32_t kTileStartBytes = 2048;
++inline bool tileStart(vtwire::Writer &w, const uint8_t *uuid, uint32_t pixelFormat, const caps::CodecCaps &c, vtwire::Plist &p) {
++  const int cba = canvasAttributes(p, pixelFormat), tdr = tileRequirements(p, c);
++  w.header(vtwire::cc("TDsr"), 0, uuid, 0); w.plist(vtwire::cc(",cba"), p, cba); w.plist(vtwire::cc(",tdr"), p, tdr);
++  return w.ok();
++}
+ inline bool atoms(const uint8_t *p, uint32_t n) {
+   const uint8_t *at = p, *end = p + n;
+   vtwire::Atom a;
+@@ -178,8 +184,9 @@
+   const uint32_t bytes = n + kParameterBytes;
+   return normalizedAu(out, bytes) ? bytes : 0;
+ }
+-inline uint32_t normalize(const uint8_t *p, uint32_t n, uint8_t *out, uint32_t cap, const codec::Config &cfg, bool prepend) {
+-  return codec::normalize(p,n,out,cap,cfg,prepend);
++inline uint32_t normalize(const uint8_t *p, uint32_t n, uint8_t *out, uint32_t cap, const codec::Config &cfg, bool prepend,
++                          bool craRestart = false) {
++  return codec::normalize(p,n,out,cap,cfg,prepend,craRestart);
+ }
+ // Target version6 indexed keys are stable table positions, confirmed in the
+ // decoded 27.3 initializer: SampleDescriptionExtensionAtoms=49 (0x1972d1cd8),
+@@ -234,13 +241,23 @@
+   if (n >= 8 && !memcmp(p,"bplist00",8)) return plistData(p,n,bytes,count);
+   bytes=p;count=n;return true;
+ }
++// AVC and HEVC can describe bottom padding instead of the visible height. Only admit the exact
++// alignment used by native_prepare for this SPS. Neither the output crop nor the session changes.
++inline bool matchesDimensions(const codec::Config &cfg, uint32_t width, uint32_t height) {
++  if (width != cfg.s.width) return false;
++  if (height == cfg.s.height) return true;
++  if ((!cfg.isAvc() && !cfg.isHevc()) || cfg.s.top || !caps::dimensionsSupported(width, height)) return false;
++  const uint32_t align = cfg.codecAlign();
++  return height == caps::codedAlignUp(cfg.s.height, align) && height == caps::codedAlignUp(cfg.s.codedHeight, align);
++}
+ inline bool sampleFormat(const vtwire::Atom &fdsc,const codec::Config &cfg) {
+   using namespace vtwire; Atom media,codec,dimensions,extensions,dictionary,description,configuration;
+   auto le32=[](const uint8_t *p){uint32_t v;memcpy(&v,p,4);return v;};
+   const caps::CodecCaps *info = caps::findById(cfg.codec());
+   if (!info || !unique(fdsc.body,fdsc.size,cc("mdia"),media) || media.size!=4 || le32(media.body)!=cc("vide") ||
+       !unique(fdsc.body,fdsc.size,cc("codc"),codec) || codec.size!=4 || le32(codec.body)!=cfg.format() ||
+-      !unique(fdsc.body,fdsc.size,cc("vdim"),dimensions) || dimensions.size!=8 || le32(dimensions.body)!=cfg.s.width || le32(dimensions.body+4)!=cfg.s.height ||
++      !unique(fdsc.body,fdsc.size,cc("vdim"),dimensions) || dimensions.size!=8 ||
++      !matchesDimensions(cfg,le32(dimensions.body),le32(dimensions.body+4)) ||
+       !unique(fdsc.body,fdsc.size,cc("extn"),extensions) || !unique(extensions.body,extensions.size,cc("dict"),dictionary))return false;
+   Atom protection; bool protectedData=false;
+   dictionaryEntry(dictionary.body,dictionary.size,101,"CommonEncryptionProtected",protection,&protectedData);
+@@ -292,10 +309,27 @@
+   delete incoming;
+   return matched;
+ }
++// CoreMedia serializes CFBoolean as a single-object bplist. Reject truncated markers and ambiguous dictionaries.
++// The indexed reset key from a different OS build is not part of the Y700 contract.
++inline bool namedReset(const vtwire::Atom &sample) {
++  vtwire::Atom attachments, keys, value;
++  if (!unique(sample.body,sample.size,vtwire::cc("satt"),attachments) ||
++      !unique(attachments.body,attachments.size,vtwire::cc("dict"),keys) ||
++      !dictionaryEntry(keys.body,keys.size,0xffffu,"ResetDecoderBeforeDecoding",value) ||
++      value.type != vtwire::cc("bulv") || value.size < 42 || memcmp(value.body,"bplist00",8)) return false;
++  const uint8_t *trailer = value.body + value.size - 32;
++  const unsigned width = trailer[6];
++  if (width < 1 || width > 8 || value.size != 41 + width || trailer[7] != 1 ||
++      vtwire::be64(trailer+8) != 1 || vtwire::be64(trailer+16) != 0 || vtwire::be64(trailer+24) != 9) return false;
++  for (unsigned i = 0; i+1 < width; ++i) if (value.body[9+i]) return false;
++  return value.body[8] == 9 && value.body[8+width] == 8;
++}
++
+ struct InputReport {
+   int64_t token = 0;
+   bool hasToken = false, transportReject = false;
+   uint32_t flags = 0;
++  bool restart = false;
+   codec::Picture picture;
+   uint32_t parameterType = 0, bytes = 0;
+   const uint8_t *data = nullptr;
+@@ -348,7 +382,7 @@
+   if (cfg) {
+     vtwire::Atom atom;
+     auto le32 = [](const uint8_t *q) { uint32_t v; memcpy(&v,q,4); return v; };
+-    // Unused sample metadata (timing, attachments, frame options) is ignored;
++    // Unused sample metadata (timing, frame options) is ignored;
+     // reject only inputs the decoder cannot process.
+     r.decision = "sample-count";
+     if (vtwire::find(sbuf.body,sbuf.size,vtwire::cc("nsmp"),atom) &&
+@@ -371,6 +405,7 @@
+         (!unique(sbuf.body,sbuf.size,vtwire::cc("fdsc"),atom) || !sampleFormat(atom,*cfg))) return false;
+     r.decision = "sample-not-qualified";
+     if (!codec::accessUnit(r.data,r.bytes,*cfg,&r.picture)) return false;
++    r.restart = cfg->isHevc() && r.picture.nalType == 21 && namedReset(sbuf);
+   } else if (!sample(r.data,r.bytes)) return false;
+   r.decision = "accept"; return true;
+ }
+@@ -419,7 +454,7 @@
+                info->id == codec::CodecId::Avc ? "avcC-configuration" :
+                info->id == codec::CodecId::Vp9 ? "vpcC-configuration" : "av1C-configuration";
+   if (!codec::parseConfig(d.codec, parameter.body, parameter.size, d.width, d.height, parsed) ||
+-      d.width != parsed.s.width || d.height != parsed.s.height) return false;
++      !matchesDimensions(parsed, d.width, d.height)) return false;
+   r.decision = "native-envelope";
+   if (!codec::nativeAdmitted(parsed)) return false;
+   Atom protectedAtom;
+diff --git a/vt/Sm8750VideoVTHost.cpp b/vt/Sm8750VideoVTHost.cpp
+--- a/vt/Sm8750VideoVTHost.cpp
++++ b/vt/Sm8750VideoVTHost.cpp
+@@ -81,6 +81,13 @@
+     sm8750video::vtsurface::Caller surface;   // held from its Dbuf reply until the frame is emitted
+   } zcRaw[sm8750video::stream::Raws];
+   bool frameDbufSent[sm8750video::stream::Credits] = {};
++  unsigned spareSurfaces = 0;
++  void spareSurface() {
++    // A refused Dbuf can queue an internal RAW without an IOSurface. Only count held caller surfaces.
++    unsigned held = 0;
++    for (const auto &raw : zcRaw) if (raw.active) ++held;
++    if (spareSurfaces < held) ++spareSurfaces;
++  }
+   uint64_t currentToken=0;
+   bool current=false, currentAccepted=false, currentEmitted=false, currentImage=false;
+   int currentError=0;
+@@ -451,6 +458,7 @@
+           }else if(s->frame.zeroCopySlot>=0){failure(s,75,kBadData);break;}
+           const int released=sm8750_video_native_frame_release_ext(s->native,&s->frame,nextIova,nextSlot,requeue);
+           if(released){failure(s,74,released);break;}
++          if(!(flags&2)&&!s->tiles&&s->frameDbufSent[fIdx])s->spareSurface();
+           if(s->tiles)emitTile(s,unsigned(fIdx),0,false);else emitFrame(s,0);
+         }else if(s->frame.index<sm8750video::stream::Raws&&s->zcRaw[s->frame.index].active){
+           auto &zr=s->zcRaw[s->frame.index];
+@@ -494,7 +502,6 @@
+           if(fIdx>=0&&!s->frameDbufSent[fIdx]){
+             s->frameDbufSent[fIdx]=true;
+           }else{
+-            dbufTok=0;
+             int bestIdx=-1;uint64_t bestSerial=UINT64_MAX;
+             for(unsigned i=0;i<sm8750video::stream::Credits;++i){
+               const auto &lf=s->frames.frames[i];
+@@ -505,19 +512,16 @@
+               }
+             }
+             if(bestIdx>=0){s->frameDbufSent[bestIdx]=true;dbufTok=s->frames.frames[bestIdx].token;}
++            else s->spareSurface();
+           }
+           IOLockUnlock(s->lock);
+-          if(dbufTok){
+-            sendDbuf(s,dbufTok);
+-          }else{
+-            failure(s,75,kBadState);break;
+-          }
++          sendDbuf(s,dbufTok);
+         }
+       }
+     }
+     if(s->zcReady&&!s->current&&!s->zcDbufPending&&!s->frame.hasFrame()){
+       const int freeIdx=sm8750_video_native_raw_free_index(s->native);
+-      if(freeIdx>=0){
++      if(freeIdx>=0||s->spareSurfaces){
+         IOLockLock(s->lock);
+         int pickIdx=-1;uint64_t pickSerial=UINT64_MAX,pickTok=0;bool pickNoOut=false;
+         for(unsigned i=0;i<sm8750video::stream::Credits;++i){
+@@ -527,13 +531,17 @@
+             pickSerial=f.serial;pickIdx=int(i);pickTok=f.token;pickNoOut=(f.flags&2)!=0||s->tiles; // a tile's place is known: no Dbuf
+           }
+         }
++        const bool spare=pickIdx>=0&&!pickNoOut&&s->spareSurfaces;
++        if(freeIdx<0&&!spare)pickIdx=-1;
+         if(pickIdx>=0){
+           s->frameDbufSent[pickIdx]=true;
+-          if(!pickNoOut){s->zcDbufPending=true;s->zcDbufToken=pickTok;s->zcDbufFrameIdx=pickIdx;}
++          if(spare)--s->spareSurfaces;
++          else if(!pickNoOut){s->zcDbufPending=true;s->zcDbufToken=pickTok;s->zcDbufFrameIdx=pickIdx;}
+         }
+         IOLockUnlock(s->lock);
+         if(pickIdx>=0){
+           progress=true;
++          if(spare)continue;
+           if(pickNoOut){
+             const int rrc=sm8750_video_native_raw_requeue(s->native,uint32_t(freeIdx),0,-1);
+             if(rrc){failure(s,74,rrc);break;}
+@@ -688,6 +696,7 @@
+   IOLog("Sm8750VideoVT: surface final lookups %u refused %u\n",s->surfaceLookups,s->surfaceRefusals);
+   s->zcReady=false;s->zcDbufPending=false;s->zcDbufToken=0;s->zcDbufFrameIdx=-1;
+   for(unsigned i=0;i<sm8750video::stream::Credits;++i)s->frameDbufSent[i]=false;
++  s->spareSurfaces=0;
+   for(auto &in:s->inputs)if(in.bytes){IOFree(in.bytes,in.allocBytes);in={};}
+   if(finish){Header h;h.type=s->finishType;h.request=finishID;memcpy(h.uuid,s->uuid,16);status(s->client,h,kDecodeError);}
+   IOLog("Sm8750VideoVT V6: worker close session %u status %d pending0 cancelled %u high-water %u worker-joined-next 1\n",
+@@ -743,13 +752,11 @@
+ int start(Session *s,const Header &h,const uint8_t *m,uint32_t n,bool tiles) {
+   IOLockLock(s->lock);const bool started=s->started||s->stopping;IOLockUnlock(s->lock);if(started)return kBadState;
+   contract::FormatReport r;if(!descriptor(s->client,h,m,n,r,&s->config)||s->config.format()!=s->selectedCodec)return kUnsupported;
+-  uint8_t requirements[1024];Writer w(requirements,sizeof requirements);
++  uint8_t requirements[contract::kTileStartBytes];Writer w(requirements,sizeof requirements);
+   if(tiles){
+     Plist *p=new Plist();if(!p)return kNoMemory;
+-    const int cba=contract::canvasAttributes(*p,s->config.pixelFormat());
+-    const int tdr=contract::tileRequirements(*p,*sm8750video::caps::findById(s->config.codec()));
+-    w.header(cc("TDsr"),0,s->uuid,0);w.plist(cc(",cba"),*p,cba);w.plist(cc(",tdr"),*p,tdr);delete p;
+-    if(!w.ok())return kNoMemory;
++    const bool fits=contract::tileStart(w,s->uuid,s->config.pixelFormat(),*sm8750video::caps::findById(s->config.codec()),*p);delete p;
++    if(!fits)return kNoMemory;
+   }
+   const int rc=sm8750_video_native_open(&s->native);if(rc)return rc==-16?kNotAvailableNow:kDecodeError;
+   if(const int prc=sm8750_video_native_prepare(s->native,&s->config)){
+@@ -772,14 +779,16 @@
+   if(!s->started||s->stopping||s->firstError||s->finishWanted||s->frames.pending==sm8750video::stream::Credits||s->frames.find(uint64_t(r.token))){
+     IOLockUnlock(s->lock);r.decision="state-or-credit-or-duplicate";return kBadState;
+   }
+-  bool dropNoOutput=false;
++  bool dropNoOutput=false,craRestart=false;
+   uint32_t hevcType=0;
+   int32_t hevcPoc=0;
+   auto nextHevcPoc=s->hevcPoc;
+   uint64_t nextDecodeOrder=s->hevcDecodeOrder;
+   if(s->config.isHevc()){
+     if(!r.picture.hasPoc){IOLockUnlock(s->lock);r.decision="hevc-poc-invalid";return kBadData;}
+-    hevcType=r.picture.nalType;
++    // After a jump a CRA starts a new sequence, as at the start of a session: its RASL pictures have no references.
++    craRestart=r.restart&&r.picture.nalType==21;
++    hevcType=craRestart?16:r.picture.nalType;
+     const bool irap=hevcType>=16&&hevcType<=21;
+     const bool firstIrap=s->hevcAccess.phase()==sm8750video::hevcra::Phase::WaitingFirstIrap;
+     const bool resetMsb=irap&&(firstIrap||hevcType!=21);
+@@ -806,7 +815,7 @@
+     allocSize = r.bytes + extra;
+     input=static_cast<uint8_t *>(IOMalloc(allocSize));
+     if(!input){IOLockUnlock(s->lock);r.decision="no-memory";return kNoMemory;}
+-    normalized = contract::normalize(r.data, r.bytes, input, allocSize, s->config, first);
++    normalized = contract::normalize(r.data, r.bytes, input, allocSize, s->config, first, craRestart);
+     if(!normalized){IOLockUnlock(s->lock);IOFree(input,allocSize);r.decision="normalize-failed";return kBadData;}
+   }
+   auto *record=s->frames.accept(uint64_t(r.token),r.flags,false);
