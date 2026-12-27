@@ -164,6 +164,42 @@ static void focusRegion(unsigned w, unsigned h) {
   assert(erhaiIspFocusScoreCenter(raw.data(),w,h,0,&after)==before && after==luma);
 }
 
+// Regression inputs from the failure class of upstream 44e6099 and 91f89dd.
+// GT9764 uses integer scores. Zero neighbours remain valid, even at full scale.
+static void focusPeaks() {
+  ErhaiAfController af{};
+  erhaiAfInit(&af,320,880,3);
+  af.fineStep=16;
+  af.fineCount=3;
+  af.fineDacs[0]=496; af.fineDacs[1]=512; af.fineDacs[2]=528;
+  const auto peak=[&](uint64_t left,uint64_t mid,uint64_t right) {
+    af.fineScores[0]=left; af.fineScores[1]=mid; af.fineScores[2]=right;
+    return erhaiAfFinalizeFinePeak(&af);
+  };
+  assert(peak(0,0,0)==496 && peak(0,100,0)==512);
+  assert(peak(0,100,60)==515 && peak(60,100,0)==509);
+  assert(peak(0,UINT64_MAX,0)==512 && peak(UINT64_MAX,0,0)==496);
+  assert(peak(0,0,UINT64_MAX)==528);
+  // Ties settle deterministically, and interpolation never passes a half step.
+  for (unsigned left=0;left<64;left++) for (unsigned right=0;right<=64;right++) {
+    const uint16_t dac=peak(left,64,right);
+    assert(dac>=504 && dac<=520);
+    assert(left==right ? dac==512 : (left<right ? dac>=512 : dac<=512));
+    assert(peak(uint64_t(left)<<56,64ull<<56,uint64_t(right)<<56)==dac);
+  }
+  af.phase=kErhaiAfFineClimb; af.sweepStep=af.fineStep;
+  af.fineCount=2;
+  af.fineScores[0]=0; af.fineScores[1]=100;
+  af.bestScore=100; af.curDac=af.sweepEnd=528; af.settleRemain=0;
+  uint16_t command=0;
+  assert(erhaiAfUpdate(&af,60,100,&command)==1 && command==515);
+  assert(af.phase==kErhaiAfLocked && af.bestDac==515 && af.lockCount==1);
+  const auto settle=af.settleRemain;
+  assert(settle==3 && !erhaiAfUpdate(&af,UINT64_MAX,0,&command));
+  assert(af.settleRemain==settle-1 && af.curDac==515 && af.lockCount==1);
+  puts("PASS 4160 integer focus brackets, zero neighbours, 64-bit scores and lens settle");
+}
+
 static void focusRotation() {
   for (unsigned w=8;w<=88;w+=4) for (unsigned h=8;h<=90;h+=2) focusRegion(w,h);
   focusRegion(4080,3072);
@@ -422,6 +458,7 @@ static void malformedSession() {
 int main() {
   colors(kSm8750CameraGRBG);
   colors(kSm8750CameraRGGB);
+  focusPeaks();
   focusRotation();
   malformedSession();
   if (failures) return 1;
