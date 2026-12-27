@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import display
 import panel
@@ -31,7 +32,6 @@ class PanelBoard(unittest.TestCase):
                 self.assertTrue(any(word in code for word in ("__atomic_", "__builtin_offsetof", "uint32_t fRefreshHz;")), code)
 
     def test_last_completion_wakes_after_publication(self):
-        from unittest.mock import patch
         source = (ROOT/'y700-macos'/display.GOP).read_text()
         with patch.dict('os.environ', Y700_TM03='1'):
             s = display.panel(display.adapt(source, ""))
@@ -57,6 +57,21 @@ class PanelBoard(unittest.TestCase):
                       "kOffPeriodAbs", "kOffCalibratedPeriodAbs", "kOffLastVsyncNotifyAbs"):
             self.assertIn(field, setter[start:end])
         self.assertLess(end, setter.index("ioRegSetPropNum("))
+
+    def test_only_paired_two_link_headers(self):
+        elden = display.elden
+        board = elden.read("boards/elden/board.toml")
+        gop = elden.read("boards/elden/gop.toml")
+        for bad, other in [(board.replace(b"slices_per_link = 2", b"slices_per_link = 4"), gop),
+                           (board, gop.replace(b"framebuffer-width = 1904", b"framebuffer-width = 952")),
+                           *[(board.replace(b"[display.panel]\n", b"[display.panel]\nlinks = %d\n" % n), gop)
+                             for n in (0, 1, 3)]]:
+            self.assertNotEqual((bad, other), (board, gop))
+            with self.subTest(gop=other == gop), tempfile.TemporaryDirectory() as tmp:
+                out = Path(tmp).resolve()
+                with patch.object(elden, "snapshot", return_value=(bad, other)), self.assertRaises(ValueError):
+                    elden.panel(out)
+                self.assertEqual(list(out.iterdir()), [])
 
     def test_stages(self):
         with tempfile.TemporaryDirectory() as tmp:

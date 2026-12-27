@@ -26,6 +26,18 @@ def run(*args, **kw):
     sp.run(args, check=True, **kw)
 
 
+def video_header(out):
+    # The generator reopens both inputs. Only give it the checked snapshot.
+    with tempfile.TemporaryDirectory(dir=out) as tmp:
+        root = Path(tmp).resolve()
+        board, lock = 'boards/erhai/board.toml', 'pins/vendor-firmware.lock.toml'
+        for name in (board, lock):
+            (root/name).parent.mkdir(parents=True)
+            (root/name).write_bytes(board_firmware.direct(BOARD/name).read_bytes())
+        board_firmware.video_pin(root)
+        run(sys.executable, '-B', VIDEO/'video-pin.py', root/board, root/lock, out/'ErhaiVideoBoard.h')
+
+
 def stage_video(out):
     out.mkdir()
     video = out/'video'
@@ -117,8 +129,7 @@ inline bool unlock(Caller &c)
   auto *p = new Inventory();
   if (!p) { status(c,h,kNoMemory); return; }
   auto &b = p->reply;'''))
-    run(sys.executable, '-B', VIDEO/'video-pin.py', BOARD/'boards/erhai/board.toml',
-        BOARD/'pins/vendor-firmware.lock.toml', out/'ErhaiVideoBoard.h')
+    video_header(out)
     vpu.stage(video)
     return video
 
@@ -286,7 +297,7 @@ def install(out, k):
         tomllib.loads((BOARD/'boards/erhai/board.toml').read_text())['thermal'])
     assert (original.parent/'Sm8750Thermal.json').read_bytes() == (k/'Sm8750Thermal.json').read_bytes()
     assert (original/'objects.json').read_bytes() == (k/'Sm8750Thermal/objects.json').read_bytes()
-    test_vpu.run(out, out.parent/'desktop/Library/Firmware'/board_firmware.MEMBER)
+    test_vpu.run(out, board_firmware.video_file(out.parent/'desktop', BOARD))
     compile_kernel(out, out/'video')
     replacements = []
     for module, name, sym in [(vpu.VIDEO, vpu.VIDEO, None),
@@ -345,6 +356,7 @@ def commands(kc, header):
 
 def segments(kc, *, include_kernel=False):
     seen = set()
+    owners = set()
     for kind, pos, size in commands(kc, 0):
         if kind != 0x80000035:  # LC_FILESET_ENTRY
             continue
@@ -357,11 +369,15 @@ def segments(kc, *, include_kernel=False):
         kernel = name == 'com.apple.kernel'
         if not name.startswith('org.erhai.driver.') and not (include_kernel and kernel):
             continue
+        if name in owners:
+            raise ValueError('duplicate kernel collection owner: '+name)
+        owners.add(name)
         for cmd, at, _ in commands(kc, header):
             if cmd != 0x19:  # LC_SEGMENT_64
                 continue
             section = kc[at+8:at+24].rstrip(b'\0')
-            if section not in (b'__TEXT_EXEC', b'__TEXT'):
+            gpu_constants = name == 'org.erhai.driver.'+board_firmware.GPU and section == b'__DATA_CONST'
+            if not gpu_constants and section not in (b'__TEXT_EXEC', b'__TEXT'):
                 continue
             vm, span, offset, length = struct.unpack_from('<QQQQ', kc, at+24)
             assert offset + length <= len(kc) and length <= span

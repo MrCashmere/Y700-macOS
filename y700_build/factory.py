@@ -45,7 +45,9 @@ def factory(vendor):
     names = [s for s in (cfg/"json.lst").read_text().splitlines()
              if Path(s).name == s and (cfg/s).is_file()]
     selected = [s for s in names if s.removesuffix(".json") in BOARD]
-    check(len(selected) == len(BOARD) == 43 and len(names) == 133, "TB322FC vendor list")
+    check(len(names) == len({s.casefold() for s in names}) == 133
+          and len(selected) == len(BOARD) == 43
+          and {s.removesuffix(".json") for s in selected} == BOARD, "TB322FC vendor list")
     records, owners = {}, {}
 
     def group(file, key, fields):

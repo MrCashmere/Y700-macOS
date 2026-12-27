@@ -139,14 +139,19 @@ def compile_stage(stage):
     for function in (overlay.prepare, overlay.host, overlay.power, a.lamps, d.specialize):
         function()
     a.audio(False)
+    sys.path.insert(0, str(SRC))
+    from y700_turnipmetal import board_firmware
+    board_firmware.check_profile()
     for sub, name, dest in [
         ("novatek", "nt36536-xn242.bin", "touch_fw/novatek_ts_csot_3k_fw.bin"),
-        ("Adreno830", "gen80000_zap.mbn", "gpu_fw/gen80000_zap.mbn"),
+        (board_firmware.ADRENO, board_firmware.ZAP, "gpu_fw/"+board_firmware.ZAP),
     ]:
         fw = sp.check_output(["7zz", "x", "-so", ROOT/"project.img", "Library/Firmware/"+sub+"/"+name])
         if sub == "novatek":
             check(len(fw) == 258048 and not any(fw[-4096:]), "touch padding")
             fw = fw[:-4096]
+        else:
+            board_firmware.check_image(name, fw, board_firmware.GPU_PINS[name])
         path = src/"backups"/dest
         path.parent.mkdir(parents=True)
         path.write_bytes(fw)

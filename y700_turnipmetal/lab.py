@@ -28,7 +28,7 @@ MANIFEST = '736fc66795c260da2d1326521eb51e64f2adb5efe2a8530b0be5147862df3a52'
 BASE_KC = 'acbf044dacb6f382d16a43cca3e2f46958aff41c5dd5951c5b81b623e6a19ec6'
 BASE_PROJECT = '5b0f9d9cf5bbd826524b65bc11e7a0fc57a0f580dc66efa0291bb6ec80d2a957'
 COMPILER = 'f5775f746d02857e6f1ace20d943bf94a41dfc41c8e7e0d53d972a3782c0da4d'
-GPU = 'Sm8750Gpu'
+GPU = board_firmware.GPU
 PLUGIN = 'TurnipMetal.bundle'
 
 
@@ -289,7 +289,6 @@ def check_kernel(release, candidate, desktop, personality, *, touch_dma_base=Non
     version = release.PREVIOUS if previous_release.matches(archive) else release.VERSION
     release.check_collection(candidate, touch_dma_base=touch_dma_base, version=version,
                              base_version=release.PREVIOUS if legacy_base else version)
-    board_firmware.verify(candidate, desktop)
     assert b'NativeAdrenoMetalDevice' not in candidate
     for tag in (b'TurnipMetalDevice', b'sm8750-gpu-frame', b'y700_cursor_path', b'Y700ActiveRefreshHz',
                 b'Y700Refresh:', b'Y700ExternalDisplay', b'sm8750_dpu_idle_counts', b'Y700 UBWC VIG0/1',
@@ -305,8 +304,7 @@ def check_kernel(release, candidate, desktop, personality, *, touch_dma_base=Non
     assert gpu['_PrelinkExecutableLoadAddr'] and 'com.apple.iokit.IOSurface' in gpu['OSBundleLibraries']
     assert gpu['IOKitPersonalities']['AGXAccelerator'] == personality
     segments = dict(tm03.segments(candidate, include_kernel=True))
-    board_firmware.verify_video(segments, desktop, tm03.BOARD)
-    print('PASS I VPU driver and Project path, length, SHA-256 and two yvv markers in video __TEXT')
+    board_firmware.verify(candidate, desktop, segments)
     if os.environ.get('Y700_TM03'):
         tm03.verify(candidate, archive, video_core=video_core)
         if touch_dma_base is not None:

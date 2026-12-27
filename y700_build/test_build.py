@@ -10,7 +10,6 @@ import struct
 import subprocess as sp
 import sys
 import tempfile
-import tomllib
 import unittest
 from unittest import mock
 import zipfile
@@ -165,6 +164,67 @@ class Workspace(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"incomplete Mesa source"):
                 source.prepare(True)
 
+    def test_board_inputs_are_direct_and_model_bound(self):
+        import board_source
+        ci = board_source.ci
+        board = self.root/"board"
+        (board/"y700_ci").mkdir(parents=True)
+        source = self.root/"source"
+        source.mkdir()
+        (source/"VERSION").write_bytes(b"fixture")
+        digest = fetch.sha(source/"VERSION")
+        pin = board/"y700_ci/baseline.toml"
+        rev = "1"*40
+
+        def manifest(model, name):
+            pin.write_text(f'board = "{model}"\nelden = "{rev}"\n[elden_inputs]\n"{name}" = "{digest}"\n')
+
+        with mock.patch.object(ci.elden, "ROOT", board), mock.patch.object(ci.elden.sp, "check_output", return_value=rev), \
+                mock.patch.dict(os.environ, Y700_ELDEN_SOURCE=str(source)):
+            manifest("TB322FC", "VERSION")
+            with contextlib.redirect_stdout(io.StringIO()):
+                board_source.prepare(True)
+            for model in ("TB322FU", "tb322fc", "TB322FC "):
+                manifest(model, "VERSION")
+                with self.subTest(model=model), self.assertRaises(ValueError):
+                    board_source.prepare(True)
+            alias = self.root/"same"
+            alias.write_bytes(b"fixture")
+            (source/"alias").symlink_to(alias)
+            (source/"second").hardlink_to(alias)
+            for name in ("../same", str(alias), "./VERSION", "alias", "second"):
+                manifest("TB322FC", name)
+                with self.subTest(name=name), self.assertRaises(ValueError):
+                    board_source.prepare(True)
+
+    def test_rebuild_refuses_an_unpinned_zap_before_the_legacy_patch(self):
+        src = self.root/"original"
+        src.mkdir()
+        for script in ("patch_y700_touch.py", "patch_y700_gpu_bt.py"):
+            (src/script).write_text("")
+        with mock.patch.dict(sys.modules, build_input=mock.Mock(), overlay=mock.Mock(), build_native=mock.Mock()), \
+                mock.patch.object(sys, "path", sys.path.copy()), mock.patch.object(bootstrap, "run") as run, \
+                mock.patch.object(sp, "check_output", side_effect=[bytes(258048), bytes(12088)]):
+            with self.assertRaisesRegex(ValueError, "firmware"):
+                bootstrap.compile_stage(self.root)
+            run.assert_not_called()
+            self.assertFalse((src/"backups/gpu_fw").exists())
+
+    def test_factory_list_membership(self):
+        # An equal count is not proof that each required sensor is present.
+        factory = pipeline.factory
+        cfg = self.root/"etc/sensors/config"
+        cfg.mkdir(parents=True)
+        names = [key+".json" for key in sorted(factory.BOARD)] + [f"other{i}.json" for i in range(90)]
+        for name in names + ["sns_dae.json"]:
+            (cfg/name).write_text("{}")
+        for i in (0, 100):
+            wrong = names.copy()
+            wrong[i] = wrong[i+1]
+            (cfg/"json.lst").write_text("\n".join(wrong))
+            with self.subTest(row=i), self.assertRaisesRegex(ValueError, "vendor list"):
+                factory.factory(self.root)
+
     def test_board_snapshot(self):
         import board_source
         ci = board_source.ci
@@ -176,11 +236,10 @@ class Workspace(unittest.TestCase):
         # Git can only use file transport, even if the substitution fails.
         rev = ci.git("rev-parse", "HEAD", root=fetch.SRC)
         pin = board/"y700_ci/baseline.toml"
-        contents = f'elden = "{rev}"\n[elden_inputs]\n"VERSION" = "{fetch.sha(fetch.SRC/"VERSION")}"\n'
+        contents = f'board = "TB322FC"\nelden = "{rev}"\n[elden_inputs]\n"VERSION" = "{fetch.sha(fetch.SRC/"VERSION")}"\n'
         pin.write_text(contents)
         with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(ci.elden, "ROOT", board), \
-                mock.patch.object(ci, "baseline",
-                                  side_effect=lambda: tomllib.loads(pin.read_text())), mock.patch.dict(os.environ, {
+                mock.patch.dict(os.environ, {
                     "GIT_CONFIG_COUNT": "1", "GIT_ALLOW_PROTOCOL": "file",
                     "GIT_CONFIG_KEY_0": f"url.{fetch.SRC.as_uri()}.insteadOf",
                     "GIT_CONFIG_VALUE_0": "https://github.com/"+remote+".git"}):

@@ -2,11 +2,29 @@
 """Check the merge policy with synthetic records only."""
 from pathlib import Path
 from contextlib import redirect_stdout
+import hashlib
 import io
 import json
+import re
+import struct
 import tempfile
 import unittest
+from unittest.mock import patch
 import board_firmware as fw
+
+
+class Profile(unittest.TestCase):
+    def test_gpu_rows_match_the_retained_board(self):
+        header = fw.BOARD/'drivers/soc/gpu/erhai/StockFirmware.h'
+        rows = re.findall(r'\{"([^"]+)", (\d+), \{([^}]+)\}\}', header.read_text())
+        self.assertEqual([(name, (int(size), bytes(int(x, 0) for x in values.split(','))))
+                          for name, size, values in rows], list(fw.GPU_PINS.items()))
+        self.assertEqual(len(rows), 4)
+
+    def test_unknown_board(self):
+        with patch.object(fw.elden, 'manifest', return_value={'elden_inputs': {fw.elden.BOARD: '0'*64}}):
+            with self.assertRaisesRegex(ValueError, 'profile'):
+                fw.video_pin(fw.BOARD)
 
 
 class FirmwareTests(unittest.TestCase):
@@ -55,29 +73,82 @@ class FirmwareTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name)
+        self.root = Path(tmp.name).resolve()
         self.files = self.root/'Library/Firmware/Adreno830'
         self.files.mkdir(parents=True)
-        for index, (name, size) in enumerate(fw.LENGTHS.items()):
-            (self.files/name).write_bytes(bytes([index])*size)
+        pins = {}
+        for index, (name, (size, _)) in enumerate(fw.GPU_PINS.items()):
+            data = bytes([index])*size
+            (self.files/name).write_bytes(data)
+            pins[name] = size, hashlib.sha256(data).digest()
+        self.enterContext(patch.object(fw, 'GPU_PINS', pins))
+        self.video = self.root/'Library/Firmware'/fw.MEMBER
+        self.video.parent.mkdir()
+        payload = b'synthetic I video'
+        self.video.write_bytes(payload)
+        digest = hashlib.sha256(payload).digest()
+        metadata = self.root/'metadata'
+        for name in ('boards/erhai/board.toml', 'pins/vendor-firmware.lock.toml'):
+            (metadata/name).parent.mkdir(parents=True)
+            text = (fw.BOARD/name).read_text().replace(fw.I_VIDEO[1].hex(), digest.hex())
+            (metadata/name).write_text(text.replace(str(fw.I_VIDEO[0]), str(len(payload))))
+        self.enterContext(patch.object(fw, 'BOARD', metadata))
+        self.enterContext(patch.object(fw, 'I_VIDEO', (len(payload), digest)))
         self.board, self.up = self.root/'I', self.root/'up'
         records = fw.inventory(self.root)
         common = b'provider'+b''.join(v for k, v in records.items() if k != fw.ZAP)
         self.good = common+records[fw.ZAP]+b'end'
-        self.other = common+bytes(32)+b'end'
+        _, original = fw.vendor_pin(fw.BOARD, fw.ADRENO+'/'+fw.ZAP)
+        self.other = common+original+b'end'
         for variant in fw.VARIANTS:
             for folder, content in ((self.board, self.good), (self.up, self.other)):
                 file = folder/variant
                 file.parent.mkdir(parents=True, exist_ok=True)
                 file.write_bytes(content)
 
+    def link_records(self):
+        # Different arm64e records carry the same three common digests.
+        common = list(fw.GPU_PINS.values())[:3]
+        rules = b''.join(struct.pack('<QQ32sI4x', 0, size, digest, skip)
+                         for (size, digest), skip in zip(common, (0, 4, 4)))
+        provider = b''.join(struct.pack('<QI32s4x', 0, size, digest)
+                            for size, digest in fw.GPU_PINS.values())
+        return rules, provider
+
+    def test_distinct_linked_tables(self):
+        rules, provider = self.link_records()
+        self.linked(rules + provider)
+        for malformed in (rules, provider, provider*2, rules*2 + provider, rules + provider*2,
+                          rules + provider[48:96] + provider[:48] + provider[96:],
+                          rules[:48] + bytes([1]) + rules[49:] + provider,
+                          rules + provider[:8] + bytes(4) + provider[12:]):
+            with self.subTest(size=len(malformed)), self.assertRaises(ValueError):
+                self.linked(malformed)
+
+    def linked(self, data, *, owner=None, section=b'__DATA_CONST'):
+        import tm03
+        from test_video_firmware import collection
+        video = b'/Library/Firmware/'+fw.MEMBER.encode()+b'\0yvv\0'+fw.I_VIDEO[1]+b'\0yvv\0'
+        kc = collection((owner or 'org.erhai.driver.'+fw.GPU, section, data),
+                        ('org.erhai.driver.'+fw.VIDEO, b'__TEXT', video))
+        fw.verify(kc, self.root, dict(tm03.segments(kc)))
+
     def test_pair(self):
         with self.assertRaises(ValueError):
-            fw.verify(self.other, self.root)
+            self.linked(self.other)
         fw.install(self.board, self.up, self.root)
         for name in fw.VARIANTS:
             self.assertEqual((self.up/name).read_bytes(), self.good)
-        fw.verify(self.good, self.root)
+        self.linked(b"".join(self.link_records()))
+
+    def test_video_and_gpu_must_belong_to_the_same_project(self):
+        self.video.rename(self.video.with_name('other.mbn'))
+        with self.assertRaises(ValueError):
+            self.linked(b"".join(self.link_records()))
+        with self.assertRaises(ValueError):
+            fw.install(self.board, self.up, self.root)
+        for variant in fw.VARIANTS:
+            self.assertEqual((self.up/variant).read_bytes(), self.other)
 
     def test_invalid_second_provider_leaves_first_untouched(self):
         second = self.up/fw.VARIANTS[1]
@@ -86,9 +157,73 @@ class FirmwareTests(unittest.TestCase):
             fw.install(self.board, self.up, self.root)
         self.assertEqual((self.up/fw.VARIANTS[0]).read_bytes(), self.other)
 
+    def test_same_size_replacement_in_both_providers(self):
+        # Replacing the Project and both I records together used to pass.
+        zap = self.files/fw.ZAP
+        old = hashlib.sha256(zap.read_bytes()).digest()
+        zap.write_bytes(b'x'*fw.GPU_PINS[fw.ZAP][0])
+        changed = hashlib.sha256(zap.read_bytes()).digest()
+        for variant in fw.VARIANTS:
+            (self.board/variant).write_bytes(self.good.replace(old, changed))
+        with self.assertRaises(ValueError):
+            fw.install(self.board, self.up, self.root)
+        for variant in fw.VARIANTS:
+            self.assertEqual((self.up/variant).read_bytes(), self.other)
+
+    def test_project_aliases(self):
+        zap = self.files/fw.ZAP
+        alias = self.root/fw.ZAP.upper()
+        alias.write_bytes(zap.read_bytes())
+        with self.assertRaises(ValueError):
+            fw.inventory(self.root)
+        alias.unlink()
+        alias = self.root/'second-name'
+        alias.hardlink_to(zap)
+        with self.assertRaises(ValueError):
+            fw.inventory(self.root)
+        alias.unlink()
+        folder = self.root/'moved'
+        self.files.rename(folder)
+        self.files.symlink_to(folder, target_is_directory=True)
+        with self.assertRaises(ValueError):
+            fw.inventory(self.root)
+
+    def test_provider_aliases(self):
+        a, b = (self.board/name for name in fw.VARIANTS)
+        b.unlink()
+        b.hardlink_to(a)
+        with self.assertRaises(ValueError):
+            fw.install(self.board, self.up, self.root)
+        self.assertEqual((self.up/fw.VARIANTS[0]).read_bytes(), self.other)
+
+    def test_reject_duplicate_provider(self):
+        shadow = self.up/'other'/fw.VARIANTS[0]
+        shadow.parent.mkdir()
+        shadow.write_bytes(self.other)
+        with self.assertRaises(ValueError):
+            fw.install(self.board, self.up, self.root)
+        self.assertEqual((self.up/fw.VARIANTS[0]).read_bytes(), self.other)
+
+    def test_release_zap_record(self):
+        (self.up/fw.VARIANTS[1]).write_bytes(self.good)
+        with self.assertRaises(ValueError):
+            fw.install(self.board, self.up, self.root)
+        self.assertEqual((self.up/fw.VARIANTS[0]).read_bytes(), self.other)
+
+    def test_linked_owner(self):
+        owner = 'org.erhai.driver.'+fw.GPU
+        control = b"".join(self.link_records())
+        _, release = fw.vendor_pin(fw.BOARD, fw.ADRENO+'/'+fw.ZAP)
+        for module, section, data in ((owner, b'__TEXT_EXEC', control),
+                                      (owner, b'__DATA_CONST', control+release),
+                                      ('org.erhai.driver.other.'+fw.GPU, b'__DATA_CONST', control),
+                                      (owner, b'__DATA_CONST', control*2)):
+            with self.subTest(module=module, section=section), self.assertRaises(ValueError):
+                self.linked(data, owner=module, section=section)
+
     def test_bad_project_inputs(self):
         zap = self.files/fw.ZAP
-        for data in (b'', bytes(fw.LENGTHS[fw.ZAP])):
+        for data in (b'', bytes(fw.GPU_PINS[fw.ZAP][0])):
             zap.write_bytes(data)
             with self.assertRaises(ValueError):
                 fw.install(self.board, self.up, self.root)

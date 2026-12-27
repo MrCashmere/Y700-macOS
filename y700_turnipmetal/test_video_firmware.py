@@ -8,6 +8,7 @@ import subprocess as sp
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import board_firmware as fw
 import tm03
@@ -64,7 +65,8 @@ class VideoFirmware(unittest.TestCase):
 
     def check(self, *entries):
         parts = dict(tm03.segments(collection(*(entries or (self.entry,)))))
-        fw.verify_video(parts, self.project, self.board)
+        with patch.object(fw, 'I_VIDEO', (len(self.payload), self.digest)):
+            fw.verify_video(parts, self.project, self.board)
 
     def test_owner(self):
         self.check()
@@ -82,6 +84,14 @@ class VideoFirmware(unittest.TestCase):
         self.assertNotIn((VIDEO, b'__TEXT'), parts)
         with self.assertRaises(ValueError):
             dict(tm03.segments(collection(self.entry, self.entry)))
+
+    def test_duplicate_digest_under_another_owner(self):
+        with self.assertRaises(ValueError):
+            self.check(self.entry, ('org.erhai.driver.Other', b'__TEXT', self.digest))
+
+    def test_split_duplicate_owner(self):
+        with self.assertRaises(ValueError):
+            self.check(self.entry, (DRIVER, b'__TEXT_EXEC', b'code'))
 
     def test_unterminated_owner(self):
         image = bytearray(collection(self.entry))
@@ -158,6 +168,69 @@ class VideoFirmware(unittest.TestCase):
                 self.check()
         self.lock.write_text(self.record)
         self.check()
+
+    def test_incomplete_lock(self):
+        for line in self.record.splitlines(keepends=True)[1:]:
+            self.lock.write_text(self.record.replace(line, ''))
+            with self.subTest(field=line.split('=')[0]), self.assertRaises(ValueError):
+                self.check()
+
+    def test_video_variant_override(self):
+        self.declaration.write_text(self.profile+'sku = "other"\n')
+        with self.assertRaises(ValueError):
+            self.check()
+
+    def test_lock_variant_override(self):
+        for field in ('model = "TB322FU"', 'sku = "other"', 'release = "other"'):
+            self.lock.write_text(self.record+field+'\n')
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                self.check()
+
+    def test_lock_aliases(self):
+        for alias in (self.record.replace(MEMBER, MEMBER.upper()),
+                      self.record.replace(MEMBER, VIDEO+'/./'+FILE),
+                      self.record.replace(MEMBER, VIDEO+'-elden/'+FILE),
+                      self.record.replace(MEMBER, 'other/different.bin'),
+                      self.record.replace(FILE, 'other.mbn')):
+            self.lock.write_text(self.record + alias)
+            with self.subTest(alias=alias), self.assertRaises(ValueError):
+                self.check()
+
+    def test_path_and_file_aliases(self):
+        other = self.board.parent/'renamed'
+        other.hardlink_to(self.file)
+        with self.assertRaises(ValueError):
+            self.check()
+        other.unlink()
+        for name in (self.path.upper(), b'else/'+FILE.encode()+b'\0'):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                self.check((DRIVER, b'__TEXT', self.text + name))
+
+    def test_consistent_replacement_is_not_a_new_profile(self):
+        new = b'x'*len(self.payload)
+        digest = hashlib.sha256(new).digest()
+        self.file.write_bytes(new)
+        self.lock.write_text(self.record.replace(self.digest.hex(), digest.hex()))
+        with self.assertRaises(ValueError):
+            self.check((DRIVER, b'__TEXT', self.text.replace(self.digest, digest)))
+
+    def test_header_consumes_checked_snapshot(self):
+        size, digest = fw.video_pin(tm03.BOARD)
+        for file in (self.declaration, self.lock):
+            file.write_bytes((tm03.BOARD/file.relative_to(self.board)).read_bytes())
+        generate = tm03.run
+
+        def change_source(*args):
+            self.declaration.write_text(self.profile.replace(NAME, "changed"))
+            self.lock.write_text(self.record)
+            generate(*args)
+
+        with patch.object(tm03, 'BOARD', self.board), patch.object(tm03, 'run', change_source):
+            tm03.video_header(self.board.parent)
+        header = (self.board.parent/'ErhaiVideoBoard.h').read_text()
+        self.assertIn(f'kFirmwareName = "{NAME}";', header)
+        self.assertIn(f'kFirmwareBytes = {size};', header)
+        self.assertIn(', '.join(f'0x{x:02x}' for x in digest), header)
 
     def test_generated_header(self):
         out = self.board.parent/'ErhaiVideoBoard.h'
