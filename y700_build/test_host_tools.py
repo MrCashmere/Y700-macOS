@@ -139,6 +139,66 @@ class DiskWriter(unittest.TestCase):
     logical = 64 << 30
     main = (1025 << 20, (64 << 30) - (1026 << 20))
 
+    def test_exact_fit_counts_the_header_before_the_bitmap(self):
+        import system_disk as disk
+        page, mib, gib = disk.PAGE, 1 << 20, 1 << 30
+        # Reference geometry from the existing host wrapper: each whole MiB
+        # must fit beside its OWN bitmap and a single 4 KiB header.
+        def required(n):
+            return (1 + (n+32767)//32768 + n)*4096
+        for size in (64*gib, 65*gib, 96*gib, 128*gib, 256*gib):
+            pages = size//page
+            for delta in (-page, -1, 0, 1, page, mib-1, mib, mib+page):
+                with self.subTest(size=size, delta=delta):
+                    physical = required(pages) + delta
+                    logical = disk.store_pages(physical)
+                    self.assertEqual(logical % (mib//page), 0)
+                    self.assertLessEqual(required(logical), physical)
+                    self.assertGreater(required(logical + mib//page), physical)
+                    self.assertEqual(logical, pages + (mib//page if delta == mib+page else
+                                                       -mib//page if delta < 0 else 0))
+        for size in (-1, 0, 1, page-1, page, 2*page):
+            self.assertEqual(disk.store_pages(size), 0)
+        # A 64 GiB partition still cannot hold a 64 GiB logical disk.
+        for capacity in (64*gib, required(64*gib//page)-1):
+            with self.assertRaisesRegex(ValueError, 'at least 64 GiB'):
+                disk.geometry(disk.store_pages(capacity)*page)
+        self.assertEqual(disk.geometry(disk.store_pages(required(64*gib//page))*page)[1], self.main)
+
+    def test_layout_and_reader_agree_before_reusing_an_existing_store(self):
+        import system_disk as disk
+        layout = runpy.run_path(str(REPO/'tools/installer/layout.py'))
+        build = runpy.run_path(str(REPO/'tools/build'))
+        # Synthetic sector counts in the legacy wrapper, not FC disk sizes.
+        for sectors, gib in ((60768774, 64), (69157638, 96)):
+            settings = dict(model='opd2413', disk_sectors=sectors, android_gib=153)
+            physical = layout['macos_bytes']('android-macos', **settings)
+            logical = build['disk_capacity']('android-macos', **settings)
+            self.assertEqual(logical, gib*1024)
+            pages = logical * 256
+            first = 1 + disk.bitmap_blocks(pages)
+            self.assertEqual(physical, (first+pages)*disk.PAGE)
+            # Reserve 24 GiB for downloads after the header, bitmap and
+            # at most 40 GiB of workspace. Never shrink the logical minimum.
+            self.assertGreaterEqual(physical - first*disk.PAGE - (40 << 30), 24 << 30)
+            if gib > 64:
+                header = disk.store_header(pages-256, 0)
+                read = MagicMock(return_value={0: header})
+                with self.assertRaisesRegex(ValueError, 'installed system disk has'):
+                    disk.Store(read, pages)
+                read.assert_called_once_with([0])
+
+    def test_fc_store_budget_is_unchanged(self):
+        import storage
+        rows = storage.matrix({})
+        self.assertEqual(len(rows), 6)
+        self.assertEqual({(r['ram_gb'], r['storage_gb']) for r in rows},
+                         {(ram, gb) for ram in (12, 16) for gb in (256, 512, 1024)})
+        for r in rows:
+            self.assertEqual(r['macos_blocks'], 50958101)
+            self.assertGreaterEqual(r['unassigned_userdata_blocks'], 16 * storage.GIB)
+            self.assertFalse(r['hardware_tested'])
+
     def capture(self, size, *, refused=False):
         # The production seek/write loop runs on a sparse in-memory recorder.
         # No real volume commands or disk image creation.

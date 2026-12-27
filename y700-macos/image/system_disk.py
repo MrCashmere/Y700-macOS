@@ -44,10 +44,11 @@ SELF_CONTAINED, SYSTEM = 1, 4
 
 def store_pages(partition_bytes):
     """The pages of the largest disk whose store fits a partition of this size, in whole MiB."""
-    blocks = partition_bytes // PAGE
-    pages = blocks - 1 - -(-blocks // (8 * PAGE + 1))
-    while 1 + -(-pages // (8 * PAGE)) + pages > blocks:
-        pages -= 1
+    # Only data pages need bitmap bits. With B bits per bitmap page,
+    # p + ceil(p/B) <= available iff p <= floor(available*B/(B+1)).
+    available = max(0, partition_bytes // PAGE - 1)  # block zero is the header
+    bits = 8 * PAGE
+    pages = available * bits // (bits + 1)
     return pages // (MIB // PAGE) * (MIB // PAGE)
 
 
