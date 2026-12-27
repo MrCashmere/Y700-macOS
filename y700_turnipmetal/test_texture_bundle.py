@@ -104,6 +104,25 @@ class Bundle(unittest.TestCase):
                 self.assertTrue(prior.matches((profile, digest)))
                 self.assertFalse(prior.matches(('unknown', digest)))
 
+    def test_cache_scope(self):
+        original = bundle.driver_path()
+        for component in ("MESA", "PREPARED", "INPUTS", "SHADERS", "COMPILER", "DRIVER"):
+            with self.subTest(component=component), patch.object(bundle.driver, component, "0"*64):
+                self.assertNotEqual(original, bundle.driver_path())
+        with patch.object(bundle.driver.lab, "COMPILER", "0"*64):
+            self.assertNotEqual(original, bundle.driver_path())
+        (self.root/"VERSION").write_text("0.15.0")
+        (self.root/"y700_ci").mkdir()
+        record = self.root/"y700_ci/baseline.toml"
+        record.write_text('board = "one"')
+        with patch.object(bundle, "ROOT", self.root):
+            first = bundle.driver_path()
+            record.write_text('board = "two"')
+            second = bundle.driver_path()
+            self.assertNotEqual(first, second)
+            (self.root/"VERSION").write_text("0.15.1")
+            self.assertNotEqual(second, bundle.driver_path())
+
     def test_cache(self):
         data = b'synthetic'
         digest = hashlib.sha256(data).hexdigest()

@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 """Pair the rebuilt public texture getter with the unmodified release compiler."""
 import hashlib
+import json
 import os
 from pathlib import Path
 import shutil
 import subprocess as sp
 import sys
 import tempfile
+import tomllib
 from display import ROOT
 import texture_driver as driver
 from texture_driver import check
@@ -35,7 +37,15 @@ def store_path():
 
 
 def driver_path():
-    return CACHE/f'TurnipMetal-{driver.DRIVER}'
+    # INPUTS seals the archived Metal tree (including shader ABI and patch series).
+    # PREPARED and SHADERS bind the actual Mesa result and serialized shader layout.
+    board = tomllib.loads((ROOT/'y700_ci/baseline.toml').read_text())['board']
+    version = (ROOT/'VERSION').read_text().strip()
+    recipe = hashlib.sha256(Path(driver.__file__).read_bytes()).hexdigest()
+    inputs = [board, version, driver.lab.REV, driver.lab.MANIFEST, driver.lab.COMPILER,
+              driver.COMPILER, driver.INPUTS, driver.MESA, driver.PREPARED, driver.SHADERS, recipe, driver.DRIVER]
+    key = hashlib.sha256(json.dumps(inputs, separators=(',', ':')).encode()).hexdigest()
+    return CACHE/f'TurnipMetal-{key}'
 
 
 def source_environment(parent=None):

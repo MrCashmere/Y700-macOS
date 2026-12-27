@@ -34,6 +34,7 @@ portable = "python3 -Bu y700_ci/host_models.py portable"
 policy = "python3 -B y700_ci/test_gates.py"
 repository = "bash check.sh"
 factory = "python3 -B y700_build/test_build.py"
+products = "python3 -B y700_build/test_products.py"
 unitoolkit = "python3 -B UniToolKit/test_unitoolkit.py"
 
 [groups.control]
@@ -80,6 +81,7 @@ wifi-tx = "python3 -B y700_perf/wifi/test.py"
 "gates.inventory" = ["y700_ci/inventory.py", "y700_ci/suites.toml", "y700_ci/run.py"]
 "gates.policy" = ["y700_ci/", "README.md"]
 "gates.factory" = ["y700_build/"]
+"gates.products" = ["y700-macos/tests/build/test_build_cache.py", "y700-macos/tools/", "y700-macos/drivers/", "y700-macos/boards/", "y700-macos/pins/"]
 "gates.a830" = ["y700_ci/host-a830.patch"]
 "gates.sensors" = ["y700_ci/host-sensors.patch"]
 "gates.portable" = ["y700_ci/host-portable.patch"]

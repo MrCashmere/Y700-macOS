@@ -440,7 +440,8 @@ class ScopedKeysAndInputVerificationTest(unittest.TestCase):
             self.assertEqual(s[k], base[k], f'{k} unexpectedly changed on [display.backlight] edit')
 
         # 3. Changing [display.panel] active affects turnip, graphics and touch, not metal/torch/dp/camera.
-        board_path.write_text(original.replace('active = [3392, 2400]', 'active = [3200, 2000]'))
+        self.assertEqual(tomllib.loads(original)['display']['panel']['active'], [1904, 3040])
+        board_path.write_text(original.replace('active = [1904, 3040]', 'active = [3200, 2000]'))
         s = snap()
         self.assertNotEqual(s['turnip'], base['turnip'])
         self.assertNotEqual(s['graphics'], base['graphics'])
@@ -478,7 +479,7 @@ class ScopedKeysAndInputVerificationTest(unittest.TestCase):
         base_digests = recipe_digests()
         modes = plistlib.loads((self.root / 'display-override.plist').read_bytes())['scale-resolutions']
         self.assertEqual([struct.unpack('>II', m) for m in modes],
-                         [(4522, 3200), (3876, 2742), (3392, 2400), (3016, 2134), (2714, 1920)])
+                         [(2538, 4054), (2176, 3474), (1904, 3040), (1692, 2702), (1524, 2432)])
         board_path.write_text(original.replace('scales_percent = [150, 175, 200, 225, 250]',
                                                'scales_percent = [150, 200, 250]'))
         s = snap()

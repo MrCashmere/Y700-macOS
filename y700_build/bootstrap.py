@@ -33,6 +33,11 @@ def script(path, body):
 
 
 def toolchain():
+    # GNU tar invokes xz, whereas macOS bsdtar can read XZ itself. Check the actual pinned member.
+    try:
+        run("tar", "-tf", CACHE/"7z.tar.xz", "7zz", stdout=sp.DEVNULL)
+    except (OSError, sp.CalledProcessError) as exc:
+        raise ValueError("tar must read the verified XZ archive and find 7zz") from exc
     llvm = ROOT/"llvm18"
     tools = ROOT/"bin"
     for d in (tools, llvm, I/"host-deps"):

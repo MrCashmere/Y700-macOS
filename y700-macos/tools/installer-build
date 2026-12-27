@@ -495,10 +495,10 @@ def source_files():
     for source in SOURCES:
         path = REPO / source
         files += [path] if path.is_file() else [
-            f for f in PRODUCT_CACHE['sources'](path) if not {'__pycache__', 'tests'} & set(f.relative_to(path).parts)
+            f for f in PRODUCT_CACHE['tracked'](path) if not {'__pycache__', 'tests'} & set(f.relative_to(path).parts)
             and not fnmatch.fnmatchcase(f.name, 'test_*.py')]
     for pattern in DRIVER_FILES:
-        files += PRODUCT_CACHE['sources'](REPO / 'drivers', pattern)
+        files += PRODUCT_CACHE['tracked'](REPO / 'drivers', pattern)
     return sorted(set(files))
 
 

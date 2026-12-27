@@ -30,6 +30,16 @@ class Workspace(unittest.TestCase):
         self.addCleanup(scratch.cleanup)
         self.root = Path(scratch.name)
 
+    def test_xz_before_toolchain(self):
+        # A tar without XZ support must stop before any other toolchain extraction.
+        with mock.patch.object(bootstrap, "ROOT", self.root), mock.patch.object(bootstrap, "CACHE", self.root), \
+                mock.patch.object(bootstrap, "I", self.root/"i"), \
+                mock.patch.object(bootstrap.sp, "run", side_effect=sp.CalledProcessError(1, "tar")) as invoked:
+            with self.assertRaisesRegex(ValueError, "XZ"):
+                bootstrap.toolchain()
+            self.assertEqual(invoked.call_args.args[0], ("tar", "-tf", self.root/"7z.tar.xz", "7zz"))
+            self.assertFalse((self.root/"llvm18").exists())
+
     def test_explicit_board_prefetch(self):
         self.addCleanup(os.umask, os.umask(0o077))
         with contextlib.chdir(fetch.SRC), mock.patch.dict(os.environ, Y700_ELDEN_SOURCE=str(self.root/"gone")), \

@@ -5,6 +5,7 @@ import errno
 import fcntl
 import fnmatch
 import functools
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -395,7 +396,7 @@ def _sources():
     return sorted({os.fsdecode(name) for name in listing.split(b'\0') if name}, key=lambda name: name.split('/'))
 
 
-def sources(directory, pattern='*', recursive=True):
+def tracked(directory, pattern='*', recursive=True):
     """The files under directory that git tracks or would track, ordered as sorted(directory.rglob(pattern)).
     A file git ignores, such as a host-test output, is not a source: counted in a key, it would make a clone that
     ran the host tests refuse the prebuilt release of its own commit."""
@@ -409,12 +410,24 @@ def sources(directory, pattern='*', recursive=True):
     return found
 
 
+def sources(directory, pattern='*', recursive=True):
+    """Directory inputs exclude test trees and incidental documentation. Explicit inputs always count."""
+    for item in tracked(directory, pattern, recursive):
+        if item.name == pattern or (not {'tests', 'Test'} & set(item.relative_to(ROOT).parts[:-1])
+                                    and item.suffix not in ('.md', '.license')):
+            yield item
+
+
 def hash_paths(state, repo, paths):
-    """Deterministically hash source files, and the sources under directories, relative to repo."""
+    """A missing explicit input is an error. Frame arbitrary binary contents with a fixed-size digest."""
+    items = set()
     for path in paths:
         path = Path(path)
-        items = [path] if path.is_file() else sources(path)
-        for item in items:
-            relative = item.relative_to(repo).as_posix()
-            state.update(relative.encode() + b'\0' + item.read_bytes() + b'\0')
+        if path.is_dir():
+            items.update(sources(path))
+        else:
+            items.add(path)
+    for item in sorted(items):
+        relative = item.relative_to(repo).as_posix()
+        state.update(relative.encode() + b'\0' + hashlib.sha256(item.read_bytes()).digest())
     return state
