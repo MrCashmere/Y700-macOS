@@ -6,6 +6,7 @@ import unittest
 
 import air
 import lab
+from test_stages import corners, fragment, varying
 
 
 def slots(nir):
@@ -96,6 +97,8 @@ class CompilerInterface(unittest.TestCase):
         self.assertIsNone(self.request())
         self.assertIn(b'GPU', self.request(chip=0))
         self.assertIn(b'version', self.request(size=23))
+        self.assertIn(b'version', self.request(size=24))  # preceding keys end after codedTextures
+        self.assertIn(b'version', self.request(size=c.sizeof(lab.CompileKey)-1))
         self.assertIn(b'stage', self.request(stage=lab.VERTEX))
         self.assertIn(b'bitcode', self.request(bits=self.bits[:16]))
 
@@ -368,3 +371,92 @@ store i32 %last, ptr addrspace(1) %b
 """
         words = [0x24003c00, 0x5a5a4000, 0x4abc7856, 0x5c6c7f01]
         self.assertEqual(run(body, words), [words[2], *words[1:]])
+
+
+class CornerOrder(unittest.TestCase):
+    @staticmethod
+    def shade(slot=None, perspective=True):
+        args = [('<3 x float> %w', '!"air.barycentric_coord"' + ('' if perspective else ', !"air.no_perspective"'))]
+        alpha = '1.0'
+        if slot is not None:
+            args.append(('float %t', varying(0, slot)))
+            alpha = '%t'
+        return fragment(f'''%v = shufflevector <3 x float> %w, <3 x float> undef, <4 x i32> <i32 0, i32 1, i32 2, i32 3>
+%r = insertelement <4 x float> %v, float {alpha}, i32 3
+ret <4 x float> %r''', args)
+
+    def test_reserved_slots(self):
+        for slot in (30, 31):
+            with self.subTest(slot=slot), self.assertRaisesRegex(lab.Refused, 'barycentric'):
+                lab.compile(air.assemble(self.shade(slot)), lab.FRAGMENT)
+
+    def test_fragment_and_vertex(self):
+        for perspective in (True, False):
+            nir, shade = lab.compile(air.assemble(self.shade(29, perspective)), lab.FRAGMENT)
+            self.assertGreater(shade.codeBytes[0], 0)
+            self.assertEqual(list(shade.varyings), [0] * 30 + [1, 1])
+            vertex = air.assemble(corners([('float', '1.0', 29)]))
+            data, vert = lab.compile(vertex, lab.VERTEX, varyings=shade.varyings)
+            self.assertGreater(vert.codeBytes[0], 0)
+            self.assertEqual(list(vert.key.varyings), list(shade.varyings))
+            regular, plain = lab.compile(vertex, lab.VERTEX)
+            self.assertNotEqual(regular, data)
+            self.assertNotEqual(bytes(plain.key), bytes(vert.key))
+
+    def test_pixels_from_each_corner(self):
+        probe = lab._compiler.corner_sample
+        probe.argtypes = [c.c_char_p, c.c_size_t, c.c_uint32, c.POINTER(c.c_float), c.POINTER(c.c_float)]
+        probe.restype = c.c_int
+        for perspective in (True, False):
+            fragment_nir, header = lab.compile(air.assemble(self.shade(perspective=perspective)), lab.FRAGMENT)
+            vertex_nir, _ = lab.compile(air.assemble(corners()), lab.VERTEX, varyings=header.varyings)
+            ids = []
+            for vertex in (0x10001, 0x20001, 0x20002):
+                result = (c.c_float * 4)()
+                self.assertEqual(probe(vertex_nir, len(vertex_nir), vertex, None, result), 0)
+                self.assertEqual(list(result), [vertex & 65535, vertex >> 16] * 2)
+                ids.append(list(result[:2]))
+            for order in ((0, 1, 2), (0, 2, 1)):
+                for start in range(3):
+                    vertices = order[start:] + order[:start]
+                    inputs = ids[0] + sum((ids[i] for i in vertices), [])
+                    for i in range(1, 9):
+                        for j in range(1, 9 - i):
+                            weights = [1 - (i + j) / 8, i / 8, j / 8]
+                            by_id = dict(zip(order, weights))
+                            raw = [by_id[v] for v in vertices]
+                            sample = (c.c_float * 10)(*inputs, *raw[1:])
+                            result = (c.c_float * 4)()
+                            self.assertEqual(probe(fragment_nir, len(fragment_nir), 0, sample, result),
+                                             1 if perspective else 2)
+                            self.assertEqual(list(result), weights + [1.0], (order, start, i, j))
+
+    def test_refuse_half_a_pair_and_colliding_vertex(self):
+        vertex = air.assemble(corners())
+        for pair in ([0, 1], [1, 0], [2, 2]):
+            with self.assertRaisesRegex(lab.Refused, 'unsupported fragment inputs'):
+                lab.compile(vertex, lab.VERTEX, varyings=[0] * 30 + pair)
+        for slot in (30, 31):
+            conflict = air.assemble(corners([('float', '1.0', slot)]))
+            lab.compile(conflict, lab.VERTEX)
+            with self.assertRaisesRegex(lab.Refused, 'barycentric'):
+                lab.compile(conflict, lab.VERTEX, varyings=[0] * 30 + [1, 1])
+
+    def test_tessellated_vertex_numbers(self):
+        from test_stages import INTEGER, PATCH
+        for n, kind in ((3, 'triangle'), (4, 'quad')):
+            patch = PATCH.format(domain=f'<{3 if n == 3 else 2} x float>', name=kind)
+            _, tess = lab.compile(air.assemble(patch), lab.VERTEX, tessellation=(n, INTEGER, 1, 0),
+                                  varyings=[0] * 30 + [1, 1])
+            self.assertTrue(all(tess.codeBytes))
+            self.assertEqual(list(tess.key.varyings[-2:]), [1, 1])
+
+    def test_two_interpolation_modes(self):
+        shader = fragment('''%sum = fadd <3 x float> %a, %b
+%v = shufflevector <3 x float> %sum, <3 x float> undef, <4 x i32> <i32 0, i32 1, i32 2, i32 3>
+%r = insertelement <4 x float> %v, float 1.0, i32 3
+ret <4 x float> %r''', [('<3 x float> %a', '!"air.barycentric_coord"'),
+                       ('<3 x float> %b', '!"air.barycentric_coord", !"air.no_perspective"')])
+        _, header = lab.compile(air.assemble(shader), lab.FRAGMENT)
+        self.assertGreater(header.codeBytes[0], 0)
+        self.assertEqual(list(header.varyings), [0] * 30 + [1, 1])

@@ -19,6 +19,9 @@ class Candidate(unittest.TestCase):
         cls.work = Path(tmp.name).resolve()
         cls.src = stage.prepare(cls.work)
 
+    def test_render_stage_keys(self):
+        frontend.check(self.src, self.work, 'StageKeys')
+
     def test_depth_and_stencil(self):
         frontend.check(self.src, self.work, 'Depth')
 

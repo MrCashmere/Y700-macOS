@@ -8,12 +8,12 @@
 #include <cstddef>
 #include <cstring>
 
-static_assert(sizeof(shader::CompileKey) == 24 && offsetof(shader::CompileKey, threads) == 8 &&
-              offsetof(shader::CompileKey, codedTextures) == 16);
-static_assert(sizeof(shader::Arguments) == 64 && sizeof(shader::CompiledStage) == 512 &&
-              offsetof(shader::CompiledStage, threadExecutionWidth) == 486 &&
-              offsetof(shader::CompiledStage, maxTotalThreads) == 488 &&
-              offsetof(shader::CompiledStage, codeBytes) == 500);
+static_assert(sizeof(shader::CompileKey) == 152 && offsetof(shader::CompileKey, threads) == 8 &&
+              offsetof(shader::CompileKey, codedTextures) == 16 && offsetof(shader::CompileKey, varyings) == 24);
+static_assert(sizeof(shader::Arguments) == 64 && sizeof(shader::CompiledStage) == 768 &&
+              offsetof(shader::CompiledStage, threadExecutionWidth) == 614 &&
+              offsetof(shader::CompiledStage, maxTotalThreads) == 616 &&
+              offsetof(shader::CompiledStage, varyings) == 628 && offsetof(shader::CompiledStage, codeBytes) == 756);
 static_assert(shader::bitcodeVersion == 32023);
 
 extern "C" __attribute__((visibility("default")))

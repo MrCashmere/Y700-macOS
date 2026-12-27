@@ -26,9 +26,9 @@ def manifest():
     return tomllib.loads((HERE/'series.toml').read_text())
 
 
-# ed6fe82f adds only a constexpr to shader_abi.h. 18df906 adds the LLVM
+# The stage channel shares varyings between keys and replies. 18df906 adds the LLVM
 # optimization libraries. Verify both input and output, including the ABI bytes.
-PAIRED_ABI = 'ee489992a60276567f51a7b3b9b45d81808d3d6ebe1b597f81f172e9b9f28e18'
+PAIRED_ABI = '00893d5180e1f33164e356c9717c87e6dd14928f3e4dee993423816e40032d44'
 PAIRED_RECIPE = 'd01fb646c5ca8d9dae0c7388079182bfef3fe6b50fb67f3c53be30f1b3bf8804'
 
 

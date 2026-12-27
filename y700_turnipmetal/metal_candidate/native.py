@@ -63,7 +63,7 @@ def compiler_lab(src, work, host, lib, llvm, zstd):
     test = src/'tests/metal/compiler'
     metal = src/'userland/metal'
     options = [*flags(host.directory, 'tu_shader.cc'), '-I'+str(metal), '-isystem'+str(llvm/'include')]
-    files = [*sorted((metal/'compiler').glob('*.cpp')), test/'translate.cpp', HERE/'NirProbe.cpp']
+    files = [*sorted((metal/'compiler').glob('*.cpp')), test/'translate.cpp', HERE/'NirProbe.cpp', HERE/'Corners.cpp']
     objects = compile_units(files, work/'translator', options)
     selected_nir(metal, work)
     objects += compile_units([HERE/'SelectedNir.cpp'], work/'selection', [*options, '-I'+str(work), '-I'+str(metal/'compiler')])

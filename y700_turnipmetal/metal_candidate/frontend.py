@@ -37,6 +37,16 @@ def check(src, out, case):
                                     section(text, '- (bool)describe {', '- (VkImageView)attachmentViewOfLevel:') +
                                     section(text, '- (MTLTextureUsage)usage {', '- (MTLTextureSwizzleChannels)swizzle') +
                                     fb + '\n')
+    elif case == 'StageKeys':
+        abi = (driver.parent/'shader_abi.h').read_text()
+        # This header only mentions Vulkan constants in comments.
+        (out/'StageAbi.inc').write_text(abi.replace('#include <vulkan/vulkan_core.h>', ''))
+        key = (driver/'Compiler.mm').read_text()
+        pipe = (driver/'Pipeline.mm').read_text()
+        (out/'StageKeys.inc').write_text(
+            section(key, 'namespace {', 'shader::CompileKey compileKey(MTLComputePipelineDescriptor') +
+            section(pipe, 'NSString *stageProblem(', '// Functions to call'))
+        (out/'KeyCallbacks.inc').write_text(section(key, '- (void *)vertexFunctionKeyWith', '- (void *)fragmentFunctionKeyWith'))
     elif case == 'Dispatch':
         text = (driver/'ComputeEncoder.mm').read_text()
         limit, = [s for s in (driver.parent/'shader_abi.h').read_text().splitlines() if s.startswith('constexpr unsigned mostThreads =')]

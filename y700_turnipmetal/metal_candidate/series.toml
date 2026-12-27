@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 # Verified source layers over c5dee36. Kept separate from the release seals.
-sources = "2c2fd1d1e631bb5745c5feaf6aefc6939e11ede7811dc7e898dfd1c54afeed21"
-prepared = "cb3e062073809ef85f57aaffaad1ea28dcd05d5abfc1d83c5e229887e653e016"
+sources = "61a70eb49c7858c00483589fb15a54f92b1593286309611086174fe196deed49"
+prepared = "7b8c84cab4e9b5b2bb38c12a58ce3620630943e4aecf4d2e53a969ecace2c0f7"
 shaders = "c011d2175fd110bda16652c62a0cbe058800eefaf444d1667049aea8574d1f90"
-compiler = "7170ae9f93ebb7a03e587abaa885a54f970ee0312dd0b7d7d743d29edc9054f8"
-driver = "723786dc10d353721a5c37a0b571a29a8b3a77bf5b0e4570eacd9e5daa5515df"
-identity = "43bb6f968ce26d8730eaa9783c90a0414cdd93a9bb682c12c6013a8227784f7d"
+compiler = "20a688ecd9e20de1c95a513275ef6e9af90f6953e98b93b9535d6971c42066a1"
+driver = "d056f342f947c523df75d5e9a275f055f7b9ce7e7d2a1e6c318f848ae5f40566"
+identity = "913412b767050e65241d35ea8cc2e0f720e984072fa70d5d99f668dd8bd16748"
 
 steps = [
     { file = "darwin-lab.patch", sha256 = "0dfd447a94d6943afcb3f8e17b1e60ce020e3ac929b42126356b2d3b8805a020" },
@@ -59,6 +59,7 @@ steps = [
     { file = "9fd31a6-host.patch", sha256 = "c47d0639fed4b61576bde6d9859aaf4767a9b0ba11bcaa639594cf8e2a4f2301" },
     { file = "af204ca0.patch", sha256 = "a91fb6bd9a24794c5d9f54a1270bd1df197788822f4f01a69569f8eb542da99a" },
     { file = "9fd31a65.patch", sha256 = "ca5fcedf94c302c4a31715674a3d42e06117aaace0aa7f9b9a99a0973b3401b7" },
+    { file = "0023-ir3-Read-an-input-at-a-corner-of-the-triangle.patch", mesa = true, sha256 = "741ca2de7d14370d43f6c972fab2c12c37e7081e0e09f97e8e2d4fff7a8f1c6b" },
     { file = "wait-host.patch", sha256 = "4b9f54b69ecd6d9a84f03e4d9cc15aac8365acade5951d8329a656ba2f0385fa" },
     { file = "0024-tu-Let-the-CP-leave-a-dispatch-that-follows-a-barrie.patch", mesa = true, sha256 = "429bc45db76e06e010559e3fcc72b0b7e259f7f8c5b880c4b18400265547f376" },
     { file = "0025-nir-deref-Read-a-word-of-a-vector-of-three-halves.patch", mesa = true, sha256 = "d16a6ea1d660e4e14aaa8a21e257357f03498bd1b93e82fc62172acb3acd115d" },
@@ -68,4 +69,6 @@ steps = [
     { file = "addressing.patch", sha256 = "2cd405d9f2ad5f5bcdf868d6a0c411caadac5195ebc94e6808a2b16c84e4ab08" },
     { file = "y700-nir-used-prefix.patch", mesa = true, sha256 = "aa1e6aade497e499739d0197e173263c8b76674c473731e58fa79a3c499c24d5" },
     { file = "wave-budget.patch", sha256 = "4b6ce5213707c11c101260380c5899ffea8808e7cf8c7580d72edeaf4a3203ac" },
+    { file = "corners-host.patch", sha256 = "9c32a796f25e81226a7d8ad96206e94cb9a44b2893c305926fae423f25b657b3" },
+    { file = "corners.patch", sha256 = "882b66ff147a235c82e23b37b9c82bc4ed4e1b95471cdff9dac803e04ca9907d" },
 ]
