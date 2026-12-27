@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
-"""One clean checkout of main in an isolated directory. No hardware access."""
+"""One clean checkout of the FC source in an isolated directory. No hardware access."""
 import argparse
 import os
 from pathlib import Path

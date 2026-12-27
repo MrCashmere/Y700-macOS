@@ -25,7 +25,7 @@ INPUT = ROOT.parent/'turnip-inputs'
 BASE = ROOT.parent/'peripheral-build/i'
 REV = 'c5dee36fa8637bc6b558168fc0609f5ae8750547'
 MANIFEST = '736fc66795c260da2d1326521eb51e64f2adb5efe2a8530b0be5147862df3a52'
-# Local combined 0.17.0 at a6bf356. The four FC object changes and
+# Local combined 0.17.0 at 0ca70ce. The four FC object changes and
 # version-only comparison are recorded in y700_build/README.md.
 BASE_KC = '2d4abc5d76be87abcaad35aaa8d0ea4634b11ca7b1309c2b1131a3efcccfcfa2'
 BASE_PROJECT = '5b0f9d9cf5bbd826524b65bc11e7a0fc57a0f580dc66efa0291bb6ec80d2a957'

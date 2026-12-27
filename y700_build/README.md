@@ -31,7 +31,7 @@ TM03 的首次构建需要[重编 Metal 驱动的工具链](../y700_turnipmetal/
 ```bash
 set -euo pipefail
 umask 077
-git clone --single-branch --branch main https://github.com/MrCashmere/Y700-macOS.git latest
+git clone --single-branch --branch v017-y700 https://github.com/MrCashmere/Y700-macOS.git latest
 cd latest
 git rev-parse HEAD
 python3 -B -c 'import sys; assert sys.version_info >= (3, 11) and __debug__'
@@ -126,6 +126,6 @@ python3 -B y700_build/full.py pack \
 
 在 `e43bd75` 和 `8b77523` 的源码上复建的 I v0.15.0 全量摘要为 `acbf044dacb6f382d16a43cca3e2f46958aff41c5dd5951c5b81b623e6a19ec6`。该版本可从历史提交单独复验。当前构建只接受表中的 v0.17.0 摘要。
 
-在相同 E 内核上对比 `8b77523` 与 `28ab1f2`，197 个实际链接的输入对象中，代码变化限于 NativeUfs、相机、DP Bridge 和音频四个对象。其余模块的指令差异均能归到链接重定位，导入、导出和对象所属模块不变。对同一组对象只切换本地版号，差异为 136 个 prelink 元数据字节和 29 个 kmod_info 版本字节。0.17.0 的两次隔离试链接逐字节一致，在 `a6bf356` 的干净源码副本再次复现。
+在相同 E 内核上对比 `8b77523` 与 `28ab1f2`，197 个实际链接的输入对象中，代码变化限于 NativeUfs、相机、DP Bridge 和音频四个对象。其余模块的指令差异均能归到链接重定位，导入、导出和对象所属模块不变。对同一组对象只切换本地版号，差异为 136 个 prelink 元数据字节和 29 个 kmod_info 版本字节。0.17.0 的两次隔离试链接逐字节一致，在 `0ca70ce` 所对应的源码树再次复现。
 
 以上对照止于主机试链接。工厂 E 容器、I 的 Project、应用签名、存储布局、传感器及回读收据仍有各自的完整校验，不能凭组合内核摘要推断通过。未改变上游 GPU/编译器输入或 26C62 系统锁。
