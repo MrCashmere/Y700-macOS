@@ -18,16 +18,18 @@ bool offerDisplay(unsigned action) {
     const bool pause=action==2;
     const bool enable=pause ? dpOffer : action==1;
     const bool changed=dpOffer!=enable;
+    const bool headphones=usingHP();
     if (changed || pause!=dpPaused) {
         __atomic_store_n(&dpPaused,pause,__ATOMIC_RELEASE);
         __atomic_store_n(&dpOffer,enable,__ATOMIC_RELEASE);
-        if (!usingHP() && requested) ++playbackEpoch;
+        if (!headphones && requested) ++playbackEpoch;
         wake();
     }
     const bool done=action==1 || !dpClaim;
-    auto notify=routeNotice;
+    // Worker.inc republishes the current source when the jack is removed.
+    auto notify=changed && !headphones ? routeNotice : nullptr;
     IOLockUnlock(lock);
-    if (changed && notify) notify(0);
+    if (notify) notify(0);
     return done;
 }
 void releaseDisplay() {

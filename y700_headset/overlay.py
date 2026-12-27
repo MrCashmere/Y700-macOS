@@ -208,6 +208,8 @@ extern "C" const Sm8750PcmTransport *sm8750_pcm_dsp() {''')
     s=one(s,'            if(!usingHP()) releasePlaybackHardware();',
           '            if(!usingHP() && !displayOutput()) releasePlaybackHardware();')
     s=one(s,'    if(cleaning) {','''    if(usingDp) {
+        // Like the speaker, rebuild a failed running graph for the same HAL open.
+        if(readyNotified && seq.error) attemptedEpoch=~0u;
         const bool failed=!readyNotified && openedEpoch==currentEpoch;
         started=priming=readyNotified=false;
         releaseDisplay();
