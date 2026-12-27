@@ -54,6 +54,12 @@ class Inventory(unittest.TestCase):
                          ["ports.wifi"])
         self.assertIn("tm03.media", names)
 
+    def test_linux_volume_source_selects_the_menu_suite(self):
+        import inventory
+        names, _ = run.plan(self.suites)
+        jobs = inventory.touched(names, self.suites["inputs"], ["y700-macos/tools/installer/layout.py"])
+        self.assertIn("gates.boot-menu", jobs)
+
     def test_comparison_cannot_replace_the_board_pin(self):
         import comparison
         with tempfile.TemporaryDirectory() as folder:

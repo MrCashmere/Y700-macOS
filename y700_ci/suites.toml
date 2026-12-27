@@ -104,6 +104,7 @@ wifi-tx = "python3 -B y700_perf/wifi/test.py"
 # Indirect inputs to compound jobs. Direct script names come from the commands.
 [inputs]
 "gates.boot-menu" = [
+    "y700-macos/tools/installer/layout.py",
     "y700-macos/boot/menu/config.py", "y700-macos/boot/menu/__init__.py", "y700-macos/boards/erhai/board.toml",
 ]
 "candidates.adsp-scope" = [
