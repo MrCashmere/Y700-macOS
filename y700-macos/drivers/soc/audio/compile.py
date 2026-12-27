@@ -5,6 +5,7 @@ from pathlib import Path
 import runpy
 import subprocess
 import sys
+import tomllib
 
 repo = Path('/project')
 work = Path('/build/audio')
@@ -14,11 +15,18 @@ audio = local / 'audio/Sm8750Audio'
 power = local / 'power'
 adsp = power / 'Sm8750Power'
 drivers = runpy.run_path(str(repo / 'tools/build-support/drivers.py'))
-subprocess.run([sys.executable, local/'audio/board-header.py', repo/'boards/erhai/board.toml', work/'ErhaiAudioBoard.h'], check=True)
-subprocess.run([sys.executable, local/'audio-input/board-header.py', repo/'boards/erhai/board.toml', work/'ErhaiMicBoard.h'], check=True)
+board = repo/'boards/erhai/board.toml'
 deps = [work, drivers['INCLUDE']]
 targets = sys.argv[1:] or ['ErhaiAdsp', 'ErhaiAudio']
+if 'ErhaiAudio' in targets:
+    subprocess.run([sys.executable, local/'audio/board-header.py', board, work/'ErhaiAudioBoard.h'], check=True)
+    subprocess.run([sys.executable, local/'audio-input/board-header.py', board, work/'ErhaiMicBoard.h'], check=True)
 if 'ErhaiAdsp' in targets:
+    config = tomllib.loads(board.read_text())['adsp']
+    lines = ['// SPDX-License-Identifier: BSD-2-Clause-Patent', '#pragma once']
+    for key, value in config.items():
+        lines.append(f'#define ERHAI_ADSP_{key.upper()} {value:#x}ULL')
+    (work/'ErhaiAdspBoard.h').write_text('\n'.join(lines)+'\n')
     sources = ['Sm8750Adsp.cpp', 'Sm8750AdspFirmware.c', 'QcomGlink.c', 'QcomQmp.c',
                'QcomRpmh.c', 'QcomSmem.c', 'QcomSmp2p.c', 'Sm8750Qrtr.c', 'QcomQrtr.c', 'QrtrPorts.c']
     common = repo / 'drivers/common'
