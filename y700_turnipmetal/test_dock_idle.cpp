@@ -81,8 +81,96 @@ static void step(bool want) {
 }
 #include "test_pd_ports.inc"
 
+struct PortLog : Manager {
+    PortView v{};
+    bool ready=false, first=true, ucsiOn=true;
+    char line[400], lastLine[400]="";
+#include "history.inc"
+    Sm8750UsbcObservation sample{};
+    unsigned lines=0, roles=0, pause=0;
+    void note(const char *fmt,...) {
+        lines+=!strcmp(fmt,"port: %s");
+        roles+=!strncmp(fmt,"role: ",6);
+    }
+    void sm8750_usbc_observation(Sm8750UsbcObservation *o) { *o=sample; now+=pause; }
+    void read(const Sm8750UsbcObservation &o,unsigned afterCopy=0) {
+        sample=o;
+        pause=afterCopy;
+#include "port-view.inc"
+        if (ready) presence=UsbcPresence::next(presence,true,w.ucsi.connected);
+        const bool published=true;
+#include "r3.inc"
+        assert(guard==bool(y700_dock_users()&DockLoan));
+        assert(hostRole==bool(y700_dock_users()&DockRole));
+    }
+};
+
+static int portLog() {
+    for (unsigned id:{1u,2u}) {
+        Sm8750ChargeContract c{};
+        c.linked=c.initialized=c.status_valid=1;
+        c.connector=id;
+        c.seq=c.generation=1;
+        c.version=0x200;
+        c.updated_ms=1000;
+        c.status_bytes=9;
+        sm8750_contract_put32(c.status_raw,0x40390000);
+        auto host=y700_data_view(&c,true,c.updated_ms);
+        c.status_valid=0;
+        auto gap=y700_data_view(&c,true,c.updated_ms);
+        for (unsigned end:{0u,1u,2u,3u}) {
+            PortLog loss;
+            loss.now=host.expires_ms-1;
+            loss.read(host);
+            loss.read(gap);
+            assert(loss.lines==1 && loss.summaries==2 && !loss.hostRole);
+            auto lost=gap;
+            if (end==0) loss.now=host.expires_ms+1;
+            if (end==1) lost.ready=0;
+            if (end==2) lost.connector=3-id;
+            if (end==3) ++lost.generation;
+            loss.read(lost);
+            assert(loss.lines==2 && loss.summaries==2+(end==3) && !loss.releases);
+        }
+        PortLog p;
+        p.read({});
+        assert(p.lines==1 && p.summaries==1);
+        p.read(host);
+        const auto due=p.rs.deadline();
+        p.read(gap);
+        assert(!p.hostRole && p.session.host && p.summaries==3 && !p.guard);
+        ++host.seq;
+        p.read(host);
+        assert(p.hostRole && p.summaries==4 && p.lines==2 && p.roles==2 && p.rs.deadline()==due);
+        p.now=due-1;
+        p.read(host,2); // role revoked during this pass, still before debounce at entry
+        assert(!p.domains && !p.releases);
+        auto device=host;
+        ++device.seq;
+        sm8750_contract_put32(device.status,0x202b0004);
+        p.read(device);
+        assert(!p.hostRole && !p.rs.deadline() && !p.releases);
+        PortLog q;
+        q.read(host);
+        q.presence=UsbcPresence::next(q.presence,true,false);
+        q.now=host.expires_ms;
+        q.read(host,1); // a replug and a same-key refresh across expiry
+        assert(q.session.detaches==1 && q.rs.deadline()==host.expires_ms+q.rs.debounceMs);
+        ++host.seq;
+        host.updated_ms=q.now;
+        host.expires_ms=q.now+Y7UsbFreshMs;
+        q.now=q.rs.deadline();
+        q.read(host);
+        assert(q.guard && q.releases==1);
+        q.unplug();
+    }
+    puts("PASS both port logs, unchanged publications, entry-time debounce and merged replug");
+    return 0;
+}
+
 int main(int argc,char **argv) {
     if (argc==2) {
+        if (!strcmp(argv[1],"port-log")) return portLog();
         if (!strcmp(argv[1],"pd-ports")) return pdPorts();
         const bool early=!strcmp(argv[1],"stop-before-channel");
         assert(early || !strcmp(argv[1],"stop-before-register"));

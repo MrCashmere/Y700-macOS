@@ -181,6 +181,31 @@ def power_source(s, *, idle=False):
 ''' + marker)
 
 
+def host_log(s):
+    # Origin: https://github.com/yzddmr6/onepluspad-2pro-macos f9c02ec8e46b01d1980df33f423c7383f698836c
+    # Keep the raw UCSI diagnostic and every publication. Defer just the
+    # role and summary lines during a reread of the same unexpired sample.
+    s = once(s, '  Sm8750UsbcObservation previous = {};', '''  Sm8750UsbcObservation previous = {};
+  PortView logged;
+  bool waiting = false;''')
+    s = once(s, '    bool viewDirty = first;', '    const bool wasWaiting = waiting;\n    bool viewDirty = first;')
+    read = '      const bool fresh = observePort(w, observed, now);'
+    s = once(s, read, read+'''
+      waiting = !viewDirty && (ready || wasWaiting) && observed.owned && observed.ready &&
+          !observed.valid && !observed.status_bytes && observed.connector == previous.connector &&
+          observed.generation == previous.generation && observed.seq == previous.seq &&
+          observed.version == previous.version && observed.ucsi_version == previous.ucsi_version &&
+          observed.updated_ms == previous.updated_ms && observed.expires_ms == previous.expires_ms &&
+          now >= observed.updated_ms && now <= observed.expires_ms;''')
+    s = once(s, '      if (nv.role.role != v.role.role || nv.connected != v.connected || nv.known != v.known)',
+             '      if (!waiting && (nv.role.role != logged.role.role || nv.connected != logged.connected || nv.known != logged.known))')
+    # A prolonged loss can end the quiet interval without a new publication.
+    return once(s, '      if (strcmp(line, lastLine)) {', '''    }
+    if (!waiting && (viewDirty || wasWaiting)) {
+      logged = v;
+      if (strcmp(line, lastLine)) {''')
+
+
 def host_source(s, *, idle=False):
     # publishPort() describes today's witnesses. PortSession can still own
     # xHCI while they are stale. Cover the actual loan from before release
@@ -190,6 +215,7 @@ def host_source(s, *, idle=False):
     loan = '        self->setProperty("Y700HostSleepGuard", kOSBooleanTrue);\n'
     returned = 'self->setProperty("Y700HostSleepGuard", kOSBooleanFalse);'
     if idle:
+        s = host_log(s)
         s = '#include "DockInputs.h"\n'+s
         role = '  self->setProperty("sm8750-usbhost-role", roleName(v.role.role));'
         s = once(s, role, '  y700_dock_activity(DockRole,v.role.role==Role::host);\n'+role)

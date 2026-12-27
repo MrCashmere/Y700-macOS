@@ -77,11 +77,13 @@ def test(w):
     src = once(src, '    void *self=nullptr;', '''
     Manager *self=this;
     bool guard=false, hostRole=false;
+    unsigned summaries=0;
     void setProperty(const char *key,bool value) {
         assert(!strcmp(key,"Y700HostSleepGuard"));
         guard=value;
     }
     void setProperty(const char *key,const char *value) {
+        if (!strcmp(key,"sm8750-usbhost-summary")) ++summaries;
         if (!strcmp(key,"sm8750-usbhost-role")) hostRole=!strcmp(value,"host");
     }
 ''' + host[host.index('const char *orientationWord'):host.index('// Levels 3 and 4:')].replace('IOService *self','Manager *self'))
@@ -101,6 +103,12 @@ def test(w):
     (w/'r2.inc').write_text('assert(false);\n')
     start = host.index('    const bool detached = session.follow(')
     (w/'r3.inc').write_text(host[start:host.index('    if (gLive.active && nowMs() >= gLive.nextPoll)',start)])
+    # Include the original pass clock and execute both publication and logging.
+    (w/'history.inc').write_text(host[host.index('  Sm8750UsbcObservation previous'):host.index('  if (gArgs.uor)')])
+    clock = host.index('\n', host.index('    const uint32_t seen = gPortWake.now();'))
+    relay = host.index('    // Messages from the relay.',clock)
+    read = host.index('    if (ucsiOn) {',relay)
+    (w/'port-view.inc').write_text(host[clock:relay]+host[read:host.index('    // The switch and the loan',read)])
     with patch.object(overlay, 'WORK', w), patch.object(overlay, 'POWER', w):
         overlay.prepare()
     dual = additions.dual_source(w/'Dual.c')
@@ -122,7 +130,7 @@ def test(w):
                 HERE/'test_dock_idle.cpp', ROOT/'y700_peripherals/ports.cpp', w/'Dual.o',
                 w/'Y700Events.o', '-o', w/'idle'], check=True)
         sp.run([w/'idle'], check=True, timeout=30)
-        for timing in ('stop-before-channel','stop-before-register','pd-ports'):
+        for timing in ('stop-before-channel','stop-before-register','pd-ports','port-log'):
             sp.run([w/'idle', timing], check=True, timeout=30)
 
 
