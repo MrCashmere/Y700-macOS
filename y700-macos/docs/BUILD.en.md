@@ -28,7 +28,7 @@ The computer route runs the same flow code as the installer on the tablet: `tool
 | --- | --- |
 | System | x86_64 Linux. `/dev/kvm` exists and the current user can read and write it (is in the `kvm` group) |
 | Python | 3.12 or newer |
-| Programs | On Ubuntu 24.04: `sudo apt install git tar cpio dpkg zstd file busybox-static qemu-system-x86 mtools python3-cryptography liblzfse1`. The check at the start of the build lists everything that is missing |
+| Programs | On Ubuntu 24.04 run `sudo apt install git tar cpio dpkg zstd file busybox-static qemu-system-x86 mtools python3-cryptography liblzfse1`. Creating a system disk also requires `unshare` from `util-linux` and permission to create a user namespace |
 | Space | 35 GiB free on the file system of `--output`, which must support sparse files (ext4, XFS and Btrfs do). Building again in the same output directory needs about 25 GiB |
 | Network | The first build downloads about 13 GiB of system files from Apple's servers and the prebuilt archives from this repository's GitHub Release |
 
@@ -87,14 +87,14 @@ The macOS figure is the size of the system disk; a 1 GiB `macos_esp` and an 8 Mi
 
 **Language and region**: the installed system defaults to Simplified Chinese and China's time zone, and Wi‑Fi follows China's (CN) rules; all of this is decided at build time. To use the tablet in another country, or to replace the default account, write a recipe before building and pass it with `--recipe`; the format is in the [build guide](#custom-account-and-files).
 
-Run with `--dry-run` first: it only checks and lists the steps it would run.
+Run with `--dry-run` first to check prerequisites and list the build steps. The preview neither restores cached files nor creates a system disk.
 
 ```sh
 tools/build bundle --prebuilt auto --layout macos \
   --inputs ~/erhai-macos/inputs --output ~/erhai-macos/build --dry-run
 ```
 
-When the check passes, build without `--dry-run`:
+If you see `reuse unconfirmed`, the build still needs to determine whether it can reuse the system disk. Omit `--dry-run` to build and verify the inputs and cache.
 
 ```sh
 tools/build bundle --prebuilt auto --layout macos \
@@ -108,11 +108,11 @@ tools/build bundle --prebuilt auto --layout macos \
 | `--model` | The tablet model: `opd2413` (default, OnePlus Pad 2 Pro), `opd2409` (OPPO Pad 4 Pro), `opd2415` (OnePlus Pad 3). The stock partition tables give `super` a different size on each, and so the macOS partition, and the OnePlus Pad 3 has Wi‑Fi board data of its own: a bundle serves only the model it was built for |
 | `--disk-gib 256` | **Required on the 256 GB model.** Without it the bundle is built for 512 GB, and the installer refuses it |
 | `--android-gib N`, `--linux-gib N` | Optional sizes in GiB for Android's `userdata` (at least 16) and for Linux in total (at least 68, of which the system takes a fixed 60). If you use them, pass the same values to the installer |
-| `--inputs` | May be a new, empty directory. Downloaded prebuilt archives go to its `prebuilt/v<version>/`, cached build products to `products/` |
-| `--output` | Must be outside the source directory. Keep it on the same file system as `--inputs`; otherwise the cache keeps a second copy of the system disk in `--inputs` |
+| `--inputs` | May be a new, empty directory. Downloaded prebuilt archives go to its `prebuilt/v<version>/`. The default product cache is `products/` under this directory |
+| `--output` | Must be outside the source directory. Keep it on the same file system as the product cache to avoid a second copy of the system disk |
 | `--recipe` | Optional; sets the account, language and region (the region sets the Wi‑Fi country); see “Language and region” above |
 
-The first step checks host programs, KVM, disk space and inputs, lists every problem at once and builds nothing:
+Preflight lists problems with shared host tools, KVM, disk space and inputs. Any of these problems stops the build.
 
 ```text
 Preflight found 2 problem(s); nothing was built:
@@ -123,11 +123,12 @@ Preflight found 2 problem(s); nothing was built:
 Fix them as described under [messages](#while-building) and run again. Each later step prints a `==>` line; a successful build ends with:
 
 ```text
-==> Preflight: host tools, KVM, disk space and inputs are in place (prebuilt release mode: no Xcode, KDK or Docker)
+==> System disk 453578 MiB (no matching disk found, unshare -r is available)
+==> Preflight: shared host tools, KVM, disk space and inputs are in place (prebuilt release mode: no Xcode, KDK or Docker)
 ==> Hydrated prebuilt artifacts (…) from …
 ==> XNU kernel (reused)
 ==> RAM installer
-==> Desktop with the system disk sized for the macos layout; up-to-date products are reused
+==> Desktop with the system disk sized for the macos layout
 ==> Stage 0 boot selector
 ==> Install bundle
 Bundle: /home/you/erhai-macos/build/bundle-macos
@@ -141,9 +142,11 @@ The bundle is in `~/erhai-macos/build/bundle-<layout>`, about 22 GiB. It holds A
 
 `bundle` runs, in order: the check → fetching the prebuilt archives (prebuilt mode only) → the XNU kernel → the RAM installer environment → the desktop (kernel collection, graphics, system disk, `BOOT.BIN`) → Stage 0 → packing. Each step prints a `==>` line; the build ends with `Bundle: <path>` and a command that previews the installation. The bundle is written to `bundle-<layout>` under `--output`.
 
-Before the first step, `bundle` checks host programs and libraries, `/dev/kvm`, free space for the output directory and the inputs the mode needs (a source build also checks Docker and the space on its file system), lists every problem and exits without building anything. The complete list of checks is in [`tools/build-support/preflight.py`](../tools/build-support/preflight.py).
+Before building, [the `bundle` preflight](../tools/build-support/preflight.py) checks shared host programs and libraries, `/dev/kvm`, free space for the output directory and the inputs the mode needs. A source build also checks Docker and the space on its file system.
 
-When an output directory already holds a `desktop` build, the kernel, drivers, firmware, graphics and system disk are reused once their inputs check out, and the system disk is rebuilt when its size or layout differs; the RAM installer environment, boot images and the bundle are regenerated every time. Build products are also cached by content hash under `products/` in `--inputs`, shared by all output directories, keeping the latest two of each kind; with `--inputs` and `--output` on the same file system, the system disk is cached as a hard link and takes no extra space.
+Once those checks pass, if neither the output directory nor the product cache has a candidate system disk, preflight runs `unshare -r true` immediately and stops on failure. This applies to `--dry-run` and `--update-only` too. If reuse is possible, preflight reports that it has deferred the check. Only `desktop` can confirm reuse after checking the recipe, root identity and cache. Whenever a new disk is needed, [`volumes.py`](../tools/build-support/volumes.py) checks `unshare -r` before fetching or decrypting the OS and Cryptex files, even if preflight already passed.
+
+When an output directory already holds a `desktop` build, the kernel, drivers, firmware, graphics and system disk are reused once their inputs check out. If the local system disk does not match, the build tries to restore a matching cached disk first. The RAM installer environment, boot images and the bundle are regenerated every time. Build products are cached by content hash under `products/` in `--inputs`, or in `ERHAI_PRODUCT_CACHE` if set. All output directories share the latest two products of each kind. With the cache and `--output` on the same file system, the system disk is cached as a hard link and takes no extra space.
 
 | Option | Meaning |
 | --- | --- |
@@ -155,7 +158,7 @@ When an output directory already holds a `desktop` build, the kernel, drivers, f
 | `--esp-files` | A directory of ESP files, by relative path, that are the same on every tablet. The installer generates the sensor calibration pack and the identity file per tablet: do not put them here, or every tablet would use one tablet's calibration |
 | `--cryptex-in-system` | Lays the OS cryptex over the System volume instead of into Preboot; this changes Apple's System volume and is off by default |
 | `--development` | A development build; see [Development builds](#development-builds). Cannot be combined with `--prebuilt` |
-| `--dry-run` | After the check, only lists the commands it would run and whether the system disk would be reused or rebuilt |
+| `--dry-run` | Runs preflight and lists the commands, target disk size and whether the `unshare -r` check was deferred. The preview cannot confirm reuse |
 
 A bundle can be large and contains Apple files and the account data of the build; keep it local.
 

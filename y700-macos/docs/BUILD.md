@@ -28,7 +28,7 @@
 | --- | --- |
 | 系统 | x86_64 Linux。`/dev/kvm` 存在，当前用户能读写（在 `kvm` 组里） |
 | Python | 3.12 或更新 |
-| 程序 | Ubuntu 24.04 上运行 `sudo apt install git tar cpio dpkg zstd file busybox-static qemu-system-x86 mtools python3-cryptography liblzfse1`。构建开始前的检查会列出缺少的每一项 |
+| 程序 | Ubuntu 24.04 上运行 `sudo apt install git tar cpio dpkg zstd file busybox-static qemu-system-x86 mtools python3-cryptography liblzfse1`。新建系统盘还需要 `util-linux` 提供的 `unshare`，且当前用户能创建用户命名空间 |
 | 空间 | `--output` 所在的文件系统有 35 GiB 可用空间，并支持稀疏文件（ext4、XFS、Btrfs 都可以）。在同一个输出目录里再次构建需要约 25 GiB |
 | 网络 | 首次构建从 Apple 的服务器下载约 13 GiB 的系统文件，从本仓的 GitHub Release 下载预构建包 |
 
@@ -87,14 +87,14 @@ macOS 一栏是系统盘的大小；另有 1 GiB 的 `macos_esp` 和 8 MiB 的 `
 
 **语言与地区**：装好的系统默认简体中文、中国时区，Wi‑Fi 按中国（CN）的规定工作，这些都在构建时决定。在别的国家使用，或要换掉默认账户，构建前写一个 recipe，用 `--recipe` 传入，格式见[构建说明](#自定义账户与文件)。
 
-先加 `--dry-run` 只做检查、列出将执行的步骤：
+先加 `--dry-run` 做预检并列出构建步骤。预览不会恢复缓存或创建系统盘。
 
 ```sh
 tools/build bundle --prebuilt auto --layout macos \
   --inputs ~/erhai-macos/inputs --output ~/erhai-macos/build --dry-run
 ```
 
-检查通过后去掉 `--dry-run` 构建：
+若显示 `reuse unconfirmed`，系统盘能否复用仍待确认。去掉 `--dry-run` 后，实际构建会核对输入和缓存。
 
 ```sh
 tools/build bundle --prebuilt auto --layout macos \
@@ -108,11 +108,11 @@ tools/build bundle --prebuilt auto --layout macos \
 | `--model` | 平板型号：`opd2413`（默认，一加平板 2 Pro）、`opd2409`（OPPO Pad 4 Pro）、`opd2415`（OnePlus Pad 3）。各型号原厂分区表里 `super` 的大小不同，macOS 分区的大小也就不同，OnePlus Pad 3 还用自己的 Wi‑Fi 板级数据，所以安装包只适用于构建时的型号 |
 | `--disk-gib 256` | **256 GB 机型必须加。** 不加时按 512 GB 构建，安装器会拒绝这个安装包 |
 | `--android-gib N`、`--linux-gib N` | 可选，自定 Android `userdata`（至少 16）和 Linux 总大小（至少 68，其中系统固定 60）的 GiB 数。用了的话，安装时要传同样的值 |
-| `--inputs` | 可以是新建的空目录。下载的预构建包放在其中的 `prebuilt/v<版本>/`，构建产物缓存放在 `products/` |
-| `--output` | 必须在源码目录之外。最好和 `--inputs` 在同一个文件系统上，否则系统盘的缓存会再复制一份到 `--inputs` |
+| `--inputs` | 可以是新建的空目录。下载的预构建包放在其中的 `prebuilt/v<版本>/`，构建产物默认缓存在其中的 `products/` |
+| `--output` | 必须在源码目录之外。最好和产物缓存在同一个文件系统上，以免额外复制一份系统盘 |
 | `--recipe` | 可选，设定账户、语言和区域（区域决定 Wi‑Fi 国家码），见上面的“语言与地区” |
 
-构建的第一步检查主机程序、KVM、磁盘空间和输入，有问题时一次列出，什么都不构建：
+预检会列出通用主机工具、KVM、磁盘空间和输入方面的问题。发现问题就停止构建。
 
 ```text
 Preflight found 2 problem(s); nothing was built:
@@ -123,11 +123,12 @@ Preflight found 2 problem(s); nothing was built:
 按[出错信息](#构建时)处理后重新运行。之后每一步打印一行 `==>`，成功时最后几行是：
 
 ```text
-==> Preflight: host tools, KVM, disk space and inputs are in place (prebuilt release mode: no Xcode, KDK or Docker)
+==> System disk 453578 MiB (no matching disk found, unshare -r is available)
+==> Preflight: shared host tools, KVM, disk space and inputs are in place (prebuilt release mode: no Xcode, KDK or Docker)
 ==> Hydrated prebuilt artifacts (…) from …
 ==> XNU kernel (reused)
 ==> RAM installer
-==> Desktop with the system disk sized for the macos layout; up-to-date products are reused
+==> Desktop with the system disk sized for the macos layout
 ==> Stage 0 boot selector
 ==> Install bundle
 Bundle: /home/you/erhai-macos/build/bundle-macos
@@ -141,9 +142,11 @@ Preview the installation (read-only), then add --erase-android to install:
 
 `bundle` 依次运行：检查 → 取得预构建包（只在预构建模式）→ XNU 内核 → RAM 安装环境 → 桌面（内核集合、图形、系统盘、`BOOT.BIN`）→ Stage 0 → 打包。每一步打印一行 `==>`，最后打印 `Bundle: <路径>` 和一条预览安装的命令。安装包输出在 `--output` 下的 `bundle-<布局>`。
 
-第一步之前，`bundle` 一次检查完主机程序和库、`/dev/kvm`、输出目录的剩余空间、当前模式需要的输入（源码构建还检查 Docker 和它所在文件系统的空间），有问题就全部列出后退出，什么都不构建。检查项的完整清单在 [`tools/build-support/preflight.py`](../tools/build-support/preflight.py)。
+构建前，[`bundle` 的预检](../tools/build-support/preflight.py)先检查通用主机程序和库、`/dev/kvm`、输出目录的剩余空间及当前模式需要的输入。源码构建还检查 Docker 和它所在文件系统的空间。
 
-在跑过 `desktop` 的输出目录上再构建时，内核、驱动、固件、图形和系统盘按各自的输入核对后复用，系统盘大小和布局不符时重建；RAM 安装环境、启动镜像和安装包每次重新生成。构建产物还按内容哈希缓存在 `--inputs` 下的 `products/`，各输出目录共用，每类保留最近两份；`--inputs` 和 `--output` 在同一个文件系统上时，系统盘用硬链接缓存，不另占空间。
+通用检查通过后，若输出目录和产物缓存中都没有可能复用的系统盘，预检会立即运行 `unshare -r true`，失败就停止。`--dry-run` 和 `--update-only` 也执行这项判断。若系统盘可能复用，预检会提示推迟检查。`desktop` 核对配方、根身份和缓存后才能确认复用。每次确需新建系统盘时，[`volumes.py`](../tools/build-support/volumes.py) 都会在获取或解密 OS 和 Cryptex 文件前检查 `unshare -r`，即使预检已经通过。
+
+在跑过 `desktop` 的输出目录上再构建时，内核、驱动、固件、图形和系统盘按各自的输入核对后复用。若本地系统盘不匹配，会先尝试恢复匹配的缓存。RAM 安装环境、启动镜像和安装包每次重新生成。构建产物按内容哈希缓存在 `--inputs` 下的 `products/`，设置了 `ERHAI_PRODUCT_CACHE` 时改用该目录。各输出目录共用缓存，每类保留最近两份。缓存和 `--output` 在同一个文件系统上时，系统盘用硬链接缓存，不另占空间。
 
 | 参数 | 说明 |
 | --- | --- |
@@ -155,7 +158,7 @@ Preview the installation (read-only), then add --erase-android to install:
 | `--esp-files` | 一个目录，按相对路径放进每台平板都相同的 ESP 文件。传感器校准包和身份文件由安装器按平板生成，不要放在这里，否则所有平板都会用同一台的校准 |
 | `--cryptex-in-system` | 把 OS cryptex 铺进 System 卷，而不是放进 Preboot；会改动 Apple 的 System 卷，默认不用 |
 | `--development` | 开发构建，见[开发构建](#开发构建)。不能和 `--prebuilt` 同用 |
-| `--dry-run` | 做完检查后只列出将执行的命令，以及系统盘会复用还是重建 |
+| `--dry-run` | 运行预检，列出命令、系统盘目标大小及 `unshare -r` 检查是否推迟。预览无法确认复用 |
 
 安装包可能很大，含有 Apple 文件和本次构建的账户数据，留在本地。
 

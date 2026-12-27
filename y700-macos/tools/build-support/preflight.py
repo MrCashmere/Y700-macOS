@@ -97,7 +97,54 @@ def apple_members(output, inputs, pin):
             if not (inputs / 'apple' / build / name).is_file() and not (cache / build / name).is_file()]
 
 
-def check(output, inputs, pin, digest, *, prebuilt=False):
+def disk_reuse_possible(output, inputs, size_mib, cryptex_in_system):
+    """Only desktop knows the final Data recipe digest, hence the exact disk cache key."""
+    pc = runpy.run_path(str(REPO / 'tools/build-support/product_cache.py'))
+    names = ('disk.img', 'disk.json', 'scratch-disk.img')
+
+    def fits(directory):
+        return (all((directory / name).is_file() for name in names)
+                and (directory / 'disk.img').stat().st_size == size_mib << 20)
+
+    def local():
+        work = output / 'desktop/volumes'
+        stamp = work.parent / 'data-recipe.sha256'
+        if not fits(work) or not stamp.is_file():
+            return False
+        root = runpy.run_path(str(REPO / 'image/root_inputs.py'))
+        try:
+            data = stamp.read_text()
+            record = root['recorded'](work / root['STAMP'])
+        except (ValueError, RecursionError):
+            return False
+        return (pc['_is_hex_key'](data) and isinstance(record, dict)
+                and record.get('root_inputs_sha256') == root['identity'](cryptex_in_system))
+
+    try:
+        if local():
+            return True
+        disks = pc['resolve'](inputs) / 'disk'
+        if not disks.is_dir():
+            return False
+        for entry in disks.iterdir():
+            if not pc['_is_hex_key'](entry.name) or not fits(entry):
+                continue
+            try:
+                manifest = pc['_verify_entry'](entry, names)
+            except (AttributeError, RecursionError, ValueError):
+                # An unrelated corrupt entry says nothing about the next candidate.
+                # Only the later exact-key lookup can authorize a restore.
+                continue
+            # restore_tree returns the metadata on success, including an empty dict.
+            if manifest is not None and manifest.get('metadata', {}) is not None:
+                return True
+    except OSError:
+        # The cache may allow a lookup by exact key without allowing directory listing.
+        return True
+    return False
+
+
+def check(output, inputs, pin, digest, *, prebuilt=False, disk_size_mib=None, cryptex_in_system=False):
     problems = []
     if sys.platform != 'linux' or platform.machine() != 'x86_64':
         problems.append(f'host: x86_64 Linux is required; this is {sys.platform} {platform.machine()}')
@@ -174,4 +221,16 @@ def check(output, inputs, pin, digest, *, prebuilt=False):
     space, where = free_gib(output)
     if space < needed:
         problems.append(f'disk: {where} has {space:.0f} GiB free; this build needs about {needed} GiB')
+    if not problems and disk_size_mib is not None:
+        label = f'==> System disk {disk_size_mib} MiB'
+        if disk_reuse_possible(output, inputs, disk_size_mib, cryptex_in_system):
+            print(f'{label} (reuse unconfirmed, unshare -r check deferred until a new disk is needed)', flush=True)
+        else:
+            volumes = runpy.run_path(str(REPO / 'tools/build-support/volumes.py'))
+            try:
+                volumes['require_disk_namespace']()
+            except SystemExit as error:
+                problems.append(str(error))
+            else:
+                print(f'{label} (no matching disk found, unshare -r is available)', flush=True)
     return problems

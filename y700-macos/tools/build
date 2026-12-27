@@ -1516,9 +1516,11 @@ def bundle(output, inputs, layout, recipe=None, esp_files=None, dry_run=False, d
         else:
             run(*command, env=child_env)
 
-    # Check shared requirements here. Only a disk cache miss needs unshare -r in volumes.build.
+    sectors = disk_sectors or _layout_names()['DISK_PRESETS'][disk_gib]
+    model = model or _layout_names()['DEFAULT_MODEL']
+    size = disk_capacity(layout, model, disk_sectors=sectors, android_gib=android_gib, linux_gib=linux_gib)
     problems = runpy.run_path(str(REPO / 'tools/build-support/preflight.py'))['check'](
-        output, inputs, PIN, digest, prebuilt=prebuilt is not None)
+        output, inputs, PIN, digest, prebuilt=prebuilt is not None, disk_size_mib=size, cryptex_in_system=cryptex_in_system)
     if problems:
         print(f'Preflight found {len(problems)} problem(s); nothing was built:', file=sys.stderr)
         for problem in problems:
@@ -1551,21 +1553,15 @@ def bundle(output, inputs, layout, recipe=None, esp_files=None, dry_run=False, d
     else:
         step('XNU kernel update', python, __file__, 'kernel-update', '--inputs', inputs, '--output', output)
     step('RAM installer', python, REPO / 'tools/installer-build', '--inputs', inputs, '--output', installer)
-    sectors = disk_sectors or _layout_names()['DISK_PRESETS'][disk_gib]
-    model = model or _layout_names()['DEFAULT_MODEL']
     size_args = (['--model', model, '--disk-sectors', str(sectors)] +
                  (['--android-gib', str(android_gib)] if android_gib is not None else []) +
                  (['--linux-gib', str(linux_gib)] if linux_gib is not None else []))
-    step(f'Desktop with the system disk sized for the {layout} layout; up-to-date products are reused',
+    step(f'Desktop with the system disk sized for the {layout} layout',
          python, __file__, 'desktop', '--inputs', inputs, '--output', output, '--esp', '--persistent-data',
          '--reset-after', 0, '--layout', layout, *size_args,
          *(['--recipe', recipe] if recipe else []), *(['--development'] if development else []),
          *(['--cryptex-in-system'] if cryptex_in_system else []))
     disk = volumes / 'disk.img'
-    size = disk_capacity(layout, model, disk_sectors=sectors, android_gib=android_gib, linux_gib=linux_gib)
-    if dry_run:
-        built = disk.stat().st_size >> 20 if disk.is_file() else None
-        print(f'    System disk {size} MiB; the current one is {built} MiB: ' + ('reused' if built == size else 'rebuilt'), flush=True)
     step('Stage 0 boot selector', python, __file__, 'stage0', '--inputs', inputs, '--output', output)
     esp_stage = work / 'esp'
     has_linux = 'linux' in _layout_names()['LAYOUT_SYSTEMS'][layout]

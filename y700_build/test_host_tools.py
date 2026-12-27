@@ -3,6 +3,8 @@
 import ast
 from hashlib import sha256
 import io
+from itertools import product
+import json
 import os
 from pathlib import Path
 import platform
@@ -14,6 +16,7 @@ import subprocess as sp
 import sys
 import tempfile
 import tomllib
+from types import SimpleNamespace
 import unittest
 import zlib
 from unittest.mock import MagicMock, patch
@@ -115,55 +118,141 @@ class Requirements(unittest.TestCase):
                         which.assert_called_once_with('unshare')
 
     def test_bundle_disk_reuse_without_user_namespaces(self):
+        import root_inputs
+        import system_disk
         main = runpy.run_path(str(REPO/'tools/build'))['main']
-        preflight = runpy.run_path(str(REPO/'tools/build-support/preflight.py'))
-        volumes = runpy.run_path(str(REPO/'tools/build-support/volumes.py'))['build']
-        size = runpy.run_path(str(REPO/'tools/installer/layout.py'))['disk_capacity_mib']('macos')
-        real_load, real_stat = runpy.run_path, Path.stat
+        support = REPO/'tools/build-support'
+        preflight = runpy.run_path(str(support/'preflight.py'))
+        volumes = runpy.run_path(str(support/'volumes.py'))
+        pc = runpy.run_path(str(support/'product_cache.py'))
+        desktop = runpy.run_path(str(support/'desktop.py'))
+        layout = runpy.run_path(str(REPO/'tools/installer/layout.py'))
+        size = layout['disk_capacity_mib']('macos')
+        tools = tomllib.loads((REPO/'pins/image-tools.lock.toml').read_text())
+        pin = main.__globals__['PIN']
+        data = sha256(b'data').hexdigest()
+        identity = root_inputs.identity(False)
+        in_system = root_inputs.identity(True)
+        key = volumes['disk_cache_key'](identity, data, size, tools)
+        other = volumes['disk_cache_key'](identity, sha256(b'other').hexdigest(), size, tools)
+        real_stat, real_unlink, real_iterdir = Path.stat, Path.unlink, Path.iterdir
         rejected = {'missing cpio': 'cpio not found', 'missing inputs': 'download Xcode', 'darwin': 'x86_64 Linux'}
-        for update in (False, True):
-            for case in ('local', 'restored', 'miss', 'incomplete', 'wrong size', *rejected):
-                with self.subTest(update=update, case=case), tempfile.TemporaryDirectory() as tmp:
+        local = ('local', 'incomplete', 'wrong size', 'no data stamp', 'bad data stamp', 'no root stamp',
+                 'bad json', 'no root key', 'changed root', 'cryptex', 'local cryptex', 'changed data')
+        unrelated = ('deep marker', 'invalid path', 'invalid file record')
+        cached = ('restored', 'override', 'stale with cache', 'other key', 'no marker', 'partial cache',
+                  'bad marker', 'non-object', 'null metadata', 'wrong cached size', 'wrong root', 'lookup only', *unrelated)
+        for update, preview, prebuilt in product((False, True), repeat=3):
+            cases = ('miss', 'missing unshare')
+            cases += local + cached + ('missing cpio', 'darwin') if prebuilt else (
+                'local', 'restored', 'other key', 'override', 'missing inputs')
+            # Even a successful early probe cannot authorize creation in the desktop process.
+            samples = [(case, False) for case in cases] + [('miss', True), ('incomplete', True), ('wrong size', True)]
+            for case, early_ok in samples:
+                with self.subTest(update=update, preview=preview, prebuilt=prebuilt, case=case, early_ok=early_ok), \
+                        tempfile.TemporaryDirectory() as tmp:
                     root = Path(tmp).resolve()
+                    inputs = root/'inputs'
                     work = root/'desktop/volumes'
-                    mode = ['--from-source'] if case == 'missing inputs' else ['--prebuilt', 'auto']
-                    args = ['tools/build', 'bundle', '--inputs', tmp, '--output', tmp, '--layout', 'macos',
-                            *mode, *(['--update-only'] if update else [])]
+                    override = root/'shared' if case in ('override', 'wrong root') else None
+                    cache = override or inputs/'products'
+                    mode = ['--prebuilt', 'auto'] if prebuilt else ['--from-source']
+                    args = ['tools/build', 'bundle', '--inputs', str(inputs), '--output', tmp, '--layout', 'macos',
+                            *mode, *(['--update-only'] if update else []), *(['--dry-run'] if preview else []),
+                            *(['--cryptex-in-system'] if case in ('cryptex', 'local cryptex') else [])]
                     events = []
-                    files = {'disk.img', 'scratch-disk.img'} if case == 'incomplete' else set()
-                    if case in ('local', 'wrong size'):
-                        files = {'disk.img', 'disk.json', 'scratch-disk.img'}
+                    sdk = {inputs/pin[k]['directory']/'SDKSettings.json': pin[k]['settings_sha256'] for k in ('mac_sdk', 'sdk')}
+                    sdk[inputs/pin['kdk']['filename']] = pin['kdk']['sha256']
+                    files = {} if case == 'missing inputs' else dict.fromkeys(sdk, 1)
+
+                    def disk(folder, offset=0):
+                        folder.mkdir(parents=True, exist_ok=True)
+                        sizes = {'disk.img': (size << 20) + offset, 'disk.json': 2, 'scratch-disk.img': 32}
+                        files.update({folder/name: length for name, length in sizes.items()})
+                        return {name: dict(type='file', size=length) for name, length in sizes.items()}
+
+                    if case in local or case == 'stale with cache':
+                        disk(work, int(case == 'wrong size'))
+                        if case == 'incomplete':
+                            del files[work/'disk.json']
+                        if case not in ('no data stamp', 'stale with cache'):
+                            receipt = {'bad data stamp': data + '\n', 'changed data': other}.get(case, data)
+                            (work.parent/'data-recipe.sha256').write_text(receipt)
+                        if case != 'no root stamp':
+                            stamp = {'changed root': other, 'local cryptex': in_system}.get(case, identity)
+                            record = {} if case == 'no root key' else {'root_inputs_sha256': stamp}
+                            (work/root_inputs.STAMP).write_text('{' if case == 'bad json' else json.dumps(record))
+                    if case in cached:
+                        category = (inputs/'products' if case == 'wrong root' else cache)/'disk'
+                        candidates = [other, key] if case in ('override', *unrelated) else [other if case == 'other key' else key]
+                        for candidate in candidates:
+                            entry = category/candidate
+                            offset = int(case == 'wrong cached size' or (case == 'override' and candidate == other))
+                            manifest = dict(format=pc['CACHE_FORMAT'], category='disk', key=candidate, metadata={},
+                                            files=disk(entry, offset))
+                            if case == 'partial cache':
+                                del files[entry/'scratch-disk.img']
+                            if case != 'no marker':
+                                if case == 'null metadata':
+                                    manifest['metadata'] = None
+                                raw = {'bad marker': '{', 'non-object': '[]'}.get(case, json.dumps(manifest))
+                                if case in unrelated and candidate == other:
+                                    # An unselected entry must not block the subsequent valid hit.
+                                    if case == 'deep marker':
+                                        depth = 10000  # Exceeds the host C JSON decoder's nesting limit.
+                                        raw = '[' * depth + ']' * depth
+                                    else:
+                                        manifest['files']['bad\0name' if case == 'invalid path' else 'bad'] = (
+                                            {'type': 'file', 'size': 1} if case == 'invalid path' else None)
+                                        raw = json.dumps(manifest)
+                                (entry/'.complete').write_text(raw)
+
+                    def list_entries(path):
+                        if case == 'lookup only' and path == cache/'disk':
+                            raise PermissionError('can look up a known key but cannot list the directory')
+                        if case in unrelated and path == cache/'disk':
+                            return iter([path/other, path/key])
+                        return real_iterdir(path)
 
                     def file_stat(path, **kw):
-                        if path.parent == work and path.name in files:
-                            return MagicMock(st_mode=stat.S_IFREG, st_size=(size << 20) - (case == 'wrong size'))
+                        if path in files:
+                            return SimpleNamespace(st_mode=stat.S_IFREG, st_size=files[path])
                         return real_stat(path, **kw)
 
                     def unlink(path, *, missing_ok):
                         self.assertEqual(path.parent, work)
-                        files.remove(path.name)
+                        if path in files:
+                            del files[path]
+                        else:
+                            real_unlink(path, missing_ok=missing_ok)
 
-                    def restore(cache, category, key, items, **kw):
+                    def place(src, dst, **kw):
+                        self.assertEqual(src, cache/'disk'/key/dst.name)
+                        self.assertEqual(dst.parent, work)
+                        files[dst] = files[src]
+
+                    def restore(folder, category, digest, items, **kw):
+                        self.assertEqual(folder, cache)
                         self.assertTrue(kw['private'])
                         events.append(category)
                         if category == 'disk':
-                            return {} if case == 'restored' else None
+                            self.assertEqual(digest, key)
+                            with patch.dict(pc['restore_tree'].__globals__, _place_file=place, _touch=lambda _: None):
+                                return pc['restore_tree'](folder, category, digest, items, **kw)
                         self.assertEqual(category, 'apple-trustcache')
                         return {}
 
-                    def load(path):
-                        if Path(path).name == 'preflight.py':
-                            return preflight
-                        if Path(path).name == 'prebuilt.py':
-                            return {'hydrate': lambda *_: root}
-                        if Path(path).name == 'product_cache.py':
-                            return {'resolve': lambda _: root, 'restore_tree': restore, 'prune': lambda _: None}
-                        return real_load(path)
+                    modules = {
+                        REPO/'tools/installer/layout.py': layout, REPO/'image/system_disk.py': vars(system_disk),
+                        REPO/'image/root_inputs.py': vars(root_inputs), support/'preflight.py': preflight,
+                        support/'volumes.py': volumes, support/'prebuilt.py': {'hydrate': lambda *_: events.append('hydrate') or root},
+                        support/'product_cache.py': dict(pc, restore_tree=restore, prune=lambda _: self.assertFalse(preview)),
+                    }
 
                     def which(name):
                         if name == 'unshare':
                             events.append('lookup')
-                            if case == 'restored':
+                            if case in ('restored', 'override', 'missing unshare', *unrelated):
                                 return None
                         return None if name == 'cpio' and case == 'missing cpio' else '/fixture/'+name
 
@@ -172,38 +261,74 @@ class Requirements(unittest.TestCase):
                             return sp.CompletedProcess(args, 0, 'GNU tar', '')
                         self.assertEqual(args, ['unshare', '-r', 'true'])
                         events.append('probe')
+                        if early_ok and events.count('probe') == 1:
+                            return sp.CompletedProcess(args, 0, '', '')
                         return sp.CompletedProcess(args, 1, '', 'permission denied')
 
                     def step(python, tool, target, *args, env):
+                        self.assertTrue(deferred or early_ok, 'started building before cold disk check')
+                        if early_ok:
+                            self.assertIn('probe', events)
                         if tool == REPO/'tools/installer-build' or target == 'kernel':
+                            events.append('installer' if tool == REPO/'tools/installer-build' else 'kernel')
                             return
                         self.assertEqual(target, 'desktop')
                         events.append(target)
-                        with patch.object(Path, 'unlink', unlink), patch.dict(os.environ, APFS_PREBUILT_DIR=env['APFS_PREBUILT_DIR']):
-                            volumes(root/'desktop', root, None, size, digests={'Data': 'data'}, root_identity='root')
+                        expected = in_system if '--cryptex-in-system' in args else identity
+                        with patch.object(Path, 'unlink', unlink), \
+                                patch.dict(os.environ, APFS_PREBUILT_DIR=env.get('APFS_PREBUILT_DIR', '')):
+                            desktop['drop_stale'](work.parent, {'Data': data, 'Project': data}, expected)
+                            volumes['build'](work.parent, inputs, None, size, digests={'Data': data}, root_identity=expected)
                         raise StopIteration  # Stop before any packaging.
 
                     host = 'darwin' if case == 'darwin' else 'linux'
-                    hit = case in ('local', 'restored')
+                    hit = case in ('local', 'local cryptex', 'restored', 'override', 'stale with cache', 'lookup only', *unrelated)
+                    deferred = hit or case in ('other key', 'changed data')
+                    before = {p: p.stat().st_mtime_ns for p in root.rglob('*')}
                     with patch.object(sys, 'platform', host), patch.object(sys, 'argv', args), \
                             patch.object(platform, 'machine', return_value='x86_64'), patch.object(os, 'access', return_value=True), \
                             patch.object(shutil, 'which', which), patch.object(sp, 'run', command), \
-                            patch.object(runpy, 'run_path', load), patch.dict(main.__globals__, run=step), \
-                            patch.object(Path, 'stat', file_stat), patch.object(sys, 'stdout', io.StringIO()), \
+                            patch.object(runpy, 'run_path', lambda p: modules[Path(p)]), \
+                            patch.dict(main.__globals__, run=step, digest=sdk.__getitem__), \
+                            patch.dict(os.environ, ERHAI_PRODUCT_CACHE=str(override or '')), \
+                            patch.object(Path, 'stat', file_stat), patch.object(Path, 'iterdir', list_entries), \
+                            patch.object(sys, 'stdout', io.StringIO()) as out, \
                             patch.object(sys, 'stderr', io.StringIO()) as errors, \
                             patch.dict(preflight['check'].__globals__, library=lambda _: True, static_busybox=lambda: True,
-                                       apple_members=lambda *_: [], docker_problems=lambda _: [], free_gib=lambda _: (1000, tmp)), \
-                            self.assertRaises(StopIteration if hit else SystemExit) as stopped:
-                        main()
+                                       apple_members=lambda *_: [], docker_problems=lambda _: [], free_gib=lambda _: (1000, tmp)):
+                        if preview and (deferred or early_ok):
+                            main()
+                        else:
+                            with self.assertRaises(StopIteration if hit else SystemExit) as stopped:
+                                main()
+                    probe = ['lookup', 'probe']
+                    steps = (['hydrate'] if prebuilt else []) + ['kernel', 'installer', 'desktop']
+                    if preview or not (deferred or early_ok):
+                        self.assertEqual(before, {p: p.stat().st_mtime_ns for p in root.rglob('*')})
                     if case in rejected:
                         self.assertIn(rejected[case], errors.getvalue())
                         self.assertEqual(events, [])
-                    elif hit:
-                        self.assertEqual(events, ['desktop'] + (['disk'] if case == 'restored' else []) + ['apple-trustcache'])
+                    elif not (deferred or early_ok):
+                        missing = case == 'missing unshare'
+                        self.assertIn('unshare not found' if missing else 'unshare -r failed (permission denied)', errors.getvalue())
+                        self.assertEqual(events, ['lookup'] if missing else probe)
+                        self.assertFalse(out.getvalue())
                     else:
-                        self.assertRegex(str(stopped.exception), 'unshare -r failed .*permission denied')
-                        self.assertEqual(events, ['desktop', 'disk', 'lookup', 'probe'])
-                        self.assertFalse((work/'apple.lock.toml').exists())
+                        self.assertIn(f'System disk {size} MiB', out.getvalue())
+                        self.assertNotRegex(out.getvalue(), r'[Ss]ystem disk.*(?:reused|rebuilt)')
+                        if deferred:
+                            self.assertIn('reuse unconfirmed', out.getvalue())
+                            self.assertIn('unshare -r check deferred', out.getvalue())
+                        else:
+                            self.assertIn('no matching disk found, unshare -r is available', out.getvalue())
+                        if preview:
+                            self.assertEqual(events, [] if deferred else probe)
+                        elif hit:
+                            self.assertEqual(events, steps + (['disk'] if case in cached else []) + ['apple-trustcache'])
+                        else:
+                            self.assertRegex(str(stopped.exception), 'unshare -r failed .*permission denied')
+                            self.assertEqual(events, ([] if deferred else probe) + steps + ['disk'] + probe)
+                            self.assertFalse((work/'apple.lock.toml').exists())
 
 
 class FileIdentity(unittest.TestCase):
