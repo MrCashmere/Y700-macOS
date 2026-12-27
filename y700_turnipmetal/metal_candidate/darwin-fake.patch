@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Origin: yzddmr6/onepluspad-2pro-macos c5dee36, portable fake-kernel diagnostics
+# Copyright (c) 2026 yzddmr6 and contributors. Retain the source file notices.
+
+diff --git a/tests/metal/backend/streams.h b/tests/metal/backend/streams.h
+--- a/tests/metal/backend/streams.h
++++ b/tests/metal/backend/streams.h
+@@ -2,6 +2,7 @@
+ // Reads the command streams of a job as the command processor would, far enough to see what the hardware is told.
+ #pragma once
+ #include <cstdio>
++#include <cinttypes>
+ #include <cstdlib>
+ #include <functional>
+ #include <map>
+@@ -30,7 +31,7 @@
+     static const uint32_t *words(uint64_t iova, uint32_t dwords) {
+         const fake::Bo *bo = fake::find(iova);
+         if (!bo || iova + 4ull * dwords > bo->iova + bo->bytes) {
+-            printf("a stream of %u words at %#lx is not in live memory\n", dwords, iova);
++            printf("a stream of %u words at %#" PRIx64 " is not in live memory\n", dwords, iova);
+             abort();
+         }
+         return reinterpret_cast<const uint32_t *>(bo->memory + (iova - bo->iova));
+@@ -49,7 +50,7 @@
+                 at += header & 0x3fff;
+                 execute(packet);
+             } else {
+-                printf("%#x at %#lx is no packet\n", header, iova + 4 * (dwords - (end - at) - 1));
++                printf("%#x at %#" PRIx64 " is no packet\n", header, iova + 4 * (dwords - (end - at) - 1));
+                 abort();
+             }
+         }

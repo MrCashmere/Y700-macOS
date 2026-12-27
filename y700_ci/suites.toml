@@ -43,6 +43,7 @@ tm02 = "python3 -Bu y700_turnipmetal/lab.py --host-only"
 cold02 = "python3 -B y700_ci/models.py cold02"
 
 [groups.tm03]
+metal-candidate = "python3 -B y700_turnipmetal/metal_candidate/test_candidate.py"
 color = "python3 -B y700_turnipmetal/test_color.py"
 board = "python3 -Bu y700_ci/models.py tm03-board"
 media = "python3 -Bu y700_ci/models.py tm03-media"
@@ -134,6 +135,7 @@ wifi-tx = "python3 -B y700_perf/wifi/test.py"
 "tm03.stream" = ["y700_turnipmetal/open_gop.patch", "y700_turnipmetal/tm03.py", "y700-macos/drivers/soc/video/"]
 "tm03.color" = ["y700_turnipmetal/test_panel_power.cpp", "y700_turnipmetal/test_color.cpp", "y700_turnipmetal/display.py",
                 "y700_powerkit/patch_display.py", "y700_powerkit/cold.py", "y700-macos/drivers/soc/display/"]
+"tm03.metal-candidate" = ["y700_turnipmetal/metal_candidate/", "y700_turnipmetal/texture_driver.py", "y700_turnipmetal/texture_bundle.py"]
 "tm03.gpu" = ["y700_turnipmetal/test_frame.cpp", "y700_turnipmetal/lab.py"]
 "tm03.display" = [
     "y700_turnipmetal/test_panel_frames.c", "y700-macos/userland/bench/erhai-bench.c",

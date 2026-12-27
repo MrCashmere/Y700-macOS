@@ -1,0 +1,26 @@
+Subject: [PATCH] tu: keep the unbound restart sentinel out of a4xx_index_size
+SPDX-License-Identifier: MIT
+Origin: Y700, adapting Mesa 410402205e4a54f6b596f30afbfa48903b2a574b
+Copyrights and license in tu_cmd_buffer.cc remain in effect.
+
+The non-indexed draw in tests/metal/backend has no index buffer. The
+generated enum setter rejects the initial dirty byte under Clang UBSan.
+The all-ones field is identical to shifting and masking the original byte.
+No change to restart tracking, indexed draws, or the emitted packet.
+
+diff --git a/src/freedreno/vulkan/tu_cmd_buffer.cc b/src/freedreno/vulkan/tu_cmd_buffer.cc
+--- a/src/freedreno/vulkan/tu_cmd_buffer.cc
++++ b/src/freedreno/vulkan/tu_cmd_buffer.cc
+@@ -9195,7 +9195,11 @@
+    uint32_t initiator =
+       CP_DRAW_INDX_OFFSET_0_PRIM_TYPE(primtype) |
+       CP_DRAW_INDX_OFFSET_0_SOURCE_SELECT(src_sel) |
+-      CP_DRAW_INDX_OFFSET_0_INDEX_SIZE(static_cast<enum a4xx_index_size>(cmd->state.index_size)) |
++      /* Before the first bind the dirty restart sentinel is 0xff, outside
++       * a4xx_index_size. Keep exactly the bits the packet field emits.
++       */
++      (cmd->state.index_size == 0xff ? CP_DRAW_INDX_OFFSET_0_INDEX_SIZE__MASK :
++       CP_DRAW_INDX_OFFSET_0_INDEX_SIZE(static_cast<enum a4xx_index_size>(cmd->state.index_size))) |
+       CP_DRAW_INDX_OFFSET_0_VIS_CULL(USE_VISIBILITY);
+
+    if (cmd->state.shaders[MESA_SHADER_GEOMETRY]->variant)

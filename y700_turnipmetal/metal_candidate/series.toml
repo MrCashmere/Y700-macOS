@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Verified source layers over c5dee36. Kept separate from the release seals.
+sources = "5eb0cce7604a56d509ca144b2bc5b8b1111afa1513dd926f0f1f9ca41101c385"
+prepared = "09f82be0b81f39416f14d612e7e397592e1bd6bbc5d0d96d6ad9c1e57f55eb0c"
+shaders = "c011d2175fd110bda16652c62a0cbe058800eefaf444d1667049aea8574d1f90"
+compiler = "03deb947b7cf6cde29d3b9116125df1a8975ce2604c7aa09f453eec7655c69cd"
+driver = "78b3634d0f913703a299a980aed81350a75c5b4ad49823460e009b04370789ce"
+identity = "1534069e4e52d5a69399912d046b693f043d6982c3ea5e4671994d8f986467da"
+
+steps = [
+    { file = "darwin-lab.patch", sha256 = "0dfd447a94d6943afcb3f8e17b1e60ce020e3ac929b42126356b2d3b8805a020" },
+    { file = "darwin-fake.patch", sha256 = "58423d6e156d17ad731ac66a262e302b6abbf24995bdd53cc594858114c25498" },
+    { file = "eb3a33f6.patch", sha256 = "c87a9c635ed20e2f57098290af1917596b60e7113dcddd89ac7da4563652fdbf" },
+    { file = "0020-tu-Keep-the-swap-of-a-color-image-when-loading-GMEM.patch", mesa = true, sha256 = "48b582fdd8151827f1652bd7091e70fbe528e9d47fb72dad7f621b69fc3c78dc" },
+    { file = "b1485f8b.patch", sha256 = "76a9011935a09e61f742cd30c7b7a7858d31f22a874347fe15747cd69746fdd2" },
+    { file = "y700-tu-encode-unbound-index.patch", mesa = true, sha256 = "bb27dfef46278d7ac3ee44ebe9511e73f9d691fcaaa02ed993a3da4430b176a5" },
+    { file = "836d820c.patch", sha256 = "0648b1981c89a5ea5fba1d2111a263bb09c4af94673f6af8ae16fb1d866cbe03" },
+    { file = "darwin-threads.patch", sha256 = "973285131878cd56f74a81bd3a6ba15acdfc985f777cb18dee3dff142bbea651" },
+    { file = "0021-tu-Render-to-the-depth-and-stencil-of-two-images.patch", mesa = true, sha256 = "e5fd33a31692e15eca468065a8baf770bc03281b349b4a56f904d081a432e5da" },
+    { file = "3536b8cd.patch", sha256 = "348e140ccedc4c5066d3ff2a842242dc4b3bfe76d5e4ee9919e426648134d195" },
+    { file = "503fbf41-host.patch", sha256 = "247f8e30e65a7b4a60cdaaf5f2610a8d9ed1964d2137c5741e295524bc101fd3" },
+    { file = "503fbf41.patch", sha256 = "b68e7d1440d23c9ff2d209069c894d135d6eeee5f225f5bad8a084d80ccd47a1" },
+    { file = "6ea5f11d.patch", sha256 = "17eebea9b92dc633fa0d29b4534603d50a836de6c74be32a087e978014e1968e" },
+    { file = "511603dd.patch", sha256 = "e73c744dd0ada2f9394d9790d449bfad4741f47eaf3b82564e1307967b4b7b04" },
+    { file = "0022-ir3-Do-not-fill-the-registers-before-the-first-fetch.patch", mesa = true, sha256 = "23b96a48d12976179d0d84aa1f6a8451cd0812ecf7fd9ddec15cc324a60fb5eb" },
+]

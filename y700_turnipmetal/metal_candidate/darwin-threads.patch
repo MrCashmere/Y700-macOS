@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Origin: yzddmr6/onepluspad-2pro-macos c5dee36, count the current process threads on Darwin
+# Copyright (c) 2026 yzddmr6 and contributors. Retain the source file notices.
+
+diff --git a/tests/metal/backend/backend_test.cpp b/tests/metal/backend/backend_test.cpp
+--- a/tests/metal/backend/backend_test.cpp
++++ b/tests/metal/backend/backend_test.cpp
+@@ -1133,7 +1133,12 @@
+     recycle(device, buffer);
+ }
+
++#if defined(__APPLE__)
++size_t liveTestThreads();
++static size_t threads() { return liveTestThreads(); }
++#else
+ static size_t threads() { return std::distance(std::filesystem::directory_iterator("/proc/self/task"), {}); }
++#endif
+
+ /* A thread that was joined may still be listed for a moment. */
+ static bool endsWith(size_t count) {

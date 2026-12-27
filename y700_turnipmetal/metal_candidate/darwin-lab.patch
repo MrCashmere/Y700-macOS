@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Origin: yzddmr6/onepluspad-2pro-macos c5dee36, local Darwin test portability
+# Copyright (c) 2026 yzddmr6 and contributors. Retain the source file notices.
+
+diff --git a/tests/metal/compiler/gpu.cpp b/tests/metal/compiler/gpu.cpp
+--- a/tests/metal/compiler/gpu.cpp
++++ b/tests/metal/compiler/gpu.cpp
+@@ -97,7 +97,7 @@
+     auto *op = nir_instr_as_intrinsic(instruction);
+     if (op->intrinsic == nir_intrinsic_load_constant) {
+         nir_def *address = nir_iadd(b, nir_imm_int64(b, uint64_t(b->shader->constant_data)), nir_u2u64(b, nir_iadd_imm(b, op->src[0].ssa, nir_intrinsic_base(op))));
+-        nir_def_replace(&op->def, nir_load_global(b, op->def.num_components, op->def.bit_size, address, .align_mul = op->def.bit_size / 8));
++        nir_def_replace(&op->def, nir_load_global(b, op->def.num_components, op->def.bit_size, address, .align_mul = op->def.bit_size / 8u));
+         return true;
+     }
+     static const std::map<nir_intrinsic_op, nir_intrinsic_op> images = {{nir_intrinsic_image_heap_load, nir_intrinsic_image_deref_load},
+diff --git a/tests/metal/compiler/test_stages.py b/tests/metal/compiler/test_stages.py
+--- a/tests/metal/compiler/test_stages.py
++++ b/tests/metal/compiler/test_stages.py
+@@ -269,6 +269,15 @@
+     def test_each_level_is_written(self):
+         heap = lab.Heap()
+         pyramid, cube, other = heap.texture(1, R32F, 4, 4, 4, levels=3), heap.texture(3, R32F, 4, 4, 4, layers=6, levels=3), heap.texture(1, R32F, 4, 4, 4)
++        # An uninitialised VkDeviceMemory allocation can contain the previous test's pixels.
++        lab.upload(other, bytes(4 * 4 * 4))
++        for level in range(3):
++            span = (4 >> level) ** 2
++            poison = struct.pack('<f', -17.0) * span
++            lab.upload(pyramid, poison, level)
++            lab.upload(cube, poison, level, 4)
++            lab.upload(cube, bytes(span * 4), level, 3)
++            lab.upload(cube, poison, level, 5)
+         source = air.kernel("""%a = uitofp i32 %i to float
+ %v = insertelement <4 x float> zeroinitializer, float %a, i32 0
+ call void @air.write_texture_2d.v4f32(ptr addrspace(1) %t, <2 x i32> zeroinitializer, <4 x float> %v, i32 %i, i32 2)
+@@ -284,6 +293,7 @@
+         self.assertEqual([0, 1, 2], [first(cube, 4, level) for level in range(3)])
+         self.assertEqual([0] * 3, [first(cube, 3, level) for level in range(3)])
+         self.assertEqual(0, first(other, 0, 0))
++        self.assertEqual([-17.0] * 3, [first(cube, 5, level) for level in range(3)])
+
+     def test_each_level_is_read_back(self):
+         heap = lab.Heap()
