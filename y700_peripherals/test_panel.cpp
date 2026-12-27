@@ -41,7 +41,7 @@ namespace y700 {
 struct I2c {
     enum {ok=0};
     uint8_t regs[128][256]{};
-    bool fault=false;
+    bool fault=false,dropLow=false;
     int writeRead(uint8_t addr,const uint8_t *key,unsigned m,uint8_t *out,unsigned n){
         assert(m==1 && n==1);
         *out=regs[addr][*key];
@@ -50,6 +50,7 @@ struct I2c {
     int write(uint8_t addr,const uint8_t *in,unsigned n) {
         assert(n==2 && (addr==0x76 || addr==0x2f));
         if(fault)return 1;
+        if(dropLow && addr==0x76 && in[0]==5){dropLow=false;return ok;}
         regs[addr][in[0]]=in[1];
         return 0;
     }
@@ -88,6 +89,13 @@ int main(){
     assert(!y700_lid_apply(0) && !lid);
     bus.master.fault=false;
     assert(y700_lid_apply(0) && light()==raw(301));
+    // The low byte can fail to latch despite an ACK. Roll back both bytes
+    // and keep the last verified logical target across the next lid cycle.
+    bus.master.dropLow=true;
+    assert(!y700_bl_apply(s,2047,true) && !bus.master.dropLow && light()==raw(301));
+    assert(y700_lid_apply(1) && !light() && y700_lid_apply(0) && light()==raw(301));
+    assert(y700_bl_apply(s,2047,true) && light()==4095 && s[0].code==2047);
+    assert(!y700_bl_apply(s,2048,true) && light()==4095);
     uint8_t v=0;
     assert(!y700_camera_pmic(0,&v,true) && !y700_camera_pmic(0x10,&v,true));
     std::thread camera([](){

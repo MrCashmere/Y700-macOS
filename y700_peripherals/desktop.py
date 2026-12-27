@@ -13,17 +13,9 @@ from additions import derived
 def run(*args):
     sp.run(args,check=True)
 
-def build(out,experimental,*,powerkit=False):
-    assert not powerkit or experimental
-    out.mkdir(parents=True,exist_ok=True)
-    menu=src/'y700-macos/userland/menubar'
-    app=out/'ErhaiStatus.app'
-    if not app.exists():
-        run(root/'bin/7zz','x','-o'+str(out),root/'project.img','opt/erhai/Applications/ErhaiStatus.app')
-        shutil.move(out/'opt/erhai/Applications/ErhaiStatus.app',app)
+def menu_sources(menu,out,*,experimental,powerkit):
     sources=sorted(menu.glob('*.m'))
     if experimental:
-        release.stage(out)
         # This branch ships source only and does not use the upstream updater.
         sources.remove(menu/'UpdateChecker.m')
         sources.remove(menu/'StatusPopoverView.m')
@@ -69,6 +61,33 @@ def build(out,experimental,*,powerkit=False):
         if powerkit:
             main=out/'StatusMain.m'
             derived(main,main,[
+                # Sm8750Torch::setProperties only queues the request. Keep the displayed
+                # value until the existing readback, even when that request succeeds.
+                ('    [_popoverController updateTorchAvailable:YES lit:(milliamps > 0) milliamps:milliamps];\n',''),
+                ('        CFNumberGetValue((CFNumberRef)lv, kCFNumberLongType, &level);',
+                 '        if (CFNumberIsFloatType(lv) || !CFNumberGetValue(lv, kCFNumberLongType, &level)) level = 0;'),
+                ('    if (level < 2) {','    if (level != 2) {'),
+                # publishState writes lit and ma separately. Reject incomplete pairs
+                # and check the existing applyTorchMa range before narrowing to int.
+                ('''    if (litProp && CFGetTypeID(litProp) == CFBooleanGetTypeID() && litOut) {
+        *litOut = CFBooleanGetValue((CFBooleanRef)litProp) ? YES : NO;
+    }''', '''    BOOL known = litProp && CFGetTypeID(litProp) == CFBooleanGetTypeID();
+    BOOL lit = known && CFBooleanGetValue(litProp);'''),
+                ('''    if (maProp && CFGetTypeID(maProp) == CFNumberGetTypeID() && maOut) {
+        int ma = 0;
+        CFNumberGetValue((CFNumberRef)maProp, kCFNumberIntType, &ma);
+        *maOut = ma;
+    }
+    if (maProp) CFRelease(maProp);
+    IOObjectRelease(svc);''', '''    long long ma = 0;
+    BOOL valid = known && maProp && CFGetTypeID(maProp) == CFNumberGetTypeID() &&
+        !CFNumberIsFloatType(maProp) && CFNumberGetValue(maProp, kCFNumberLongLongType, &ma) &&
+        ma >= 0 && ma <= 1000 && lit == (ma > 0);
+    if (maProp) CFRelease(maProp);
+    IOObjectRelease(svc);
+    if (!valid) return NO;
+    if (litOut) *litOut = lit;
+    if (maOut) *maOut = (int)ma;'''),
                 ('#include "TouchTools.h"', '#include "TouchTools.h"\n#include "../y700_powerkit/PowerStatus.h"'),
                 ('#include "TouchMenu.inc"', '#include "TouchMenu.inc"\n#include "../y700_powerkit/PowerMenu.inc"'),
                 ('    [self y7AddStatus];', '    [self y7AddStatus];\n'
@@ -76,6 +95,20 @@ def build(out,experimental,*,powerkit=False):
                  'action:nil keyEquivalent:@""].tag=7322;'),
                 ('    [self refreshTouchMenu];','    [self y7RefreshPower];\n    [self refreshTouchMenu];')
             ])
+    return sources
+
+def build(out,experimental,*,powerkit=False):
+    assert not powerkit or experimental
+    out.mkdir(parents=True,exist_ok=True)
+    menu=src/'y700-macos/userland/menubar'
+    app=out/'ErhaiStatus.app'
+    if not app.exists():
+        run(root/'bin/7zz','x','-o'+str(out),root/'project.img','opt/erhai/Applications/ErhaiStatus.app')
+        shutil.move(out/'opt/erhai/Applications/ErhaiStatus.app',app)
+    if experimental:
+        release.stage(out)
+    sources=menu_sources(menu,out,experimental=experimental,powerkit=powerkit)
+    if experimental:
         keys=set(re.findall(r'L\(@"(touch\.\w+)"\)',(here/'TouchTools.h').read_text()+
                              (here/'TouchMenu.inc').read_text()))
         formats={}

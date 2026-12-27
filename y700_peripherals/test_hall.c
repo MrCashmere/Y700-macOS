@@ -67,6 +67,17 @@ static void report(SscSuid id,unsigned code,const uint8_t *data,unsigned len,uin
     frame[10]=n;
     sc_receive(&client,frame,12+n);
 }
+static void announce(const char *type,SscSuid sensor){
+    uint8_t payload[64];
+    SpbOut o;
+    spb_out(&o,payload,sizeof payload);
+    spb_put_string(&o,1,type);
+    unsigned mark=spb_open(&o,2);
+    spb_put_fixed64(&o,1,sensor.low);
+    spb_put_fixed64(&o,2,sensor.high);
+    spb_close(&o,mark);
+    report(ssc_suid_lookup,SSC_MSG_SUID_EVENT,payload,spb_done(&o),1);
+}
 static void tick(unsigned dt){ms+=dt;sc_tick(&client);}
 static void settle(void){
     for(unsigned i=0;i<SC_TYPES;i++)client.sensor[i].lookup=SC_LOOKUP_ANSWERED;
@@ -177,5 +188,19 @@ int main(void) {
     settle();tick(1);discover();arm();report(id,770,near,4,1);tick(110);assert(!state);
     report(id,770,far,4,2);report(id,770,near,4,3);tick(110);assert(state);
     assert(stages==63 && passed>0 && !client.pending);
+    // The stream consumes the first float as lux. An unsolicited RGB
+    // announcement (colour temperature first) must never take that slot.
+    const SscSuid als={11,12},rgb={13,14};
+    ScSensor *light=&client.sensor[SC_LIGHT];
+    unsigned unexpected=client.unexpected;
+    announce("rgb",rgb);
+    assert(!light->found && client.unexpected==unexpected+1);
+    announce("ambient_light",als);
+    assert(light->found && ssc_suid_equal(&light->suid,&als));
+    report(als,SSC_MSG_ATTR_EVENT,attr,sizeof attr,2);
+    announce("rgb",rgb);
+    assert(light->attr==SC_ATTR_READ && ssc_suid_equal(&light->suid,&als));
+    assert(client.unexpected==unexpected+2 && ssc_suid_equal(&hall.id,&id));
+    puts("PASS ambient_light discovery isolated from RGB and Hall");
     printf("PASS Hall QMI discovery, retries, late events, power override, service recovery, accelerometer isolation (%u ACK, %u failures)\n",passed,failed);
 }

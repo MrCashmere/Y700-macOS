@@ -69,6 +69,7 @@ camera = "python3 -B y700_ci/models.py camera"
 wifi = "python3 -B y700_ci/models.py wifi"
 
 [groups.powerkit]
+controls = "python3 -B y700_peripherals/test_controls.py"
 cold03 = "python3 -B y700_ci/models.py cold03"
 refresh = "python3 -B y700_ci/models.py refresh"
 menu = "python3 -B y700_ci/models.py menu"
@@ -95,6 +96,12 @@ wifi-tx = "python3 -B y700_perf/wifi/test.py"
 
 # Indirect inputs to compound jobs. Direct script names come from the commands.
 [inputs]
+"powerkit.controls" = [
+    "y700_peripherals/desktop.py", "y700_peripherals/additions.py", "y700_peripherals/test_torch_menu.m",
+    "y700_peripherals/test_hall.c", "y700_peripherals/test_panel.cpp", "y700_peripherals/panel.cpp",
+    "y700_peripherals/Hall.h", "y700_av/backlight.cpp", "y700-macos/userland/menubar/",
+    "y700-macos/drivers/soc/torch/", "y700-macos/drivers/soc/sensors/",
+]
 "candidates.vote-link" = [
     "y700_turnipmetal/test_vote_link.cpp", "y700_turnipmetal/Bandwidth.inc", "y700_turnipmetal/Bandwidth.h",
     "y700_turnipmetal/thermal.py", "y700_turnipmetal/tm03.py", "y700_turnipmetal/scheduler/sources.py", "y700_ci/comparison.py",

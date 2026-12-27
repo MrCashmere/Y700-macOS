@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 // Exercise the same freestanding entry points against in-memory devices.
 #include "driver.cpp"
+#include "../y700-macos/userland/osk/OskPolicy.h"
 #include "../y700-macos/drivers/board/erhai/touch/TouchNative.h"
 #include <cassert>
 #include <cstdio>
@@ -19,11 +20,13 @@ static unsigned long length;
 static uint64_t tick=100;
 static bool down;
 static int endpoint;
+static bool penBuiltIn;
 extern "C" uint64_t mach_absolute_time() {return tick;}
 extern "C" void absolutetime_to_nanoseconds(uint64_t v,uint64_t *o) {*o=v;}
 extern "C" void IOLog(const char *,...) {}
 extern "C" bool markInternal(void *device,const char *name,bool value) {
     assert(device==&endpoint && !strcmp(name,"Built-In") && value);
+    penBuiltIn=value;
     return true;
 }
 extern "C" void contacts(void *s,const Finger *p,unsigned n) {
@@ -141,6 +144,17 @@ int main(){
     assert(length==115+sizeof(y7::mouse) && !memcmp(buf,pen,115));
     assert(!memcmp(data+115,y7::mouse,sizeof(y7::mouse)));
     release(buf);
+    // Nt36536.cpp: ErhaiStylusHID is an internal SPI digitizer. Only the
+    // external keyboard should influence the Accessibility Keyboard.
+    assert(penBuiltIn);
+    const bool penKey=erhai_osk_is_external_keyboard(penBuiltIn,0x1af4,0x5055,"SPI",13,2);
+    const bool usbKey=erhai_osk_is_external_keyboard(false,0,0,"USB",1,6);
+    ErhaiOskPolicy policy{};
+    assert(erhai_osk_evaluate(&policy,false,penKey,false,false).action==ERHAI_OSK_SHOW);
+    assert(erhai_osk_evaluate(&policy,false,penKey+usbKey,true,false).action==ERHAI_OSK_HIDE);
+    assert(erhai_osk_evaluate(&policy,false,penKey+usbKey,true,false).action==ERHAI_OSK_NONE);
+    assert(erhai_osk_evaluate(&policy,false,penKey,false,false).action==ERHAI_OSK_SHOW);
+    puts("PASS built-in SPI pen with external keyboard arrival, manual show and removal");
     void *endpointPtr=&endpoint;
     memcpy(instance+0x1e8,&endpointPtr,sizeof endpointPtr);
     assert(!y7_configure(instance,270) && y7_configure(instance,42)==-1 && originalCalls==2);
