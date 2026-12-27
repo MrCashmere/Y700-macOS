@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 #include "model.h"
+#include <algorithm>
 #include <array>
+#include <vector>
 
 static void checkReleased(const Board &b) {
     CHECK(!b.pinHigh(7) && !b.pinHigh(11) && !b.pinHigh(126));
@@ -10,8 +12,39 @@ static void checkReleased(const Board &b) {
     for (unsigned i = 1; i < sizeof pmicRegs; ++i) CHECK(!pmicRegs[i]);
     verify(b);
 }
+
+// Both Y700 modes have a single DMA target. Count guards separately and
+// record the completed frame number, so duplicates cannot hide missed frames.
+struct LiveCache {
+    FrameLayout layout;
+    std::vector<unsigned> frames;
+    std::vector<uint8_t> firstDma;
+    unsigned partial = 0, guards = 0, lastGuard = 0;
+    LiveCache(Rig &r, bool rear) {
+        const auto m = erhaicamera::mode(rear ? erhaicamera::Sensor::rear : erhaicamera::Sensor::front, true);
+        CHECK(frameLayout(m.width, m.height, layout));
+        r.ops.invalidateHook = [this, &r](const void *p, uint64_t n) {
+            const auto *base = r.b.mem.data();
+            if (p == base + layout.payload && n == layout.arena - layout.payload) {
+                ++guards;
+                lastGuard = r.b.framesWritten;
+            } else if (p == base && n == layout.payload) {
+                CHECK(r.b.aupFifo.empty() && lastGuard == r.b.framesWritten);
+                CHECK(r.b.framesWritten > r.ops.liveFrames);
+                frames.push_back(r.b.framesWritten);
+            } else ++partial;
+            if (r.b.framesWritten == 1 && !firstDma.empty()) {
+                const auto off = uintptr_t(p) - uintptr_t(base);
+                if (off < firstDma.size() && n <= firstDma.size() - off)
+                    std::copy_n(firstDma.data() + off, n, r.b.mem.data() + off);
+            }
+        };
+    }
+};
+
 static void streamCase(bool rear, bool padded, int fault) {
     Rig r;
+    LiveCache cache(r, rear);
     r.b.mclkNeedsCameraXo = r.b.mclkNeedsTitan = true;
     r.b.framePadded = padded;
     r.b.strictWmOff = true;
@@ -35,6 +68,8 @@ static void streamCase(bool rear, bool padded, int fault) {
     r.ops.liveLimit = rear && padded && (fault == 0 || fault == 6) ? 22 : 3;
     Stream<TestOps> stream(r.ops,session,opt);
     const auto &res=stream.run(rear ? Sensor::rear : Sensor::front,r.loader,r.pmic,r.so,survey);
+    CHECK(!cache.partial && cache.frames.size() == r.ops.liveFrames);
+    for (unsigned i = 0; i < cache.frames.size(); ++i) CHECK(cache.frames[i] == i + 1);
     if (fault && fault != 5 && fault != 6) {
         CHECK(!res.ok && res.failedStep);
         if (fault == 7) CHECK(res.failure == StreamFailure::table && !res.streamed && !r.b.allocs);
@@ -49,6 +84,7 @@ static void streamCase(bool rear, bool padded, int fault) {
         }
     } else {
         CHECK(res.ok && res.cleanOff && res.bufferFreed && r.b.frees==1);
+        CHECK(cache.guards && res.aeCount == (res.bufDone + 5) / 6 && res.aeWrites);
         CHECK(res.width == (rear ? 4080u : 3264u));
         CHECK(res.height == (rear ? 3072u : 2448u));
         CHECK(res.liveBytes == (rear ? (padded ? 5104u : 5100u) * 3072 : 4080u * 2448));
@@ -66,6 +102,80 @@ static void streamCase(bool rear, bool padded, int fault) {
         }
     }
     checkReleased(r.b);
+}
+
+static void testLiveReads() {
+    enum { noSof, probe, noAe, cancel, overrun, smmuFault };
+    for (auto scenario : {noSof, probe, noAe, cancel, overrun, smmuFault}) {
+        Rig r;
+        LiveCache cache(r, true);
+        r.b.strictWmOff = r.b.framePadded = r.b.blankFirst = true;
+        r.b.scene[0] = 90;
+        r.ops.liveLimit = 1;
+        StreamOptions opt;
+        opt.live = true;
+        opt.pollUs = 2000;
+        if (scenario == noSof) {
+            // First frame needs AE only, second has no reader, third is delivered.
+            r.b.framePadded = false;
+            r.b.scene[0] = opt.aeTarget;
+            r.b.frameHook = [&](unsigned frame, bool before) {
+                if (before || frame > 2) return;
+                r.b.r[kCsidLite0 + kCsidRdiStatus] &= ~kRdiInputSof;
+                // Keep the DMA image separate. Only invalidated ranges become
+                // visible to the stride probe and AE on this first frame.
+                if (frame == 1) {
+                    cache.firstDma.assign(r.b.mem.begin(), r.b.mem.begin() + cache.layout.payload);
+                    std::fill_n(r.b.mem.begin(), cache.layout.payload, 0);
+                }
+            };
+        }
+        if (scenario == probe) opt.liveProbeFrames = 7; // Last frame would otherwise sample.
+        if (scenario == noAe) {
+            opt.ae = false;
+            r.b.staleBufDoneAtStart = true;
+            opt.pollUs = 500;
+        }
+        if (scenario == cancel) r.ops.cancelDelayUs = 1; // Already armed, must finish before stop.
+        if (scenario == overrun) r.b.extraLines = 1;
+        if (scenario == smmuFault) {
+            const auto plan = planRoute(kSmmuBytes, [&](uint32_t off) { return r.b.v(kSmmu + off); });
+            CHECK(plan.route == Route::window);
+            r.b.frameHook = [&, cb = plan.window.cb](unsigned, bool before) {
+                if (!before) r.b.r[kSmmu + cb + iova::kCbFsr] = iova::kFsrFaults;
+            };
+        }
+        auto survey = r.survey();
+        Session<TestOps> session(r.ops, PowerOptions{});
+        Stream<TestOps> stream(r.ops, session, opt);
+        const auto &res = stream.run(Sensor::rear, r.loader, r.pmic, r.so, survey);
+        CHECK(cache.guards && !cache.partial && !r.b.aupWhilePending);
+        if (scenario == overrun || scenario == smmuFault) {
+            CHECK(!res.ok && !res.cleanOff && !res.bufferFreed && res.wmStopped);
+            CHECK(res.failure == (scenario == overrun ? StreamFailure::guard : StreamFailure::smmu));
+            if (scenario == smmuFault) CHECK(res.fault.fsr == iova::kFsrFaults);
+            CHECK(!r.b.frees && cache.frames.empty() && !r.ops.liveFrames && !res.aeCount);
+            verify(r.b);
+            std::memset(pmicRegs + 1, 0, sizeof pmicRegs - 1); // New fixture after quarantine.
+            continue;
+        }
+        CHECK(res.ok && res.cleanOff && res.bufferFreed && res.liveTargets == 1);
+        if (scenario == noSof) {
+            CHECK((cache.frames == std::vector<unsigned>{1, 3}));
+            CHECK(res.bufDone == 3 && res.aeCount == 1 && r.ops.liveFrames == 1);
+            CHECK(res.aeVerdict == AeVerdict::converged && !res.aeWrites);
+            CHECK(r.ops.missingSum == 2 && res.liveBytes == 5100u * 3072);
+        } else if (scenario == probe) {
+            CHECK(cache.frames == std::vector<unsigned>{1});
+            CHECK(res.bufDone == 7 && res.aeCount == 1 && !r.ops.liveFrames && !r.ops.liveSkips);
+        } else if (scenario == noAe) {
+            CHECK(cache.frames == std::vector<unsigned>{1});
+            CHECK(res.staleBufDone == 1 && !res.aeCount && !res.aeWrites && r.ops.liveFrames == 1);
+        } else {
+            CHECK(cache.frames.empty() && res.bufDone == 1 && !r.ops.liveFrames && !res.aeCount);
+        }
+        checkReleased(r.b);
+    }
 }
 
 static void sensorCase(bool rear, int fault) {
@@ -123,6 +233,7 @@ int main() {
             streamCase(true,true,6);
         }
     }
+    testLiveReads();
     testFocus();
     if (failures) { printf("%d camera test failures\n", failures); return 1; }
     puts("PASS Y700 dual sensor IDs, power/clock order, I2C register tables, RAW10 CSIPHY/CSID, DMA, leases, focus and teardown");

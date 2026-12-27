@@ -48,8 +48,8 @@
      if (rear_ && !s.hasLens()) ops.note("Y700 GT9764 absent, LDO5 off, fixed-focus capture");
      r_.exposure = 1000;
      r_.gain = 1024;
-@@ -1197,7 +1200,8 @@
-         ops.cacheInvalidate(frameCpu(), r_.frameBytes);
+@@ -1198,7 +1201,8 @@
+         const uint64_t missing = sequence_ - completedSequence_ - 1;
          const unsigned liveStride = aeStride();
          r_.liveBytes = liveStride * r_.height;
 -        if (rear_ && s.hasLens() && !focus.sample(s, frameCpu(), liveStride, r_.width, r_.height)) {

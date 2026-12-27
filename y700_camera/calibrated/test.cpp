@@ -302,6 +302,18 @@ static void liveStream(bool loseLens = false) {
   auto survey = r.survey();
   Session<TestOps> session(r.ops, PowerOptions{});
   Stream<TestOps> stream(r.ops, session, opt);
+  FrameLayout layout;
+  assert(frameLayout(4080, 3072, layout));
+  unsigned synced = 0, partial = 0;
+  r.ops.invalidateHook = [&](const void *p, uint64_t n) {
+    const auto *base = r.b.mem.data();
+    if (p == base + layout.payload && n == layout.arena - layout.payload) return;
+    if (p != base || n != layout.payload) { ++partial; return; }
+    CHECK(r.b.aupFifo.empty());
+    ++synced;
+    CHECK(synced == r.b.framesWritten && synced == r.ops.liveFrames + 1);
+    if (synced == 2) CHECK(optics.pending && !optics.focus.moveCount);
+  };
   r.b.frameHook = [&](unsigned frame, bool before) {
     if (frame == 2 && before) {
       assert(optics.request({2, 720, 0}));
@@ -309,6 +321,7 @@ static void liveStream(bool loseLens = false) {
     }
   };
   const auto &result = stream.run(Sensor::rear, r.loader, r.pmic, r.so, survey);
+  CHECK(!partial && synced == (loseLens ? 2u : 3u));
   if (loseLens) {
     assert(!result.ok && !result.cleanOff && result.bufferFreed);
     assert(result.failure == StreamFailure::table && r.ops.liveFrames == 1);

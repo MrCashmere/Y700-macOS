@@ -894,10 +894,20 @@
      AeStep current, previous;
      bool havePrevious = false;
      unsigned nextAe = 1;
-@@ -1161,6 +1195,12 @@
-       } else if (sofTicks_ && sequence_ > completedSequence_) {
+@@ -1156,24 +1190,31 @@
+         firstSeq = sequence_;
+       }
+       if (opt.liveDiagnostics && r_.bufDone <= 20) traceLiveFrame();
+-      if (opt.liveProbeFrames) {
+-        if (r_.bufDone >= opt.liveProbeFrames) break;
+-      } else if (sofTicks_ && sequence_ > completedSequence_) {
++      if (opt.liveProbeFrames && r_.bufDone >= opt.liveProbeFrames) break;
++      const bool deliver = !opt.liveProbeFrames && sofTicks_ && sequence_ > completedSequence_;
++      const bool sample = aeOn() && r_.bufDone >= nextAe;
++      if (deliver || sample) ops.cacheInvalidate(frameCpu(), r_.frameBytes);
++      if (deliver) {
          const uint64_t missing = sequence_ - completedSequence_ - 1;
-         ops.cacheInvalidate(frameCpu(), r_.frameBytes);
+-        ops.cacheInvalidate(frameCpu(), r_.frameBytes);
 +        const unsigned liveStride = aeStride();
 +        r_.liveBytes = liveStride * r_.height;
 +        if (rear_ && s.hasLens() && !focus.sample(s, frameCpu(), liveStride, r_.width, r_.height)) {
@@ -906,8 +916,15 @@
 +        }
          ops.liveFrame(frameCpu(), r_, sequence_, sofTicks_, missing);
          completedSequence_ = sequence_;
-       } else {
-@@ -1173,7 +1213,7 @@
+-      } else {
++      } else if (!opt.liveProbeFrames) {
+         ops.livePaced(1);
+       }
+       sofTicks_ = 0;
+-      if (aeOn() && r_.bufDone >= nextAe) {
++      if (sample) {
+         current = AeStep{};
+         current.exposure = r_.exposure;
          current.gain = r_.gain;
          aeSample(current);
          const auto &f = xf();
@@ -916,7 +933,7 @@
          if (opt.antiBandingHz && firstBufUs && r_.bufDone > 1 && last_ > firstBufUs) {
            const uint64_t spanFrames = (sequence_ > firstSeq) ? (sequence_ - firstSeq) : uint64_t(r_.bufDone - 1);
            const unsigned wantStage = spanFrames >= 30 ? 2u : spanFrames >= 6 ? 1u : 0u;
-@@ -1346,10 +1386,10 @@
+@@ -1346,10 +1387,10 @@
    // ------------------------------------------------------------------------------------------------------- exposure loop
    bool aeOn() const { return opt.ae && (!rear_ || !opt.pattern); }
    const ExposureFacts &xf() const { return rear_ ? kRearExposure : kFrontExposure; }
@@ -929,7 +946,7 @@
      if (!s.controlSensor(e, g)) return false;
      r_.aeWrites += 2;
      r_.exposure = e;
-@@ -1358,11 +1398,19 @@
+@@ -1358,14 +1399,21 @@
    }
    // The line stride the write master uses, from where the first frame ends (the buffer was zeroed; the statistics' rule): the
    // packed line, or rounded up to 16 bytes when the frame runs past packed lines (the tablet's rear: 5104).
@@ -941,14 +958,35 @@
        if (padded == bpl) return aeStride_ = bpl;
 +      if (strideProbe_) {
 +        const auto *tail = frameCpu() + strideProbe_;
-+        ops.cacheInvalidate(tail, 64);
 +        for (unsigned j = 0; j < 64; ++j)
 +          if (tail[j] != uint8_t(0x5b + j*73)) return aeStride_ = padded;
 +        return aeStride_ = bpl;
 +      }
        const uint64_t from = r_.frameBytes > 65536 ? r_.frameBytes - 65536 : 0;
        const uint8_t *frame = frameCpu();
-       ops.cacheInvalidate(frame + from, r_.frameBytes - from);
+-      ops.cacheInvalidate(frame + from, r_.frameBytes - from);
++      if (!opt.live) ops.cacheInvalidate(frame + from, r_.frameBytes - from);
+       uint64_t last = 0;
+       for (uint64_t i = r_.frameBytes; i-- > from;)
+         if (frame[i]) {
+@@ -1377,7 +1425,7 @@
+     return aeStride_;
+   }
+   // Rows in pairs at 64 places down the frame (all four Bayer positions), every pixel of them, from the buffer the last frame was
+-  // written to (invalidated from the caches first).
++  // written to. Only live capture holds an unarmed, synchronized target throughout sampling.
+   void aeSample(AeStep &st)
+   {
+     const uint32_t bpl = raw10Bytes(r_.width), stride = aeStride();
+@@ -1389,7 +1437,7 @@
+         const unsigned y = y0 + dy;
+         if (uint64_t(y) * stride + bpl > r_.frameBytes) break;
+         const uint8_t *line = frameCpu() + uint64_t(y) * stride;
+-        ops.cacheInvalidate(line, bpl);
++        if (!opt.live) ops.cacheInvalidate(line, bpl);
+         for (unsigned x = 0; x + 3 < r_.width; x += 4) {
+           const uint8_t *g = line + x / 4 * 5;
+           for (unsigned j = 0; j < 4; ++j) {
 @@ -1604,10 +1652,11 @@
      }
      pll0Off();
