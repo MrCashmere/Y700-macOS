@@ -271,7 +271,7 @@ c++ -std=c++20 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-
 
 [[test]]
 name = "camera"
-paths = ["drivers/soc/camera/", "drivers/common/rpmh/CmdDb.h", "boards/erhai/board.toml"]
+paths = ["drivers/soc/camera/", "drivers/common/rpmh/CmdDb.h", "drivers/common/include/Sm8750RpmhVote.h", "boards/erhai/board.toml"]
 run = '''
 make -s -C drivers/soc/camera test OUT="$OUT" CXX="c++ -fsanitize=address,undefined -fno-sanitize-recover=all"
 '''
@@ -1351,6 +1351,7 @@ python3 tests/tools/test_read_sleep_forensics.py
 name = "video-bringup"
 paths = [
   "drivers/soc/video/",
+  "drivers/common/include/Sm8750RpmhVote.h",
   "boards/erhai/board.toml",
   "pins/vendor-firmware.lock.toml",
 ]
@@ -1724,6 +1725,7 @@ c++ -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-
 name = "video-zerocopy"
 paths = [
   "drivers/soc/video/",
+  "drivers/common/include/Sm8750RpmhVote.h",
   "boards/erhai/board.toml",
   "pins/vendor-firmware.lock.toml",
 ]
@@ -1784,6 +1786,7 @@ done
 name = "video-encode"
 paths = [
   "drivers/soc/video/",
+  "drivers/common/include/Sm8750RpmhVote.h",
   "drivers/common/log/",
   "boards/erhai/board.toml",
   "pins/vendor-firmware.lock.toml",

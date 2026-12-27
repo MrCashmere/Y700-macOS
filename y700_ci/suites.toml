@@ -47,6 +47,7 @@ tm02 = "python3 -Bu y700_turnipmetal/lab.py --host-only"
 cold02 = "python3 -B y700_ci/models.py cold02"
 
 [groups.tm03]
+rpmh = "python3 -B y700_ci/test_rpmh_link.py"
 screen-policy = "python3 -B y700_turnipmetal/test_screen_policy.py"
 metal-candidate = "python3 -B y700_turnipmetal/metal_candidate/test_candidate.py"
 color = "python3 -B y700_turnipmetal/test_color.py"
@@ -100,6 +101,11 @@ wifi-tx = "python3 -B y700_perf/wifi/test.py"
 
 # Indirect inputs to compound jobs. Direct script names come from the commands.
 [inputs]
+"tm03.rpmh" = [
+    "y700_ci/test_rpmh_link.cpp", "y700_ci/test_rpmh_link.c", "y700_turnipmetal/tm03.py",
+    "y700_camera/", "y700-macos/drivers/soc/camera/", "y700-macos/drivers/soc/video/",
+    "y700-macos/drivers/common/include/Sm8750RpmhVote.h", "y700-macos/drivers/soc/gpu/",
+]
 "gates.toolkit-archive" = [
     "UniToolKit/", "VERSION", "NOTICE", "LICENSES/LicenseRef-MITNC-1.1.txt",
     "y700-macos/drivers/soc/sensors/make-erhai-sensor-pack.py", "y700_sdhc/make_y700_sensor_pack.py",
@@ -150,7 +156,7 @@ wifi-tx = "python3 -B y700_perf/wifi/test.py"
                      "y700-macos/drivers/soc/power/"]
 "ports.battery" = ["y700_dual/test_power_telemetry.cpp", "y700_dual/BatteryUpdates.h", "y700_dual/power_telemetry.py",
                    "y700-macos/drivers/soc/power/"]
-"ports.camera" = ["y700_camera/", "y700_camera/calibrated/test.cpp", "y700_camera/calibrated/test_cmio.m", "y700_camera/calibrated/test_cmio.py"]
+"ports.camera" = ["y700-macos/drivers/common/include/Sm8750RpmhVote.h", "y700_camera/", "y700_camera/calibrated/test.cpp", "y700_camera/calibrated/test_cmio.m", "y700_camera/calibrated/test_cmio.py"]
 "ports.touch" = ["y700_touch_dma/test_start.cpp", "y700_touch_dma/test_report.c", "y700_touch_dma/",
                  "y700_touch_dma/test_firmware.cpp", "y700_touch_dma/test_lifecycle.cpp",
                  "y700_touch_dma/test_frames.cpp", "y700_touch_dma/test_route.cpp", "y700_touch_dma/test_transport.cpp"]
@@ -171,6 +177,7 @@ wifi-tx = "python3 -B y700_perf/wifi/test.py"
     "y700_turnipmetal/test_texture.mm", "y700_turnipmetal/test_texture_bundle.py", "y700_turnipmetal/texture_bundle.py",
 ]
 "tm03.media" = [
+    "y700-macos/drivers/common/include/Sm8750RpmhVote.h",
     "y700_turnipmetal/media_tests/test_start.inc", "y700_turnipmetal/open_gop.patch",
     "y700_turnipmetal/tm03.py", "y700_turnipmetal/test_vpu.py", "y700_turnipmetal/test_thermal.py",
     "y700_turnipmetal/test_thermal.cpp", "y700_turnipmetal/test_bandwidth.cpp", "y700_turnipmetal/test_shot.cpp",

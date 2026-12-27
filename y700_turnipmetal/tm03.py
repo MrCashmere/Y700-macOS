@@ -130,6 +130,10 @@ inline bool unlock(Caller &c)
   if (!p) { status(c,h,kNoMemory); return; }
   auto &b = p->reply;'''))
     video_header(out)
+    # The v0.15 shared tree predates the joint camera/video declaration.
+    # All video consumers already search the generated board directory.
+    vote = board_firmware.direct(BOARD/'drivers/common/include/Sm8750RpmhVote.h')
+    shutil.copyfile(vote, out/vote.name)
     vpu.stage(video)
     return video
 

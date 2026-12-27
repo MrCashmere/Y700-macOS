@@ -76,6 +76,14 @@ class Products(unittest.TestCase):
                 with self.subTest(name=name, group=c):
                     self.assertNotEqual(before[c], self.build[c+"_version"]())
 
+    def test_rpmh_inputs_in_both_media_keys(self):
+        def keys():
+            return self.build["video_version"](), self.build["extra_version"]("camera")
+        before = keys()
+        self.mutate("drivers/common/include/Sm8750RpmhVote.h")
+        for old, new in zip(before, keys(), strict=True):
+            self.assertNotEqual(old, new)
+
     def test_new_include_and_non_inputs(self):
         key = self.build["keyboard_version"]
         before = key()

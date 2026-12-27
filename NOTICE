@@ -39,6 +39,10 @@ Y700 fork, R3 licensing update
   tu_cmd_buffer.cc, Copyright © 2016 Red Hat, 2016 Bas Nieuwenhuizen,
   based in part on work Copyright © 2015 Intel Corporation. LLVM sources
   and binaries, Mesa Git objects and compiled drivers are not included.
+  The shared camera and video command ABI in drivers/common/include/
+  Sm8750RpmhVote.h is from yzddmr6/onepluspad-2pro-macos, commit
+  3f00ed5f62d8b6eec98f1c7ca7974f389bcbe0ec, drivers/common/rpmh.
+  Copyright (c) 2026 yzddmr6 and contributors, BSD-2-Clause-Patent.
   The original upstream notice follows.
 
 onepluspad-2pro-macos: native macOS on the OnePlus Pad 2 Pro
