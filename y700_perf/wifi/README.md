@@ -25,3 +25,16 @@ in the target kernel and verify ownership across stalls and link changes.
 Compare throughput, CPU usage, drops, stalls, retransmits, temperature and
 power for sustained TX and RX on the same tablet, AP, channel and load.
 No device performance claim follows from this host test.
+
+## Station power save
+
+`python3 -B y700_perf/wifi/test_dtim.py` exercises the driver source in this
+checkout. It takes the level check from the join worker, runs the station
+turn with the RX data callbacks removed and follows shutdown through the
+first TX stop. The fixture withdraws authorization during request handling,
+interrupts each step of the WMI sequence, and starts a new association. It
+checks actual command bytes and distinguishes a queued mode from a hardware
+acknowledgment. It does not drive a radio or run full link teardown.
+
+The existing combined build still takes Wi-Fi from the original object
+archive. This test does not show that the booted driver sends these commands.

@@ -14,17 +14,45 @@ static Bridge bridge{AwdlState::Active};
 static Bridge *gAwdlBridge;
 static volatile uint32_t gPsWanted;
 static struct { uint32_t generation; } gNetLink;
-static struct { uint32_t psIdleMs; } gArgs;
+static struct { uint32_t psIdleMs, level, l8status; } gArgs;
 static Sta gSta;
 struct Radio { struct { uint32_t vdevId; } options; };
 static Radio gLink;
 static uint8_t gL8Out[kStaOutBytes + 64];
 static int result;
+static bool stopDuringRequests;
+static unsigned txStops, sends, follows;
+static struct {
+    bool on, live, txUp;
+    uint32_t saeArmedGeneration;
+    uint64_t associatedAt, nextPointers, lastStatus, nextCounters;
+    struct { unsigned length; void clear() { length = 0; } } earlyEap;
+} gL8;
+static struct DataPath { struct { unsigned relRecorded; } st; } gDp;
+static unsigned gSaeRelayDrained, gLevel7Owner;
+static bool gRelRecordsLogged;
+static void stackMark() {}
+static void reportStack(const char *) {}
+static void level8Selection() {}
+static void level8Follow(uint64_t) { ++follows; }
+static void level8PushEnterprisePmk() {}
+static void level8Requests(uint64_t) { if (stopDuringRequests) gSta.authorized = false; }
+static void awdlTurn(unsigned, uint64_t) {}
+static bool level8Transmit() { return true; }
+static void level8Pointers(uint64_t, const char *) { assert(false); }
+static void level8Releases(const char *, bool) { assert(false); }
+static void level8Status(uint64_t, const char *) { assert(false); }
+static void level8AskCounters() { assert(false); }
+static void dpTxStop(DataPath &) {
+    assert(!gL8.live && !gL8.txUp);
+    ++txStops;
+}
 static std::vector<uint32_t> sent;
 static void note(const char *, ...) {}
 
 static int linkSendWmi(Radio &radio, const uint8_t *data, uint32_t n)
 {
+    ++sends;
     assert(&radio == &gLink && sent.empty() && n && !(n % 4));
     for (unsigned i = 0; i < n; i += 4)
         sent.push_back(data[i] | uint32_t(data[i+1]) << 8 | uint32_t(data[i+2]) << 16 | uint32_t(data[i+3]) << 24);
@@ -38,7 +66,10 @@ static void turn(Command command, int rc = 1)
 {
     sent.clear();
     result = rc;
-    psTurn();
+    follows = 0;
+    const bool dispatched = gArgs.level >= 8 && gL8.on;
+    assert(worker(100) == dispatched);
+    assert(follows == (dispatched ? 2u : 0u));
     const auto id = gLink.options.vdevId;
     std::vector<uint32_t> expected;
     switch (command) {
@@ -58,6 +89,11 @@ static void turn(Command command, int rc = 1)
 static void start()
 {
     gPs = {};
+    gL8 = {};
+    gL8.live = gL8.txUp = gL8.on = true;
+    gL8.nextCounters = UINT64_MAX;
+    gArgs.level = 8;
+    gSta.authorized = true;
     gNetLink.generation = 11;
     gSta.options.flags = kStaFlagsDefault;
     gLink.options.vdevId = 7;
@@ -152,5 +188,38 @@ int main()
     turn(Idle);
     turn(On);
     assert(!std::strcmp(gPs.queued(), "on"));
+    for (int stop = 0; stop < 3; ++stop) {
+        start();
+        gArgs.level = 7;
+        turn(None);
+        gArgs.level = 8;
+        gL8.on = false;
+        turn(None);
+        gL8.on = true;
+        gL8.live = false;
+        turn(None);
+        gL8.live = true;
+        gSta.authorized = false;
+        turn(None);
+        gSta.authorized = true;
+        for (int j = 0; j < stop; ++j) turn(steps[j]);
+        turn(steps[stop], 0);
+        const unsigned before = sends, stopped = txStops;
+        stopDuringRequests = true;
+        turn(None);
+        stopDuringRequests = false;
+        assert(!gSta.authorized && sends == before);
+        gSta.authorized = true;
+        endStation();
+        assert(txStops == stopped + 1 && !gL8.live && !gL8.txUp);
+        turn(None);
+        assert(sends == before);
+        gNetLink.generation = staAssociationGeneration(0, gNetLink.generation);
+        gL8.live = gL8.txUp = true;
+        turn(Policy);
+        turn(Idle);
+        turn(On);
+    }
+    std::puts("PASS worker level, authorization withdrawal, TX stop and next association");
     std::puts("PASS station DTIM, inactivity, mode, busy, all send failures, AWDL, cancel and reassociation");
 }
