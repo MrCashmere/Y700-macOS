@@ -792,7 +792,7 @@ tools/build desktop --inputs /path/to/inputs --output /path/to/build --esp --per
   --reset-after 0 --layout linux-macos
 ```
 
-`desktop` 必须加 `--persistent-data`：系统盘从 `macos` 分区上的存储读写。`--esp` 让启动镜像从 ESP 读取 `BOOT.BIN`；`--reset-after 0` 关闭定时复位、打开启动守卫，安装包里的系统就这样构建（不加时默认 300 秒后复位，用于试验）。`--layout` 按布局算出系统盘大小，也可以不给布局而用 `--disk-size-mib`（默认 102400）。
+`desktop` 同时需要 `--persistent-data` 和 `--esp`。系统盘从 `macos` 分区上的存储读写。`--esp` 让启动镜像从 ESP 读取 `BOOT.BIN`；`--reset-after 0` 关闭定时复位、打开启动守卫，安装包里的系统就这样构建（不加时默认 300 秒后复位，用于试验）。`--layout` 按布局算出系统盘大小，也可以不给布局而用 `--disk-size-mib`（默认 102400）。
 
 产物：
 
@@ -810,7 +810,7 @@ tools/build desktop --inputs /path/to/inputs --output /path/to/build --esp --per
 tools/build boot --inputs /path/to/inputs --output /path/to/build
 ```
 
-它构建 XNU，链接 ArmCpu、ArmDTPlatform，编译原生驱动，经 `tools/build-support/kc/` 的链接器生成内核集合，再编入带 DarwinBoot 的板级 UEFI，产物 `boot.img` 是临时启动用的 Android v2 镜像。打包已有的桌面时加 `--persistent-data --data-seed /path/to/scratch-disk.img --project-image /path/to/scratch-project.img --trust-cache /path/to/graphics.trustcache --root-image /path/to/disk.img`，这几样必须互相匹配；`desktop` 会自动生成匹配的一套。
+它构建 XNU，链接 ArmCpu、ArmDTPlatform，编译原生驱动，经 `tools/build-support/kc/` 的链接器生成内核集合，再编入带 DarwinBoot 的板级 UEFI，产物 `boot.img` 是临时启动用的 Android v2 镜像。打包已有的桌面时加 `--esp --persistent-data --data-seed /path/to/scratch-disk.img --project-image /path/to/scratch-project.img --trust-cache /path/to/graphics.trustcache --root-image /path/to/disk.img`，这几样必须互相匹配；`desktop` 会自动生成匹配的一套。
 
 启动参数的默认值写在 [`tools/build`](../tools/build) 里。命令行超过 896 字节时，`tools/boot-build-kc.py` 把放不下的参数写进 Apple 设备树的 `/chosen/erhai-boot-args`，由 XNU 合并进 4096 字节的参数缓冲区。
 

@@ -792,7 +792,7 @@ tools/build desktop --inputs /path/to/inputs --output /path/to/build --esp --per
   --reset-after 0 --layout linux-macos
 ```
 
-`desktop` requires `--persistent-data`: the system disk is read from and written to the store on the `macos` partition. `--esp` makes the boot image read `BOOT.BIN` from the ESP; `--reset-after 0` turns the timed reset off and the boot guard on, which is how the system in a bundle is built (without it the system resets after 300 seconds, for experiments). `--layout` sizes the system disk for a layout; instead of a layout, `--disk-size-mib` (default 102400) can be given.
+`desktop` requires both `--persistent-data` and `--esp`. The system disk uses the store on the `macos` partition. `--esp` makes the boot image read `BOOT.BIN` from the ESP; `--reset-after 0` turns the timed reset off and the boot guard on, which is how the system in a bundle is built (without it the system resets after 300 seconds, for experiments). `--layout` sizes the system disk for a layout; instead of a layout, `--disk-size-mib` (default 102400) can be given.
 
 Products:
 
@@ -810,7 +810,7 @@ The desktop build first completes bundle metadata, signing and the recipe's file
 tools/build boot --inputs /path/to/inputs --output /path/to/build
 ```
 
-It builds XNU, links ArmCpu and ArmDTPlatform, compiles the native drivers, generates the kernel collection with the linker in `tools/build-support/kc/` and builds it into the board UEFI with DarwinBoot; the product `boot.img` is an Android v2 image for temporary boots. To pack an existing desktop, add `--persistent-data --data-seed /path/to/scratch-disk.img --project-image /path/to/scratch-project.img --trust-cache /path/to/graphics.trustcache --root-image /path/to/disk.img`; these must match each other, and `desktop` generates a matching set by itself.
+It builds XNU, links ArmCpu and ArmDTPlatform, compiles the native drivers, generates the kernel collection with the linker in `tools/build-support/kc/` and builds it into the board UEFI with DarwinBoot; the product `boot.img` is an Android v2 image for temporary boots. To pack an existing desktop, add `--esp --persistent-data --data-seed /path/to/scratch-disk.img --project-image /path/to/scratch-project.img --trust-cache /path/to/graphics.trustcache --root-image /path/to/disk.img`; these must match each other, and `desktop` generates a matching set by itself.
 
 The default boot arguments are in [`tools/build`](../tools/build). When the command line exceeds 896 bytes, `tools/boot-build-kc.py` writes the arguments that do not fit into `/chosen/erhai-boot-args` of the Apple device tree, which XNU merges into its 4096-byte argument buffer.
 

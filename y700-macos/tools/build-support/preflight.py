@@ -32,6 +32,7 @@ PROGRAMS = [
     ('zstd', 'zstd', 'prebuilt release archives', True),
     ('tar', 'tar', 'source archives and the APFS helper VM', True),
     ('cpio', 'cpio', 'the APFS helper VM', True),
+    ('unshare', 'util-linux', 'APFS image assembly', True),
     ('make', 'make', 'APFS tools and module', False),
     ('cc', 'gcc', 'APFS tools (mkapfs, apfsck)', False),
     # The pinned guest kernel headers (pins/image-tools.lock.toml) set CC = gcc-13 for the APFS module.
@@ -115,6 +116,16 @@ def check(output, inputs, pin, digest, *, prebuilt=False):
     if shutil.which('tar') and 'GNU tar' not in subprocess.run(['tar', '--version'], capture_output=True,
                                                                text=True).stdout:
         problems.append('host: tar is not GNU tar (the APFS helper VM copies it to keep owners and hard links)')
+    # image/system_disk.py invokes unshare -r for mkapfs. A binary in PATH alone is insufficient.
+    if sys.platform == 'linux' and shutil.which('unshare'):
+        try:
+            probe = subprocess.run(['unshare', '-r', 'true'], capture_output=True, text=True)
+        except OSError as error:
+            problems.append(f'host: unshare -r cannot start ({error})')
+        else:
+            if probe.returncode:
+                reason = probe.stderr.strip() or probe.stdout.strip() or f'exit {probe.returncode}'
+                problems.append(f'host: unshare -r failed ({reason.splitlines()[-1]}) for APFS image assembly')
     busybox = static_busybox()
     if not busybox:
         problems.append('host: a statically linked busybox is needed (APFS helper VM; Debian/Ubuntu package '

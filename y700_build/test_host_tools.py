@@ -2,21 +2,94 @@
 """Host build helpers on text and in-memory fixtures. No installer entry point is invoked."""
 import ast
 from hashlib import sha256
+import io
+import os
 from pathlib import Path
+import platform
 import runpy
 import shutil
 import struct
+import subprocess as sp
 import sys
-import tomllib
-import zlib
 import tempfile
+import tomllib
 import unittest
+import zlib
 from unittest.mock import MagicMock, patch
 
 REPO = Path(__file__).resolve().parents[1]/'y700-macos'
 
 
 sys.path.insert(0, str(REPO/'image'))
+
+
+class Requirements(unittest.TestCase):
+    def test_esp_and_persistent_data_travel_together(self):
+        main = runpy.run_path(str(REPO/'tools/build'))['main']
+        with tempfile.TemporaryDirectory() as folder:
+            def parse(target, *opts):
+                args = ['tools/build', target, '--output', folder, '--inputs', folder, *opts]
+                cache = {'prune': MagicMock(), 'resolve': MagicMock()}
+                dispatch = MagicMock()
+                with patch.object(sys, 'platform', 'linux'), patch.object(sys, 'argv', args), \
+                        patch.dict(main.__globals__, _dispatch=dispatch, product_cache_tools=lambda: cache), \
+                        patch.object(sys, 'stderr', io.StringIO()) as errors:
+                    try:
+                        main()
+                    except SystemExit as error:
+                        self.assertEqual(error.code, 2)
+                        dispatch.assert_not_called()
+                        cache['prune'].assert_not_called()
+                        return errors.getvalue()
+                    dispatch.assert_called_once()
+                    self.assertEqual(dispatch.call_args.args[0].target, target)
+                    cache['prune'].assert_called_once()
+                    return ''
+
+            for target, options in [('desktop', []), ('boot', ['--data-seed', 'seed', '--trust-cache', 'cache'])]:
+                with self.subTest(target=target):
+                    self.assertIn('--esp', parse(target, *options, '--persistent-data'))
+                    self.assertIn('--persistent-data', parse(target, *options, '--esp'))
+                    self.assertEqual(parse(target, *options, '--persistent-data', '--esp'), '')
+            self.assertEqual(parse('boot'), '')
+            self.assertIn('together', parse('boot', '--data-seed', 'seed', '--persistent-data', '--esp'))
+
+    def test_namespace_preflight(self):
+        check = runpy.run_path(str(REPO/'tools/build-support/preflight.py'))['check']
+        pins = tomllib.loads((REPO/'pins/kernel-build.lock.toml').read_text())
+        for prebuilt in (False, True):
+            for case in ('available', 'absent', 'refused', 'cannot start', 'darwin'):
+                with self.subTest(case=case, prebuilt=prebuilt), tempfile.TemporaryDirectory() as tmp:
+                    probes = []
+
+                    def command(args, **kw):
+                        if args[0] == 'unshare':
+                            probes.append(args)
+                            if case == 'cannot start':
+                                raise OSError('not executable')
+                            if case == 'refused':
+                                return sp.CompletedProcess(args, 1, '', 'permission denied')
+                        elif args[0] not in ('tar', 'cc'):
+                            raise AssertionError(args)
+                        return sp.CompletedProcess(args, 0, 'GNU tar', '')
+
+                    def which(name):
+                        return None if name == 'unshare' and case == 'absent' else '/fixture/'+name
+
+                    with patch.object(sys, 'platform', 'darwin' if case == 'darwin' else 'linux'), \
+                            patch.object(platform, 'machine', return_value='x86_64'), patch.object(os, 'access', return_value=True), \
+                            patch.object(shutil, 'which', which), patch.object(sp, 'run', command), \
+                            patch.dict(check.__globals__, library=lambda name: True, static_busybox=lambda: True,
+                                       apple_members=lambda *_: [], docker_problems=lambda _: [], free_gib=lambda _: (1000, tmp)):
+                        issues = check(Path(tmp), Path(tmp), pins, sha256, prebuilt=prebuilt)
+                    self.assertEqual(probes, [] if case in ('absent', 'darwin') else [['unshare', '-r', 'true']])
+                    relevant = [msg for msg in issues if 'unshare' in msg]
+                    if case in ('available', 'darwin'):
+                        self.assertEqual(relevant, [])
+                    else:
+                        self.assertEqual(len(relevant), 1)
+                        self.assertIn({'absent': 'not found', 'refused': 'permission denied',
+                                       'cannot start': 'not executable'}[case], relevant[0])
 
 
 class FileIdentity(unittest.TestCase):

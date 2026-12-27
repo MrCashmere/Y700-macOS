@@ -1612,7 +1612,7 @@ def main():
     parser.add_argument('--boot-arg', action='append', default=[], metavar='NAME[=VALUE]',
                         help='development boot or desktop: add a kernel boot argument, or replace the default of the same name '
                              '(repeatable)')
-    parser.add_argument('--esp', action='store_true', help='load the separate BOOT.BIN from the ESP at boot')
+    parser.add_argument('--esp', action='store_true', help='load BOOT.BIN from the ESP (required for desktop and seeded boot)')
     parser.add_argument('--persistent-data', action='store_true',
                         help='read and write the system disk on the macos partition (desktop and boot require it)')
     parser.add_argument('--cryptex-in-system', action='store_true',
@@ -1678,8 +1678,8 @@ def main():
         parser.error('bundle requires --layout (' + ', '.join(layouts) + ')')
     if args.layout and args.disk_size_mib:
         parser.error('--layout sizes the system disk; omit --disk-size-mib')
-    if (args.target == 'desktop' or (args.target == 'boot' and args.data_seed)) and not args.persistent_data:
-        parser.error('desktop and boot with a seed require --persistent-data: the system disk is read from the macos partition')
+    if (args.target == 'desktop' or (args.target == 'boot' and args.data_seed)) and not (args.persistent_data and args.esp):
+        parser.error('desktop and boot with a seed require --persistent-data and --esp')
     if args.cryptex_in_system and args.target not in ('desktop', 'volumes', 'bundle'):
         parser.error('--cryptex-in-system requires desktop, volumes or bundle')
     if args.update_only and (args.target != 'bundle' or args.esp_files):
