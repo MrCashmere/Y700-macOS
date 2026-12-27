@@ -4607,11 +4607,18 @@ extern "C" uint32_t sm8750_wifi_scan_done(int *result, uint32_t *published)
   return serial;
 }
 
-// Boot 10q: the station's power save (wanted: the boot argument, then the sysctl; applied: what the firmware was told for the
+// Boot 10q: the station's power save (wanted: the boot argument, then the sysctl; applied: last mode queued for the
 // association of `generation`), the firmware's device counters (the last answer) and the rates over a status interval.
 volatile uint32_t gPsWanted;
 struct PsState {
   uint32_t applied = 0, generation = 0, step = 0, changes = 0;
+  bool rejected = false;   // preserve the one-attempt rule separately from the last mode sent
+  bool modeSent = false;
+  const char *queued() const
+  {
+    if (!modeSent || generation != gNetLink.generation) return "unknown";
+    return applied ? "on" : "off";
+  }
 };
 PsState gPs;
 struct VdevCounters {
@@ -5681,10 +5688,10 @@ __attribute__((noinline)) void level8Rates(uint64_t now, const char *why)
   auto kbps = [ms](uint32_t bytes) -> uint32_t { return ms ? uint32_t(uint64_t(bytes) * 8 / ms) : 0; };
   if (ms)
     note("level 8 %s: over the last %llu ms: in %u kbit/s (%u frames), out %u kbit/s (%u frames, %u acked, %u not); power "
-         "save %s (%u change(s))",
+         "save last queued %s (%u change(s))",
          why, (unsigned long long)ms, kbps(st.rxBytes - gRates.rxBytes), st.rxFrames - gRates.rxFrames,
          kbps(st.txBytes - gRates.txBytes), st.txFrames - gRates.txFrames, st.txAcked - gRates.txAcked,
-         st.txNotAcked - gRates.txNotAcked, gPs.applied ? "on" : "off", gPs.changes);
+         st.txNotAcked - gRates.txNotAcked, gPs.queued(), gPs.changes);
   gRates.at = now;
   gRates.rxBytes = st.rxBytes;
   gRates.txBytes = st.txBytes;
@@ -5768,42 +5775,49 @@ bool level8Counters(uint32_t id, const uint8_t *payload, uint32_t length)
 }
 
 // The station's power save (boot 10q): once the port is open, the firmware is told what is wanted (the boot argument, then the
-// sysctl), each change logged; level 7 turns it off at every join, so a new association starts from off. One command per turn.
+// sysctl). Level 7 queues off at join when station parameters are enabled. One command per turn.
 __attribute__((noinline)) void psTurn()
 {
   if (gPs.generation != gNetLink.generation) {
     gPs.generation = gNetLink.generation;
+    gPs.rejected = false;
+    gPs.modeSent = (gSta.options.flags & kStaFlagParams) != 0;
     gPs.applied = 0;
     gPs.step = 0;
   }
   const bool awdlActive = gAwdlBridge && gAwdlBridge->state != AwdlState::Off;
   const uint32_t want = (!awdlActive && __atomic_load_n(&gPsWanted, __ATOMIC_ACQUIRE)) ? 1u : 0u;
   if (want == gPs.applied) {
-    if (!want) gPs.step = 0;
-    if (gPs.step == 0) return;
+    gPs.step = 0;
+    gPs.rejected = false;
+    return;
   }
+  if (gPs.rejected) return;
   WmiWriter w;
   uint32_t n = 0;
   if (want && gPs.step == 0)
+    n = assocBuildVdevSetParam(w, gL8Out, sizeof gL8Out, gLink.options.vdevId, kWmiVdevParamDtimPolicy, kWmiDtimPolicyStick);
+  else if (want && gPs.step == 1)
     n = assocBuildStaPsParam(w, gL8Out, sizeof gL8Out, gLink.options.vdevId, kWmiStaPsParamInactivityTime, gArgs.psIdleMs);
   else
     n = assocBuildPowersaveMode(w, gL8Out, sizeof gL8Out, gLink.options.vdevId, want ? kWmiStaPsOn : kWmiStaPsOff);
   const int rc = n ? linkSendWmi(gLink, gL8Out, n) : -1;
   if (rc == 0) return;   // the transport is busy: the next turn
   if (rc < 0) {
-    note("level 8: power save %s: the command could not be sent (it stays %s)", want ? "on" : "off", gPs.applied ? "on" : "off");
+    note("level 8: power save %s: command not sent (last queued mode %s)", want ? "on" : "off", gPs.queued());
     gPs.step = 0;
-    gPs.applied = want;   // not tried again until the next change
+    gPs.rejected = true;
     return;
   }
-  if (want && gPs.step == 0) {
-    gPs.step = 1;   // the inactivity time first, then the mode
+  if (want && gPs.step < 2) {
+    ++gPs.step;
     return;
   }
   gPs.step = 0;
   gPs.applied = want;
+  gPs.modeSent = true;
   ++gPs.changes;
-  note("level 8: power save %s (the station's mode %u%s), association generation %u, change %u (%s)",
+  note("level 8: queued power save %s (the station's mode %u%s), association generation %u, change %u (%s)",
        want ? "on" : "off", want, want ? ", dozing after the inactivity time" : "", gPs.generation, gPs.changes,
        awdlActive ? "AWDL active" : "machdep.sm8750_wifi_ps");
 }
