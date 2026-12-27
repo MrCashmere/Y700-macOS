@@ -252,6 +252,7 @@ int em_parse_fdt(
     // 2. Walk FDT structure block.
     em_u32 pos = off_dt_struct;
     em_u32 struct_end = off_dt_struct + size_dt_struct;
+    em_u32 terminated_prefix = 0U;
     struct em_node_frame stack[EM_MAX_DEPTH];
     em_u32 depth = 0U;
     int seen_root = 0, seen_ddr = 0, seen_resv = 0, saw_end = 0;
@@ -319,9 +320,13 @@ int em_parse_fdt(
             em_u32 nameoff = em_be32(blob + pos + 4U);
             pos += 8U;
             if (nameoff >= size_dt_strings) return 0;
-            em_u32 s_scan = nameoff;
-            while (s_scan < size_dt_strings && blob[off_dt_strings + s_scan] != 0U) ++s_scan;
-            if (s_scan >= size_dt_strings) return 0;
+            // A NUL at offset n terminates every string starting at or before n, including suffixes.
+            if (nameoff >= terminated_prefix) {
+                em_u32 s_scan = nameoff;
+                while (s_scan < size_dt_strings && blob[off_dt_strings + s_scan] != 0U) ++s_scan;
+                if (s_scan >= size_dt_strings) return 0;
+                terminated_prefix = s_scan + 1U;
+            }
             const char *key = (const char *)(blob + off_dt_strings + nameoff);
             if (plen > struct_end - pos) return 0;
             em_u32 padded = (plen + 3U) & ~3U;
