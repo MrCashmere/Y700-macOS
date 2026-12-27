@@ -233,7 +233,11 @@ wifi-tx = "python3 -B y700_perf/wifi/test.py"
 "candidates.wifi-tx" = ["y700-macos/drivers/soc/wifi/", "y700_perf/wifi/"]
 "ports.ufs" = ["y700_ufs/", "y700-macos/drivers/soc/ufs/"]
 "candidates.ufs-delivery" = ["y700_perf/ufs_delivery/", "y700_perf/ufs_delivery/test_stack.cpp", "y700-macos/drivers/soc/ufs/UfsAsyncQueue.h"]
-"ports.dp-guard" = ["y700_dp/test_dp_guard.cpp", "y700_dp/live.py", "y700_usb3/coexist/", "y700_turnipmetal/external.py"]
+"ports.dp-guard" = [
+    "y700_dp/test_dp_guard.cpp", "y700_dp/live.py", "y700_dp/prepare.py", "y700_dp/external_patch.py",
+    "y700_dp/LiveDock.h", "y700_dp/DockRegisters.inc", "y700_usb3/coexist/", "y700_usb3/dp_audio/",
+    "y700_turnipmetal/display.py", "y700_turnipmetal/external.py", "y700_turnipmetal/DpOutputPolicyTm03.h",
+]
 "ports.sleep-clock" = ["y700_turnipmetal/test_sleep_clock.cpp", "y700_turnipmetal/dock_sleep.py", "y700_charge/", "y700-macos/drivers/soc/power/"]
 "ports.playback" = ["y700_headset/test_playback.cpp", "y700_headset/", "y700_usb3/dp_audio/", "y700-macos/drivers/soc/audio/"]
 "candidates.gpio" = ["y700_touch_dma/"]

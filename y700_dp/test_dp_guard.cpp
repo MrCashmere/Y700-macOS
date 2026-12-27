@@ -19,6 +19,7 @@ struct Rig {
     uint8_t gcc{}, ref{}, disp{}, qmp{}, dp{};
     unsigned fault=~0u, value=~0u, gates=0, writes=0, reads=0, sharedWrites=0;
     void (*afterGate)(Rig &)=nullptr, (*afterSleep)(Rig &)=nullptr;
+    void (*afterIrq)(Rig &)=nullptr;
 
     // The segment is consumed and the sink's pointer advances before a lost reply.
     std::vector<uint8_t> edid=multiBlockEdid(), fifo;
@@ -26,7 +27,11 @@ struct Rig {
     unsigned loseAt=0, lost=0, failure=kHwIntrTimeout;
     bool shortRead=false, cancel=false, revoke=false, loseClock=false, adjust=false;
     unsigned beforeLoss=0, readsAtLoss=0, loseAtDelay=0, capReads=0, zeroCaps=0, sinkCount=1;
-    bool branch=false;
+    bool branch=false, mdpOff=false;
+    unsigned irqs=0, irqReply=kHwIntrAuxDone;
+    bool auxOff=false;
+    unsigned unclocked=0;
+    uint8_t align=1, lanes=0x77;
     int index=0;
     uint8_t reply[kDpEdidAuxChunk]{};
 
@@ -48,6 +53,13 @@ struct Rig {
             } else if (addr==0x90) reply[0]=lab.supportsFec;
             else if (addr==kDpSinkCount) {
                 reply[0]=uint8_t(sinkCount);
+                if (size==kDpHpdIrqBytes) {
+                    ++irqs;
+                    interrupt=irqReply;
+                    reply[1]=4; // CP_IRQ, no topology change on its own
+                    reply[2]=reply[3]=lanes;
+                    reply[4]=align;
+                }
             } else if (addr==0x202) {
                 if (adjust) {
                     // Clock recovery asks for a new drive, then the training
@@ -123,6 +135,7 @@ bool start(const DpExternalTiming &,bool,const uint32_t *epoch,uint32_t ticket) 
 
 static uint32_t mmioRd32(volatile uint8_t *base,unsigned off) {
     auto &r=*rig;
+    if (r.auxOff && (base==&r.dp || base==&r.qmp)) ++r.unclocked;
     if (base==&r.gcc || base==&r.ref) {
         if (off==r.fault) return r.value;
         if (off==hw::kGccUsb3PhyGdsc) return hw::kGdscPwrOn;
@@ -131,6 +144,8 @@ static uint32_t mmioRd32(volatile uint8_t *base,unsigned off) {
     }
     if (base==&r.disp) {
         if (off==kHwCcMdssGdsc) return hw::kGdscPwrOn;
+        if (off==y700dp::kDisplayMdp && r.mdpOff) return hw::kCbcrClkOff;
+        if (off==kCcDpAux && r.auxOff) return hw::kCbcrClkOff;
         return off==kCcDpLink || off==kCcDpLinkIntf || off==kCcDpAux;
     }
     if (base==&r.qmp) {
@@ -142,6 +157,11 @@ static uint32_t mmioRd32(volatile uint8_t *base,unsigned off) {
     if (off==kAhbIntrStatus) return r.interrupt;
     if (off==kHwDpAux+kHwAuxData) {
         int i=r.index++;
+        if (r.afterIrq && r.irqs && i==int(kDpHpdIrqBytes)-1) {
+            auto change=r.afterIrq;
+            r.afterIrq=nullptr;
+            change(r);
+        }
         return i<0 ? 0 : (unsigned(i+(r.shortRead && i==7))<<16)|(unsigned(r.reply[i])<<8);
     }
     if (off==kHwDpLink+kLinkMainlinkReady) return 1u | (0xfu<<3);
@@ -149,6 +169,7 @@ static uint32_t mmioRd32(volatile uint8_t *base,unsigned off) {
 }
 static void mmioWr32(volatile uint8_t *base,unsigned off,unsigned v) {
     auto &r=*rig;
+    if (r.auxOff && (base==&r.dp || base==&r.qmp)) ++r.unclocked;
     if (base==&r.qmp) {
         ++r.writes;
         if (off<kQmpDpSerdes) ++r.sharedWrites;
@@ -239,6 +260,11 @@ static void clocks() {
 }
 
 static void admission() {
+    Rig dark;
+    dark.mdpOff=true;
+    CHECK(!dark.b.displayReady() && !dark.writes && !dark.capReads);
+    dark.mdpOff=false;
+    CHECK(dark.b.displayReady() && !dark.writes && !dark.capReads);
     // A zero revision already reaches the worker retry policy. Do not turn
     // the first 16-byte ACK into a new blocking loop ahead of training.
     Rig slow;
@@ -343,6 +369,78 @@ static void edid() {
     }
 }
 
+// Compare the IRQ cases in 1732f323 against the existing Y700 policy.
+// Exercise the FC worker's actual IRQ predicate, including the DSC check.
+// The raw cached EDID also describes audio and modes absent from the menu.
+static void irq() {
+    const PortState port{true,true,true,true,kMuxUsb3Dp,0,4,kSvidDp};
+    for (bool branch : {false,true}) {
+        Rig r;
+        r.branch=branch;
+        r.b.reconcile(port,true,false);
+        CHECK(r.active && r.b.linkUp());
+        const auto starts=r.b.activations(), reads=r.bursts;
+        for (unsigned i=0;i<32;++i) CHECK(r.b.healthyIrq());
+        CHECK(r.irqs==32 && r.bursts==reads && r.b.activations()==starts);
+        r.lanes=0x17;
+        CHECK(!r.b.healthyIrq());
+        r.lanes=0x77;
+        r.align=0x41;
+        r.sinkCount=0;
+        CHECK(r.b.healthyIrq()==!branch);
+        r.sinkCount=2;
+        CHECK(r.b.healthyIrq()==!branch && r.bursts==reads);
+        r.sinkCount=1;
+        CHECK(r.b.healthyIrq()==!branch);
+        CHECK(r.bursts==reads && r.b.activations()==starts);
+        r.b.fDsc.fec=true;
+        r.align=1;
+        CHECK(!r.b.healthyIrq());
+        r.b.fDsc.fec=false;
+        CHECK(r.b.healthyIrq() && r.active);
+        const auto done=r.bursts, irqs=r.irqs;
+        r.irqReply=kHwIntrTimeout;
+        CHECK(!r.b.healthyIrq() && r.irqs==irqs+8); // existing native AUX budget
+        r.irqReply=kHwIntrPllUnlock;
+        CHECK(!r.b.healthyIrq() && r.irqs==irqs+9 && r.bursts==done);
+        CHECK(r.active && r.b.activations()==starts);
+    }
+    // A branch change must return to the worker after one status read.
+    // The last status byte can already be stale. No E-DDC scan can prove
+    // the stream is still safe, even when it would return identical bytes.
+    for (void (*change)(Rig &) : {+[](Rig &s){s.edid[12]^=1; seal(s.edid.data());},
+                                  +[](Rig &s){s.edid.back()^=1;},
+                                  +[](Rig &s){s.loseAt=496; s.lost=1; s.failure=kHwIntrTimeout;},
+                                  +[](Rig &s){s.loseAt=496; s.lost=1; s.failure=kHwIntrAuxDone;},
+                                  +[](Rig &s){s.sinkCount=0;}, +[](Rig &s){s.lanes=0x17;},
+                                  +[](Rig &s){++s.epoch;}, +[](Rig &s){s.leased=false;},
+                                  +[](Rig &s){s.auxOff=true;}}) {
+        Rig r;
+        r.branch=true;
+        r.b.reconcile(port,true,false);
+        CHECK(r.active && r.b.linkUp());
+        const auto original=r.edid;
+        const auto transfers=r.b.fAuxTransfers, bursts=r.bursts;
+        r.align=0x41;
+        r.afterIrq=change;
+        CHECK(!r.b.healthyIrq());
+        CHECK(!r.afterIrq && !r.unclocked && r.irqs==1);
+        CHECK(r.b.fAuxTransfers==transfers+1 && r.bursts==bursts);
+        size_t n=0;
+        auto *saved=r.b.audioEdid(n);
+        CHECK(saved && n==original.size() && std::equal(original.begin(),original.end(),saved));
+        CHECK(r.b.activations()==1 && r.active); // stop belongs to the worker
+        if (r.auxOff) {
+            r.b.reconcile({},false,false);
+            CHECK(r.b.stopPending() && r.active && r.b.fGatesOwned && !r.unclocked);
+            CHECK(r.b.fAuxTransfers==transfers+1);
+            r.auxOff=false;
+            r.b.reconcile({},false,false);
+            CHECK(!r.b.stopPending() && !r.active && !r.b.fGatesOwned && !r.unclocked);
+        }
+    }
+}
+
 int main() {
     clocks();
     std::printf("DP retraining failures: %d\n",failures);
@@ -350,5 +448,8 @@ int main() {
     edid();
     admission();
     std::printf("DP EDID/AUX failures: %d\n",failures-before);
+    before=failures;
+    irq();
+    std::printf("DP IRQ failures: %d\n",failures-before);
     return failures!=0;
 }
