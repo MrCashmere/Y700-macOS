@@ -5,6 +5,60 @@ bool dpHeld = false, dpDeferredStop = false;
 unsigned dpPages = 0;
 
 #ifdef Y700_TM03
+// Origin: yzddmr6/onepluspad-2pro-macos c7efd7cf8c7ebcf799753479950b35c6cbeeb72d, DpuFlip.h.
+// Copyright (c) 2026 yzddMr6 and contributors (BSD-2-Clause-Patent).
+// Both outputs use this Flipper under the same lock. MULTI leaves the first
+// syndrome in place. Only the original restore paths acknowledge the bank.
+bool faultSeen = false;
+uint64_t panelFaults = 0, dpFaults = 0, unknownFaults = 0;
+uint32_t fsr() {
+    const uint32_t status = smmuOn ? hw.smmuRd(plan.cb + smmu::kFsr) : 0;
+    if (!(status & smmu::kFsrFaults)) {
+        faultSeen = false;
+        return status;
+    }
+    if (status == ~0u || faultSeen) return status;
+    faultSeen = true;
+    const uint32_t hi = hw.smmuRd(plan.cb + smmu::kFarHi);
+    const uint32_t lo = hw.smmuRd(plan.cb + smmu::kFarLo);
+    const uint32_t syndrome = hw.smmuRd(plan.cb + smmu::kFsynr0);
+    const char *window = "unknown";
+    uint64_t *count = &unknownFaults;
+    if (!hi && lo >= smmu::kWindowBase && lo < smmu::slotIova(smmu::kSlots)) {
+        window = "panel";
+        count = &panelFaults;
+    } else if (!hi && lo >= smmu::kCursorWindowBase && lo < smmu::cursorSlotIova(smmu::kCursorSlots)) {
+        window = "cursor";
+        count = &panelFaults;
+    } else if (!hi && lo >= y700window::first && lo < y700window::base(y700window::total)) {
+        constexpr const char *names[] = {"copy0","copy1","direct0","direct1"};
+        static_assert(sizeof(names)/sizeof(*names) == y700window::total);
+        window = names[(lo-y700window::first)/y700window::span];
+        count = &dpFaults;
+    }
+    ++*count;
+    hw.note("SMMU fault window=%s fsr %08x far %08x%08x fsynr0 %08x (panel %llu DP %llu unknown %llu)",
+            window,status,hi,lo,syndrome,(unsigned long long)panelFaults,
+            (unsigned long long)dpFaults,(unsigned long long)unknownFaults);
+    return status;
+}
+
+// Origin: yzddmr6/onepluspad-2pro-macos 2dded0f3deb0b197c9551da2c61c58c58b45e58d, DpuFlip.cpp.
+// Like the root, these L3 pages live for the boot, independently of CTL1 leases.
+bool dpAllocTables() {
+    uint64_t *cpu = nullptr, pa = 0;
+    if (!hw.allocDpTables(&cpu,&pa) || !cpu || !pa || (pa & 0x3fff) ||
+        plan.pasize >= 6 || pa > (1ull << smmu::kPaBits[plan.pasize])-smmu::kDpTableBytes) return false;
+    const auto end = pa+smmu::kDpTableBytes;
+    if ((pa < tables.pa+smmu::kTableBytes && tables.pa < end) ||
+        (pa < guardPa+4096ull*smmu::kGuardPages && guardPa < end)) return false;
+    for (auto p=pa; p<end; p+=4096)
+        if (!smmu::managedPage(p)) return false;
+    tables.dpCpu = cpu;
+    tables.dpPa = pa;
+    return true;
+}
+
 // Keep the selected stream-match and routing words from the original survey.
 // The same context bank number alone does not identify the same stream set.
 uint32_t dpSmr = 0, dpS2cr = 0, dpSctlr = 0;
@@ -39,6 +93,9 @@ bool dpBankRouted() {
 }
 
 bool dpBankLive() {
+#ifdef Y700_TM03
+    if (!tables.dpCpu) return false;
+#endif
     if (!dpBankRouted()) return false;
     SmmuIo io{hw};
     const auto have = smmu::readBank(io,plan.cb);
@@ -59,10 +116,17 @@ bool dpSync() {
 }
 
 uint64_t *dpPtes(unsigned i) {
+#ifdef Y700_TM03
+    return tables.dpCpu + i*y700window::ptes;
+#else
     return tables.page(smmu::kDpFirstPage + i*y700window::l3);
+#endif
 }
 
 bool dpInstall(unsigned i, unsigned n) {
+#ifdef Y700_TM03
+    if (!tables.dpCpu) return false;
+#endif
     if (i >= y700window::total || !n || n > y700window::ptes-smmu::kGuardPages ||
         plan.pasize >= 6 || (guardPa & 0x3fff)) return false;
     auto *pte = dpPtes(i);

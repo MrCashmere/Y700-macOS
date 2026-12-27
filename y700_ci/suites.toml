@@ -192,7 +192,7 @@ wifi-tx = "python3 -B y700_perf/wifi/test.py"
 "tm03.display" = [
     "y700_turnipmetal/ModeBlock.inc", "y700_turnipmetal/test_dp_modes.inc", "y700_dp/live.py",
     "y700_turnipmetal/test_panel_frames.c", "y700-macos/userland/bench/erhai-bench.c",
-    "y700_turnipmetal/display.py", "y700_turnipmetal/panel.py", "y700_turnipmetal/external.py",
+    "y700_turnipmetal/display.py", "y700_turnipmetal/panel.py", "y700_turnipmetal/DpBank.inc", "y700_turnipmetal/external.py",
     "y700_turnipmetal/test_panel.cpp", "y700_turnipmetal/test_panel_writes.cpp", "y700_turnipmetal/test_boot_reply.cpp", "y700_turnipmetal/test_windows.cpp",
     "y700_turnipmetal/test_readout.cpp", "y700_turnipmetal/test_external.cpp", "y700_turnipmetal/test_dp_stop.py",
     "y700_turnipmetal/test_bands.cpp", "y700_turnipmetal/test_bands.py", "y700_turnipmetal/test_cursor_queue.py",

@@ -40,7 +40,8 @@ static void exercise(bool second) {
     q.cursor=curReq(&cursorImage,930,600);
     CHECK(f.request(q,true)==kSm8750DpuFlipShown);
     const auto scan = f.current;
-    const auto previous = std::vector<uint64_t>(r.ram.cpu.begin(),r.ram.cpu.begin()+sm::kDpFirstPage*512);
+    constexpr unsigned panelPages=sm::kCursorL3FirstPage+sm::kCursorSlots*sm::kCursorL3PerSlot;
+    const auto previous = std::vector<uint64_t>(r.ram.cpu.begin(),r.ram.cpu.begin()+panelPages*512);
     for (unsigned width : {2560u,3840u}) {
         unsigned height=width*9/16;
         const auto image=y700frame::native(width,height);
@@ -203,8 +204,19 @@ static void exercise(bool second) {
     CHECK(f.dpOpen(pool,3840,2160));
     FakeSurface borrowed(0x960000000ull,33316864);
     CHECK(f.dpPin(3840,2160,0,{&borrowed,&borrowed,0})==win::Pin::ready);
+#ifdef Y700_TM03
+    r.smmu.fault(win::direct(0),3,2);
+    const auto reads=r.hw.syndromeReads;
+    if (second) CHECK(!f.dpWindowLive(win::direct(0),3840,2160));
+#else
     cb[r.smmu.cb()+sm::kFsr]=2;
+#endif
     f.watch();
+#ifdef Y700_TM03
+    CHECK(!f.dpWindowLive(win::direct(0),3840,2160));
+    CHECK(r.hw.said("window=direct0") && r.hw.syndromeReads==reads+3);
+    CHECK((cb[r.smmu.cb()+sm::kFsr]&sm::kFsrFaults) && borrowed.uses==1 && borrowed.refs==1);
+#endif
     CHECK(f.dpHeld && f.dpDeferredStop && f.smmuOn && f.state==State::failed && pool.pinned);
     uint64_t pa=0;
     CHECK(r.smmu.translate(win::first,&pa) && pa==pool.pa(0,0));
@@ -238,6 +250,104 @@ static void exercise(bool second) {
 #endif
 }
 #ifdef Y700_TM03
+// A second observer must still reject the bank. MULTI does not replace the
+// first fault's syndrome, and only the normal stop path may acknowledge it.
+static void faultWindows() {
+    Rig r;
+    CHECK(r.ready());
+    auto &f=r.f;
+    Pool pool;
+    CHECK(f.dpOpen(pool,2560,1440));
+    auto &regs=r.smmu.regs;
+    const auto cb=r.smmu.cb();
+    const auto writes=r.smmu.writes.size();
+    auto sample=[&](uint32_t lo,uint32_t hi,const char *window) {
+        const auto reads=r.hw.syndromeReads;
+        r.hw.notes.clear();
+        r.smmu.fault(lo,3,2);
+        regs[cb+sm::kFarHi]=hi;
+        CHECK(!f.dpWindowLive(win::first,2560,1440));
+        CHECK(r.hw.said(window) && r.hw.said("fsynr0 00000003"));
+        r.smmu.fault(sm::kWindowBase,1,4);
+        CHECK(!f.dpOpen(pool,2560,1440) && (f.fsr() & sm::kFsrFaults));
+        CHECK(r.hw.syndromeReads==reads+3 && r.hw.notes.size()==1);
+        CHECK(regs[cb+sm::kFsr]==(2u|(1u<<31)) && r.smmu.writes.size()==writes);
+        // Model the next clean observation between independent syndromes.
+        regs[cb+sm::kFsr]=0;
+        CHECK(f.dpWindowLive(win::first,2560,1440));
+    };
+    sample(sm::kWindowBase-1,0,"window=unknown");
+    sample(sm::kWindowBase,0,"window=panel");
+    sample(sm::slotIova(sm::kSlots)-1,0,"window=panel");
+    sample(sm::kCursorWindowBase,0,"window=cursor");
+    sample(win::first-1,0,"window=cursor");
+    sample(win::first,0,"window=copy0");
+    sample(win::base(1)-1,0,"window=copy0");
+    sample(win::base(1),0,"window=copy1");
+    sample(win::direct(0),0,"window=direct0");
+    sample(win::direct(1),0,"window=direct1");
+    sample(0x2a7fffff,0,"window=direct1");
+    sample(0x2a800000,0,"window=unknown");
+    sample(win::first,1,"window=unknown");
+    sample(~0u,~0u,"window=unknown");
+    CHECK(f.panelFaults==4 && f.dpFaults==6 && f.unknownFaults==4);
+    r.hw.notes.clear();
+    const auto reads=r.hw.syndromeReads;
+    regs[cb+sm::kFsr]=~0u;
+    CHECK(!f.dpWindowLive(win::first,2560,1440) && f.fsr()==~0u);
+    CHECK(r.hw.syndromeReads==reads && r.hw.notes.empty() && r.smmu.writes.size()==writes);
+    regs[cb+sm::kFsr]=0;
+    CHECK(f.dpClose(pool));
+}
+
+static void separateTables() {
+    // The descriptor can exist even when getPhysicalSegment or the
+    // subsequent overlap / managed-page check rejects it before publication.
+    for (auto pa : {0x8c3001000ull,0x8c1000000ull,0x8c2000000ull,0xb00000000ull}) {
+        Rig rejected;
+        rejected.hw.dpTablePa=pa;
+        CHECK(rejected.ready() && !rejected.f.tables.dpCpu && !rejected.f.tables.dpPa);
+        CHECK(!rejected.hw.dpTableMemory && !rejected.ram.dp && rejected.hw.descriptor.releases==1);
+        CHECK(!rejected.hw.dpRam.cleans && !sm::lookup(rejected.f.tables,win::first).ok);
+    }
+    Rig shortRoot;
+    shortRoot.hw.tableBudget=145;
+    CHECK(!shortRoot.ready() && !shortRoot.f.smmuOn && !shortRoot.ram.dp && shortRoot.smmu.writes.empty());
+    Rig low;
+    low.hw.tableBudget=146;
+    const bool ready=low.ready();
+    CHECK(ready);
+    CHECK(!low.hw.dpTableMemory && !low.hw.descriptor.releases);
+    if (ready) {
+        Pool pool;
+        FakeSurface desk(0x8e0000000ull,7616*3040), producer(0x960000000ull,14819328);
+        auto q=req(&desk,7616);
+        CHECK(low.f.request(q,true)==kSm8750DpuFlipShown);
+        const auto writes=low.smmu.writes.size();
+        CHECK(!low.ram.dp && !low.f.dpOpen(pool,2560,1440) && !pool.allocations);
+        CHECK(!low.f.dpInstall(0,1));
+        CHECK(low.f.dpPin(2560,1440,0,{&producer,&producer,0})==win::Pin::blocked);
+        CHECK(!producer.uses && !producer.refs && !low.f.dpWindowLive(win::first,2560,1440));
+        CHECK(low.smmu.writes.size()==writes && low.f.dpClose(pool) && low.f.dpUnpin(0));
+        for (unsigned i=0;i<win::total*win::l3;++i)
+            CHECK(!low.f.tables.page(sm::kL2Page)[(win::first>>21)+i]);
+        low.f.revert("test");
+        CHECK(!desk.refs);
+    }
+    Rig full;
+    CHECK(full.ready() && full.ram.cpu.size()==146*512 && full.ram.dp && full.hw.dpRam.cpu.size()==68*512);
+    CHECK(full.hw.dpTableMemory && !full.hw.descriptor.releases);
+    auto &f=full.f;
+    const unsigned n=win::ptes-sm::kGuardPages;
+    std::fill_n(f.pages,n,0x960000000ull);
+    CHECK(!f.dpInstall(win::total,n) && !f.dpInstall(win::total-1,n+1));
+    CHECK(f.dpInstall(win::total-1,n) && full.ram.coherent());
+    const auto last=win::base(win::total)-1;
+    uint64_t pa=0;
+    CHECK(full.smmu.translate(last,&pa) && pa==f.guardPa+16383);
+    CHECK(sm::lookup(f.tables,last).pa==pa && !sm::lookup(f.tables,last+1).ok);
+}
+
 // A boot bank that was enabled must not be re-enabled with a partial root.
 static void restoreEnabled() {
     BootTables boot;
@@ -287,6 +397,8 @@ int main() {
         CHECK(!r.ready() && r.smmu.writes.empty() && r.hw.said("route changed since survey"));
     }
     restoreEnabled();
+    faultWindows();
+    separateTables();
 #endif
     exercise(false);
     exercise(true);

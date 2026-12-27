@@ -19,6 +19,30 @@ def section(s, begin, end):
 
 def smmu(s):
     s = once(s, '#include "DpuSurvey.h"', '#include "DpuSurvey.h"\n#include "DpWindow.h"')
+    if os.environ.get('Y700_TM03'):
+        # Origin: yzddmr6/onepluspad-2pro-macos 2dded0f3deb0b197c9551da2c61c58c58b45e58d, DpuSmmu.h.
+        # Copyright (c) 2026 yzddMr6 and contributors (BSD-2-Clause-Patent).
+        # Publish both pools before enableBank's existing sync. The panel's
+        # descriptors and the four Y700 windows retain their original indices.
+        s = once(s, 'struct Tables {', '''constexpr unsigned kDpTablePages = y700window::total*y700window::l3;
+constexpr uint64_t kDpTableBytes = uint64_t(kDpTablePages)*4096;
+static_assert(kTablePages == 146 && kDpTablePages == 68 && kSlotPages >= y700window::ptes);
+static_assert(cursorSlotIova(kCursorSlots) <= y700window::first);
+struct Tables {''')
+        s = once(s, '  Stage stage = Stage::s1;\n  uint64_t *page(', '''  Stage stage = Stage::s1;
+  uint64_t *dpCpu = nullptr;
+  uint64_t dpPa = 0;
+  uint64_t *page(''')
+        s = once(s, '  clean(t.cpu, size_t(kTableBytes));', '''  if (t.dpCpu) {
+    for (size_t i=0; i<kDpTablePages*512; ++i) t.dpCpu[i]=0;
+    clean(t.dpCpu, size_t(kDpTableBytes));
+    for (unsigned k=0; k<kDpTablePages; ++k)
+      l2[(y700window::first>>21)+k] = tableDesc(t.dpPa + 4096ull*k);
+  }
+  clean(t.cpu, size_t(kTableBytes));''')
+        return once(s, '    if (pa < t.pa || pa >= t.pa + kTableBytes) return 0;', '''    if (t.dpCpu && pa >= t.dpPa && pa-t.dpPa < kDpTableBytes)
+      return t.dpCpu[(pa-t.dpPa)/8];
+    if (pa < t.pa || pa >= t.pa + kTableBytes) return 0;''')
     s = once(s, 'constexpr unsigned kTablePages = kCursorL3FirstPage + kCursorSlots * kCursorL3PerSlot;   // 146 pages, 584 KiB, contiguous',
              '''constexpr unsigned kDpFirstPage = kCursorL3FirstPage + kCursorSlots * kCursorL3PerSlot;
 constexpr unsigned kTablePages = kDpFirstPage + y700window::total*y700window::l3;
@@ -335,6 +359,16 @@ def flip(old, new):
       }''')
     if os.environ.get('Y700_TM03'):
         s = panel_scale(s)
+        s = once(s, '    smmu::buildTables(tables,', '''    if (cfg.level >= 4 && ubwcReady && !dpAllocTables()) {
+      if (!tables.dpCpu) hw.discardDpTables();
+      hw.note("DP: external tables unavailable, linear scanout only");
+    }
+    smmu::buildTables(tables,''')
+        s = once(s, '  uint32_t fsr() { return smmuOn ? hw.smmuRd(plan.cb + smmu::kFsr) : 0; }', '')
+        # fsr() snapshots the shared syndrome once, including a first read by DP.
+        for who in ('cursor', 'flip', 'watch'):
+            note = section(s, 'hw.note("' + who + ': SMMU fault: fsr ', ');')
+            s = once(s, ('        ' if who == 'watch' else '      ') + note + ');\n', '')
         s = once(s, '    const smmu::EnableResult r = smmu::enableBank(', '''    if (!dpRememberRoute(m)) {
       hw.note("Y700 DPU: SMMU route changed since survey");
       return false;
@@ -455,6 +489,19 @@ def prepare(out, up):
     if os.environ.get('Y700_TM03'):
         import shot
         body = shot.dpu(body)
+        body = once(body, '  bool allocGuard(uint64_t *pa)', '''  IOBufferMemoryDescriptor *dpTableMemory = nullptr;
+  bool allocDpTables(uint64_t **cpu, uint64_t *pa)
+  {
+    if (!contiguous(dpTableMemory, smmu::kDpTableBytes, pa)) return false;
+    *cpu = static_cast<uint64_t *>(dpTableMemory->getBytesNoCopy());
+    return *cpu != nullptr;
+  }
+  void discardDpTables()
+  {
+    if (dpTableMemory) dpTableMemory->release();
+    dpTableMemory = nullptr;
+  }
+  bool allocGuard(uint64_t *pa)''')
         body = once(body, '  const bool ready = gFlipper.state == flip::State::ready;\n  IOLockUnlock(lock);',
                     '''  const bool ready = gFlipper.state == flip::State::ready;
   const bool scaling = ready && gFlipper.scaleReady;
@@ -499,6 +546,53 @@ def test(out):
     model = once(model, '    writes.push_back({pa, v});',
                  '    if (pa == dropOnce) { dropOnce = 0; return; }\n    writes.push_back({pa, v});')
     model = once(model, '  int refs = 0;', '  int refs = 0, uses = 0;')
+    if os.environ.get('Y700_TM03'):
+        # Origin: yzddmr6/onepluspad-2pro-macos 2dded0f3deb0b197c9551da2c61c58c58b45e58d, tests/flip_model.h.
+        # The model's two non-adjacent allocations have independent CPU and walker views.
+        model = once(model, '  bool contains(uint64_t a) const', '''  Ram *dp = nullptr;
+  bool contains(uint64_t a) const { return own(a) || (dp && dp->own(a)); }
+  bool own(uint64_t a) const''')
+        model = once(model, '    ++cleans;', '''    if (dp && uintptr_t(p) - uintptr_t(dp->cpu.data()) < dp->cpu.size()*8)
+      return dp->clean(p, n);
+    ++cleans;''')
+        model = once(model, 'return contains(a) ? dram[(a - pa) / 8] : 0;',
+                     'return own(a) ? dram[(a - pa) / 8] : dp ? dp->load64(a) : 0;')
+        model = once(model, 'bool coherent() const { return cpu == dram; }',
+                     'bool coherent() const { return cpu == dram && (!dp || dp->coherent()); }')
+        # Run the staged descriptor ownership methods, including failed allocation.
+        dp_memory = section((out/'DpuFlip.cpp').read_text(), '  IOBufferMemoryDescriptor *dpTableMemory',
+                            '  bool allocGuard(uint64_t *pa)')
+        model = once(model, '  bool allocTables(uint64_t **cpu, uint64_t *pa)', '''  Ram dpRam;
+  unsigned tableBudget = 214, syndromeReads = 0;
+  uint64_t dpTablePa = 0x8c3000000ull;
+  struct IOBufferMemoryDescriptor {
+    Ram &owner;
+    unsigned releases = 0;
+    void *getBytesNoCopy() { return owner.dp->cpu.data(); }
+    void release() {
+      CHECK(owner.dp && !releases);
+      ++releases;
+      owner.dp = nullptr;
+    }
+  } descriptor{ram};
+  bool contiguous(IOBufferMemoryDescriptor *&md, uint64_t bytes, uint64_t *pa) {
+    CHECK(!md && bytes==sm::kDpTableBytes);
+    if (tableBudget < sm::kTablePages + sm::kDpTablePages) return false;
+    dpRam.pa = dpTablePa;
+    dpRam.alloc(size_t(bytes)/8);
+    ram.dp = &dpRam;
+    md = &descriptor;
+    *pa = dpRam.pa;
+    return *pa && !(*pa & 0x3fff);
+  }
+''' + dp_memory + '  bool allocTables(uint64_t **cpu, uint64_t *pa)')
+        model = once(model, '    ram.alloc(size_t(sm::kTablePages) * 512);',
+                     '    if (tableBudget < sm::kTablePages) return false;\n    ram.alloc(size_t(sm::kTablePages) * 512);')
+        model = once(model, '  uint32_t smmuRd(uint32_t off) { return smmu.rd(off); }', '''  uint32_t smmuRd(uint32_t off) {
+    if (off == smmu.cb()+sm::kFarLo || off == smmu.cb()+sm::kFarHi || off == smmu.cb()+sm::kFsynr0)
+      ++syndromeReads;
+    return smmu.rd(off);
+  }''')
     # Origin: yzddmr6/onepluspad-2pro-macos d32ae9fb5a08ebd29ee4ad0a20624d52cf305232
     # tests/flip_rig.h, Copyright (c) 2026 yzddmr6 and contributors (BSD-2-Clause-Patent).
     # Route both IRQ writes through the same observer as the flip engine.
