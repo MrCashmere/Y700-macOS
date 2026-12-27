@@ -241,8 +241,9 @@ wifi-tx = "python3 -B y700_perf/wifi/test.py"
     "y700_turnipmetal/test_thermal.cpp", "y700_turnipmetal/test_bandwidth.cpp", "y700_turnipmetal/test_shot.cpp",
     "y700_turnipmetal/test_shot_client.c", "y700_turnipmetal/test_governor.cpp", "y700_turnipmetal/test_governor.py",
 ]
-"tm03.open-gop" = ["y700_turnipmetal/media_tests/", "y700_turnipmetal/tm03.py", "y700_turnipmetal/open_gop.patch"]
-"tm03.stream" = ["y700_turnipmetal/open_gop.patch", "y700_turnipmetal/tm03.py", "y700-macos/drivers/soc/video/"]
+"tm03.open-gop" = ["y700_turnipmetal/media_tests/", "y700_turnipmetal/vpu.py",
+                    "y700-macos/drivers/soc/video/", "y700_turnipmetal/tm03.py", "y700_turnipmetal/open_gop.patch"]
+"tm03.stream" = ["y700_turnipmetal/vpu.py", "y700_turnipmetal/open_gop.patch", "y700_turnipmetal/tm03.py", "y700-macos/drivers/soc/video/"]
 "tm03.color" = ["y700_turnipmetal/test_panel_power.cpp", "y700_turnipmetal/test_color.cpp", "y700_turnipmetal/display.py",
                 "y700_powerkit/patch_display.py", "y700_powerkit/cold.py", "y700-macos/drivers/soc/display/"]
 "tm03.metal-candidate" = ["y700_turnipmetal/metal_candidate/", "y700_turnipmetal/texture_driver.py", "y700_turnipmetal/texture_bundle.py"]

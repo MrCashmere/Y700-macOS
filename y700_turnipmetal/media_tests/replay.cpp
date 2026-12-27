@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Real decode admission with host memory/lock stubs. No firmware submission.
+#include <algorithm>
 #include <cassert>
 #include <cstdio>
 #include <cstring>
@@ -8,8 +9,15 @@
 #include "Sm8750VideoVTContract.h"
 #include "Sm8750VideoHevcRandomAccess.h"
 #include "VideoStreamState.h"
+#include "VideoLoad.h"
 
-namespace sm8750video::vtsurface { struct Caller {}; }
+namespace sm8750video::vtsurface {
+struct Caller { vtcontract::Surface layout; };
+static bool resolve(void *, uint32_t, Caller &) { assert(false); return false; }
+static void release(Caller &) {}
+}
+using task_t = void *;
+static void IOLog(const char *, ...) {}
 using sm8750video::native::Frame;
 namespace contract = sm8750video::vtcontract;
 namespace codec = sm8750video::codec;
@@ -48,6 +56,12 @@ struct Packet {
   codec::Picture pic;
 };
 
+using Bytes = std::vector<uint8_t>;
+enum class Reset { Named, Serialized, False, Truncated, Index, Other, Duplicate };
+
+static Bytes request(const Packet &, unsigned, Reset);
+#include "test_parser.inc"
+
 // Compare the driver's drop decision to composition time, not to a second copy
 // of the classifier. All B pictures preceding the requested CRA are RASL here.
 static void play(const codec::Config &config, const std::vector<Packet> &stream, unsigned start, FILE *output) {
@@ -56,29 +70,28 @@ static void play(const codec::Config &config, const std::vector<Packet> &stream,
   s.lock = &lock;
   s.started = true;
   s.config = config;
-  sm8750video::vtsurface::Caller canvas;
   unsigned decoded = 0, dropped = 0, rasl = 0;
   bool active = false;
   for (const auto &p : stream) {
     if (!active && p.pts != start) continue;
+    if (!start && p.pts == 4) malformed(s, p);
+    if (config.isHevc()) outOfOrder(s, stream, start, p);
+    const auto msg = request(p, p.pts + 1, Reset::False);
     contract::InputReport r;
-    r.token = p.pts + 1;
-    r.flags = 1;
-    r.data = p.data.data();
-    r.bytes = uint32_t(p.data.size());
-    r.picture = p.pic;
+    auto submit = [&] { return queue(&s, msg.data(), uint32_t(msg.size()), p.pts + 1, r, false, nullptr, 0); };
     if (!active) {
-      assert(start ? p.pic.nalType == 21 : p.pic.idr);
+      assert((start && config.isHevc()) ? p.pic.nalType == 21 : p.pic.idr);
       failAlloc = true;
-      assert(admit(&s, r.token, r, canvas) == kNoMemory);
+      assert(submit() == kNoMemory);
       assert(!lock.held && !s.hevcDecodeOrder && !s.nativeInputSubmitted && !s.frames.pending);
       assert(s.hevcAccess.phase() == sm8750video::hevcra::Phase::WaitingFirstIrap);
       failAlloc = false;
       active = true;
     }
-    assert(!admit(&s, r.token, r, canvas) && lock.held);
+    assert(!submit() && lock.held && r.token == p.pts + 1 && r.flags == 1 && !r.restart);
+    assert(r.bytes == p.data.size() && !std::memcmp(r.data, p.data.data(), r.bytes));
     IOLockUnlock(s.lock);
-    assert(admit(&s, r.token, r, canvas) == kBadState && !lock.held);
+    assert(submit() == kBadState && !lock.held && r.token == p.pts + 1);
     assert(s.frames.pending == 1 && s.frames.publish(r.token));
     auto *record = s.frames.nextQueued();
     assert(record && record->token == uint64_t(r.token));
@@ -106,13 +119,18 @@ static void play(const codec::Config &config, const std::vector<Packet> &stream,
     assert(c.ack() && !c.ack() && s.frames.retire(r.token));
     assert(!s.frames.pending && !allocations && s.frames.inputsEmpty() && s.frames.loansEmpty());
   }
-  assert(decoded == 24-start && dropped == (start ? 3u : 0u));
-  assert(rasl == (start == 16 ? 3u : 6u));
-  assert(s.hevcDecodeOrder == decoded+dropped && s.frames.retired == s.hevcDecodeOrder);
-  std::printf("TM03 HEVC seek to %u: %u normalized, %u RASL, %u null images\n", start, decoded, rasl, dropped);
+  assert(decoded == 24-start && dropped == (config.isHevc() && start ? 3u : 0u));
+  assert(s.frames.retired == decoded + dropped);
+  if (config.isAvc()) {
+    assert(!rasl && !s.hevcDecodeOrder);
+  } else {
+    assert(rasl == (start == 16 ? 3u : 6u));
+    assert(s.hevcDecodeOrder == decoded+dropped && s.frames.retired == s.hevcDecodeOrder);
+  }
+  std::printf("TM03 %s%u seek to %u: %u normalized, %u RASL, %u null images\n",
+              config.isHevc() ? "HEVC" : "AVC", config.depth, start, decoded, rasl, dropped);
 }
 
-using Bytes = std::vector<uint8_t>;
 static Bytes atom(uint32_t type, const Bytes &body) {
   Bytes result(8);
   vtwire::put32(result.data(), uint32_t(8 + body.size()));
@@ -120,8 +138,6 @@ static Bytes atom(uint32_t type, const Bytes &body) {
   result.insert(result.end(), body.begin(), body.end());
   return result;
 }
-
-enum class Reset { Named, Serialized, False, Truncated, Index, Other, Duplicate };
 
 static Bytes request(const Packet &packet, unsigned token, Reset reset) {
   using namespace vtwire;
@@ -228,38 +244,57 @@ static void jumps(const codec::Config &cfg, const std::vector<Packet> &stream, F
   std::puts("PASS TM03 one session, 20 named CRA resets, 60 RASL null replies, cancelled input refused");
 }
 
-int main(int argc, char **argv) {
-  assert(argc == 6);
-  surface_test::run();
-  const auto avc = bytes(), high10 = bytes(), hevc = bytes();
-  codec::Config cfg;
-  assert(codec::parseAvc(avc.data(), uint32_t(avc.size()), cfg) && codec::nativeAdmitted(cfg));
-  assert(cfg.depth == 8 && cfg.s.width == 854 && cfg.s.height == 480);
-  assert(high10.at(1) == 110 && !codec::parseAvc(high10.data(), uint32_t(high10.size()), cfg));
-  assert(codec::parseHevc(hevc.data(), uint32_t(hevc.size()), cfg) && codec::nativeAdmitted(cfg));
-  assert(cfg.depth == 8 && cfg.s.width == 854 && cfg.s.height == 480);
-  std::puts("TM03 admits AVC8/HEVC8 formats and refuses unsupported AVC High10");
-  const auto hvcc = bytes();
-  assert(codec::parseHevc(hvcc.data(), uint32_t(hvcc.size()), cfg) && codec::nativeAdmitted(cfg));
-  assert(cfg.depth == 10 && cfg.s.profile == 2 && cfg.s.width == 3840 && cfg.s.height == 2160);
+static void replay(char **&argv, codec::Config &cfg, bool hevc, unsigned depth) {
+  const auto config = bytes();
+  const auto pps = word();
+  Bytes damaged = config;
+  damaged.at(pps) |= 0x80; // PPS forbidden_zero_bit with all record lengths intact.
+  const auto parse = hevc ? codec::parseHevc : codec::parseAvc;
+  const auto size = uint32_t(config.size());
+  assert(!parse(config.data(), size - 1, cfg) && !cfg.valid());
+  assert(!parse(damaged.data(), size, cfg) && !cfg.valid());
+  damaged = config;
+  damaged.at(hevc ? 21 : 4) &= 0xfe; // Reserved lengthSizeMinusOne = 2.
+  assert(!parse(damaged.data(), size, cfg) && !cfg.valid());
+  assert(parse(config.data(), size, cfg) && codec::nativeAdmitted(cfg));
+  assert((hevc ? cfg.isHevc() : cfg.isAvc()) && cfg.depth == depth);
+  assert(cfg.pixelFormat() == vtwire::cc(depth == 10 ? "x420" : "420v"));
+  if (depth == 10) assert(cfg.s.profile == 2 && cfg.s.width == 3840 && cfg.s.height == 2160);
+  else assert(cfg.s.width == 854 && cfg.s.height == 480);
   std::vector<Packet> stream;
   for (unsigned i = 0; i < 24; ++i) {
     Packet packet{word(), bytes(), {}};
     auto size = uint32_t(packet.data.size());
     assert(!codec::accessUnit(packet.data.data(), size-1, cfg));
     assert(codec::accessUnit(packet.data.data(), size, cfg, &packet.pic));
-    assert(packet.pic.hasPoc && packet.pic.pocLsb == packet.pts);
+    if (hevc) assert(packet.pic.hasPoc && packet.pic.pocLsb == packet.pts);
+    else assert(packet.pic.idr == (packet.pts % 8 == 0));
     stream.push_back(std::move(packet));
   }
-  assert(std::getchar() == EOF);
   for (unsigned start : {0u, 8u, 16u, 8u}) {
     FILE *out = std::fopen(*++argv, "wbx");
     assert(out);
     play(cfg, stream, start, out);
     assert(std::fclose(out) == 0);
   }
+  if (!hevc) return;
   FILE *out = std::fopen(*++argv, "wbx");
   assert(out);
   jumps(cfg, stream, out);
   assert(std::fclose(out) == 0);
+}
+
+int main(int argc, char **argv) {
+  assert(argc == 1 + 4 + 5 + 5);
+  surface_test::run();
+  codec::Config cfg;
+  replay(argv, cfg, false, 8);
+  const auto high10 = bytes();
+  assert(high10.at(1) == 110 && !codec::parseAvc(high10.data(), uint32_t(high10.size()), cfg));
+  assert(!cfg.valid() && !codec::nativeAdmitted(cfg));
+  std::puts("PASS TM03 rejects software-decodable AVC High10 as unsupported");
+  replay(argv, cfg, true, 8);
+  replay(argv, cfg, true, 10);
+  assert(std::getchar() == EOF);
+  std::puts("PASS TM03 AVC8/HEVC8/Main10 malformed inputs, HEVC ordering and same-session recovery");
 }
