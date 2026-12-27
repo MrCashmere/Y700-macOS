@@ -171,7 +171,7 @@ PYTHONPATH=UniToolKit python3 -B -m unitoolkit pack full \
 
 对照 `y700_build/full.py` 的 TB322FC 清单，工具检查 `requires_unlocked_bl=true`、`device_writes=false` 和 `directly_flashable=false`。这些字段不能证明设备已经解锁。归档中的共享 BOOT.BIN 必须与候选同版。拒绝清单重复字段、重复路径、越界路径和符号链接。`pack all` 在生成两种包之前核对共享版本，`--prefix` 仅接受文件名前缀。
 
-**从0刷会重新分区并清空数据。** 按仓库文档，原厂首装仍需在目标机核实解锁状态、底包与分区表，完成独立引导试启动与 9008 写入验收；`manifest.json` 如实记录 `directly_flashable`，本包不是可直接交给 9008 工具盲目刷入的通用安装包。详见 [y700_build/README.md](../y700_build/README.md)。
+**从零安装会重新分区并清空数据。** 原厂首装仍需在目标机核实解锁状态、底包与分区表，完成独立引导试启动与 9008 写入验收。请遵守 `manifest.json` 中的 `directly_flashable=false`，勿把归档交给 9008 工具直接刷入。详见 [y700_build/README.md](https://github.com/MrCashmere/Y700-macOS/blob/v017-y700/y700_build/README.md)。
 
 ### 一次生成两种包
 
@@ -192,16 +192,21 @@ PYTHONPATH=UniToolKit python3 -B -m unitoolkit release --out ../release-unitoolk
 
 本地运行后输出 `UniToolKit-<版本>.zip`、`UniToolKit-<版本>.zip.sha256`、`SHA256SUMS` 与 `RELEASE_NOTES.md`。归档内是 `UniToolKit/` 自包含源码（含本测试文件与 `SHA256SUMS`），含随附许可与 NOTICE。发布命令在返回成功前执行上述离线核验。解压后可在 `UniToolKit/` 中重打包，程序会先核对随附清单。源码 ZIP 不需要 Git、提交记录或网络。
 
-仓库另提供 Linux（`ubuntu-latest`）的 GitHub Actions 流程 [.github/workflows/release.yml](../.github/workflows/release.yml)：在 GitHub Release 发布时自动运行本测试、核对标签、构建 `UniToolKit-0.17.0.zip` 并上传到该 Release；`workflow_dispatch` 只上传为工作流制品。本地运行仍是默认路径，Action 流程仅作附加。
+[Linux 发布工作流](https://github.com/MrCashmere/Y700-macOS/blob/v017-y700/.github/workflows/release.yml)在上传前运行归档复验。GitHub Release 发布时会核对标签，并将工具归档上传到该 Release。`workflow_dispatch` 只上传为工作流制品。
 
 ## 离线测试
 
+从仓库根目录运行源码测试。第二条命令检查指定目录中的四个交付文件，须使用对应的 Git 提交和相同的打包环境。
+
 ```sh
 python3 -B UniToolKit/test_unitoolkit.py
+python3 -B y700_ci/test_toolkit_archive.py ../release-unitoolkit/0.17.0
 ```
 
-测试不连接任何设备。用纯 Python 构造最小 ext4 `persist` 镜像与 GPT，用假 `adb` / `fastboot` / `qdl` 脚本覆盖 ADB、Fastboot→9008→qdl 两条采集链路，并覆盖打包、校验、拒绝路径与发布归档。测试在 POSIX 上使用可执行脚本（Windows 上自动改用 `.cmd` 包装）；仓库 `check.sh` 与 `y700_ci` 的 gates 组也会运行它。
+[归档复验程序](https://github.com/MrCashmere/Y700-macOS/blob/v017-y700/y700_ci/test_toolkit_archive.py) 从当前提交独立构建，逐字节比对 ZIP、两份外部校验文件和发布说明。核对包内每个源文件之后，它在临时目录中加入仓库的两份参考程序，运行解压后的测试，再用解压出的源码重建归档。缺少参考测试或出现跳过都会导致复验失败。
+
+只有 ZIP 时，可以在解压根目录执行第一条命令。此时缺少仓库的两个参考程序，传感器生成器与 ext4 解析器的两项交叉核对会显示跳过。其余测试用合成数据和模拟的 `adb`、`fastboot`、`qdl` 检查采集、归档和拒绝路径，不连接设备。
 
 ## 来源与许可
 
-SSCPACK1 格式与 ext4 解析规则来自本仓库既有实现：[make-erhai-sensor-pack.py](../y700-macos/drivers/soc/sensors/make-erhai-sensor-pack.py)（BSD-2-Clause-Patent，UniXNU contributors 与 Leo Zhang）和 [make_y700_sensor_pack.py](../y700_sdhc/make_y700_sensor_pack.py)（BSD-2-Clause-Patent）。UniToolKit 新增代码使用 [MITNC 1.1](../LICENSES/LicenseRef-MITNC-1.1.txt)（MIT + No Capture License，源码可见许可）；发布归档随附该许可全文。
+SSCPACK1 格式与 ext4 解析规则来自本仓库既有实现：[make-erhai-sensor-pack.py](https://github.com/MrCashmere/Y700-macOS/blob/v017-y700/y700-macos/drivers/soc/sensors/make-erhai-sensor-pack.py)（BSD-2-Clause-Patent，UniXNU contributors 与 Leo Zhang）和 [make_y700_sensor_pack.py](https://github.com/MrCashmere/Y700-macOS/blob/v017-y700/y700_sdhc/make_y700_sensor_pack.py)（BSD-2-Clause-Patent）。UniToolKit 新增代码使用 [MITNC 1.1](https://github.com/MrCashmere/Y700-macOS/blob/v017-y700/LICENSES/LicenseRef-MITNC-1.1.txt)（MIT + No Capture License，源码可见许可）。解压后可在本目录的 `LICENSES/LicenseRef-MITNC-1.1.txt` 和 `NOTICE` 离线查看许可与署名。

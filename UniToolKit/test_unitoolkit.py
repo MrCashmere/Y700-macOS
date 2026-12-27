@@ -12,6 +12,8 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import posixpath
+import re
 import shutil
 import stat
 import struct
@@ -1187,6 +1189,13 @@ class ReleaseTests(unittest.TestCase):
                 names = z.namelist()
                 self.assertIn("UniToolKit/unitoolkit/cli.py", names)
                 self.assertIn("UniToolKit/README.md", names)
+                # Check local links against the files available after extraction, without the checkout.
+                readme = z.read("UniToolKit/README.md").decode()
+                for link in re.findall(r"\]\(([^)]+)\)", readme):
+                    target = link.partition("#")[0]
+                    if target and not target.startswith("https://"):
+                        with self.subTest(link=link):
+                            self.assertIn(posixpath.normpath("UniToolKit/" + target), names)
                 self.assertIn("UniToolKit/VERSION", names)
                 self.assertIn("UniToolKit/SHA256SUMS", names)
                 self.assertIn("UniToolKit/LICENSES/LicenseRef-MITNC-1.1.txt", names)

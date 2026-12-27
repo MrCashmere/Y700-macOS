@@ -76,6 +76,11 @@ python3 -B -m unitoolkit --help
 历史候选须显式传入匹配的 `--version 0.15.0` 或 `--version 0.14.9`。打包不会修改 BOOT.BIN。
 本版只完成主机验证。实机启动、更新、回退与首装均待验收，请勿依据预检结果直接安装。
 
+要复验这四个文件，请从相同提交的仓库根目录运行
+`python3 -B y700_ci/test_toolkit_archive.py ../release-unitoolkit/{version}`，按实际交付目录调整路径并使用打包时的环境。
+若发布说明列有标签，还需加上 `--tag` 和原标签。单独解压 ZIP 运行测试会缺少两份仓库参考程序。
+完整复验会提供这两份参考程序并拒绝任何测试跳过。
+
 需要 Python 3.11+（仅标准库）。ADB 路径需要 `adb`；Fastboot -> 9008 路径需要 `fastboot`、`qdl`（v2.9+）
 与本地原厂 Firehose 维护程序；解析 `vendor.img` 还需要 7-Zip。详见包内 `README.md`。
 
