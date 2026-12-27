@@ -304,6 +304,7 @@ def host(work, d):
     (d/'ResetCommands.inc').write_text(transport[transport.index('        if (!programSe) return true;'):])
     reload = span(core, 'bool ErhaiTouchHID::reloadCascadeFirmware()', '// Both execution paths serialize')
     (d/'Reload.inc').write_text(replace(reload, 'ErhaiTouchHID::', ''))
+    (d/'LoadImage.inc').write_text(span(core, 'IOBufferMemoryDescriptor *loadImage() {', '\n}\n}\n')+'\n}\n')
     (d/'Download.inc').write_text(span(core, 'bool ErhaiTouchHID::download(', 'bool ErhaiTouchHID::report()'))
     (d/'Write.inc').write_text(span(core, '    void selectPage(', '    void word('))
     (d/'ReadTouchFrame.inc').write_text(span((HERE/'DmaLifecycle.inc').read_text(),
@@ -331,7 +332,8 @@ def host(work, d):
     (d/'TestTouchMap.h').write_text(fixture.replace('instance[0x20f]', 'core.penReport[1]'))
     for src in (d/'tests/geni_spi_host.cpp', d/'tests/touch_dma_host.cpp', d/'tests/wake.cpp',
                 HERE/'test_lifecycle.cpp', HERE/'test_transport.cpp', HERE/'test_route.cpp',
-                HERE/'test_start.cpp', HERE/'test_frames.cpp', HERE/'test_firmware.cpp', HERE/'test_report.c'):
+                HERE/'test_start.cpp', HERE/'test_frames.cpp', HERE/'test_firmware_file.cpp',
+                HERE/'test_firmware.cpp', HERE/'test_report.c'):
         exe = work/src.stem
         compiler = ['cc', '-std=c17'] if src.suffix == '.c' else ['c++', '-std=c++17']
         sp.run([*compiler, '-O1', '-Wall', '-Wextra', '-Werror',

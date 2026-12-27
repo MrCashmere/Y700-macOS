@@ -6,6 +6,8 @@
 #include <cstring>
 #include <initializer_list>
 #include "GeniSpi.h"
+#include "FirmwareFixture.h"
+#include "FcTouchImage.h"
 #include "TouchDmaSmmu.h"
 
 using namespace erhaitouch::genispi;
@@ -14,7 +16,8 @@ static uint64_t nowUs() { return tick; }
 static void IODelay(uint32_t us) { tick += us; }
 static void IOLog(const char *, ...) {}
 #define OSSafeReleaseNULL(p) do { if (p) (p) = nullptr; } while (false)
-struct IOBufferMemoryDescriptor { const void *getBytesNoCopy() { return this; } };
+static uint8_t input[erhai::imageSize];
+struct IOBufferMemoryDescriptor { const void *getBytesNoCopy() { return input; } };
 
 enum class Late { none, tx, rx, master };
 enum class Fault { ahb, master, timeout, active, precheck, configure, readback, none };
@@ -162,7 +165,8 @@ struct Device {
 #include "ResetCommands.inc"
 #include "DmaLifecycle.inc"
     IOBufferMemoryDescriptor *firmware = nullptr;
-    IOBufferMemoryDescriptor *loadImage() { assert(false); return nullptr; }
+    IOBufferMemoryDescriptor *reopened = nullptr;
+    IOBufferMemoryDescriptor *loadImage() { assert(reopened); return reopened; }
     bool recoveryPending = true;
     struct { bool ok = true; unsigned clears = 0; void clear() { ++clears; } } irqPin;
 #include "Reload.inc"
@@ -202,6 +206,19 @@ static void duplex(bool rxFirst, Late late) {
     Device::traced = nullptr;
 }
 int main() {
+    fixture::make(input, false);
+    for (bool cached : {false, true}) {
+        Device d(Fault::none, 3);
+        IOBufferMemoryDescriptor buffer;
+        d.dmaSeClocked = false;
+        if (cached) d.firmware = &buffer;
+        else d.reopened = &buffer;
+        input[0x100] ^= 1;
+        assert(!d.reloadCascadeFirmware() && d.recoveryPending && !d.irqPin.clears);
+        assert(!d.rebinds && !d.transfers && !d.txResets && !d.rxResets && d.geniDmaActive);
+        input[0x100] ^= 1;
+    }
+    puts("PASS bad cached and reopened header refused before wake binding");
     for (bool rxFirst : {false, true})
         for (auto late : {Late::none, Late::tx, Late::rx, Late::master}) duplex(rxFirst, late);
     puts("PASS staged duplex cache order, staggered completion, late error and reconfiguration");

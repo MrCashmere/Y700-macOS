@@ -109,6 +109,11 @@ Optional TB322FC ports from chenyuhao0628/legion-y700-gen4-macos
   The staged SPI, SMMU and tests now use patch 03 from
   7852d821cf7c3cbd8ce0e70f8d89fdf22c5aaf76 with local DMA stop handling
   and fixed clock policy. Original touch notices remain applicable.
+  y700_touch_dma/FcTouchImage.h and FirmwareFixture.h adapt the NT36536
+  header format and synthetic test vectors from Nt36536FwHeader.h and
+  tests/fw_header_host.cpp in patch 03 of v0.17.0-elden, revision
+  c02d29fce2dfae190cf8930d64e7f3f44a175d84. The FC reader retains the
+  exact padded firmware digest and limits the segment ranges to the raw image.
   The DP sleep policy follows 05 and 06 with local DP and USB ownership.
   y700_dual adapts the input estimate and host charge model from 05.
   Original per-file licences remain in effect.

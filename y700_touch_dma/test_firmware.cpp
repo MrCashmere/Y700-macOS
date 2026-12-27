@@ -6,6 +6,8 @@
 #include <cstdio>
 #include <cstring>
 #include <vector>
+#include "FirmwareFixture.h"
+#include "FcTouchImage.h"
 #include "GeniSpi.h"
 #include "TouchDmaSmmu.h"
 
@@ -13,7 +15,13 @@
 #define OSSafeReleaseNULL(p) ((p) = nullptr)
 static void IOLog(const char *, ...) {}
 static uint64_t nowMs() { return 0; }
+using erhai::imageSize;
 static uint8_t image[258048];
+static bool early;
+static void firmware(bool older) {
+    early = older;
+    fixture::make(image, older);
+}
 static constexpr uint8_t trim[] = {0,0,0x15,0x0e,0,0x23,0x65,0x03};
 struct IOBufferMemoryDescriptor { const void *getBytesNoCopy() { return image; } };
 
@@ -70,8 +78,8 @@ struct ErhaiTouchHID {
     unsigned part = 0, offset = 0, page = 0;
     bool expectPage = true;
     void capture(const uint8_t *data, unsigned n) {
-        static constexpr struct { unsigned addr, src, size; } ranges[] = {
-            {0,0x250,0x1fc2c}, {0x100000,0x22000,0x158c0}, {0x1158c0,0,0x100}, {0x1159c0,0x100,0x100}
+        const struct { unsigned addr, src, size; } ranges[] = {
+            {0,0x250,early ? 127144u : 130092u}, {0x100000,0x22000,0x158c0}, {0x1158c0,0,0x100}, {0x1159c0,0x100,0x100}
         };
         assert(part < 4 && pins == geniDmaActive);
         if (expectPage) {
@@ -94,7 +102,8 @@ struct ErhaiTouchHID {
         if (addr == 0x1fb43e && v == 0x69) { sram = false; crcWords = 0; }
         if (addr >= 0x1fcc30 && addr < 0x1fcc50) {
             // FC cascade CRC bank: destination, last byte offset, CRC, for both images.
-            constexpr unsigned words[] = {0, 0x1fc2b, 0xc9bbe411, 0x100000, 0x158bf, 0x47059e2f};
+            const unsigned words[] = {0, early ? 0x1f0a7u : 0x1fc2bu, early ? 0xb4fdadf3u : 0xc9bbe411u,
+                                      0x100000, 0x158bf, early ? 0x2d408d74u : 0x47059e2fu};
             assert(crcWords < 6 && v == words[crcWords] && bytes == (crcWords % 3 == 2 ? 4u : 3u));
             assert(addr == 0x1fcc30 + (crcWords / 3) * 16 + (crcWords % 3) * 4);
             ++crcWords;
@@ -170,8 +179,94 @@ struct ErhaiTouchHID {
 };
 #include "Download.inc"
 
+// Exercise the exact staged download path. Header rejection must precede reset and both transports.
+static void badHeaders() {
+    using y7source::FirmwarePart;
+    using y7source::firmwareParts;
+    FirmwarePart parts[4]{};
+    firmware(false);
+    assert(!firmwareParts(nullptr, imageSize, parts));
+    for (unsigned n : {0u, 31u, 0x100u, 0x1ffu, 0x24fu, 0x378bfu, 253952u, imageSize-1, imageSize+1})
+        assert(!firmwareParts(image, n, parts));
+    auto refuse = [&] {
+        assert(!firmwareParts(image, sizeof(image), parts));
+        ErhaiTouchHID d;
+        assert(!d.download(image) && !d.loads && !d.crcWords && !d.dmaCommands && !d.gpioCommands);
+        assert(!d.trimByte && !d.checks && !d.bootFwVer);
+    };
+    for (bool older : {false, true}) {
+        firmware(older);
+        assert(firmwareParts(image, sizeof(image), parts));
+        assert(parts[0].offset == 0x250 && parts[1].offset == 0x22000);
+        assert(parts[0].size == (older ? 127144u : 130092u));
+        assert(parts[2].addr == 0x1158c0 && parts[3].addr == 0x1159c0);
+        for (unsigned i = 0; i < 32; ++i) {
+            image[0x100+i] ^= 1;
+            refuse();
+            image[0x100+i] ^= 1;
+        }
+        // The arrays must not publish a partial result on error.
+        FirmwarePart saved[4];
+        memcpy(saved, parts, sizeof(parts));
+        static constexpr struct { unsigned field, value; } bad[] = {
+            {0, 0}, {0, 0x200}, {4, 1}, {8, 0}, {8, 0xffffffff}, {8, 0x22000-0x250},
+            {12, 0x1000}, {12, 0xffffff00}, {12, 0x22001}, {16, 0}, {16, 0x1000000},
+            {20, 0}, {20, 0xffffffff}, {20, 253952-0x22000}, {24, 0}, {28, 0},
+            {0xf0, 0x1158bf}, {0xf0, 0x1158c1}, {0xf4, 0xfe}, {0xf4, 0xffffffff}, {0xf8, 1},
+            {0x1f0, 0x1159bf}, {0x1f0, 0x1159c1}, {0x1f4, 0x100}, {0x1f4, 0xffffffff}, {0x1f8, 0}
+        };
+        for (auto row : bad) {
+            firmware(older);
+            fixture::le32(image, row.field, row.value);
+            if (row.field < 32) fixture::le32(image, 0x100+row.field, row.value);
+            refuse();
+            assert(!memcmp(saved, parts, sizeof(parts)));
+        }
+        // Both size fields are inclusive. Keep the INFO chain valid when
+        // testing the lower bound so adjacency alone cannot reject DLM.
+        for (unsigned length : {4095u, 4096u}) {
+            for (unsigned field : {8u, 20u}) {
+                firmware(older);
+                fixture::le32(image, field, length-1);
+                fixture::le32(image, 0x100+field, length-1);
+                if (field == 20) {
+                    fixture::le32(image, 0xf0, 0x100000+length);
+                    fixture::le32(image, 0x1f0, 0x100100+length);
+                }
+                if (length == 4095) refuse();
+                else {
+                    assert(firmwareParts(image, sizeof(image), parts));
+                    assert(parts[field == 20].size == length);
+                }
+            }
+        }
+        // Keep addresses mutually consistent but spill DLM into the 4 KiB padding.
+        firmware(older);
+        constexpr unsigned end = 253952 - 0x22000 + 1;
+        fixture::le32(image, 20, end - 1); fixture::le32(image, 0x114, end - 1);
+        fixture::le32(image, 0xf0, 0x100000 + end); fixture::le32(image, 0x1f0, 0x100100 + end);
+        refuse();
+        for (unsigned i : {253952u, imageSize - 1}) {
+            firmware(older);
+            image[i] = 1;
+            refuse();
+        }
+    }
+    puts("PASS FC header length, duplicate, overlap, bounds, CRC presence, SRAM placement and padding");
+}
+
 int main() {
-    for (unsigned i = 0; i < sizeof(image); ++i) image[i] = uint8_t(i*17 + i/251);
+    badHeaders();
+    firmware(true);
+    for (bool fast : {false, true}) {
+        ErhaiTouchHID d;
+        if (fast) d.startDma();
+        assert(d.download(image) && d.loads == 1 && d.checks == 1 && d.crcWords == 6);
+        if (d.geniDmaActive) assert(!d.gpioCommands && d.dmaCommands == (d.burst ? 112u : 428u));
+        else assert(!d.dmaCommands && d.gpioCommands == 428);
+    }
+    puts("PASS synthetic .073 header: distinct CRC words and exact SPI partitions");
+    firmware(false);
     IOBufferMemoryDescriptor fw;
     for (bool requestDma : {false, true}) {
         for (unsigned index = 2; index < sizeof(trim); ++index) {

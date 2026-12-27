@@ -14,6 +14,8 @@
 #include "StylusHid.h"
 #include "ErhaiTouchWake.h"
 #include "ErhaiBoard.h"
+#include "FcTouchImage.h"
+#include "FirmwareFixture.h"
 using namespace erhaitouch;
 using namespace erhai;
 
@@ -42,7 +44,8 @@ extern "C" void release(void *p) { assert(p == buffer); }
 static void sm8750_cpu_input_boost() {}
 static void sm8750_gpu_input_boost() {}
 static uint64_t nowMs() { return 1; }
-struct IOBufferMemoryDescriptor {};
+static uint8_t inputImage[imageSize];
+struct IOBufferMemoryDescriptor { const void *getBytesNoCopy() { return inputImage; } };
 #define OSSafeReleaseNULL(p) do { assert(!(p)); (p) = nullptr; } while (false)
 struct OSObject {};
 struct IOTimerEventSource {
@@ -645,6 +648,7 @@ static void penGap() {
 }
 
 int main() {
+    fixture::make(inputImage, false);
     irqTests();
     watchdog(false);
     watchdog(true);

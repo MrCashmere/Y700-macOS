@@ -7,3 +7,4 @@ Origin: yzddmr6/onepluspad-2pro-macos@9ba6be7d159a7f8611ff5d8bcb624494ca789f85 (
 Origin: yzddmr6/onepluspad-2pro-macos@41e71b2fc68bf8139aacbae5b092a8859d279e5a (TouchScreen.cpp, startup checks)
 HID integration copyright 2026 Leo Zhang and macOS-DroidVM contributors.
 Origin: lenzhang/UniXNU-xiaomipad8pro@ba3f4c833e93e47a319d8a6668f6b2baf06d4311 (package/PianoTouch/PianoTouch.cpp).
+Origin: chenyuhao0628/legion-y700-gen4-macos@c02d29fce2dfae190cf8930d64e7f3f44a175d84 (patch 03, firmware header layout)
