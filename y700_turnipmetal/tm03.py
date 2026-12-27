@@ -311,6 +311,8 @@ def install(out, k):
         assert peak < 4096, (name, peak)
         assert b'___chkstk_darwin' not in obj.read_bytes()
         replacements.append((obj, dest))
+    import power_telemetry
+    power_telemetry.install_updates(k.parent, k)
     sensor_list.install(out/'sensor-loader', k)
     for obj, dest in replacements:
         shutil.copyfile(obj, dest)

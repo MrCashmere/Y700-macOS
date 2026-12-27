@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 """Stage a read-only Y700 battery codec and IOPMPowerSource in a temporary tree."""
+import json
 from pathlib import Path
+import shutil
 
 here=Path(__file__).resolve().parent
 power=here.parent/'y700-macos/drivers/soc/power'
@@ -138,3 +140,53 @@ def install(w, k):
         assert before == abi(obj)
         assert '_pagani_bm_set' not in out('llvm-nm', '-u', obj)
     print('PASS arm64e estimated input telemetry, no PBM setter references')
+
+
+def bounded(w):
+    """Stage after the I comparison, for either Y700 input mapper and both PBM layouts."""
+    source = w/'PowerSource.cpp'
+    assert source.resolve() == source and source.stat().st_nlink == 1
+    text = once(source.read_text(), '#include "PowerSourceMap.h"', '#include "BatteryUpdates.h"')
+    text = once(text, '    erhaipower::Reserve reserveState;', '''    erhaipower::Reserve reserveState;
+    erhaipower::BatteryUpdates updates;
+    bool announce = false;''')
+    text = once(text, '        reported = r;', '''        announce = updates.due(b, view, p, reported, r, now, newPack);
+        reported = r;''')
+    text = once(text, '    void stale() {', '''    void notifyIfDue() { if (announce) updateStatus(); }
+    void stale() {
+        updates = {};''')
+    for who in ('published', 'battery'):
+        text = once(text, f'{who}->updateStatus();', f'{who}->notifyIfDue();')
+    with (w/'BatteryUpdates.h').open('xb') as stream:
+        stream.write((here/'BatteryUpdates.h').read_bytes())
+    source.write_text(text)
+
+
+def install_updates(w, k):
+    """Replace only PowerSource in the already verified, disposable TM03 tree."""
+    from board import kernel
+    from energy import abi, out
+    assert w.resolve() == w and w != (here.parents[1]/'work').resolve() and k.resolve() == w/'native-kexts'
+    obj = k/'ErhaiPower/PowerSource.o'
+    assert obj.resolve() == obj and obj.stat().st_nlink == 1
+    assert json.loads((obj.parent/'objects.json').read_bytes()).count('/build/native-kexts/ErhaiPower/PowerSource.o') == 1
+    bounded(w)
+    candidate = w/'BatteryUpdates.o'
+    assert not candidate.exists() and not candidate.is_symlink()
+    shutil.copyfile(obj, candidate)
+    kernel(w/'PowerSource.cpp', candidate, [w, here, power/'protocol', power, power/'Sm8750Power', power.parent/'dp'])
+    assert abi(obj) == abi(candidate)
+    assert '_pagani_bm_set' not in out('llvm-nm', '-u', candidate)
+    candidate.replace(obj)
+    print('PASS TM03 bounded battery publication and unchanged PowerSource ABI')
+
+
+def host_fixture(w):
+    """Count notifications delivered to the fake root domain, independently of updateStatus()."""
+    dest = w/'host'
+    shutil.copytree(power/'tests/power-source', dest)
+    header = dest/'IOKit/IOService.h'
+    header.write_text(once(header.read_text(), 'void receivePowerNotification(unsigned) {}',
+                           '''unsigned emergencies = 0, lastNotice = 0;
+    void receivePowerNotification(unsigned flags) { lastNotice = flags; ++emergencies; }'''))
+    return dest

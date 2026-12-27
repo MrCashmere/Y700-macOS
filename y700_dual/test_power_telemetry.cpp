@@ -241,7 +241,77 @@ static void directCharge() {
 }
 #endif
 
+// Based on the announce-rate cases in upstream 8e6a69cf and e8425f3. Exercise the staged Y700 mapper.
+static void announcements() {
+    PbmState b{};
+    IOService owner;
+    Sm8750ChargeContract contract{};
+    ChargeView view{};
+    put(b,PbmCapacity,6800); put(b,PbmPresent,1); put(b,PbmStatus,1);
+    put(b,PbmVoltage,4000000); put(b,PbmTemperature,3200); put(b,PbmCurrent,-1000000);
+    put(b,PbmChargeCounter,5200000); put(b,PbmFull,7600000); put(b,PbmDesign,7600000);
+    put(b,PbmUsbOnline,1); put(b,PbmUsbVoltage,5000000); put(b,PbmUsbCurrent,397000);
+    put(b,PbmUsbCurrentMax,500000); put(b,PbmWlsOnline,0);
+    auto sample=[&](uint64_t now,unsigned updates) {
+        const unsigned count=published ? published->statusUpdates : 0;
+        assert(publish(&owner,b,contract,view,now));
+        assert(published->statusUpdates==count+updates);
+        auto *data=dynamic_cast<const OSDictionary *>(published->psProperty("BatteryData"));
+        auto read=[&](const char *name){return dynamic_cast<const OSNumber *>(data->getObject(name))->value();};
+        assert(data && read("Voltage")==uint64_t(b.value[PbmVoltage]/1000));
+        assert(read("Temperature")==uint64_t(b.value[PbmTemperature]));
+        assert(int64_t(read("InstantAmperage"))==-int64_t(b.value[PbmCurrent])/1000);
+    };
+    sample(0,1);
+    for (uint64_t ms=25;ms<=2000;ms+=25) {
+        put(b,PbmUsbVoltage,ms%50?4971000:4260000);
+        put(b,PbmUsbCurrent,ms%50?397000:0);
+        put(b,PbmVoltage,ms%50?3990000:4000000);
+        put(b,PbmTemperature,ms%50?3190:3210);
+        put(b,PbmCurrent,ms%50?-1500000:-1000000);
+        sample(ms,ms%1000==0);
+    }
+    sample(2999,0);
+    sample(3000,1);
+    view.limitHeld=true; sample(3001,1);
+    assert(!published->isCharging());
+    view.limitHeld=false; sample(3002,1);
+    assert(published->isCharging());
+    // Both input edges count, even when the stronger adapter and displayed percentage do not change.
+    put(b,PbmWlsVoltage,5000000); put(b,PbmWlsCurrent,10000);
+    put(b,PbmUsbCurrent,400000); put(b,PbmWlsOnline,1); sample(3003,1);
+    put(b,PbmWlsOnline,0); sample(3004,1);
+    put(b,PbmUsbOnline,0); put(b,PbmWlsOnline,1); sample(3005,1);
+    put(b,PbmWlsOnline,0); sample(3006,1);
+    put(b,PbmCapacity,6700); sample(3007,1);
+    put(b,PbmPresent,0); sample(3008,1);
+    put(b,PbmPresent,1); sample(3009,1);
+    unsigned before=published->statusUpdates;
+    invalidate();
+    assert(published->statusUpdates==before+1);
+    sample(3010,1);
+    sample(10,1); // uptime moved backwards
+    sample(11,0);
+    put(b,PbmStatus,2); put(b,PbmCurrent,1500000);
+    put(b,PbmUsbOnline,1); put(b,PbmCapacity,1000); put(b,PbmChargeCounter,760000);
+    sample(10000,1);
+    sample(39999,1);
+    sample(40000,1); // reserve settles at unchanged SOC
+    put(b,PbmCapacity,200); put(b,PbmChargeCounter,152000);
+    const auto emergencies=getPMRootDomain()->emergencies;
+    sample(40001,1);
+    assert(getPMRootDomain()->emergencies==emergencies+1);
+    sample(40002,0);
+    assert(getPMRootDomain()->emergencies==emergencies+2);
+    put(b,PbmCurrent,0); sample(40003,1); // only critical clears
+    put(b,PbmUsbOnline,0); sample(40004,1);
+    assert(getPMRootDomain()->emergencies==emergencies+3 && getPMRootDomain()->lastNotice==kIOPMPowerEmergency);
+    published->free(); published->release(); published=nullptr;
+    puts("PASS 40 Hz battery burst, fresh readings, immediate dual input, charging, stale recovery and emergency");
+}
+
 int main() {
+    announcements();
     protocol();
     mapping();
 #ifdef Y700_DIRECT_TELEMETRY

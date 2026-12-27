@@ -31,10 +31,12 @@ def run(w):
         shutil.copytree(src,k/'ErhaiPower')
         power_telemetry.install(w,k)
         build.install(w,k)
+        power_telemetry.install_updates(w,k)
         build.verify(b''.join(p.read_bytes() for p in (k/'ErhaiPower').glob('*.o')), object_test=True)
     else:
         power_telemetry.direct(w)
         build.prepare(w)
+        power_telemetry.bounded(w)
     opts = ['-O1','-fsanitize=address,undefined','-fno-sanitize-recover=all','-Wall','-Wextra','-Werror',
             *build.flags(w)]
     sp.run(['/usr/bin/clang','-std=c11',*opts,'-c',w/'BatteryBattmgr.c','-o',w/'codec.o'],check=True)
@@ -47,7 +49,7 @@ def run(w):
     replay = build.once(replay, 'op==0x34);','op==0x34 || op==PBM_OP_LENOVO_GET);')
     replay = build.once(replay, '|| id<=21);', '|| id<=21 || (id>=24 && id<=26));')
     (w/'telemetry.cpp').write_text(replay)
-    sp.run(['/usr/bin/clang++','-std=c++17',*opts,'-I',board.power/'tests/power-source',
+    sp.run(['/usr/bin/clang++','-std=c++17',*opts,'-I',power_telemetry.host_fixture(w),
             w/'telemetry.cpp',w/'codec.o','-o',w/'telemetry'],check=True)
     sp.run([w/'telemetry'],check=True)
 
