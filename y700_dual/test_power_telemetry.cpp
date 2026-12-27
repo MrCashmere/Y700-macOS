@@ -259,6 +259,7 @@ static void announcements() {
         auto *data=dynamic_cast<const OSDictionary *>(published->psProperty("BatteryData"));
         auto read=[&](const char *name){return dynamic_cast<const OSNumber *>(data->getObject(name))->value();};
         assert(data && read("Voltage")==uint64_t(b.value[PbmVoltage]/1000));
+        assert(read("StateOfCharge")==uint64_t(b.value[PbmCapacity]+50)/100);
         assert(read("Temperature")==uint64_t(b.value[PbmTemperature]));
         assert(int64_t(read("InstantAmperage"))==-int64_t(b.value[PbmCurrent])/1000);
     };
@@ -286,17 +287,43 @@ static void announcements() {
     put(b,PbmCapacity,6700); sample(3007,1);
     put(b,PbmPresent,0); sample(3008,1);
     put(b,PbmPresent,1); sample(3009,1);
+    auto flag=[](const char *key) {
+        auto *value=dynamic_cast<const OSBoolean *>(published->psProperty(key));
+        assert(value);
+        return value->getValue();
+    };
     unsigned before=published->statusUpdates;
     invalidate();
-    assert(published->statusUpdates==before+1);
+    assert(published->statusUpdates==before+1 && !flag("TelemetryValid"));
     sample(3010,1);
+    assert(flag("TelemetryValid"));
     sample(10,1); // uptime moved backwards
     sample(11,0);
+
+    // At the same SOC, changes in the gauge alone can end and resume charging.
+    put(b,PbmUsbOnline,1); sample(12,1);
+    assert(published->external && published->isCharging());
+    put(b,PbmStatus,2); put(b,PbmCurrent,1500000); sample(13,1);
+    assert(published->external && !published->isCharging());
+    put(b,PbmStatus,1); sample(14,0);
+    assert(!published->isCharging());
+    put(b,PbmCurrent,-1000000); sample(15,1);
+    assert(published->external && published->isCharging());
+    put(b,PbmStatus,2); sample(16,1);
+    assert(published->external && !published->isCharging());
+    put(b,PbmUsbOnline,0); sample(17,1);
+    assert(!published->external && !published->isCharging());
+    put(b,PbmUsbOnline,1); sample(18,1);
+    assert(published->external && !published->isCharging());
+    put(b,PbmUsbOnline,0); sample(19,1);
+
     put(b,PbmStatus,2); put(b,PbmCurrent,1500000);
     put(b,PbmUsbOnline,1); put(b,PbmCapacity,1000); put(b,PbmChargeCounter,760000);
     sample(10000,1);
     sample(39999,1);
+    assert(published->external && !published->warn && !published->critical);
     sample(40000,1); // reserve settles at unchanged SOC
+    assert(!published->external && published->warn && !published->critical);
     put(b,PbmCapacity,200); put(b,PbmChargeCounter,152000);
     const auto emergencies=getPMRootDomain()->emergencies;
     sample(40001,1);
@@ -306,6 +333,31 @@ static void announcements() {
     put(b,PbmCurrent,0); sample(40003,1); // only critical clears
     put(b,PbmUsbOnline,0); sample(40004,1);
     assert(getPMRootDomain()->emergencies==emergencies+3 && getPMRootDomain()->lastNotice==kIOPMPowerEmergency);
+
+    // Upstream e8425f3: cross 3% to 2% offline, then start a fresh weak-source
+    // window at 2%. The earlier 10% crossing must not satisfy this deadline.
+    put(b,PbmCurrent,1500000); put(b,PbmCapacity,300); put(b,PbmChargeCounter,228000);
+    sample(41000,1);
+    assert(!flag("AppleRawExternalConnected") && !published->external && published->warn && !published->critical);
+    const auto low=getPMRootDomain()->emergencies;
+    put(b,PbmCapacity,200); put(b,PbmChargeCounter,152000);
+    sample(41100,1);
+    assert(!published->external && published->warn && published->critical);
+    assert(getPMRootDomain()->emergencies==low+1);
+    put(b,PbmUsbOnline,1);
+    sample(42000,1);
+    sample(42000+kDrainSettleMs-1,1);
+    assert(flag("AppleRawExternalConnected") && published->external && !published->warn && !published->critical);
+    assert(getPMRootDomain()->emergencies==low+1);
+    sample(42000+kDrainSettleMs,1);
+    assert(flag("AppleRawExternalConnected") && !published->external && published->warn && published->critical);
+    assert(getPMRootDomain()->emergencies==low+2 && getPMRootDomain()->lastNotice==kIOPMPowerEmergency);
+    sample(42000+kDrainSettleMs+1,0);
+    assert(getPMRootDomain()->emergencies==low+3);
+    put(b,PbmCurrent,0); sample(42000+kDrainSettleMs+100,1);
+    assert(flag("AppleRawExternalConnected") && !published->external && published->warn && !published->critical);
+    assert(getPMRootDomain()->emergencies==low+3);
+    puts("PASS offline 3% to 2%, independent weak 2% crossing and latched reserve");
     published->free(); published->release(); published=nullptr;
     puts("PASS 40 Hz battery burst, fresh readings, immediate dual input, charging, stale recovery and emergency");
 }

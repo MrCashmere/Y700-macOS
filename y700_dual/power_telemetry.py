@@ -186,7 +186,11 @@ def host_fixture(w):
     dest = w/'host'
     shutil.copytree(power/'tests/power-source', dest)
     header = dest/'IOKit/IOService.h'
-    header.write_text(once(header.read_text(), 'void receivePowerNotification(unsigned) {}',
-                           '''unsigned emergencies = 0, lastNotice = 0;
-    void receivePowerNotification(unsigned flags) { lastNotice = flags; ++emergencies; }'''))
+    text = once(header.read_text(), 'void receivePowerNotification(unsigned) {}',
+                '''unsigned emergencies = 0, lastNotice = 0;
+    void receivePowerNotification(unsigned flags) { lastNotice = flags; ++emergencies; }''')
+    for setter, field in (('ExternalConnected', 'external'), ('AtWarnLevel', 'warn'), ('AtCriticalLevel', 'critical')):
+        text = once(text, f'void set{setter}(bool) {{}}',
+                    f'bool {field} = false; void set{setter}(bool value) {{ {field} = value; }}')
+    header.write_text(text)
     return dest
