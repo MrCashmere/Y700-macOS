@@ -2,9 +2,12 @@
 // Copyright (c) 2026 chenyuhao0628 and contributors.
 // Derived from the pre-PAS failure cases in b1f341c6, patch 06.
 #include <atomic>
+#include <latch>
 #include <mutex>
 #include <thread>
 #include "VideoEncSession.h"
+#include "VideoIrq.h"
+#include "vt/Sm8750VideoNative.h"
 #include "vt/Sm8750VideoCodec.h"
 
 static void checkIsolated(Run &x, int reason) {
@@ -94,9 +97,30 @@ static void testPrePas() {
     quiet(*diagnostic.m,"level 4 retains diagnostic cleanup");
 }
 
+// The staged zero-copy bind and free paths run against one synthetic physical segment.
+class IOMemoryDescriptor {
+public:
+    uint64_t pa=0, bytes=0;
+    unsigned prepares=0, retains=0, completes=0, releases=0;
+    std::function<void()> onComplete;
+    uint64_t getLength() const { return bytes; }
+    uint64_t getPhysicalSegment(uint64_t offset, uint64_t *size, int) {
+        CHECK(offset<bytes && prepares==1 && !completes);
+        *size=bytes-offset;
+        return pa+offset;
+    }
+    int prepare() { ++prepares; return 0; }
+    void retain() { ++retains; }
+    void complete() {
+        CHECK(onComplete && retains==1 && !completes && !releases);
+        if (onComplete) onComplete();
+        ++completes;
+    }
+    void release() { CHECK(completes==1 && !releases); ++releases; }
+};
+
 namespace nativeTest {
 using KernelHw=Model;
-struct IOMemoryDescriptor {};
 static Run *machine;
 #define gBringup (*machine->b)
 #include "NativeTypes.inc"
@@ -113,13 +137,21 @@ static std::atomic<bool> entering, reading, returned;
 static void IOLockLock(std::mutex *lock) { entering=true; lock->lock(); locked=true; }
 static void IOLockUnlock(std::mutex *lock) { locked=false; lock->unlock(); }
 static uint64_t nowUs() { return machine->m->nowUs(); }
-static void nativeTimeoutSnapshot(void *,const session::SelfTest<Bringup<KernelHw>> &) { CHECK(false); }
+static NativeOwner *timeoutExpected;
+static void nativeTimeoutSnapshot(void *ctx,const session::SelfTest<Bringup<KernelHw>> &tx) {
+    CHECK(locked && timeoutExpected && ctx==timeoutExpected && &timeoutExpected->tx==&tx);
+    CHECK(tx.r.error==kErrHfiTimeout && !tx.cleanup && !tx.closeSent);
+    timeoutExpected=nullptr;
+}
 static void note(const char *,...) {}
 static void nativeStartTrace(Bringup<Model> &,uint32_t,bool,int) {}
 static void nativeSnapshot(NativeOwner &,bool mmio) { CHECK(!mmio); }
-static void irisIrqEnable() { CHECK(false); }
+static void irisIrqEnable() { CHECK(locked && machine->m->sessionPacket && gBringup.firstHfi && !gBringup.quarantineReason); }
 static void irisIrqDisable(Bringup<Model> &) {}
-static void freeZeroCopyPin(void *) { CHECK(false); }
+using IOByteCount=uint64_t;
+constexpr int kIOReturnSuccess=0, kIOMemoryMapperNone=0;
+static void *IOMalloc(size_t bytes) { return std::malloc(bytes); }
+static void IOFree(void *p, size_t) { std::free(p); }
 static unsigned enabled, queries, attached;
 static unsigned bootArg(const char *key,unsigned fallback) {
     CHECK(!std::strcmp(key,"yvv") && fallback==0);
@@ -130,12 +162,12 @@ static int sm8750_video_vt_attach() { ++attached; return 0; }
 static struct {
     bool dmaAllocCore(Dma &d) { return machine->m->dmaAlloc(d); }
     void dmaOwners(const char *) {}
+    IOMemoryDescriptor *arenaMemory(const Arena &) { CHECK(false); return nullptr; }
 } gHw;
 #include "NativeOps.inc"
 
 static void waitForOpen() {
-    // The real prepare owns CoreHold. Let open pass the ready query and
-    // reach the lock before reporting the firmware failure.
+    // Let open pass the ready query and reach CoreHold during prepare or shutdown.
     CHECK(locked);
     if (!locked) return;
     entering=false;
@@ -143,6 +175,8 @@ static void waitForOpen() {
     while (!entering && !returned) std::this_thread::yield();
     CHECK(entering && !returned);
 }
+
+#include "test_vpu_runtime.inc"
 
 static void run() {
     gArgs.level=6;
@@ -244,6 +278,7 @@ static void run() {
         delete gEncoders[0]; gEncoders[0]=nullptr;
         delete gDecoders[0]; gDecoders[0]=nullptr;
     }
+    runtimeTests();
     machine=nullptr;
 }
 #undef gBringup

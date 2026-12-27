@@ -42,17 +42,31 @@ def native_fixture(out, video):
         'static void reserveBoot() {\n' +
         part('    gBringup.dma.session = true;', '    note("V6 bounded AVC') +
         source[source.rindex('  if (bootArg(', 0, attach):source.index('  note("start: sm8750-video=', attach)] + '}\n' +
-        part('struct CoreHold {', '}  // namespace') +
-        part('extern "C" bool sm8750_video_native_ready(', 'extern "C" int sm8750_video_native_submit(') +
-        part('extern "C" int sm8750_video_native_enc_prepare(', 'extern "C" int sm8750_video_native_enc_acquire_input(') +
+        part('NativeOwner *decoder(uint32_t sid)', '}  // namespace') +
+        part('extern "C" bool sm8750_video_native_ready(', 'extern "C" int sm8750_video_native_poll(') +
+        once(part('struct ZeroCopyPin {', 'extern "C" int sm8750_video_native_drain('),
+             '  auto *pin = static_cast<ZeroCopyPin *>(h);',
+             '  CHECK(locked && machine->m->sessionPacket && h);\n  auto *pin = static_cast<ZeroCopyPin *>(h);') +
+        part('extern "C" int sm8750_video_native_enc_prepare(', 'extern "C" int sm8750_video_native_enc_poll(') +
         part('int coreError()\n{', '}  // namespace') +
         part('extern "C" int sm8750_video_native_close(', '\n}\n') + '\n}\n' +
         part('extern "C" int sm8750_video_native_enc_close(', '\n}\n') + '\n}\n')
+    (out/'NativeEvents.inc').write_text(
+        part('struct IrisIrq {', 'void irisIrqEnable(') +
+        part('extern "C" uint32_t sm8750_video_native_event_seq(', 'extern "C" uint64_t sm8750_video_native_deadline_us(') +
+        part('extern "C" int sm8750_video_native_poll(', 'struct ZeroCopyPin {') +
+        part('extern "C" int sm8750_video_native_enc_poll(', 'extern "C" int sm8750_video_native_enc_release_output('))
 
 
 def fixture(out, video):
     native_fixture(out, video)
     src = (video/'tests/bringup_host.cpp').read_text()
+    # Only the runtime cases answer session commands. The original silent peer is still the default.
+    src = once(src, 'struct Model {', '''#include <functional>
+struct Model {
+  std::function<void(uint32_t, const uint32_t *)> sessionPacket;''')
+    src = once(src, '        fw.packetIds.push_back(p[5]);', '''        fw.packetIds.push_back(p[5]);
+        if (sessionPacket && msg[1]) sessionPacket(msg[1], p);''')
     src = once(src, '  std::string scmFail;', '''  bool noMeta = false;
   unsigned atRead = 0;
   void (*duringRead)() = nullptr;

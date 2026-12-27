@@ -232,6 +232,9 @@ wifi-tx = "python3 -B y700_perf/wifi/test.py"
     "y700_turnipmetal/test_texture.mm", "y700_turnipmetal/test_texture_bundle.py", "y700_turnipmetal/texture_bundle.py",
 ]
 "tm03.media" = [
+    "y700_turnipmetal/test_vpu.inc", "y700_turnipmetal/test_vpu_runtime.inc", "y700_turnipmetal/vpu.py",
+    "y700-macos/drivers/soc/video/", "y700-macos/drivers/common/mdt/", "y700-macos/drivers/common/scm/",
+    "y700_touch_dma/Kernel.h", "y700_turnipmetal/board_firmware.py",
     "y700-macos/drivers/common/include/Sm8750RpmhVote.h",
     "y700_turnipmetal/media_tests/test_start.inc", "y700_turnipmetal/open_gop.patch",
     "y700_turnipmetal/tm03.py", "y700_turnipmetal/test_vpu.py", "y700_turnipmetal/test_thermal.py",

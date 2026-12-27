@@ -6,7 +6,7 @@ import shutil
 import subprocess as sp
 
 from board_firmware import VIDEO
-from display import ROOT, once
+from display import ROOT, once, span
 
 
 def stage(video):
@@ -29,6 +29,16 @@ def stage(video):
   }''')
     body = once(body, '        dmaHeld = false;', '        publishDma(false);')
     header.write_text(once(body, '      dmaHeld = true;', '      publishDma(true);'))
+
+    # In recovery, a prior session error does not make a failed STOP a DMA fence.
+    session = video/'VideoSession.h'
+    body = once(session.read_text(), '(!recoverCleanup || type == Close)',
+                '(!recoverCleanup || type == Stop || type == Close)')
+    body = span(body, '            if (recoverCleanup && stopPending == port',
+                '              fail(kErrHfi, type, flags, port, p[5], b[2]);',
+                '''            if (stopPending != port || !port || !(flags & kHfiFwSuccess) || (flags & kHfiFwSessionError))
+''')
+    session.write_text(body)
 
     core = video/(VIDEO+'.cpp')
     shutil.copyfile(ROOT/'y700_touch_dma/Kernel.h', video/'VpuKernel.h')
