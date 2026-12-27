@@ -504,5 +504,140 @@ llvm-nm probe
             full.archive(out, {}, {})
 
 
+class StoreInputs(unittest.TestCase):
+    """The fixed FC layout as in-memory members, with no disk image or archive."""
+
+    def setUp(self):
+        block = storage.BLOCK
+        self.files = {"macos_nvram.bin": bytes(8 << 20)}
+        self.bitmap = bytearray(storage.BITMAP * block)
+        self.segments = []
+        # 28 one-page segments, with holes, a bitmap block transition and the last logical page.
+        for i, page in enumerate([*range(0, 50, 2), 8*block-1, 8*block, storage.PAGES-1]):
+            name = f"macos_seg_{i:03}.bin"
+            data = self.files[name] = bytes([i+1])*block
+            self.segments.append([page, 1, name, hashlib.sha256(data).hexdigest()])
+            self.bitmap[page // 8] |= 1 << (page % 8)
+        self.folder = mock.MagicMock(spec=Path)
+        self.folder.__truediv__.side_effect = self.member
+
+    def member(self, name):
+        data = self.files[name]
+        path = mock.Mock(spec=Path)
+        path.name = name
+        path.is_file.return_value = True
+        path.is_symlink.return_value = False
+        path.stat.return_value.st_size = len(data)
+        path.read_bytes.return_value = data
+
+        def read(mode):
+            self.assertEqual(mode, "rb")
+            return io.BytesIO(data)
+        path.open.side_effect = read
+        return path
+
+    def audit(self, bitmap=None, **changes):
+        meta = dict(logical=storage.LOGICAL, present=len(self.segments), segments=self.segments)
+        layout = self.files["layout.json"] = json.dumps({**meta, **changes}).encode()
+        bits = self.files["pages.bin"] = self.bitmap if bitmap is None else bitmap
+        # Bind only the synthetic metadata so structural failures occur after real SHA-256 checks.
+        with mock.patch.multiple(storage, LAYOUT=hashlib.sha256(layout).hexdigest(),
+                                 MAP=hashlib.sha256(bits).hexdigest()):
+            return storage.disk(self.folder)
+
+    def test_unpinned_metadata_is_refused(self):
+        self.audit()
+        with self.assertRaisesRegex(ValueError, "unknown system layout"):
+            storage.disk(self.folder)
+        layout = hashlib.sha256(self.files["layout.json"]).hexdigest()
+        with mock.patch.object(storage, "LAYOUT", layout):
+            with self.assertRaisesRegex(ValueError, "digest mismatch: pages.bin"):
+                storage.disk(self.folder)
+
+    def test_fixed_store_fits_through_the_last_page(self):
+        disk, block = storage.system_disk, storage.BLOCK
+        meta = self.audit()
+        self.assertEqual(meta["segments"], self.segments)
+        header = disk.store_header(storage.PAGES, meta["present"])
+        seed = bytes.fromhex(storage.packed_ramdisk.logical_hash(meta["logical"], []))
+        self.assertEqual(len(header), block)
+        self.assertEqual(struct.unpack_from("<32sII", header, 24), (seed, 1, zlib.crc32(header[:60])))
+        self.assertEqual(struct.unpack_from("<IIQ", header, 72),
+                         (disk.SELF_CONTAINED | disk.SYSTEM, 0, len(self.segments)))
+
+        # Derive the first data block independently of Store.block() and the budget.
+        width = 8*block
+        first = 1 + (storage.PAGES + width-1)//width
+        blocks = {0: header}
+        for i in range(1, first):
+            blocks[i] = self.bitmap[(i-1)*block:i*block]
+        expected = {p: self.files[name] for p, _, name, _ in meta["segments"]}
+        blocks.update({first+p: data for p, data in expected.items()})
+        store = disk.Store(lambda numbers: {n: blocks[n] for n in numbers}, storage.PAGES)
+        expected[1] = bytes(block)  # A hole must never issue a data read.
+        self.assertEqual(store.window(0).read(list(expected)), expected)
+
+        # Reduce a roomy synthetic budget to exactly its required free-space floor.
+        row = storage.budget(2*storage.PAGES)
+        minimum = row["lun0_blocks"] - row["unassigned_userdata_blocks"] + 16*storage.GIB
+        count = storage.budget(minimum)["macos_blocks"]
+        self.assertEqual(count, store.block(storage.PAGES-1)+1)
+        self.assertEqual(disk.store_pages(count*block), storage.PAGES)
+        for short in (1, block):
+            self.assertEqual(disk.store_pages(count*block-short), storage.PAGES - disk.MIB//block)
+        self.assertLess(disk.store_pages(meta["logical"]), storage.PAGES)
+        with self.assertRaisesRegex(ValueError, "insufficient space"):
+            storage.budget(minimum-1)
+
+    def test_invalid_header_stops_before_bitmap(self):
+        disk = storage.system_disk
+        header = disk.store_header(storage.PAGES, len(self.segments))
+        corrupt = bytearray(header)
+        corrupt[124] ^= 1
+        cases = [("blank", bytes(storage.BLOCK), "no installed"),
+                 ("raw", b"NXSB"+bytes(storage.BLOCK-4), "no installed"),
+                 ("extension CRC", corrupt, "no installed")]
+        for flag in (disk.SELF_CONTAINED, disk.SYSTEM):
+            partial = bytearray(header)
+            struct.pack_into("<I", partial, 72, flag)
+            struct.pack_into("<I", partial, 124, zlib.crc32(partial[:60]+partial[64:124]))
+            cases.append((f"only flag {flag}", partial, "flags"))
+        for case, data, error in cases:
+            with self.subTest(case=case):
+                read = mock.Mock(return_value={0: data})
+                with self.assertRaisesRegex(ValueError, error):
+                    disk.Store(read, storage.PAGES)
+                read.assert_called_once_with([0])
+
+    def test_bitmap_bounds_count_and_coverage(self):
+        with self.assertRaisesRegex(ValueError, "wrong size: pages.bin"):
+            self.audit(bitmap=self.bitmap[:-1])
+        with self.assertRaisesRegex(ValueError, "system bitmap"):
+            self.audit(present=len(self.segments)-1)
+        # Move page zero without changing popcount, first into a hole, then into padding.
+        for page, error in ((1, "unmapped pages"), (storage.PAGES, "system bitmap")):
+            with self.subTest(page=page):
+                bits = self.bitmap.copy()
+                bits[0] ^= 1
+                bits[page // 8] |= 1 << (page % 8)
+                with self.assertRaisesRegex(ValueError, error):
+                    self.audit(bitmap=bits)
+
+    def test_segment_bounds_and_digest(self):
+        with self.assertRaisesRegex(ValueError, "system geometry"):
+            self.audit(logical=storage.LOGICAL-storage.BLOCK)
+        with self.assertRaisesRegex(ValueError, "system geometry"):
+            self.audit(segments=self.segments[:-1])
+        for index, start in ((1, 0), (-1, storage.PAGES)):
+            with self.subTest(index=index):
+                segments = [row.copy() for row in self.segments]
+                segments[index][0] = start
+                with self.assertRaisesRegex(ValueError, "invalid system segment"):
+                    self.audit(segments=segments)
+        self.files[self.segments[-1][2]] = bytes(storage.BLOCK)
+        with self.assertRaisesRegex(ValueError, "digest mismatch: macos_seg_027.bin"):
+            self.audit()
+
+
 if __name__ == "__main__":
     unittest.main()

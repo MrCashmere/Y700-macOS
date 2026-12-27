@@ -167,7 +167,8 @@ wifi-tx = "python3 -B y700_perf/wifi/test.py"
 ]
 "gates.inventory" = ["y700_ci/inventory.py", "y700_ci/suites.toml", "y700_ci/run.py"]
 "gates.policy" = ["y700_ci/", "README.md"]
-"gates.factory" = ["y700_build/"]
+"gates.factory" = ["y700_build/", "y700-macos/image/system_disk.py", "y700-macos/image/packed_ramdisk.py",
+                   "y700-macos/tools/installer/"]
 "gates.products" = ["y700-macos/tests/build/test_build_cache.py", "y700-macos/tools/", "y700-macos/drivers/", "y700-macos/boards/", "y700-macos/pins/"]
 "gates.a830" = ["y700_ci/host-a830.patch"]
 "gates.sensors" = ["y700_ci/host-sensors.patch"]
