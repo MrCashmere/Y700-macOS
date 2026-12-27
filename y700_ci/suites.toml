@@ -77,6 +77,7 @@ esp = "python3 -B y700_esp/build.py"
 ota = "bash y700_ota/test.sh"
 
 [groups.candidates]
+vote-link = "python3 -Bu y700_turnipmetal/test_vote_link.py"
 ring-inputs = "python3 -Bu y700_turnipmetal/scheduler/test_inputs.py"
 ring-base15 = "python3 -Bu y700_turnipmetal/scheduler/run.py --stage base15"
 ring-fix15 = "python3 -Bu y700_turnipmetal/scheduler/run.py --stage fix15"
@@ -94,6 +95,10 @@ wifi-tx = "python3 -B y700_perf/wifi/test.py"
 
 # Indirect inputs to compound jobs. Direct script names come from the commands.
 [inputs]
+"candidates.vote-link" = [
+    "y700_turnipmetal/test_vote_link.cpp", "y700_turnipmetal/Bandwidth.inc", "y700_turnipmetal/Bandwidth.h",
+    "y700_turnipmetal/thermal.py", "y700_turnipmetal/tm03.py", "y700_turnipmetal/scheduler/sources.py", "y700_ci/comparison.py",
+]
 "gates.inventory" = ["y700_ci/inventory.py", "y700_ci/suites.toml", "y700_ci/run.py"]
 "gates.policy" = ["y700_ci/", "README.md"]
 "gates.factory" = ["y700_build/"]

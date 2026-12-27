@@ -15,6 +15,9 @@ static void IOLog(const char *, ...) {}
 static int result;
 static unsigned settles;
 static y700bw::Vote last;
+// Both scanouts share slot 0. The five-client header keeps that ID but shifts the CPU votes.
+static_assert(SM8750_BANDWIDTH_DISPLAY == 0 && SM8750_BANDWIDTH_USERS == 3,
+              "TM03 display requires the v0.15 bandwidth ABI");
 extern "C" void sm8750_bandwidth(unsigned user, uint32_t average, uint32_t peak) {
     assert(user == SM8750_BANDWIDTH_DISPLAY);
     assert((!average && !peak) || (peak >= 800000 && uint64_t(peak)*4 >= average));

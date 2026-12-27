@@ -4,6 +4,11 @@
 
 using namespace registered_callbacks;
 
+// reportMemory subtracts the caller's CPU0, so a shifted pair would still pass.
+// The pinned c5dee36 Sm8750BandwidthVotes ignores clients beyond slot 2.
+static_assert(SM8750_BANDWIDTH_CPU0 == 1 && SM8750_BANDWIDTH_CPU1 == 2 && SM8750_BANDWIDTH_USERS == 3,
+              "TM03 thermal requires the v0.15 bandwidth ABI");
+
 namespace defaults {
 void nanoseconds_to_absolutetime(uint64_t ns,uint64_t *ticks) { *ticks=ns/1000; }
 #include "Defaults.inc"

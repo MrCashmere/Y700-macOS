@@ -32,3 +32,9 @@ python3 -B y700_turnipmetal/scheduler/run.py
 Origin 为 yzddmr6/onepluspad-2pro-macos，Copyright (c) 2026 yzddmr6 and contributors。保留原源码文件及提取段的 SPDX。GPU core、adreno830、ArmSmmu4K、AdrenoPM4 及相应测试按各文件 MIT 等标识，板级帧等待、GPU ABI、用户态和 CX 测试按 BSD-2-Clause-Patent。具体归属见供体 `NOTICE`、`drivers/soc/gpu/Sm8750Gpu/UPSTREAM` 与各子目录许可证。此目录只分发本地配方和测试。
 
 真实的 GpuDevice、GpuScheduler、GpuSpace、A830Rings、CP、IRQ、功耗及恢复逻辑运行在上游主机替身上。只编译了编排器和 Metal 用户态的相关函数，传输、任务、MMIO、固件执行和回调接收者均为模拟。没有构建内核、完整驱动、Metal 包或板级镜像。供体 `NativeAdrenoRing.cpp:282–289` 的保护模式控制包对后续用户 IB 的实际作用域、切换时序、功耗与物理内存适配尚未证实。禁止作为 Y700 硬件放行依据。
+
+## 带宽调用的版本检查
+
+运行 `python3 -B y700_turnipmetal/test_vote_link.py` 可以单独复验两路显示和 CPU 的带宽请求。此模型复用上面的三个固定检出，比较目录也可由 `--v16`、`--v17` 指定。每版分开编译调用方和接收方，再在临时主机进程中分别链接九种组合。所有版本都使用相同的 C 函数名。v0.15 的三个槽位与后两版的五个槽位交叉使用时仍能链接，但两簇 CPU 收不到应有的请求。测试要求精确复现这四个反例，另五个组合须通过双屏合票、升降频窗口和休眠恢复检查。
+
+TM03 保持原三槽协议及 FC 温控策略。此测试不用任何混合版本的驱动对象构建系统，不改变 UFS、GPU 或缓存投票。
