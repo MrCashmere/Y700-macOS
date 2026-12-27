@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 // Inserted into the staged Display I3 switcher, under the flip transaction lock.
-// DpuHw.h and DpuSlices.h enable both frame and line counting on INTF1/2.
+// The two COUNT_EN readbacks must agree throughout one transaction.
 constexpr uint32_t kIntfCountEn = 0x0a8u, kIntfStatus = 0x26cu;
 
 // INTF_CONFIG has reserved bits. A failed read sets the fetch bit too.
@@ -9,7 +9,7 @@ bool readConfig(uintptr_t intf, uint32_t &value) {
     return value != ~0u;
 }
 
-bool refreshActive(uint32_t (&config)[2]) {
+bool refreshActive(uint32_t (&config)[2], uint32_t &countMode) {
     auto enabled = [](uint32_t word, uint32_t mask) {
         return word != ~0u && (word & mask) == mask;
     };
@@ -17,10 +17,55 @@ bool refreshActive(uint32_t (&config)[2]) {
     for (unsigned i=0; i<2; ++i) {
         const uintptr_t intf = gRegs.intf[i];
         if (!enabled(rd32(intf+kIntfEn),1) || !enabled(rd32(intf+kIntfStatus),1) ||
-            !enabled(rd32(intf+kIntfCountEn),3) || !enabled(rd32(gRegs.dsi[i]+kDsiCtrl),1) ||
+            !enabled(rd32(gRegs.dsi[i]+kDsiCtrl),1) ||
             !readConfig(intf,config[i])) return false;
+        const auto count = rd32(intf+kIntfCountEn);
+        if (count && !enabled(count,3)) return false;
+        if (countMode == ~0u) countMode = count;
+        if (count != countMode) return false;
     }
     return true;
+}
+
+// TB322FC can report 0/0 with both counters running. Use the live test
+// from DpuSlices.h (readLink/initCounters), without writing COUNT_EN.
+// Only the entry gate may sleep. Never wait between the post-vote scan
+// window and the first shadow write, or reuse evidence from another call.
+bool liveCounters(uint32_t (&config)[2], uint32_t &countMode) {
+    if (countMode) return true;
+    uint32_t first[2], line[2], lines = 0, clocks = 0;
+    bool moved[2] = {};
+    for (unsigned i=0; i<2; ++i) {
+        const auto base = gRegs.intf[i];
+        const auto h = rd32(base+kIntfHsyncCtl), period = rd32(base+kIntfVsyncPeriod);
+        const auto width = h >> 16;
+        if (h == ~0u || period == ~0u || !width || !period || period % width) return false;
+        const auto height = period/width;
+        if (i && (height != lines || width != clocks)) return false;
+        clocks = width;
+        lines = height;
+        line[i] = rd32(base+kIntfLineCount);
+        if (line[i] > lines) return false;
+    }
+    for (unsigned i=0; i<2; ++i) first[i] = rd32(gRegs.intf[i]+kIntfFrameCount);
+    const auto start = nowUs();
+    for (unsigned ms=0; ms<50 && nowUs()-start<50000; ++ms) {
+        IOSleep(1);
+        if (!refreshActive(config,countMode)) return false;
+        const uint32_t a = rd32(gRegs.intf[0]+kIntfFrameCount)-first[0];
+        const uint32_t b = rd32(gRegs.intf[1]+kIntfFrameCount)-first[1];
+        if (a >= 0x80000000u || b >= 0x80000000u) return false;
+        for (unsigned i=0; i<2; ++i) {
+            const auto current = rd32(gRegs.intf[i]+kIntfLineCount);
+            if (current > lines) return false;
+            moved[i] |= current != line[i];
+        }
+        if (moved[0] && moved[1] && a>=2 && b>=2 && a<=b+1 && b<=a+1) {
+            IOLog("Y700RefreshDPU: zero COUNT_EN, live frames %u/%u and both lines moving\n", a,b);
+            return true;
+        }
+    }
+    return false;
 }
 
 bool activeWindow(uint32_t &left) {

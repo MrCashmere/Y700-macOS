@@ -79,8 +79,12 @@ struct ConfigRead {
     unsigned earlyReads = 0, lateReads = 0, failures = 0, midWrite = 0;
 } configRead;
 unsigned delayTicks;
+enum class Motion { off, live, stuckLine, stuckFrame, skew, reset, lost, afterVote };
+Motion motion;
+unsigned samples;
 void settled() {
     configRead.prepared = true;
+    if (motion == Motion::afterVote) regs[kIntf2Pa+countEnable] = 3;
     if (configRead.fault == Sample::changed) regs[configRead.address] = 0x48;
     if (change==Change::LateBlank) regs[kIntf1Pa+kIntfLineCount]=0;
     if (change==Change::PeerBlank) regs[kIntf2Pa+kIntfLineCount]=0;
@@ -139,13 +143,39 @@ extern "C" {
 void IOLog(const char *, ...){}
 #ifdef Y700_TM03
 void IODelay(unsigned us){
+    if (motion!=Motion::off && us==50 && !writes) {
+        for (auto base : {kIntf1Pa,kIntf2Pa}) {
+            auto &line=regs[base+kIntfLineCount];
+            line=(line+20)%3400;
+            if (line<20) ++regs[base+kIntfFrameCount];
+        }
+    }
     if (change==Change::LateRight && us==250 && ++delayTicks==60)
         ++regs[kIntf2Pa+kIntfFrameCount];
 }
 #else
 void IODelay(unsigned){}
 #endif
-void IOSleep(unsigned){}
+void IOSleep(unsigned ms){
+#ifdef Y700_TM03
+    if (motion==Motion::off) return;
+    assert(ms==1 && locks==1 && !writes && ++samples <= 50);
+    // A 120 Hz source advances 408 lines/ms. Offset only the peer fault.
+    for (auto base : {kIntf1Pa,kIntf2Pa}) {
+        const bool peer = base == kIntf2Pa;
+        auto &line=regs[base+kIntfLineCount];
+        auto &frame=regs[base+kIntfFrameCount];
+        const unsigned pos = 500 + samples*408;
+        if (!peer || motion!=Motion::stuckLine) line=pos%3400;
+        if ((pos-408)/3400!=pos/3400 && (!peer || motion!=Motion::stuckFrame))
+            frame += peer && motion==Motion::skew ? 3 : 1;
+        if (peer && motion==Motion::reset) frame=0;
+        if (peer && motion==Motion::lost) regs[base+linkStatus]=0;
+    }
+#else
+    (void)ms;
+#endif
+}
 void IOLockLock(void *){assert(locks++==0);}
 void IOLockUnlock(void *){assert(--locks==0);}
 uint64_t mach_absolute_time(){return 450;}
@@ -270,6 +300,7 @@ void setup(const HardwareMode &a){
 #ifdef Y700_TM03
     change=Change::None;
     delayTicks=0;
+    motion=Motion::off; samples=0;
     configRead={};
 #endif
     field<uint32_t>(ctx,kOffRefreshHz)=a.hz;
@@ -373,6 +404,48 @@ void wakeCalibration() {
         }
     }
     puts("PASS TM03 wake calibration without re-registration or refresh copies, then normal idle");
+}
+
+void zeroReadback() {
+    const auto &a=*findByHz(120), &b=*findByHz(165);
+    for (auto scenario : {Motion::live, Motion::stuckLine, Motion::stuckFrame,
+                          Motion::skew, Motion::reset, Motion::lost, Motion::afterVote}) {
+        setup(a);
+        assert(!applyRefreshHz(a.hz));
+        const auto before=published, aborts=cancelled;
+        motion=scenario;
+        for (auto base : {kIntf1Pa,kIntf2Pa}) regs[base+countEnable]=0;
+        const auto result=y700_set_digital_out_mode(ctx,kColorID,b.timingId);
+        assert(!locks);
+        if (scenario==Motion::live) {
+            assert(!result && writes && published==before+1 && timingMatches(b));
+            assert(samples>=16 && samples<=50);
+            expectMode(b);
+        } else {
+            assert(result==kIOReturnNotReady && !writes && published==before);
+            assert(cancelled==aborts+unsigned(scenario==Motion::afterVote));
+            expectMode(a);
+        }
+    }
+    for (auto off : {kIntfHsyncCtl, kIntfVsyncPeriod, kIntfLineCount}) {
+        setup(a);
+        regs[kIntf1Pa+countEnable]=regs[kIntf2Pa+countEnable]=0;
+        regs[kIntf2Pa+off]=~0u;
+        motion=Motion::live;
+        assert(applyRefreshHz(b.hz)==kIOReturnNotReady && !writes && !locks && !samples);
+    }
+    for (unsigned mask : {1u,2u,3u,~0u}) {
+        setup(a);
+        regs[kIntf1Pa+countEnable]=0;
+        regs[kIntf2Pa+countEnable]=mask;
+        assert(applyRefreshHz(b.hz)==kIOReturnNotReady && !writes && !locks);
+    }
+    setup(a);
+    regs[kIntf1Pa+countEnable]=regs[kIntf2Pa+countEnable]=0;
+    regs[kIntf1Pa+kIntfFrameCount]=regs[kIntf2Pa+kIntfFrameCount]=~0u;
+    motion=Motion::live;
+    assert(!applyRefreshHz(a.hz) && !writes && !locks && samples>=16);
+    puts("PASS TB322FC zero COUNT_EN with two live links, rollover and rejected counter faults");
 }
 
 void scanWindow() {
@@ -491,6 +564,7 @@ int main(){
 #ifdef Y700_TM03
     wakeCalibration();
     scanWindow();
+    zeroReadback();
     unsigned configCases = 0;
     for (const auto &a : kModes) for (const auto &b : kModes) {
         if (a.hz == b.hz) continue;

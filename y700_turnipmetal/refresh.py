@@ -146,8 +146,9 @@ def confirm_dual(s):
     s = span(s, 'bool timingMatches(', 'IOReturn applyRefreshHz(',
              (HERE/'RefreshCheck.inc').read_text() + '\n')
     s = span(s, '    const uint32_t gdsc = rd32(gRegs.gdsc);', '    const uint64_t t0 = nowUs();',
-             '''    uint32_t intfConfig[2];
-    if (!refreshActive(intfConfig)) {
+             '''    uint32_t intfConfig[2], countMode = ~0u;
+    if (!refreshActive(intfConfig,countMode) || !liveCounters(intfConfig,countMode)) {
+        IOLog("Y700RefreshDPU: inactive links or unverified counters (%x) at %u Hz\\n", countMode,hz);
         IOLockUnlock(lock);
         return kIOReturnNotReady;
     }
@@ -173,10 +174,12 @@ def confirm_dual(s):
     // The DP worker can hold the bandwidth lock across an RPMh settlement.
     // Recheck both links, CTL and scan lines before the first timing write.
     if (tries == 400 || !y700_bw_mode(m->vtotal(), hz, false)) {
+        IOLog("Y700RefreshDPU: no active window or bandwidth (tries %u) at %u Hz\\n", tries,hz);
         IOLockUnlock(lock);
         return kIOReturnNotReady;
     }
-    if (!refreshActive(intfConfig) || rd32(gRegs.ctl0+kCtlFlush) || !activeWindow(curLine)) {
+    if (!refreshActive(intfConfig,countMode) || rd32(gRegs.ctl0+kCtlFlush) || !activeWindow(curLine)) {
+        IOLog("Y700RefreshDPU: post-vote gate closed at %u Hz\\n", hz);
         y700_bw_abort_mode();
         IOLockUnlock(lock);
         return kIOReturnNotReady;
@@ -191,7 +194,7 @@ def confirm_dual(s):
     const bool advanced = latched && waitForBothFrames(frameBefore,peerBefore,frameAfter);
 ''')
     return once(s, 'latched && frameAfter != frameBefore && timingMatches(*m);',
-                '''advanced && refreshActive(intfConfig) && checkTiming(*m) == TimingCheck::matched;
+                '''advanced && refreshActive(intfConfig,countMode) && checkTiming(*m) == TimingCheck::matched;
     if (!confirmed) IOLog("Y700 TM03 dual refresh unconfirmed at %u Hz\\n", hz);''')
 
 
