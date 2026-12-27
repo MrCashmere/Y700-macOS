@@ -401,6 +401,56 @@ llvm-nm probe
         with self.assertRaises(ValueError):
             storage.budget(storage.PAGES)
 
+    def test_lun0_capacity_windows(self):
+        # Inclusive 90% and 105% of decimal GB, in whole 4 KiB blocks.
+        outside = [-1, 0]
+        for gb, low, high in ((256, 56_250_000, 65_625_000),
+                              (512, 112_500_000, 131_250_000),
+                              (1024, 225_000_000, 262_500_000)):
+            for total in (low, low+1, high-1, high):
+                with self.subTest(gb=gb, blocks=total):
+                    self.assertEqual(storage.capacity(total), gb)
+            outside.extend((low-1, high+1))
+
+        # Both elden planner cutoffs fall in gaps between the FC windows.
+        for cutoff in (90_000_000, 180_000_000):
+            outside.extend((cutoff-1, cutoff, cutoff+1))
+        for total in outside:
+            with self.subTest(blocks=total), self.assertRaisesRegex(ValueError, "unsupported LUN0 capacity"):
+                storage.capacity(total)
+
+    def test_matrix_binds_samples_by_capacity(self):
+        nominal = {256: 61_935_616, 512: 123_871_232, 1024: 247_742_464}
+        # The fixed v4 allocations sit between the stock prefix and backup GPT.
+        fixed = (262_144, 2_048, 50_958_101)
+        reserved = 5_972_392 + sum(fixed) + 5
+        # Include the elden planner's synthetic sizes and non-nominal samples.
+        for samples in ({}, {1024: 247_742_465}, {256: 61_388_995, 512: 123_871_231},
+                        {256: 61_388_994, 512: 131_250_000, 1024: 225_000_000},
+                        {256: 61_400_000, 512: 123_871_232, 1024: 247_742_464}):
+            with self.subTest(samples=samples):
+                rows = storage.matrix(samples)
+                self.assertCountEqual([(r["ram_gb"], r["storage_gb"]) for r in rows],
+                                      [(ram, gb) for gb in nominal for ram in (12, 16)])
+                for row in rows:
+                    gb = row["storage_gb"]
+                    total = samples.get(gb, nominal[gb])
+                    self.assertEqual(row["geometry"], "stock-gpt" if gb in samples else "model")
+                    self.assertEqual(row["lun0_blocks"], total)
+                    self.assertEqual((row["esp_blocks"], row["nvram_blocks"], row["macos_blocks"]), fixed)
+                    self.assertEqual(row["unassigned_userdata_blocks"], total-reserved)
+                    self.assertIs(row["hardware_tested"], False)
+
+    def test_matrix_rejects_invalid_samples(self):
+        for samples in ({256: 61_400_000, 1024: 123_871_232}, {512: 247_742_464}, {1000: 247_742_464}):
+            with self.subTest(samples=samples), self.assertRaisesRegex(ValueError, "GPT filed under incorrect capacity"):
+                storage.matrix(samples)
+        with self.assertRaisesRegex(ValueError, "unsupported LUN0 capacity"):
+            storage.matrix({1024: 180_000_001})
+        # Recognized as 256 GB, but one block short of the 16 GiB reserve.
+        with self.assertRaisesRegex(ValueError, "insufficient space"):
+            storage.matrix({256: 61_388_993})
+
     def test_gpt_crcs_and_reciprocal_lbas(self):
         page = storage.BLOCK
         pair = []
@@ -452,6 +502,18 @@ llvm-nm probe
                     file.write_bytes(data)
                     return file
 
+                def reject_pair(table, reason):
+                    # Both copies agree, with valid CRCs. Rejection must leave them intact.
+                    files = write_pair(table), write_pair(table, True)
+                    before = [file.read_bytes() for file in files]
+                    with self.assertRaisesRegex(ValueError, reason):
+                        storage.stock(folder, lun)
+                    self.assertEqual([file.read_bytes() for file in files], before)
+
+                # The pristine synthetic pair must fail against the real stock pins.
+                with self.subTest(gb=gb, lun=lun, case='unpinned'):
+                    reject_pair(rows, 'unexpected stock layout')
+
                 with mock.patch.dict(storage.SCHEMAS, {lun: digest}):
                     primary = write_pair(rows)
                     backup = write_pair(rows, True)
@@ -472,6 +534,20 @@ llvm-nm probe
                     write_pair(other, True)
                     with self.assertRaisesRegex(ValueError, 'partition ID'):
                         storage.stock(folder, lun)
+
+                    # Keep the original fixture schema while changing one field.
+                    name, _, end = layout[15]
+                    for field, offset in (('type', 0), ('start', 32), ('name', 56)):
+                        with self.subTest(gb=gb, partition=name, field=field):
+                            other = rows.copy()
+                            other[15*128+offset] ^= 1
+                            reject_pair(other, 'unexpected stock layout')
+
+                    # End LBAs are outside the digest. Shorten userdata or boot_a.
+                    with self.subTest(gb=gb, partition=name, field='end'):
+                        other = rows.copy()
+                        struct.pack_into('<Q', other, 15*128+40, end-1)
+                        reject_pair(other, 'unexpected boot partition' if lun else 'expected intact stock userdata')
             budget = storage.budget(blocks)
             self.assertEqual(budget['macos_blocks'], 50958101)
             self.assertGreater(budget['macos_blocks'], 36771835)
