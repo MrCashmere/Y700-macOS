@@ -26,10 +26,16 @@ def manifest():
     return tomllib.loads((HERE/'series.toml').read_text())
 
 
-def abi(src):
-    for name, digest in [('userland/metal/shader_abi.h', SHADER_ABI),
+# ed6fe82f adds only a constexpr to shader_abi.h. 18df906 adds the LLVM
+# optimization libraries. Verify both input and output, including the ABI bytes.
+PAIRED_ABI = 'ee489992a60276567f51a7b3b9b45d81808d3d6ebe1b597f81f172e9b9f28e18'
+PAIRED_RECIPE = 'd01fb646c5ca8d9dae0c7388079182bfef3fe6b50fb67f3c53be30f1b3bf8804'
+
+
+def abi(src, *, original=False):
+    for name, digest in [('userland/metal/shader_abi.h', SHADER_ABI if original else PAIRED_ABI),
                          (f'drivers/soc/gpu/{lab.GPU}/gpu_abi.h', GPU_ABI),
-                         ('tools/build-support/metal_compiler.py', RECIPE),
+                         ('tools/build-support/metal_compiler.py', RECIPE if original else PAIRED_RECIPE),
                          ('pins/metal-compiler.lock.toml', LLVM)]:
         check(lab.digest(src/name) == digest, 'incompatible compiler input ' + name)
 
@@ -57,7 +63,7 @@ def prepare(work):
     data = sp.check_output(['git', '-C', lab.UP, 'archive', lab.REV, '--', 'tools/build-support/metal_compiler.py',
                             'pins/metal-compiler.lock.toml', 'tests/metal'], env=env)
     sp.run(['tar', '-xf', '-', '-C', src], input=data, check=True)
-    abi(src)
+    abi(src, original=True)
     check(release.tree(src/'tests/metal') == TESTS, 'unexpected Metal tests')
     # Preserve the Y700 public .usage fix. Its source guard applies to the original file.
     tex = src/'userland/metal/driver/Texture.mm'
@@ -97,5 +103,5 @@ def check_pair(src, prepared, header, compiler, driver):
     check(identity == spec['identity'] and identity != lab.COMPILER, 'candidate compiler identity mismatch')
     meta = tomllib.loads((lab.ROOT/'y700_ci/baseline.toml').read_text())
     key = ['metal-candidate', meta['board'], (lab.ROOT/'VERSION').read_text().strip(), lab.REV,
-           release.INPUTS, release.MESA, SHADER_ABI, GPU_ABI, lab.digest(HERE/'series.toml'), identity, spec['driver']]
+           release.INPUTS, release.MESA, PAIRED_ABI, PAIRED_RECIPE, GPU_ABI, lab.digest(HERE/'series.toml'), identity, spec['driver']]
     return hashlib.sha256(json.dumps(key, separators=(',', ':')).encode()).hexdigest()

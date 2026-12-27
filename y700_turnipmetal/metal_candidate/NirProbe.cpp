@@ -41,3 +41,65 @@ int texture_slots(const void *stream, size_t size, uint8_t *out, size_t capacity
     ralloc_free(s);
     return n;
 }
+
+#include "compiler/machine_code.h"
+
+extern "C" __attribute__((visibility("default")))
+uint32_t group_id_bound(unsigned axis) {
+    static compiler::CodeGenerator gen;
+    nir_builder b = nir_builder_init_simple_shader(MESA_SHADER_COMPUTE, gen.options(), "threadgroup range");
+    hash_table table;
+    _mesa_pointer_hash_table_init(&table, nullptr);
+    auto *id = nir_load_workgroup_id(&b);
+    const uint32_t limit = nir_unsigned_upper_bound(b.shader, &table, nir_get_scalar(id, axis));
+    _mesa_hash_table_fini(&table, nullptr);
+    ralloc_free(b.shader);
+    return limit;
+}
+
+#include "compiler/compiler.h"
+#include "tu_descriptor_set.h"
+#include "tu_shader.h"
+#include "vk_alloc.h"
+
+// Count the accesses of the selected machine code, not the unoptimised NIR
+// returned independently by the software test bridge. The prefix matches
+// tu_shader_cache_process_blob at the pinned Mesa revision.
+extern "C" __attribute__((visibility("default")))
+int private_accesses(const void *data, size_t size) {
+    std::string error;
+    auto worker = compiler::Compiler::create(error);
+    if (!worker) return -1;
+    shader::CompileKey key{.stage = shader::Stage::Compute};
+    auto result = worker->compile({static_cast<const uint8_t *>(data), size}, key);
+    if (result.index()) return -1;
+    auto &reply = std::get<0>(result);
+    if (reply.size() <= sizeof(shader::CompiledStage)) return -1;
+    shader::CompiledStage header;
+    memcpy(&header, reply.data(), sizeof header);
+    if (header.codeBytes[0] != reply.size() - sizeof header || header.codeBytes[1] || header.codeBytes[2]) return -1;
+    fd_dev_id id{};
+    id.chip_id = shader::chipID;
+    const auto info = fd_dev_info(&id);
+    tu_compiler compiler{};
+    tu_compiler_options options{};
+    options.no_multi_pos = true;
+    if (tu_compiler_init(&compiler, &id, &info, &options, info.props.max_sets - 1,
+                         info.props.supports_double_threadsize, shader::ucheTrapBase, vk_default_allocator()) != VK_SUCCESS)
+        return -1;
+    blob_reader reader;
+    blob_reader_init(&reader, reply.data() + sizeof header, header.codeBytes[0]);
+    ir3_blob_read io{&reader, compiler.ir3};
+    tu_shader shader{};
+    io.bytes(&shader.const_state, sizeof shader.const_state);
+    io.bytes(shader.dynamic_descriptor_sizes, sizeof shader.dynamic_descriptor_sizes);
+    io.u32(shader.view_mask);
+    io.u8(shader.active_desc_sets);
+    io.boolean(shader.per_layer_viewport);
+    io.variant(shader.variant);
+    const auto &stats = shader.variant->info;
+    const int count = reader.overrun ? -1 : int(stats.ldp_count + stats.stp_count);
+    ralloc_free(const_cast<ir3_shader_variant *>(shader.variant));
+    tu_compiler_finish(&compiler);
+    return count;
+}

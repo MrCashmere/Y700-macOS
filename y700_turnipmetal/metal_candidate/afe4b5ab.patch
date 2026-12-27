@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Origin: https://github.com/yzddmr6/onepluspad-2pro-macos/commit/afe4b5abaf6c8d3dad69ada719fdcc9b6e193c6f
+# Copyright (c) 2026 yzddmr6 and contributors. Retain the source file notices.
+
+diff --git a/tests/metal/conformance/cases/Surfaces.mm b/tests/metal/conformance/cases/Surfaces.mm
+index de4f7f4..e987ebd 100644
+--- a/tests/metal/conformance/cases/Surfaces.mm
++++ b/tests/metal/conformance/cases/Surfaces.mm
+@@ -626,3 +626,23 @@ fragment float4 f(float4 position [[position]], constant float4 &color [[buffer(
+     partner.finish();
+     races.expectMany();
+ }
++
++CASE("surface.shared-texture") {
++    MTLTextureDescriptor *descriptor = textureDescriptor(MTLPixelFormatBGRA8Unorm, 64, 64, anyUse);
++    descriptor.storageMode = MTLStorageModePrivate;
++    id<MTLTexture> image = [device newSharedTextureWithDescriptor:descriptor];
++    require(image, @"no shared texture");
++    expect(image.isShareable, @"the shared texture is not shareable");
++    MTLSharedTextureHandle *handle = [image newSharedTextureHandle];
++    require(handle, @"no handle for the shared texture");
++    id<MTLTexture> reopened = [device newSharedTextureWithHandle:handle];
++    require(reopened, @"the shared texture handle did not reopen");
++    expect(reopened.isShareable, @"the reopened texture is not shareable");
++    id<MTLBuffer> out = buffer(256);
++    const uint32_t color = numbered(42);
++    submit(^(id<MTLCommandBuffer> commands) {
++        paint(commands, image, color);
++        take(commands, reopened, 17, 23, out);
++    });
++    expect(*contents<uint32_t>(out) == color, @"reopened shared texture read %#x, not %#x", *contents<uint32_t>(out), color);
++}
+diff --git a/userland/metal/driver/Device.mm b/userland/metal/driver/Device.mm
+index 0a28ad9..63fa2d7 100644
+--- a/userland/metal/driver/Device.mm
++++ b/userland/metal/driver/Device.mm
+@@ -243,19 +243,19 @@ - (void)waitForUseOf:(AdrenoMemory *)memory {
+     if (slice) logRefusal(@"a slice of an IOSurface");
+     return slice ? nil : [self newTextureWithDescriptor:descriptor iosurface:surface plane:plane];
+ }
+-// The surface behind a texture that another process can open; Metal adds what the texture is.
+-- (NSDictionary *)copyIOSurfaceSharedTextureProperties:(MTLTextureDescriptor *)descriptor {
++// The surface behind a texture that another process can open; Metal mutates the dictionary to add what the texture is.
++- (NSMutableDictionary *)copyIOSurfaceSharedTextureProperties:(MTLTextureDescriptor *)descriptor {
+     const format::Info &info = format::info(descriptor.pixelFormat);
+     if (descriptor.textureType != MTLTextureType2D || descriptor.mipmapLevelCount != 1 || info.blockWidth != 1 || !info.blockBytes) return nil;
+     const NSUInteger alignment = _gpu->limits.linearTextureAlignment;
+     const NSUInteger bytesPerRow = (descriptor.width * info.blockBytes + alignment - 1) / alignment * alignment;
+-    return @{
++    return [@{
+         (__bridge NSString *)kIOSurfaceWidth: @(descriptor.width),
+         (__bridge NSString *)kIOSurfaceHeight: @(descriptor.height),
+         (__bridge NSString *)kIOSurfaceBytesPerElement: @(info.blockBytes),
+         (__bridge NSString *)kIOSurfaceBytesPerRow: @(bytesPerRow),
+         (__bridge NSString *)kIOSurfaceAllocSize: @(bytesPerRow * descriptor.height),
+-    };
++    } mutableCopy];
+ }
+
+ - (MTLSize)sparseTileSizeWithTextureType:(MTLTextureType)type pixelFormat:(MTLPixelFormat)format sampleCount:(NSUInteger)samples { return {}; }

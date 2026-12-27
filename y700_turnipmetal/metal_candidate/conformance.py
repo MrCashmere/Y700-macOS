@@ -98,3 +98,273 @@ class CompilerInterface(unittest.TestCase):
         self.assertIn(b'version', self.request(size=23))
         self.assertIn(b'stage', self.request(stage=lab.VERTEX))
         self.assertIn(b'bitcode', self.request(bits=self.bits[:16]))
+
+
+class RegisterBudget(unittest.TestCase):
+    """Values across a barrier, after ed6fe82f and the dependency correction in 511603dd."""
+    @staticmethod
+    def program(barrier):
+        before, after = ['%base = mul i32 %i, 7'], []
+        for n in range(32):
+            before.extend([f'%index{n} = add i32 %base, {n}', f'%wrap{n} = and i32 %index{n}, 63',
+                           f'%ptr{n} = getelementptr <4 x i32>, ptr addrspace(1) %b0, i32 %wrap{n}',
+                           f'%v{n} = load <4 x i32>, ptr addrspace(1) %ptr{n}'])
+            total = 'zeroinitializer' if not n else f'%s{n-1}'
+            after.extend([f'%mul{n} = mul <4 x i32> {total}, <i32 31, i32 31, i32 31, i32 31>',
+                          f'%value{n} = xor <4 x i32> %v{n}, %next',
+                          f'%s{n} = add <4 x i32> %mul{n}, %value{n}'])
+        if barrier:
+            before.append('call void @air.wg.barrier(i32 1, i32 1)')
+        before.extend(['%off = add i32 %base, 33', '%idx = and i32 %off, 63',
+                       '%where = getelementptr <4 x i32>, ptr addrspace(1) %b0, i32 %idx',
+                       '%next = load <4 x i32>, ptr addrspace(1) %where'])
+        return air.assemble(air.kernel('\n'.join(before+after).replace('%s31 =', '%r0 ='),
+                                       ['<4 x i32>'], ['<4 x i32>'], 'declare void @air.wg.barrier(i32, i32)'))
+
+    def test_open_and_fixed_groups(self):
+        _, plain = lab.compile(self.program(False), lab.COMPUTE)
+        self.assertEqual(plain.maxTotalThreads, 1024)
+        code = self.program(True)
+        nir, loose = lab.compile(code, lab.COMPUTE)
+        self.assertGreaterEqual(loose.maxTotalThreads, 256)
+        self.assertLess(loose.maxTotalThreads, 1024)
+        for size in (768, 1024):
+            _, exact = lab.compile(code, lab.COMPUTE, threads=(size, 1, 1))
+            self.assertGreaterEqual(exact.maxTotalThreads, size)
+            self.assertEqual(list(exact.key.threads), [size, 1, 1])
+        values = [tuple((i+1)*x for x in (1, 3, 5, 7)) for i in range(64)]
+        data = lab.Buffer(air.pack('<4 x i32>', values))
+        out = lab.Buffer(bytes(16*64))
+        record = lab.record(loose, lab.Heap(), {0: data.address, 1: out.address})
+        lab.dispatch(nir, loose, record, (1, 1, 1), (64, 1, 1))
+        for i, actual in enumerate(air.unpack('<4 x i32>', out.bytes(), unsigned=True)):
+            expected = [0]*4
+            next_value = values[(i*7+33) % 64]
+            for n in range(32):
+                row = values[(i*7+n) % 64]
+                expected = [(v*31 + (a ^ b)) & 0xffffffff for v, a, b in zip(expected, row, next_value)]
+            self.assertEqual(list(actual), expected)
+
+
+class NumericRanges(unittest.TestCase):
+    def test_workgroup_id(self):
+        bound = lab._compiler.group_id_bound
+        bound.argtypes, bound.restype = [c.c_uint], c.c_uint32
+        for axis in range(3):
+            with self.subTest(axis=axis):
+                self.assertGreaterEqual(bound(axis), 65536)
+
+    def test_wrapping_odd_add(self):
+        from test_builtins import Builtins
+        # The exact i5 program previously refused now works, including wraparound.
+        got = Builtins().evaluate('%a = trunc i32 %x0 to i5\n%b = add i5 %a, 1\n%r0 = zext i5 %b to i32',
+                                  ['i32'], ['i32'], [[1, 30, 31, -1, 32, 65]])
+        self.assertEqual(got, [[2, 31, 0, 0, 1, 2]])
+
+
+def private_accesses(bitcode):
+    read = lab._compiler.private_accesses
+    read.argtypes, read.restype = [c.c_char_p, c.c_size_t], c.c_int
+    count = read(bitcode, len(bitcode))
+    if count < 0:
+        raise ValueError('machine-code reply was not a complete compute stage')
+    return count
+
+
+def selected_compute(bitcode, output=lab._nir):
+    translate = lab._compiler.translate_selected
+    translate.argtypes = lab._compiler.translate.argtypes
+    translate.restype = lab._compiler.translate.restype
+    key = lab.CompileKey(stage=lab.COMPUTE, samples=1, amplification=1)
+    header, error = lab.CompiledStage(), c.create_string_buffer(512)
+    size = translate(bitcode, len(bitcode), key, header, output, len(output), error)
+    if size < 0:
+        raise lab.Refused(error.value.decode())
+    return output[:size], header
+
+
+def compute_loops(nir):
+    read = lab._compiler.compute_loops
+    read.argtypes, read.restype = [c.c_char_p, c.c_size_t], c.c_int
+    count = read(nir, len(nir))
+    if count < 0:
+        raise ValueError('expected one serialized compute stage')
+    return count
+
+
+class PrivateLoops(unittest.TestCase):
+    def test_selected_reply_bounds(self):
+        code = air.assemble(air.kernel('%r0 = add i32 %i, 77', [], ['i32']))
+        nir, header = selected_compute(code)
+        for size in (0, struct.calcsize('<Q') - 1, len(nir) - 1):
+            with self.subTest(capacity=size):
+                output = c.create_string_buffer(size)
+                with self.assertRaisesRegex(lab.Refused, 'does not fit'):
+                    selected_compute(code, output)
+                self.assertEqual(output.raw, bytes(size))
+        with self.assertRaisesRegex(lab.Refused, 'bitcode'):
+            selected_compute(code[:16])
+        exact, again = selected_compute(code, c.create_string_buffer(len(nir)))
+        self.assertEqual(bytes(again), bytes(header))
+        self.assertEqual(len(exact), len(nir))
+        self.assertEqual(compute_loops(exact), 0)
+
+    def check_selection(self, code, values, expected, *, original_loops, selected_loops):
+        original, reference = lab.compile(code, lab.COMPUTE)
+        selected, stage = selected_compute(code)
+        self.assertEqual(bytes(stage), bytes(reference))
+        for label, nir, header, loops in [('original', original, reference, original_loops),
+                                          ('selected', selected, stage, selected_loops)]:
+            with self.subTest(path=label, loops=loops):
+                data = lab.Buffer(air.pack('i32', values))
+                out = lab.Buffer(air.pack('i32', [-1] * len(expected)))
+                record = lab.record(header, lab.Heap(), {0: data.address, 1: out.address})
+                lab.dispatch(nir, header, record, (1, 1, 1), (len(expected), 1, 1))
+                self.assertEqual(air.unpack('i32', out.bytes()), expected)
+                self.assertEqual(compute_loops(nir), loops)
+
+    def test_forced_unroll(self):
+        # Fill and sum a private array in opposite orders. No value is a compile-time constant.
+        source = air.kernel("""%a = alloca [256 x i32], align 16
+br label %fill
+fill:
+%n = phi i32 [0, %0], [%next, %fill]
+%p = getelementptr i32, ptr addrspace(1) %b0, i32 %n
+%v = load i32, ptr addrspace(1) %p
+%at = getelementptr [256 x i32], ptr %a, i32 0, i32 %n
+store i32 %v, ptr %at
+%next = add nuw nsw i32 %n, 1
+%done = icmp eq i32 %next, 256
+br i1 %done, label %sum, label %fill, !llvm.loop !90
+sum:
+%j = phi i32 [256, %fill], [%prev, %sum]
+%acc = phi i32 [0, %fill], [%total, %sum]
+%prev = add nsw i32 %j, -1
+%q = getelementptr [256 x i32], ptr %a, i32 0, i32 %prev
+%term = load i32, ptr %q
+%total = add i32 %acc, %term
+%more = icmp ne i32 %prev, 0
+br i1 %more, label %sum, label %exit, !llvm.loop !91
+exit:
+%r0 = add i32 %total, 0""", ['i32'], ['i32'],
+                            '!90 = distinct !{!90, !{!"llvm.loop.unroll.full"}}\n!91 = distinct !{!91, !{!"llvm.loop.unroll.full"}}')
+        code = air.assemble(source)
+        nir, stage = lab.compile(code, lab.COMPUTE)
+        data = lab.Buffer(air.pack('i32', range(256)))
+        out = lab.Buffer(bytes(4))
+        lab.dispatch(nir, stage, lab.record(stage, lab.Heap(), {0: data.address, 1: out.address}), (1, 1, 1), (1, 1, 1))
+        self.assertEqual(air.unpack('i32', out.bytes()), [32640])
+        # For a reversal the long-lived values of the second loop would spill.
+        # Do not replace the cheaper loop with a fully unrolled version.
+        original = private_accesses(air.assemble(source.replace('unroll.full', 'unroll.disable')))
+        self.assertEqual(original, 2)
+        self.assertEqual(private_accesses(code), original)
+
+        # A single final use does eliminate every access when the loop is unrolled.
+        one = source[:source.index('sum:')] + """sum:
+%q = getelementptr [256 x i32], ptr %a, i32 0, i32 255
+%v2 = load i32, ptr %q
+%r0 = add i32 %v2, %x0
+""" + source[source.index('store i32 %r0'):]
+        self.assertEqual(private_accesses(air.assemble(one.replace('unroll.full', 'unroll.disable'))), 2)
+        self.assertEqual(private_accesses(air.assemble(one)), 0)
+        nir, stage = lab.compile(air.assemble(one), lab.COMPUTE)
+        lab.dispatch(nir, stage, lab.record(stage, lab.Heap(), {0: data.address, 1: out.address}), (1, 1, 1), (1, 1, 1))
+        self.assertEqual(air.unpack('i32', out.bytes()), [255])
+
+        # Each lane adds a different, nonzero input to the last element.
+        values = [i * i - 17 for i in range(256)]
+        last = [values[-1] + x for x in values[:4]]
+        self.check_selection(code, values, [sum(values)] * len(last), original_loops=2, selected_loops=2)
+        disabled = air.assemble(one.replace('unroll.full', 'unroll.disable'))
+        self.check_selection(disabled, values, last, original_loops=1, selected_loops=1)
+        self.check_selection(air.assemble(one), values, last, original_loops=1, selected_loops=0)
+
+
+class PackedRead(unittest.TestCase):
+    def test_word_in_three_halves(self):
+        from test_memory import run
+        body = """%a = alloca <3 x half>, align 8
+%v = load <3 x half>, ptr addrspace(1) %b, align 4
+store <3 x half> %v, ptr %a, align 8
+%word = load i32, ptr %a, align 4
+%o = getelementptr i32, ptr addrspace(1) %b, i32 2
+store i32 %word, ptr addrspace(1) %o
+"""
+        words = [0x24003c00, 0x5a5a4000, 0]
+        self.assertEqual(run(body, words), [words[0], words[1], words[0]])
+
+
+class Addressing(unittest.TestCase):
+    def test_signed_narrow_index(self):
+        from test_memory import run
+        # Both possible interpretations stay inside our fixture.
+        for width in (5, 6, 7, 8):
+            with self.subTest(width=width):
+                body = f"""%i = load i32, ptr addrspace(1) %b
+%small = trunc i32 %i to i{width}
+%n = sext i{width} %small to i64
+%prev = getelementptr i32, ptr addrspace(1) %b, i64 %n
+%read = load i32, ptr addrspace(1) %prev
+store i32 %read, ptr addrspace(1) %b
+"""
+                words = [73, -1, *range(2, 260)]
+                self.assertEqual(run(body, words, at=1)[1], 73)
+
+    tables = """%row = type { ptr addrspace(2), i32 }
+@values = internal addrspace(2) constant [2 x i32] [i32 29, i32 37]
+@rows = internal addrspace(2) constant %row { ptr addrspace(2) @values, i32 3 }
+"""
+    copy = 'declare void @llvm.memcpy.p0.p2.i64(ptr, ptr addrspace(2), i64, i1)\n'
+
+    def test_member_across_phi(self):
+        from test_memory import run
+        body = """%pair = load %row, ptr addrspace(2) @rows
+br label %again
+again:
+%which = phi ptr addrspace(2) [@values, %0], [%next, %again]
+%i = phi i32 [0, %0], [%j, %again]
+%next = extractvalue %row %pair, 0
+%j = add i32 %i, 1
+%repeat = icmp ult i32 %j, 2
+br i1 %repeat, label %again, label %done
+done:
+%result = load i32, ptr addrspace(2) %which
+store i32 %result, ptr addrspace(1) %b
+"""
+        self.assertEqual(run(body, [0], self.tables), [29])
+
+    def test_first_copy_of_table_with_addresses_is_refused(self):
+        from test_memory import compile
+        body = """%local = alloca %row
+call void @llvm.memcpy.p0.p2.i64(ptr %local, ptr addrspace(2) @rows, i64 16, i1 false)
+store i32 1, ptr addrspace(1) %b
+"""
+        with self.assertRaisesRegex(lab.Refused, 'copy of a constant table with addresses'):
+            compile(body, self.tables + self.copy)
+
+    def test_unrelated_copy_is_independent(self):
+        from test_memory import run
+        body = """%pair = load %row, ptr addrspace(2) @rows
+%id = extractvalue %row %pair, 1
+%local = alloca [2 x i32]
+call void @llvm.memcpy.p0.p2.i64(ptr %local, ptr addrspace(2) @values, i64 8, i1 false)
+%v = load i32, ptr %local
+%r = add i32 %v, %id
+store i32 %r, ptr addrspace(1) %b
+"""
+        self.assertEqual(run(body, [0], self.tables + self.copy), [32])
+
+
+class PackedVectors(unittest.TestCase):
+    def test_three_of_four_words(self):
+        from test_memory import run
+        body = """%a = alloca <8 x half>, align 16
+%v = load <8 x half>, ptr addrspace(1) %b, align 4
+store <8 x half> %v, ptr %a, align 16
+%words = load <3 x i32>, ptr %a, align 4
+%last = extractelement <3 x i32> %words, i32 2
+store i32 %last, ptr addrspace(1) %b
+"""
+        words = [0x24003c00, 0x5a5a4000, 0x4abc7856, 0x5c6c7f01]
+        self.assertEqual(run(body, words), [words[2], *words[1:]])

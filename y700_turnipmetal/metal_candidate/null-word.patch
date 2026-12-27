@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Origin: Y700 adaptation of 1266c4e, nir_validate.c validate_const_value
+# Copyright (c) 2026 yzddmr6 and contributors. Retain the source file notices.
+
+diff --git a/userland/metal/compiler/memory.cpp b/userland/metal/compiler/memory.cpp
+--- a/userland/metal/compiler/memory.cpp
++++ b/userland/metal/compiler/memory.cpp
+@@ -204,7 +204,9 @@
+             auto bits = f->getValueAPF().bitcastToAPInt();
+             return nir_const_value_for_raw_uint(bits.getZExtValue(), bits.getBitWidth());
+         }
+-        if (isa<llvm::UndefValue>(lane) || lane->isNullValue()) return nir_const_value{};
++        // C++ aggregate initialisation need not clear the inactive bytes of this union.
++        // NIR compares the whole word, including the high bytes of a null table pointer.
++        if (isa<llvm::UndefValue>(lane) || lane->isNullValue()) return nir_const_value_for_raw_uint(0, 64);
+         llvm::APInt offset(64, 0);
+         auto *table = lane->getType()->isPointerTy() ? dyn_cast<llvm::GlobalVariable>(lane->stripAndAccumulateConstantOffsets(layout, offset, true)) : nullptr;
+         if (!table || table->getAddressSpace() != Constant || !table->isConstant() || entry.samplers.contains(table))

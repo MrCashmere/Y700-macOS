@@ -12,6 +12,7 @@ import runpy
 import shlex
 import shutil
 import subprocess as sp
+import sys
 import tempfile
 import tomllib
 
@@ -53,7 +54,7 @@ def plugin(src, work, sdk, compiler, lib, target, libraries):
     out = work/'objects'
     out.mkdir()
     inputs = sorted((src/'userland/metal/compiler').glob('*.cpp'))
-    flags = [*target, '-std=c++20', '-O2', '-fvisibility=hidden', '-Wall', '-Werror', *compiler.flags().splitlines(),
+    flags = [*target, '-std=c++20', '-O2', '-fno-rtti', '-fvisibility=hidden', '-Wall', '-Werror', *compiler.flags().splitlines(),
              '-isystem'+str(work/'llvm/llvm/include'), '-isystem'+str(work/'llvm-build/include')]
 
     def one(file):
@@ -102,6 +103,8 @@ def main():
     for name in ('mesa', 'llvm', 'zstd', 'archives'):
         parser.add_argument(name, type=Path)
     args = parser.parse_args()
+    # Do not let importing the staged build recipes create files in the sealed input tree.
+    sys.dont_write_bytecode = True
     store, llvm, zstd, archives = [p.resolve(strict=True) for p in vars(args).values()]
     check(lab.output(llvm/'bin/llvm-config', '--version') == '21.1.8', 'expected LLVM 21.1.8')
     cmake = shutil.which('cmake')
@@ -123,6 +126,9 @@ def main():
         header = mb.builtin_shaders(host, lib, work)
         check(lab.digest(header) == spec['shaders'], 'serialized shaders differ')
         native.gmem(work, host)
+        for case in ('ir3', 'dispatch'):
+            sp.run([sys.executable, '-B', stage.HERE/'occupancy-test.py', src, work/'mesa',
+                    host.directory, llvm/'include', work/('model-'+case), case], check=True)
         native.backend(src, work, mb, host, lib, header)
         native.compiler_lab(src, work, host, lib, llvm, zstd)
         pair(src, work, sdk, mb, header, llvm, archives)

@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Origin: yzddmr6/onepluspad-2pro-macos 18df906, enforce its bound before all multiplications
+# Copyright (c) 2026 yzddmr6 and contributors. Retain the source file notices.
+
+diff --git a/userland/metal/compiler/compiler.cpp b/userland/metal/compiler/compiler.cpp
+--- a/userland/metal/compiler/compiler.cpp
++++ b/userland/metal/compiler/compiler.cpp
+@@ -50,12 +50,15 @@
+     uint64_t unrolled = 0;
+     for (auto &block : function) {
+         uint64_t copies = 1;
+-        for (auto *loop = loops.getLoopFor(&block); loop; loop = loop->getParentLoop())
+-            if (llvm::hasUnrollTransformation(loop) == llvm::TM_ForcedByUser) copies *= std::max(1u, evolution.getSmallConstantTripCount(loop));
++        for (auto *loop = loops.getLoopFor(&block); loop; loop = loop->getParentLoop()) {
++            if (llvm::hasUnrollTransformation(loop) != llvm::TM_ForcedByUser) continue;
++            const uint64_t trips = std::max(1u, evolution.getSmallConstantTripCount(loop));
++            if (copies > kMostInstructions / trips) return;
++            copies *= trips;
++        }
++        if (block.size() > (kMostInstructions - unrolled) / copies) return;
+         unrolled += copies * block.size();
+     }
+-    if (unrolled > kMostInstructions) return;
+-
+     llvm::FunctionPassManager passes;
+     passes.addPass(llvm::LoopUnrollPass(llvm::LoopUnrollOptions(2).setPartial(false).setRuntime(false).setPeeling(false)));
+     passes.addPass(llvm::SROAPass(llvm::SROAOptions::PreserveCFG));

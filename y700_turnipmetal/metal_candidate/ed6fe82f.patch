@@ -1,0 +1,503 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Origin: https://github.com/yzddmr6/onepluspad-2pro-macos/commit/ed6fe82f4505d6689455bbc7bc13f2a78d77f18e
+# Copyright (c) 2026 yzddmr6 and contributors. Retain the source file notices.
+
+diff --git a/tests/metal/conformance/cases/Compute.mm b/tests/metal/conformance/cases/Compute.mm
+index beb857f..82bd5b6 100644
+--- a/tests/metal/conformance/cases/Compute.mm
++++ b/tests/metal/conformance/cases/Compute.mm
+@@ -397,3 +397,78 @@ kernel void run(device uint *out [[buffer(0)]], uint at [[thread_position_in_gri
+     [commands waitUntilCompleted];
+     expect(commands.status == MTLCommandBufferStatusError && commands.error.localizedDescription.length, @"%u threads were dispatched", most + 1);
+ }
++
++CASE("compute.threadgroups-and-registers") {
++    // 32 values wait for the others of the group at a barrier: more than 1024 threads have registers for, not more than 256 have.
++    id<MTLLibrary> functions = library(@R"metal(
++#define VALUES(X) X(0) X(1) X(2) X(3) X(4) X(5) X(6) X(7) X(8) X(9) X(10) X(11) X(12) X(13) X(14) X(15) \
++                  X(16) X(17) X(18) X(19) X(20) X(21) X(22) X(23) X(24) X(25) X(26) X(27) X(28) X(29) X(30) X(31)
++#define LOAD(n) const uint4 v##n = in[(at * 7 + n) % 64];
++#define ADD(n) sum = sum * 31 + v##n;
++kernel void together(device uint4 *in [[buffer(0)]], device uint4 *out [[buffer(1)]], threadgroup uint *seen [[threadgroup(0)]],
++                     uint at [[thread_position_in_grid]], uint local [[thread_position_in_threadgroup]], uint size [[threads_per_threadgroup]]) {
++    VALUES(LOAD)
++    uint4 sum = 0;
++    seen[local] = at;
++    threadgroup_barrier(mem_flags::mem_device);
++    threadgroup_barrier(mem_flags::mem_threadgroup);
++    VALUES(ADD)
++    out[at] = sum + seen[(local + 1) % size];
++}
++kernel void alone(device uint4 *in [[buffer(0)]], device uint4 *out [[buffer(1)]], uint at [[thread_position_in_grid]]) {
++    VALUES(LOAD)
++    uint4 sum = out[at];
++    VALUES(ADD)
++    out[at] = sum;
++}
++)metal");
++    std::vector<simd_uint4> values(64);
++    for (uint32_t i = 0; i < 64; i++) values[i] = simd_uint4{1, 3, 5, 7} * (i + 1);
++    const auto sum = [&](uint32_t at) {
++        simd_uint4 all = {};
++        for (uint32_t n = 0; n < 32; n++) all = all * 31 + values[(at * 7 + n) % 64];
++        return all;
++    };
++    id<MTLBuffer> in = buffer(values);
++
++    id<MTLComputePipelineState> alone = kernel(functions, @"alone"), together = kernel(functions, @"together");
++    const uint32_t few = uint32_t(together.maxTotalThreadsPerThreadgroup);
++    expect(alone.maxTotalThreadsPerThreadgroup == 1024, @"threads that wait for nobody: at most %lu in a group", alone.maxTotalThreadsPerThreadgroup);
++    expect(few >= 256 && few < 1024, @"threads that wait for each other: at most %u in a group", few);
++
++    // A program may have written 1024 down all the same, between two dispatches that ask.
++    const std::array<uint32_t, 4> sizes = {few, 1024, few, 768};
++    std::array<id<MTLBuffer>, 4> outs;
++    for (auto &out : outs) out = buffer(1024 * 2 * sizeof(simd_uint4));
++    compute(^(id<MTLComputeCommandEncoder> encoder) {
++        [encoder setComputePipelineState:together];
++        [encoder setBuffer:in offset:0 atIndex:0];
++        [encoder setThreadgroupMemoryLength:1024 * 4 atIndex:0];
++        for (int i = 0; i < 4; i++) {
++            [encoder setBuffer:outs[i] offset:0 atIndex:1];
++            [encoder dispatchThreadgroups:MTLSizeMake(2, 1, 1) threadsPerThreadgroup:MTLSizeMake(sizes[i], 1, 1)];
++        }
++    });
++    for (int i = 0; i < 4; i++)
++        for (uint32_t at = 0; at < sizes[i] * 2; at++) {
++            const uint32_t group = at / sizes[i] * sizes[i], next = group + (at - group + 1) % sizes[i];
++            const simd_uint4 got = contents<simd_uint4>(outs[i])[at], want = sum(at) + next;
++            require(simd_equal(got, want), @"dispatch %d, groups of %u: thread %u has %u, not %u", i, sizes[i], at, got.x, want.x);
++        }
++    id<MTLBuffer> out = buffer(1024 * 2 * sizeof(simd_uint4));
++    compute(^(id<MTLComputeCommandEncoder> encoder) {
++        [encoder setComputePipelineState:alone];
++        [encoder setBuffer:in offset:0 atIndex:0];
++        [encoder setBuffer:out offset:0 atIndex:1];
++        [encoder dispatchThreadgroups:MTLSizeMake(2, 1, 1) threadsPerThreadgroup:MTLSizeMake(1024, 1, 1)];
++    });
++    for (uint32_t at = 0; at < 2048; at++)
++        require(simd_equal(contents<simd_uint4>(out)[at], sum(at)), @"thread %u of a whole group is wrong", at);
++
++    // A descriptor's limit is the one the pipeline reports.
++    MTLComputePipelineDescriptor *descriptor = [MTLComputePipelineDescriptor new];
++    descriptor.computeFunction = [functions newFunctionWithName:@"together"];
++    descriptor.maxTotalThreadsPerThreadgroup = 1024;
++    id<MTLComputePipelineState> asked = [device newComputePipelineStateWithDescriptor:descriptor options:MTLPipelineOptionNone reflection:nil error:nil];
++    expect(asked.maxTotalThreadsPerThreadgroup == 1024, @"asked for 1024 threads, the pipeline allows %lu", asked.maxTotalThreadsPerThreadgroup);
++}
+diff --git a/tests/metal/coded_variants.cpp b/tests/metal/pipeline_variants.cpp
+similarity index 78%
+rename from tests/metal/coded_variants.cpp
+rename to tests/metal/pipeline_variants.cpp
+index f486f41..bbb0f78 100644
+--- a/tests/metal/coded_variants.cpp
++++ b/tests/metal/pipeline_variants.cpp
+@@ -1,6 +1,6 @@
+ // SPDX-License-Identifier: BSD-2-Clause-Patent
+-// Which pipelines the Metal driver makes again for coded textures, and what it remembers of those it could not make.
+-#include "../../userland/metal/driver/CodedVariants.h"
++// Which pipelines the Metal driver makes again for coded textures or a larger threadgroup, and what it remembers of those it could not make.
++#include "../../userland/metal/driver/PipelineVariants.h"
+
+ #include <cstdio>
+
+@@ -16,11 +16,11 @@ void expect(const char *what, bool right) {
+ }
+
+ struct Maker {
+-    CodedVariants<const Pipeline *> variants;
++    PipelineVariants<const Pipeline *> variants;
+     int made = 0;
+
+-    std::optional<const Pipeline *> find(uint64_t textures, std::optional<const Pipeline *> outcome) {
+-        return variants.find(textures, [&] { made++; return outcome; });
++    std::optional<const Pipeline *> find(uint64_t wanted, std::optional<const Pipeline *> outcome) {
++        return variants.find(wanted, [&] { made++; return outcome; });
+     }
+ };
+
+diff --git a/userland/metal/compiler/compiler.cpp b/userland/metal/compiler/compiler.cpp
+index 241405a..90bdef3 100644
+--- a/userland/metal/compiler/compiler.cpp
++++ b/userland/metal/compiler/compiler.cpp
+@@ -34,7 +34,7 @@ std::variant<std::vector<uint8_t>, std::string> Compiler::compile(std::span<cons
+
+     auto [stages, stage] = Translator(entry, **module, key, state->generator.options()).run();
+     std::vector<uint8_t> code;
+-    state->generator.generate(std::move(stages), key, entry.maxTotalThreads ? entry.maxTotalThreads : 1024, stage, code);
++    state->generator.generate(std::move(stages), key, entry.maxTotalThreads, stage, code);
+
+     std::vector<uint8_t> reply(sizeof stage + code.size());
+     memcpy(reply.data(), &stage, sizeof stage);
+diff --git a/userland/metal/compiler/machine_code.cpp b/userland/metal/compiler/machine_code.cpp
+index 8b754c1..c8030e8 100644
+--- a/userland/metal/compiler/machine_code.cpp
++++ b/userland/metal/compiler/machine_code.cpp
+@@ -2,6 +2,7 @@
+ #include "machine_code.h"
+
+ #include <mutex>
++#include <utility>
+
+ #include "tu_descriptor_set.h"
+ #include "tu_shader.h"
+@@ -69,6 +70,29 @@ bool useDescriptors(nir_builder *b, nir_instr *instruction, void *) {
+     }
+ }
+
++struct Compiled {
++    tu_shader *stages[MESA_SHADER_STAGES]{};
++    bool failed;
++
++    // Consumes the shaders. THREADS are the most that a threadgroup of variable size may have.
++    Compiled(tu_compiler &compiler, nir_shader **shaders, const tu_shader_key *keys, unsigned threads) {
++        tu_pipeline_layout layout{};
++        layout.push_constant_size = shader::pushConstantBytes;
++        VkPipelineCreationFeedback feedback[MESA_SHADER_STAGES]{};
++        compiler.ir3->max_variable_workgroup_size = threads;
++        failed = tu_compile_nir(&compiler, shaders, keys, &layout, nullptr, false, stages, nullptr, feedback) != VK_SUCCESS;
++    }
++    void free(tu_compiler &compiler) const {
++        for (auto *s : stages)
++            if (s) tu_shader_free(s, compiler.alloc);
++    }
++    // The accesses to private memory, for want of registers or not, of a compute function that a smaller threadgroup gives more registers.
++    unsigned spills() const {
++        const auto *variant = stages[MESA_SHADER_COMPUTE]->variant;
++        return variant->has_barrier ? variant->info.ldp_count + variant->info.stp_count : 0;
++    }
++};
++
+ }  // namespace
+
+ void CodeGenerator::generate(std::vector<nir_shader *> shaders, const shader::CompileKey &key, unsigned maxTotalThreads, shader::CompiledStage &stage, std::vector<uint8_t> &code) {
+@@ -94,15 +118,26 @@ void CodeGenerator::generate(std::vector<nir_shader *> shaders, const shader::Co
+         tu_preprocess_nir(&compiler, s, &k);
+     }
+
+-    tu_pipeline_layout layout{};
+-    layout.push_constant_size = shader::pushConstantBytes;
+-    tu_shader *compiled[MESA_SHADER_STAGES]{};
+-    VkPipelineCreationFeedback feedback[MESA_SHADER_STAGES]{};
+-    const VkResult result = tu_compile_nir(&compiler, nir, keys, &layout, nullptr, false, compiled, nullptr, feedback);
++    // All waves of a threadgroup that has barriers are on the core at once: with 1024 threads each has 12 registers, with 256 the 48 that code
++    // can name. What does not fit goes to private memory, which is many times slower. So a function that leaves the limit open and does not
++    // fit gets the registers it needs, and its limit is the threads that leaves room for. The driver compiles it again for a program that
++    // dispatches more all the same.
++    const unsigned most = maxTotalThreads ? std::min(maxTotalThreads, shader::mostThreads) : shader::mostThreads;
++    nir_shader *&compute = nir[MESA_SHADER_COMPUTE];
++    nir_shader *spare = compute && compute->info.workgroup_size_variable && !maxTotalThreads ? nir_shader_clone(nullptr, compute) : nullptr;
++    Compiled best(compiler, nir, keys, most);
++    if (spare && (best.failed || best.spills())) {
++        compute = std::exchange(spare, nullptr);
++        Compiled roomy(compiler, nir, keys, 256);
++        if (!roomy.failed && (best.failed || roomy.spills() < best.spills())) std::swap(best, roomy);
++        roomy.free(compiler);
++    }
++    ralloc_free(spare);
++
+     unsigned written = 0;
+-    for (auto *s : compiled) {
++    for (auto *s : best.stages) {
+         if (!s) continue;
+-        if (result == VK_SUCCESS) {
++        if (!best.failed) {
+             blob bytes;
+             blob_init(&bytes);
+             tu_shader_write(s, &bytes);
+@@ -110,11 +145,11 @@ void CodeGenerator::generate(std::vector<nir_shader *> shaders, const shader::Co
+             code.insert(code.end(), bytes.data, bytes.data + bytes.size);
+             blob_finish(&bytes);
+             if (s->variant->type == MESA_SHADER_COMPUTE)
+-                stage.maxTotalThreads = std::min<unsigned>(maxTotalThreads, s->variant->info.max_waves * s->variant->info.subgroup_size);
++                stage.maxTotalThreads = s->variant->has_barrier ? std::min<unsigned>(most, s->variant->info.max_waves * s->variant->info.subgroup_size) : most;
+         }
+-        tu_shader_free(s, compiler.alloc);
+     }
+-    if (result != VK_SUCCESS) throw Refusal("The GPU's compiler does not take this function");
++    best.free(compiler);
++    if (best.failed) throw Refusal("The GPU's compiler does not take this function");
+ }
+
+ }  // namespace compiler
+diff --git a/userland/metal/compiler/machine_code.h b/userland/metal/compiler/machine_code.h
+index 041b78c..532eddc 100644
+--- a/userland/metal/compiler/machine_code.h
++++ b/userland/metal/compiler/machine_code.h
+@@ -14,7 +14,7 @@ public:
+     const nir_shader_compiler_options *options() const;
+
+     // Consumes the shaders of one Metal stage, in pipeline order: one, or vertex, tessellation control and evaluation. Appends the
+-    // code of each and completes the header.
++    // code of each and completes the header. A maxTotalThreads of zero leaves the limit of a threadgroup open.
+     void generate(std::vector<nir_shader *> shaders, const shader::CompileKey &, unsigned maxTotalThreads, shader::CompiledStage &, std::vector<uint8_t> &code);
+
+ private:
+diff --git a/userland/metal/driver/Capabilities.mm b/userland/metal/driver/Capabilities.mm
+index 1392e5b..5980355 100644
+--- a/userland/metal/driver/Capabilities.mm
++++ b/userland/metal/driver/Capabilities.mm
+@@ -18,7 +18,6 @@
+ constexpr NSUInteger macFeatureProfile = 10001;
+
+ constexpr uint32_t threadgroupMemory = 32768;          // the A830's cs_shared_mem_size, freedreno_devices.py
+-constexpr NSUInteger threadsPerThreadgroup = 1024;
+
+ MTLDeviceLimits limitsFor(const adreno::Device *gpu) {
+     return {
+@@ -28,7 +27,7 @@ MTLDeviceLimits limitsFor(const adreno::Device *gpu) {
+         .maxFragmentBuffers = 31, .maxFragmentTextures = 128, .maxFragmentSamplers = 16, .maxFragmentInlineDataSize = 4096,
+         .maxComputeBuffers = 31, .maxComputeTextures = 128, .maxComputeSamplers = 16, .maxComputeInlineDataSize = 4096,
+         .maxComputeLocalMemorySizes = 31,
+-        .maxTotalComputeThreadsPerThreadgroup = threadsPerThreadgroup, .maxComputeThreadgroupMemory = threadgroupMemory,
++        .maxTotalComputeThreadsPerThreadgroup = shader::mostThreads, .maxComputeThreadgroupMemory = threadgroupMemory,
+         .maxLineWidth = 1, .maxPointSize = 511,
+         .maxVisibilityQueryOffset = 262136,
+         .minConstantBufferAlignmentBytes = 4, .minBufferNoCopyAlignmentBytes = uint32_t(vm_page_size),
+@@ -73,7 +72,7 @@ - (MTLReadWriteTextureTier)readWriteTextureSupport { return MTLReadWriteTextureT
+ - (NSUInteger)maxArgumentBufferSamplerCount { return self.limits->maxIndirectSamplersPerDevice; }
+ - (NSUInteger)maxBufferLength { return _gpu->limits.maxBufferBytes; }
+ - (NSUInteger)maxThreadgroupMemoryLength { return threadgroupMemory; }
+-- (MTLSize)maxThreadsPerThreadgroup { return MTLSizeMake(threadsPerThreadgroup, threadsPerThreadgroup, threadsPerThreadgroup); }
++- (MTLSize)maxThreadsPerThreadgroup { return MTLSizeMake(shader::mostThreads, shader::mostThreads, shader::mostThreads); }
+ - (NSUInteger)gpuCoreCount { return 3; }               // shader processors; MPS has no device without a count
+
+ - (BOOL)supportsTextureSampleCount:(NSUInteger)count { return count == 1 || count == 2 || count == 4; }
+diff --git a/userland/metal/driver/ComputeEncoder.mm b/userland/metal/driver/ComputeEncoder.mm
+index 30d82f3..469937d 100644
+--- a/userland/metal/driver/ComputeEncoder.mm
++++ b/userland/metal/driver/ComputeEncoder.mm
+@@ -15,7 +15,8 @@ @implementation AdrenoComputeEncoder {
+     MTLDispatchType _type;
+
+     AdrenoComputePipeline *__unsafe_unretained _pipeline;
+-    AdrenoComputePipeline *__unsafe_unretained _bound; // the pipeline for the coded textures of the last dispatch
++    AdrenoComputePipeline *__unsafe_unretained _coded; // the pipeline for the coded textures of the last dispatch
++    AdrenoComputePipeline *__unsafe_unretained _bound; // and for the size of its threadgroups
+     StageArguments _arguments;
+     shader::Grid _grid;                                // that the last record holds
+
+@@ -116,18 +117,17 @@ - (void)refresh:(AdrenoTexture *)texture written:(bool)written __attribute__((ob
+ - (void)dispatch:(const adreno::Dispatch &)asked indirect:(AdrenoBuffer *)indirect __attribute__((objc_direct)) {
+     if (!_pipeline) return [_owner fail:@"a dispatch without a compute pipeline"];
+     Hazards &hazards = _owner->_hazards;
+-    AdrenoComputePipeline *fitting = _bound;
+-    if (_arguments.changed()) fitting = [_pipeline pipelineForCodedTextures:_arguments.coded(_pipeline->_kernel.arguments) in:_owner];
++    if (_arguments.changed()) _coded = [_pipeline pipelineForCodedTextures:_arguments.coded(_pipeline->_kernel.arguments) in:_owner];
++    const uint32_t *size = asked.threadsPerThreadgroup;
++    AdrenoComputePipeline *fitting = [_coded pipelineForThreadgroup:MTLSizeMake(size[0], size[1], size[2]) in:_owner];
+     if (!fitting) return;
+     const shader::Arguments &used = fitting->_kernel.arguments;
+-    const uint64_t threads = uint64_t(asked.threadsPerThreadgroup[0]) * asked.threadsPerThreadgroup[1] * asked.threadsPerThreadgroup[2];
+-    // One that does not fit on a core as a whole waits at its first barrier for ever.
+-    if (!threads || threads > fitting.maxTotalThreadsPerThreadgroup)
+-        return [_owner fail:[NSString stringWithFormat:@"a threadgroup of %llu threads, where the pipeline has at most %lu", threads,
+-                                                       fitting.maxTotalThreadsPerThreadgroup]];
+
+     _arguments.forEachCopy(used, [&](AdrenoTexture *__unsafe_unretained texture, bool written) { [self refresh:texture written:written]; });
+-    if (fitting != _bound) vkCmdBindPipeline(_commands, VK_PIPELINE_BIND_POINT_COMPUTE, fitting->_pipeline);
++    if (fitting != _bound) {
++        vkCmdBindPipeline(_commands, VK_PIPELINE_BIND_POINT_COMPUTE, fitting->_pipeline);
++        _arguments.rewrite();
++    }
+     _bound = fitting;
+     if (_type == MTLDispatchTypeSerial) hazards.beginScope();
+     _arguments.forEachMemory(used, [&](AdrenoMemory *__unsafe_unretained memory, bool written) {
+diff --git a/userland/metal/driver/Pipeline.h b/userland/metal/driver/Pipeline.h
+index 68a3a85..cb5ea34 100644
+--- a/userland/metal/driver/Pipeline.h
++++ b/userland/metal/driver/Pipeline.h
+@@ -53,6 +53,7 @@ struct VertexBuffers {
+                                  kernel:(AdrenoFunctionVariant *)kernel
+                                   error:(NSString *_Nullable *_Nullable)error;
+ - (nullable AdrenoComputePipeline *)pipelineForCodedTextures:(uint64_t)codedTextures in:(AdrenoCommandBuffer *)commands;
++- (nullable AdrenoComputePipeline *)pipelineForThreadgroup:(MTLSize)size in:(AdrenoCommandBuffer *)commands;
+ @end
+
+ NS_ASSUME_NONNULL_END
+diff --git a/userland/metal/driver/Pipeline.mm b/userland/metal/driver/Pipeline.mm
+index 320f479..cb95bb7 100644
+--- a/userland/metal/driver/Pipeline.mm
++++ b/userland/metal/driver/Pipeline.mm
+@@ -1,6 +1,6 @@
+ // SPDX-License-Identifier: BSD-2-Clause-Patent
+ #import "Pipeline.h"
+-#include "CodedVariants.h"
++#include "PipelineVariants.h"
+ #import "CommandBuffer.h"
+ #include "Hazards.h"
+
+@@ -158,17 +158,22 @@ VertexInput vertexInput(MTLVertexDescriptor *descriptor, const shader::CompiledS
+ // All that can keep compiled code from becoming a pipeline. Metal's error has this text, and the same code as one of the compiler's.
+ NSString *const noMemory = @"out of memory for the pipeline";
+
+-// The variant for TEXTURES of the pipeline that MAKE compiles again; without one COMMANDS fail.
++NSString *const uncoded = @"a texture of video or an extended range that the function cannot be compiled for";
++NSString *const tooWide = @"a threadgroup of no threads, or of more than the pipeline allows";
++
++// The variant for what is WANTED of the pipeline that MAKE compiles again for coded TEXTURES; without one COMMANDS fail, for the reason
++// REFUSAL.
+ template <typename Pipeline, typename Make>
+-Pipeline *_Nullable findVariant(CodedVariants<Pipeline *> &variants, uint64_t textures, AdrenoCommandBuffer *commands, Make make) {
+-    const std::optional<Pipeline *> found = variants.find(textures, [&]() -> std::optional<Pipeline *> {
++Pipeline *_Nullable findVariant(PipelineVariants<Pipeline *> &variants, uint64_t wanted, uint64_t textures, NSString *refusal,
++                                AdrenoCommandBuffer *commands, Make make) {
++    const std::optional<Pipeline *> found = variants.find(wanted, [&]() -> std::optional<Pipeline *> {
+         __block NSError *error = nil;
+         Pipeline *made = makeForCodedTextures(textures, ^id { return make(&error); });
+         if (!made && [error.localizedDescription isEqualToString:noMemory]) return std::nullopt;
+         return made;
+     });
+     if (!found) [commands failWithoutMemoryFor:@"a pipeline"];
+-    else if (!*found) [commands fail:@"a texture of video or an extended range that the function cannot be compiled for"];
++    else if (!*found) [commands fail:refusal];
+     return found.value_or(nil);
+ }
+
+@@ -180,7 +185,7 @@ @implementation AdrenoRenderPipeline {
+     AdrenoDevice *__unsafe_unretained _device;
+     LoadedStage _vertexStage, _fragmentStage;
+     MTLRenderPipelineDescriptor *_descriptor;
+-    CodedVariants<AdrenoRenderPipeline *> _variants;
++    PipelineVariants<AdrenoRenderPipeline *> _coded;
+ }
+
+ - (instancetype)initWithDevice:(AdrenoDevice *)device
+@@ -340,7 +345,7 @@ - (void)dealloc {
+
+ - (AdrenoRenderPipeline *)pipelineForCodedTextures:(uint64_t)codedTextures in:(AdrenoCommandBuffer *)commands {
+     if (codedTextures == _fragment.arguments.codedTextures) return self;
+-    return findVariant(_variants, codedTextures, commands, [&](NSError **error) {
++    return findVariant(_coded, codedTextures, codedTextures, uncoded, commands, [&](NSError **error) {
+         AdrenoRenderPipeline *made = (id)[self->_device newRenderPipelineStateWithDescriptor:self->_descriptor error:error];
+         return made && made->_fragment.arguments.codedTextures == codedTextures ? made : nil;
+     });
+@@ -364,8 +369,9 @@ @implementation AdrenoComputePipeline {
+     AdrenoDevice *__unsafe_unretained _device;
+     LoadedStage _stage;
+     MTLComputePipelineDescriptor *_descriptor;
+-    NSUInteger _executionWidth, _maxThreads;
+-    CodedVariants<AdrenoComputePipeline *> _variants;
++    NSUInteger _executionWidth;
++    NSUInteger _fitting;                               // the threads this code has registers for
++    PipelineVariants<AdrenoComputePipeline *> _coded, _wide;
+ }
+
+ - (instancetype)initWithDevice:(AdrenoDevice *)device
+@@ -399,7 +405,7 @@ - (instancetype)initWithDevice:(AdrenoDevice *)device
+     _requiredThreads = MTLSizeMake(compiled.threads[0], compiled.threads[1], compiled.threads[2]);
+     _threadgroupBytes = compiled.threadgroupBytes;
+     _executionWidth = compiled.threadExecutionWidth;
+-    _maxThreads = compiled.maxTotalThreads;
++    _fitting = compiled.maxTotalThreads;
+     return self;
+ }
+
+@@ -407,7 +413,7 @@ - (void)dealloc {
+     if (_pipeline) vkDestroyPipeline(_device->_gpu->handle, _pipeline, nullptr);
+ }
+
+-- (NSUInteger)maxTotalThreadsPerThreadgroup { return _maxThreads; }
++- (NSUInteger)maxTotalThreadsPerThreadgroup { return _descriptor.maxTotalThreadsPerThreadgroup ?: _fitting; }
+ - (NSUInteger)threadExecutionWidth { return _executionWidth; }
+ - (NSUInteger)staticThreadgroupMemoryLength { return _threadgroupBytes; }
+ - (MTLSize)requiredThreadsPerThreadgroup { return _requiredThreads; }
+@@ -415,7 +421,7 @@ - (NSInteger)forwardProgressUsage { return 0; }
+
+ - (AdrenoComputePipeline *)pipelineForCodedTextures:(uint64_t)codedTextures in:(AdrenoCommandBuffer *)commands {
+     if (codedTextures == _kernel.arguments.codedTextures) return self;
+-    return findVariant(_variants, codedTextures, commands, [&](NSError **error) {
++    return findVariant(_coded, codedTextures, codedTextures, uncoded, commands, [&](NSError **error) {
+         AdrenoComputePipeline *made = (id)[self->_device newComputePipelineStateWithDescriptor:self->_descriptor
+                                                                                        options:MTLPipelineOptionNone
+                                                                                     reflection:nil
+@@ -424,6 +430,27 @@ - (AdrenoComputePipeline *)pipelineForCodedTextures:(uint64_t)codedTextures in:(
+     });
+ }
+
++// A program that does not ask for the maximum may dispatch more threads than the code has registers for. Then the same function is compiled
++// for just that size, slower but whole. What does not fit on a core even so would wait at its first barrier for ever.
++- (AdrenoComputePipeline *)pipelineForThreadgroup:(MTLSize)size in:(AdrenoCommandBuffer *)commands {
++    const NSUInteger threads = size.width * size.height * size.depth;
++    if (threads && threads <= _fitting) return self;
++    if (!threads || threads > shader::mostThreads) {
++        [commands fail:tooWide];
++        return nil;
++    }
++    const uint64_t packed = size.width | size.height << 16 | size.depth << 32;
++    return findVariant(_wide, packed, _kernel.arguments.codedTextures, tooWide, commands, [&](NSError **error) {
++        MTLComputePipelineDescriptor *exact = [self->_descriptor copy];
++        exact.requiredThreadsPerThreadgroup = size;
++        AdrenoComputePipeline *made = (id)[self->_device newComputePipelineStateWithDescriptor:exact
++                                                                                       options:MTLPipelineOptionNone
++                                                                                    reflection:nil
++                                                                                         error:error];
++        return made && threads <= made->_fitting ? made : nil;
++    });
++}
++
+ REFUSED_OBJECT(functionHandleWithName:(NSString *)name)
+ REFUSED_OBJECT(functionHandleWithBinaryFunction:(id)function)
+ REFUSED_OBJECT(functionReflectionWithFunctionDescriptor:(MTLFunctionDescriptor *)descriptor)
+diff --git a/userland/metal/driver/CodedVariants.h b/userland/metal/driver/PipelineVariants.h
+similarity index 57%
+rename from userland/metal/driver/CodedVariants.h
+rename to userland/metal/driver/PipelineVariants.h
+index f7ba491..9e742ec 100644
+--- a/userland/metal/driver/CodedVariants.h
++++ b/userland/metal/driver/PipelineVariants.h
+@@ -1,5 +1,6 @@
+ // SPDX-License-Identifier: BSD-2-Clause-Patent
+-// The variants of a pipeline for the sets of coded textures it has met. PIPELINE is a pointer; tests/metal/coded_variants.cpp has its own.
++// The variants of a pipeline for what it has met: a set of coded textures, or a threadgroup's size. PIPELINE is a pointer;
++// tests/metal/pipeline_variants.cpp has its own.
+ #pragma once
+ #include <algorithm>
+ #include <mutex>
+@@ -7,27 +8,27 @@
+ #include <stdint.h>
+ #include <vector>
+
+-template <typename Pipeline> class CodedVariants {
++template <typename Pipeline> class PipelineVariants {
+ public:
+-    // MAKE returns a pipeline for TEXTURES, null when the compiler refuses them, or nothing when there is no memory for one now. A refusal
++    // MAKE returns a pipeline for WANTED, null when the compiler refuses it, or nothing when there is no memory for one now. A refusal
+     // is final, and compiling again for each draw is slow; memory comes back, and the code is still in Metal's cache then.
+-    template <typename Make> std::optional<Pipeline> find(uint64_t textures, Make make) {
++    template <typename Make> std::optional<Pipeline> find(uint64_t wanted, Make make) {
+         {
+             std::lock_guard lock(_lock);
+-            const auto known = std::ranges::find(_variants, textures, &Variant::textures);
++            const auto known = std::ranges::find(_variants, wanted, &Variant::wanted);
+             if (known != _variants.end()) return known->pipeline;
+         }
+         const std::optional<Pipeline> made = make();
+         if (made) {
+             std::lock_guard lock(_lock);
+-            _variants.push_back({textures, *made});
++            _variants.push_back({wanted, *made});
+         }
+         return made;
+     }
+
+ private:
+     struct Variant {
+-        uint64_t textures;
++        uint64_t wanted;
+         Pipeline pipeline;
+     };
+     std::mutex _lock;
+diff --git a/userland/metal/shader_abi.h b/userland/metal/shader_abi.h
+index 09b1c40..c116305 100644
+--- a/userland/metal/shader_abi.h
++++ b/userland/metal/shader_abi.h
+@@ -105,6 +105,8 @@ private:
+     static constexpr int below(uint64_t mask, unsigned n) { return std::popcount(n < 64 ? mask & ((uint64_t(1) << n) - 1) : mask); }
+ };
+
++constexpr unsigned mostThreads = 1024;                 // of a threadgroup
++
+ // Push constants: one record address per stage, so a graphics pipeline's stages never share one.
+ constexpr uint32_t pushConstantBytes = 16;
+ constexpr uint32_t recordAddressOffset(Stage stage) { return stage == Stage::Fragment ? 8 : 0; }

@@ -1,0 +1,350 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Origin: https://github.com/yzddmr6/onepluspad-2pro-macos/commit/a8dc2dbb5804fc3a634fbdd0be5451e03640b1f3
+# Copyright (c) 2026 yzddmr6 and contributors. Retain the source file notices.
+
+diff --git a/userland/metal/compiler/builtins.cpp b/userland/metal/compiler/builtins.cpp
+index 790e6bb..40c9b0d 100644
+--- a/userland/metal/compiler/builtins.cpp
++++ b/userland/metal/compiler/builtins.cpp
+@@ -582,6 +582,12 @@ const std::unordered_map<std::string_view, Emit> &table() {
+         {"quad_and", A((reduce<nir_op_iand, 4>(b, x)))}, {"quad_or", A((reduce<nir_op_ior, 4>(b, x)))}, {"quad_xor", A((reduce<nir_op_ixor, 4>(b, x)))},
+         {"simd_is_helper_thread", A(isHelper(b))}, {"quad_is_helper_thread", A(isHelper(b))},
+
++        // matrices of a simdgroup
++        {"simdgroup_matrix_8x8_load", loadMatrix}, {"simdgroup_matrix_8x8_load_bf16", loadMatrix}, {"simdgroup_matrix_8x8_store", storeMatrix},
++        {"simdgroup_matrix_8x8_store_bf16", storeMatrix}, {"simdgroup_matrix_8x8_init_filled", filledMatrix}, {"simdgroup_matrix_8x8_init_diag", diagonalMatrix},
++        {"simdgroup_matrix_8x8_get_num_elements_per_thread", elementsPerThread}, {"simdgroup_matrix_8x8_get_element_coordinates", elementCoordinates},
++        {"simdgroup_matrix_8x8_multiply_accumulate", multiplyAccumulate},
++
+         // memory
+         {"wg.barrier", barrier}, {"simdgroup.barrier", barrier}, {"atomic.fence", fence},
+         {"memcpy", copyMemory<false>}, {"memmove", copyMemory<true>}, {"memset", fillMemory},
+@@ -660,7 +666,7 @@ Value emitBuiltin(Translator &t, const llvm::CallInst &call, StringRef name) {
+     if (!bare.consume_front("air.") && !bare.consume_front("llvm.")) throw Refusal("The function " + name.str() + " is not linked in");
+     auto emit = find(bare);
+     if (!emit) throw Refusal("The function " + name.str() + " is not supported");
+-    if (bare.starts_with("simd_")) t.stage.threadExecutionWidth = simdgroupThreads;
++    if (bare.starts_with("simd_") || bare.starts_with("simdgroup_matrix_")) t.stage.threadExecutionWidth = simdgroupThreads;
+     return emit({t, call, bare});
+ }
+
+diff --git a/userland/metal/compiler/builtins.h b/userland/metal/compiler/builtins.h
+index 5330f35..ef653fb 100644
+--- a/userland/metal/compiler/builtins.h
++++ b/userland/metal/compiler/builtins.h
+@@ -28,4 +28,13 @@ nir_def *convertFloat(nir_builder *, nir_def *, const llvm::Type *from, const ll
+ // texture.cpp
+ Value emitTexture(const Call &);
+
++// matrix.cpp
++Value loadMatrix(const Call &);
++Value storeMatrix(const Call &);
++Value filledMatrix(const Call &);
++Value diagonalMatrix(const Call &);
++Value elementsPerThread(const Call &);
++Value elementCoordinates(const Call &);
++Value multiplyAccumulate(const Call &);
++
+ }  // namespace compiler
+diff --git a/userland/metal/compiler/matrix.cpp b/userland/metal/compiler/matrix.cpp
+new file mode 100644
+index 0000000..b00b1b4
+--- /dev/null
++++ b/userland/metal/compiler/matrix.cpp
+@@ -0,0 +1,104 @@
++// SPDX-License-Identifier: BSD-2-Clause-Patent
++// The 8x8 matrices that the 32 threads of a simdgroup hold together, air.simdgroup_matrix_8x8_*. Each thread has two elements of a row
++// beside each other.
++#include "builtins.h"
++
++namespace compiler {
++
++namespace {
++
++// Which two is not ours to choose: the kernels of MLX and of MPS work it out from the thread's number and fill the lanes themselves.
++// From the highest, the number's bits are those of the row and of the pair as r2, p1, r1, r0, p0.
++struct Place {
++    nir_def *row, *pair;                               // the columns are 2 * pair and the next
++    explicit Place(nir_builder *b) {
++        nir_def *thread = nir_load_subgroup_invocation(b);
++        row = nir_ior(b, nir_iand_imm(b, nir_ushr_imm(b, thread, 1), 3), nir_iand_imm(b, nir_ushr_imm(b, thread, 2), 4));
++        pair = nir_ior(b, nir_iand_imm(b, thread, 1), nir_iand_imm(b, nir_ushr_imm(b, thread, 2), 2));
++    }
++};
++
++// Where memory has the thread's elements. After the pointer, AIR 2.8 gives an extent, the elements from one column and from one row to the
++// next, and the column and row to start at; earlier versions the elements in a row of memory, the origin in memory and whether to transpose.
++std::pair<nir_deref_instr *, nir_deref_instr *> cells(const Call &c, unsigned pointer, llvm::Type *element) {
++    auto *b = c.b();
++    auto word = [&](unsigned i) { return nir_u2u32(b, c.def(pointer + i)); };
++    nir_def *step, *origin;
++    if (c.operand(pointer + 1)->getType()->isVectorTy()) step = word(2), origin = word(3);
++    else {
++        nir_def *transposed = c.def(pointer + 3);
++        auto turned = [&](nir_def *x) { return nir_bcsel(b, transposed, nir_vec2(b, nir_channel(b, x, 1), nir_channel(b, x, 0)), x); };
++        step = turned(nir_vec2(b, nir_imm_int(b, 1), word(1)));
++        origin = turned(word(2));
++    }
++    const Place place(b);
++    nir_def *at = nir_imul(b, nir_iadd(b, nir_vec2(b, nir_ishl_imm(b, place.pair, 1), place.row), origin), step);
++    auto *start = c.t.deref(c.operand(pointer), element, c.t.layout.getABITypeAlign(element).value());
++    auto after = [&](nir_deref_instr *d, nir_def *count) { return nir_build_deref_ptr_as_array(b, d, nir_u2uN(b, count, d->def.bit_size)); };
++    auto *first = after(start, nir_iadd(b, nir_channel(b, at, 0), nir_channel(b, at, 1)));
++    return {first, after(first, nir_channel(b, step, 0))};
++}
++
++}  // namespace
++
++Value loadMatrix(const Call &c) {
++    auto [first, second] = cells(c, 0, c.call.getType()->getScalarType());
++    return {nir_vec2(c.b(), nir_load_deref(c.b(), first), nir_load_deref(c.b(), second))};
++}
++
++Value storeMatrix(const Call &c) {
++    nir_def *x = c.def(0);
++    auto [first, second] = cells(c, 1, c.operand(0)->getType()->getScalarType());
++    nir_store_deref(c.b(), first, nir_channel(c.b(), x, 0), 1);
++    nir_store_deref(c.b(), second, nir_channel(c.b(), x, 1), 1);
++    return {};
++}
++
++Value filledMatrix(const Call &c) { return {nir_replicate(c.b(), c.def(0), 2)}; }
++
++Value diagonalMatrix(const Call &c) {
++    auto *b = c.b();
++    nir_def *x = filledMatrix(c).def;
++    const Place place(b);
++    nir_def *offset = nir_isub(b, place.row, nir_ishl_imm(b, place.pair, 1));          // of the diagonal, from the first column
++    return {nir_bcsel(b, nir_ieq(b, nir_replicate(b, offset, 2), nir_imm_ivec2(b, 0, 1)), x, nir_imm_zero(b, 2, x->bit_size))};
++}
++
++Value elementsPerThread(const Call &c) { return {c.t.fit(nir_imm_int(c.b(), 2), c.call.getType())}; }
++
++Value elementCoordinates(const Call &c) {
++    auto *b = c.b();
++    const Place place(b);
++    return {c.t.fit(nir_vec2(b, nir_iadd(b, nir_ishl_imm(b, place.pair, 1), nir_u2u32(b, c.def(0))), place.row), c.call.getType())};
++}
++
++// The threads that hold this one's columns in the other rows are at constant distances from it, by exclusive or, for which the hardware
++// has one instruction. The right matrix comes that way, row (row ^ k) at the distance of k, and the left row is put into the same order.
++Value multiplyAccumulate(const Call &c) {
++    auto *b = c.b();
++    llvm::Type *types[] = {c.operand(0)->getType(), c.operand(1)->getType(), c.operand(2)->getType(), c.call.getType()};
++    const bool halves = llvm::all_of(types, [](llvm::Type *t) { return t->getScalarType()->isHalfTy(); });
++    auto *between = halves ? types[0] : llvm::Type::getFloatTy(c.call.getContext());
++    nir_def *left = convertFloat(b, c.def(0), types[0], between), *right = convertFloat(b, c.def(1), types[1], between), *sum = convertFloat(b, c.def(2), types[2], between);
++
++    // Lane n of the row is element 2 * pair ^ n: pair ^ 1 is the thread beside this one, and pair ^ 2 eight further.
++    nir_def *beside = nir_quad_swap_horizontal(b, left);
++    nir_def *near = nir_vec4(b, nir_channel(b, left, 0), nir_channel(b, left, 1), nir_channel(b, beside, 0), nir_channel(b, beside, 1));
++    nir_def *far = nir_shuffle_xor(b, near, nir_imm_int(b, 8)), *lanes[8];
++    for (unsigned n = 0; n < 8; ++n) lanes[n] = nir_channel(b, n < 4 ? near : far, n & 3);
++    nir_def *order = nir_vec(b, lanes, 8);
++    const Place place(b);
++    nir_def *wanted = nir_ixor(b, place.row, nir_ishl_imm(b, place.pair, 1));          // lane k from lane k ^ wanted
++    for (unsigned bit = 1; bit < 8; bit <<= 1) {
++        unsigned swapped[8];
++        for (unsigned n = 0; n < 8; ++n) swapped[n] = n ^ bit;
++        order = nir_bcsel(b, nir_test_mask(b, wanted, bit), nir_swizzle(b, order, swapped, 8), order);
++    }
++    for (unsigned k = 0; k < 8; ++k) {
++        nir_def *row = k ? nir_shuffle_xor(b, right, nir_imm_int(b, (k & 3) << 1 | (k & 4) << 2)) : right;
++        sum = nir_fadd(b, nir_fmul(b, nir_channel(b, order, k), row), sum);
++    }
++    return {convertFloat(b, sum, between, types[3])};
++}
++
++}  // namespace compiler
+diff --git a/userland/metal/compiler/memory.cpp b/userland/metal/compiler/memory.cpp
+index 67dcfbc..975e287 100644
+--- a/userland/metal/compiler/memory.cpp
++++ b/userland/metal/compiler/memory.cpp
+@@ -43,7 +43,6 @@ constexpr auto shaderMemory = nir_variable_mode(nir_var_function_temp | nir_var_
+
+ const glsl_type *Translator::type(llvm::Type *t) {
+     if (auto it = types.find(t); it != types.end()) return it->second;
+-    auto member = [&](llvm::Type *m) { return m->isIntegerTy(1) ? glsl_uint8_t_type() : type(m); };
+     auto text = [&] {
+         std::string name;
+         llvm::raw_string_ostream(name) << *t;
+@@ -51,16 +50,16 @@ const glsl_type *Translator::type(llvm::Type *t) {
+     };
+     const glsl_type *g;
+     if (auto *v = dyn_cast<llvm::FixedVectorType>(t)) {
+-        unsigned lanes = v->getNumElements();
++        unsigned lanes = isMatrix(t) ? 2 : v->getNumElements();
+         if (!nir_num_components_valid(lanes) || v->getElementType()->isPointerTy()) throw Refusal("The type " + text() + " is not supported");
+         g = glsl_vector_type(glsl_get_base_type(type(v->getElementType())), lanes);
+     } else if (auto *a = dyn_cast<llvm::ArrayType>(t)) {
+-        g = glsl_array_type(member(a->getElementType()), a->getNumElements(), layout.getTypeAllocSize(a->getElementType()));
++        g = glsl_array_type(stored(a->getElementType()), a->getNumElements(), layout.getTypeAllocSize(a->getElementType()));
+     } else if (auto *s = dyn_cast<llvm::StructType>(t)) {
+         std::vector<glsl_struct_field> fields;
+         auto *offsets = layout.getStructLayout(s);
+         for (unsigned i = 0; i < s->getNumElements(); ++i) {
+-            fields.push_back(glsl_struct_field(member(s->getElementType(i)), "member"));
++            fields.push_back(glsl_struct_field(stored(s->getElementType(i)), "member"));
+             fields.back().offset = offsets->getElementOffset(i);
+         }
+         g = glsl_struct_type(fields.data(), fields.size(), "structure", s->isPacked());
+@@ -77,6 +76,12 @@ const glsl_type *Translator::type(llvm::Type *t) {
+     return types[t] = g;
+ }
+
++// A matrix has room for all its lanes, two to an element of an array.
++const glsl_type *Translator::stored(llvm::Type *t) {
++    if (isMatrix(t)) return glsl_array_type(type(t), 32, layout.getTypeAllocSize(t) / 32);
++    return t->isIntegerTy(1) ? glsl_uint8_t_type() : type(t);
++}
++
+ // ---- pointers
+
+ bool Translator::inShader(const llvm::Value *p) {
+@@ -108,7 +113,7 @@ nir_variable_mode Translator::mode(const llvm::Value *p) {
+ }
+
+ nir_deref_instr *Translator::deref(const llvm::Value *p, llvm::Type *pointee, unsigned align) {
+-    const glsl_type *g = pointee->isIntegerTy(1) ? glsl_uint8_t_type() : type(pointee);
++    const glsl_type *g = stored(pointee);
+     nir_def *address = def(p);
+     const unsigned stride = layout.getTypeAllocSize(pointee);
+     const auto modes = mode(p);
+@@ -152,7 +157,7 @@ nir_def *Translator::address(const llvm::GEPOperator &gep) {
+     if (first && first->isZero()) d = deref(base, source);
+     else {
+         // Arithmetic on a pointer to an array's element moves within the array.
+-        auto *g = type(source);
++        auto *g = stored(source);
+         const bool element = d && d->type == g &&
+             (d->deref_type == nir_deref_type_ptr_as_array || (d->deref_type == nir_deref_type_array && glsl_type_is_array(nir_deref_instr_parent(d)->type)));
+         if (!element && d && glsl_type_is_array(d->type) && glsl_get_array_element(d->type) == g) d = nir_build_deref_array_imm(&b, d, 0);
+@@ -164,7 +169,10 @@ nir_def *Translator::address(const llvm::GEPOperator &gep) {
+         auto *k = dyn_cast<llvm::ConstantInt>(it.getOperand());
+         const bool vector = glsl_type_is_vector(d->type), counted = vector || glsl_type_is_array(d->type);
+         if (it.isStruct()) d = nir_build_deref_struct(&b, d, k->getZExtValue());
+-        else if (k ? counted && k->getZExtValue() >= (vector ? glsl_get_vector_elements(d->type) : glsl_get_length(d->type)) : vector && !(d->modes & named)) {
++        else if (it.isVector() && !vector) {           // a matrix
++            nir_def *lane = index(it.getOperand());
++            d = nir_build_deref_array(&b, nir_build_deref_array(&b, d, nir_ushr_imm(&b, lane, 1)), nir_iand_imm(&b, lane, 1));
++        } else if (k ? counted && k->getZExtValue() >= (vector ? glsl_get_vector_elements(d->type) : glsl_get_length(d->type)) : vector && !(d->modes & named)) {
+             // Past the end, which NIR does not follow: only an address. OpenGL names each float of a block as an element of its first vector.
+             auto *g = glsl_get_array_element(d->type);
+             d = nir_build_deref_ptr_as_array(&b, nir_build_deref_cast(&b, &d->def, d->modes, g, it.getSequentialElementStride(layout)), index(it.getOperand()));
+@@ -190,6 +198,13 @@ nir_constant *Translator::initializer(const llvm::Constant *c) {
+         r->num_elements = t->isStructTy() ? t->getStructNumElements() : t->getArrayNumElements();
+         r->elements = ralloc_array(shader, nir_constant *, r->num_elements);
+         for (unsigned i = 0; i < r->num_elements; ++i) r->elements[i] = initializer(c->getAggregateElement(i));
++    } else if (isMatrix(t)) {
++        r->num_elements = 32;
++        r->elements = ralloc_array(shader, nir_constant *, r->num_elements);
++        for (unsigned i = 0; i < 64; ++i) {
++            if (i % 2 == 0) r->elements[i / 2] = rzalloc(shader, nir_constant);
++            r->elements[i / 2]->values[i % 2] = scalar(c->getAggregateElement(i));
++        }
+     } else if (auto *vector = dyn_cast<llvm::FixedVectorType>(t))
+         for (unsigned i = 0; i < vector->getNumElements(); ++i) r->values[i] = scalar(c->getAggregateElement(i));
+     else r->values[0] = scalar(c);
+@@ -204,10 +219,9 @@ nir_def *Translator::global(const llvm::GlobalVariable *g) {
+         const bool computed = !threadgroup && !g->isConstant() && !entry.constructors.empty();
+         if (!threadgroup && !g->hasInitializer()) throw Refusal("The global " + g->getName().str() + " has no value");
+         if (!threadgroup && !own && !g->isConstant() && g->getAddressSpace() != Constant) throw Refusal("The variable " + g->getName().str() + " outlives a thread");
+-        auto *t = g->getValueType();
+-        auto *stored = t->isIntegerTy(1) ? glsl_uint8_t_type() : type(t);
++        auto *held = stored(g->getValueType());
+         auto name = g->getName().str();
+-        variable = own || computed ? nir_local_variable_create(impl, stored, name.c_str()) : nir_variable_create(shader, threadgroup ? nir_var_mem_shared : nir_var_mem_constant, stored, name.c_str());
++        variable = own || computed ? nir_local_variable_create(impl, held, name.c_str()) : nir_variable_create(shader, threadgroup ? nir_var_mem_shared : nir_var_mem_constant, held, name.c_str());
+         if (!threadgroup) variable->constant_initializer = initializer(g->getInitializer());
+     }
+     return &nir_build_deref_var(&b, variable)->def;
+@@ -232,6 +246,7 @@ Value Translator::load(nir_deref_instr *d, llvm::Type *t, unsigned access) {
+                                                 : load(nir_build_deref_array_imm(&b, d, i), t->getArrayElementType(), access));
+         return v;
+     }
++    if (isMatrix(t)) d = nir_build_deref_array_imm(&b, d, 0);
+     nir_def *x = nir_load_deref_with_access(&b, d, gl_access_qualifier(access));
+     if (t->isPointerTy()) x = nir_u2uN(&b, x, pointerBits(t));
+     if (t->isIntegerTy(1)) x = nir_ine_imm(&b, nir_iand_imm(&b, x, 1), 0);
+@@ -246,6 +261,7 @@ void Translator::store(nir_deref_instr *d, llvm::Type *t, const Value &v, unsign
+         return;
+     }
+     if (t->isPointerTy() && t->getPointerAddressSpace() == Constant && v.def->bit_size == 32) throw Refusal("A pointer to a constant table that is kept in memory is not supported");
++    if (isMatrix(t)) d = nir_build_deref_array_imm(&b, d, 0);
+     nir_def *x = t->isPointerTy() ? nir_u2u64(&b, kept(v.def, t)) : t->isIntegerTy(1) ? nir_b2i8(&b, v.def) : v.def;
+     nir_store_deref_with_access(&b, d, x, nir_component_mask(x->num_components), gl_access_qualifier(access));
+ }
+diff --git a/userland/metal/compiler/translator.cpp b/userland/metal/compiler/translator.cpp
+index 1b6eac9..68f35f1 100644
+--- a/userland/metal/compiler/translator.cpp
++++ b/userland/metal/compiler/translator.cpp
+@@ -33,6 +33,8 @@ bool readsSigns(const llvm::Instruction &i) {
+     return compare ? compare->isSigned() : llvm::is_contained(those, i.getOpcode());
+ }
+
++nir_def *lane(nir_builder *b, nir_def *x, unsigned n) { return n < x->num_components ? nir_channel(b, x, n) : nir_undef(b, 1, x->bit_size); }
++
+ uint32_t mathControl(const llvm::Instruction &instruction) {
+     auto *op = dyn_cast<llvm::FPMathOperator>(&instruction);
+     if (!op) return nir_fp_fast_math;
+@@ -451,17 +453,21 @@ Value Translator::emit(const llvm::Instruction &i) {
+         return {nir_bitcast_vector(&b, x(0), bits)};
+     case I::ExtractElement: {
+         auto *k = dyn_cast<llvm::ConstantInt>(i.getOperand(1));
+-        return {k ? nir_channel(&b, x(0), k->getZExtValue()) : nir_vector_extract(&b, x(0), convertNumber(&b, x(1), 'u', 'u', 32))};
++        return {k ? lane(&b, x(0), k->getZExtValue()) : nir_vector_extract(&b, x(0), convertNumber(&b, x(1), 'u', 'u', 32))};
+     }
+     case I::InsertElement: {
+         auto *k = dyn_cast<llvm::ConstantInt>(i.getOperand(2));
++        if (k && k->getZExtValue() >= x(0)->num_components) return {x(0)};
+         return {k ? nir_vector_insert_imm(&b, x(0), x(1), k->getZExtValue()) : nir_vector_insert(&b, x(0), x(1), convertNumber(&b, x(2), 'u', 'u', 32))};
+     }
+     case I::ShuffleVector: {
+         nir_def *l = x(0), *r = x(1), *lanes[NIR_MAX_VEC_COMPONENTS];
+-        unsigned count = 0;
+-        for (int m : cast<llvm::ShuffleVectorInst>(i).getShuffleMask())
+-            lanes[count++] = m < 0 ? nir_undef(&b, 1, l->bit_size) : m < l->num_components ? nir_channel(&b, l, m) : nir_channel(&b, r, m - l->num_components);
++        const int given = cast<llvm::FixedVectorType>(i.getOperand(0)->getType())->getNumElements();
++        const unsigned count = glsl_get_vector_elements(type(t));
++        for (unsigned n = 0; n < count; ++n) {
++            const int m = cast<llvm::ShuffleVectorInst>(i).getMaskValue(n);           // -1 where it does not matter
++            lanes[n] = m < given ? lane(&b, l, m) : lane(&b, r, m - given);
++        }
+         return {nir_vec(&b, lanes, count)};
+     }
+     case I::ExtractValue: {
+@@ -482,7 +488,7 @@ Value Translator::emit(const llvm::Instruction &i) {
+         auto &a = cast<llvm::AllocaInst>(i);
+         if (!isa<llvm::ConstantInt>(a.getArraySize())) throw Refusal("Private arrays of a variable size are not supported");
+         uint64_t count = cast<llvm::ConstantInt>(a.getArraySize())->getZExtValue();
+-        auto *g = type(a.getAllocatedType());
++        auto *g = stored(a.getAllocatedType());
+         if (count != 1) g = glsl_array_type(g, count, layout.getTypeAllocSize(a.getAllocatedType()));
+         return {&nir_build_deref_var(&b, nir_local_variable_create(impl, g, "private"))->def};
+     }
+diff --git a/userland/metal/compiler/translator.h b/userland/metal/compiler/translator.h
+index ae71f74..051179b 100644
+--- a/userland/metal/compiler/translator.h
++++ b/userland/metal/compiler/translator.h
+@@ -28,6 +28,13 @@ struct Value {
+
+ inline unsigned heldBits(unsigned bits) { return bits == 1 ? 1 : std::max(8u, unsigned(llvm::PowerOf2Ceil(bits))); }     // of an integer's width
+
++// An 8x8 matrix is a vector of 64 lanes, of which a thread holds the first two: matrix.cpp says which elements those are.
++inline bool isMatrix(const llvm::Type *t) {
++    auto *v = llvm::dyn_cast<llvm::FixedVectorType>(t);
++    auto *lane = v && v->getNumElements() == 64 ? v->getElementType() : nullptr;
++    return lane && (lane->isFloatTy() || lane->isHalfTy() || lane->isBFloatTy() || lane->isIntegerTy(1));
++}
++
+ enum AddressSpace { Private = 0, Device = 1, Constant = 2, Threadgroup = 3, Imageblock = 4, Resources = 8 };
+
+ // So many words of a stage's argument record, more bytes past offset.
+@@ -65,6 +72,7 @@ public:
+
+     // memory.cpp
+     const glsl_type *type(llvm::Type *);
++    const glsl_type *stored(llvm::Type *);             // as memory holds it
+     static bool inBuffers(unsigned space) { return space == Device || space == Constant || space == Resources; }
+     static unsigned pointerBits(const llvm::Type *t) { return inBuffers(t->getPointerAddressSpace()) ? 64 : 32; }
+     nir_deref_instr *deref(const llvm::Value *pointer, llvm::Type *pointee, unsigned align = 0);

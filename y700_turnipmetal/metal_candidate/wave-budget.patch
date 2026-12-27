@@ -1,0 +1,130 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Origin: Y700 integration of ed6fe82f, IR3 wave granularity and coded-size keys
+# Copyright (c) 2026 yzddmr6 and contributors. Retain the source file notices.
+
+diff --git a/userland/metal/compiler/machine_code.cpp b/userland/metal/compiler/machine_code.cpp
+--- a/userland/metal/compiler/machine_code.cpp
++++ b/userland/metal/compiler/machine_code.cpp
+@@ -8,6 +8,7 @@
+ #include "tu_descriptor_set.h"
+ #include "tu_shader.h"
+ #include "util/blob.h"
++#include "util/u_math.h"
+ #include "vk_alloc.h"
+
+ namespace compiler {
+@@ -150,8 +151,12 @@
+             stage.codeBytes[written++] = bytes.size;
+             code.insert(code.end(), bytes.data, bytes.data + bytes.size);
+             blob_finish(&bytes);
+-            if (s->variant->type == MESA_SHADER_COMPUTE)
+-                stage.maxTotalThreads = s->variant->has_barrier ? std::min<unsigned>(most, s->variant->info.max_waves * s->variant->info.subgroup_size) : most;
++            if (s->variant->type == MESA_SHADER_COMPUTE) {
++                const auto &info = s->variant->info;
++                // ir3_get_waves_per_wg allocates whole wave pairs even when the branch stack leaves an odd number of waves.
++                const unsigned waves = ROUND_DOWN_TO(info.max_waves, compiler.ir3->info->wave_granularity);
++                stage.maxTotalThreads = s->variant->has_barrier ? std::min(most, waves * info.subgroup_size) : most;
++            }
+         }
+     }
+     const unsigned accesses = best.failed ? 0 : best.privateAccesses();
+diff --git a/userland/metal/driver/ComputeEncoder.mm b/userland/metal/driver/ComputeEncoder.mm
+--- a/userland/metal/driver/ComputeEncoder.mm
++++ b/userland/metal/driver/ComputeEncoder.mm
+@@ -7,14 +7,6 @@
+ #import "RenderEncoder.h"
+
+ #include <algorithm>
+-
+-// The pipeline variant key is packed after narrowing. Reject invalid groups
+-// before the divide in dispatchThreads: or a cast that could alias a valid key.
+-static bool validThreadgroup(MTLSize size) {
+-    const NSUInteger limit = shader::mostThreads;
+-    return size.width && size.height && size.depth && size.width <= limit && size.height <= limit &&
+-           size.depth <= limit && size.width * size.height * size.depth <= limit;
+-}
+
+ @implementation AdrenoComputeEncoder {
+     AdrenoCommandBuffer *__unsafe_unretained _owner;
+diff --git a/userland/metal/driver/Pipeline.h b/userland/metal/driver/Pipeline.h
+--- a/userland/metal/driver/Pipeline.h
++++ b/userland/metal/driver/Pipeline.h
+@@ -7,6 +7,13 @@
+ NS_ASSUME_NONNULL_BEGIN
+
+ @class AdrenoCommandBuffer;
++
++// Check each dimension before multiplying, packing the variant key or dividing the grid.
++inline bool validThreadgroup(MTLSize size) {
++    const NSUInteger limit = shader::mostThreads;
++    return size.width && size.height && size.depth && size.width <= limit && size.height <= limit &&
++           size.depth <= limit && size.width * size.height * size.depth <= limit;
++}
+
+ // What an encoder needs of a pipeline's stage: its arguments, and the samplers the function brings itself.
+ struct StageInterface {
+diff --git a/userland/metal/driver/Pipeline.mm b/userland/metal/driver/Pipeline.mm
+--- a/userland/metal/driver/Pipeline.mm
++++ b/userland/metal/driver/Pipeline.mm
+@@ -159,7 +159,11 @@
+ NSString *const noMemory = @"out of memory for the pipeline";
+
+ NSString *const uncoded = @"a texture of video or an extended range that the function cannot be compiled for";
+-NSString *const tooWide = @"a threadgroup of no threads, or of more than the pipeline allows";
++NSString *const invalidGroup = @"a threadgroup size the pipeline does not support";
++
++bool sameThreadgroup(MTLSize a, MTLSize b) {
++    return a.width == b.width && a.height == b.height && a.depth == b.depth;
++}
+
+ // The variant for what is WANTED of the pipeline that MAKE compiles again for coded TEXTURES; without one COMMANDS fail, for the reason
+ // REFUSAL.
+@@ -385,6 +389,10 @@
+     shader::CompileKey key = compileKey(descriptor);
+     key.codedTextures = compiled.key.codedTextures;
+     NSString *problem = linkProblem(descriptor.linkedFunctions) ?: stageProblem(kernel->_output, key);
++    const MTLSize required = descriptor.requiredThreadsPerThreadgroup;
++    _requiredThreads = MTLSizeMake(compiled.threads[0], compiled.threads[1], compiled.threads[2]);
++    if (!problem && (required.width || required.height || required.depth) &&
++        (!validThreadgroup(required) || !sameThreadgroup(required, _requiredThreads))) problem = invalidGroup;
+     if (!problem && !_stage.load(device->_gpu, kernel->_output)) problem = noMemory;
+     if (!problem) {
+         const adreno::ShaderLink link = _stage.link(0);
+@@ -402,7 +410,6 @@
+         return nil;
+     }
+     _kernel = _stage.interface();
+-    _requiredThreads = MTLSizeMake(compiled.threads[0], compiled.threads[1], compiled.threads[2]);
+     _threadgroupBytes = compiled.threadgroupBytes;
+     _executionWidth = compiled.threadExecutionWidth;
+     _fitting = compiled.maxTotalThreads;
+@@ -433,20 +440,22 @@
+ // A program that does not ask for the maximum may dispatch more threads than the code has registers for. Then the same function is compiled
+ // for just that size, slower but whole. What does not fit on a core even so would wait at its first barrier for ever.
+ - (AdrenoComputePipeline *)pipelineForThreadgroup:(MTLSize)size in:(AdrenoCommandBuffer *)commands {
++    if (!validThreadgroup(size) || (_requiredThreads.width && !sameThreadgroup(size, _requiredThreads))) {
++        [commands fail:invalidGroup];
++        return nil;
++    }
+     const NSUInteger threads = size.width * size.height * size.depth;
+-    if (threads && threads <= _fitting) return self;
+-    if (!threads || threads > shader::mostThreads) {
+-        [commands fail:tooWide];
+-        return nil;
+-    }
++    if (threads <= _fitting) return self;
+     const uint64_t packed = size.width | size.height << 16 | size.depth << 32;
+-    return findVariant(_wide, packed, _kernel.arguments.codedTextures, tooWide, commands, [&](NSError **error) {
++    const uint64_t textures = _kernel.arguments.codedTextures;
++    return findVariant(_wide, packed, textures, @"no matching pipeline for this threadgroup and its textures", commands, [&](NSError **error) {
+         MTLComputePipelineDescriptor *exact = [self->_descriptor copy];
+         exact.requiredThreadsPerThreadgroup = size;
+         AdrenoComputePipeline *made = (id)[self->_device newComputePipelineStateWithDescriptor:exact
+                                                                                        options:MTLPipelineOptionNone
+                                                                                     reflection:nil
+                                                                                          error:error];
+-        return made && threads <= made->_fitting ? made : nil;
++        return made && threads <= made->_fitting && sameThreadgroup(size, made->_requiredThreads) &&
++               made->_kernel.arguments.codedTextures == textures ? made : nil;
+     });
+ }

@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 # Verified source layers over c5dee36. Kept separate from the release seals.
-sources = "5eb0cce7604a56d509ca144b2bc5b8b1111afa1513dd926f0f1f9ca41101c385"
-prepared = "09f82be0b81f39416f14d612e7e397592e1bd6bbc5d0d96d6ad9c1e57f55eb0c"
+sources = "137301e54ae17ef821734b216b6d53e7fdbcb950f1e5b5af5399bb183528afe6"
+prepared = "3182f497c147f210058a42b53eb8b68d82f5d5a35b48dd0e75ce72bc6865398a"
 shaders = "c011d2175fd110bda16652c62a0cbe058800eefaf444d1667049aea8574d1f90"
-compiler = "03deb947b7cf6cde29d3b9116125df1a8975ce2604c7aa09f453eec7655c69cd"
-driver = "78b3634d0f913703a299a980aed81350a75c5b4ad49823460e009b04370789ce"
-identity = "1534069e4e52d5a69399912d046b693f043d6982c3ea5e4671994d8f986467da"
+compiler = "da33a802fdc9292173d54dcb0e28ab50db4943b5869ef5b1e91fb732538122b6"
+driver = "6386cc4e0fc6922228137400a1758078975bdd64cdc03586ce1d503d546e38e1"
+identity = "a5a9bda0e0ffb1ef2e71e6e70ccc1814fefb136b8a4c57ad790727cfad0c3377"
 
 steps = [
     { file = "darwin-lab.patch", sha256 = "0dfd447a94d6943afcb3f8e17b1e60ce020e3ac929b42126356b2d3b8805a020" },
@@ -21,6 +21,49 @@ steps = [
     { file = "503fbf41-host.patch", sha256 = "247f8e30e65a7b4a60cdaaf5f2610a8d9ed1964d2137c5741e295524bc101fd3" },
     { file = "503fbf41.patch", sha256 = "b68e7d1440d23c9ff2d209069c894d135d6eeee5f225f5bad8a084d80ccd47a1" },
     { file = "6ea5f11d.patch", sha256 = "17eebea9b92dc633fa0d29b4534603d50a836de6c74be32a087e978014e1968e" },
-    { file = "511603dd.patch", sha256 = "e73c744dd0ada2f9394d9790d449bfad4741f47eaf3b82564e1307967b4b7b04" },
+    { file = "511603dd-shaders.patch", sha256 = "e73c744dd0ada2f9394d9790d449bfad4741f47eaf3b82564e1307967b4b7b04" },
     { file = "0022-ir3-Do-not-fill-the-registers-before-the-first-fetch.patch", mesa = true, sha256 = "23b96a48d12976179d0d84aa1f6a8451cd0812ecf7fd9ddec15cc324a60fb5eb" },
+    { file = "ed6fe82f.patch", sha256 = "c75b9c6f07276d82545f2d2cfff4346e41960c79f047b5b3002517c2c32e699c" },
+    { file = "511603dd.patch", sha256 = "04394e6bda5cea1a5f281bfd87e8187268c1fb84a0b90ef866ea4d8e04434a1d" },
+    { file = "dispatch-size.patch", sha256 = "b9bd32796cdb8c29a743fb0e696f0c4f8d4957910de042142c8ca4151a4a564e" },
+    { file = "cache-host.patch", sha256 = "cdc9486fe6aaf841f5e5f1b6cfe9b14cf6dbb4d1526c7a81b7e7d5eb4338687b" },
+    { file = "05a3634b.patch", sha256 = "b3e3146748e97fb1ad369604882eb2af5e6628ddbd3820c9d2c878ff461c0065" },
+    { file = "20397bc6.patch", sha256 = "3966494e1640651c29735b11d55388257d279251b79fdce226d84123afcede49" },
+    { file = "reader-times.patch", sha256 = "cecb81ed40f7d0a3c77938a45df93869680ee3f336a27c58bd6d134bbc19a7a1" },
+    { file = "d98bd511-host.patch", sha256 = "5d0843addecee6113f4b17534308914ff0b65847e813521850cd48f4e9552e02" },
+    { file = "501af633-host.patch", sha256 = "741832549abcb04fdc82bae98ddfed6b61933a994845c8917d8475f21b2a6a96" },
+    { file = "123511e-host.patch", sha256 = "843f807bbdcb59cb0ed9080b1e2d04fee54a524d234b73fa06a1f2d460c96ad1" },
+    { file = "d98bd511.patch", sha256 = "6aa6f523b563cce43356dcfd2ddaed61af0f1ee74090fae9fde86939834bc160" },
+    { file = "501af633.patch", sha256 = "4897ee0d41d543835a55fb652531d513c8cac052f8780e923e1340feb454f6db" },
+    { file = "123511ea.patch", sha256 = "3b949a0bb09f776b79e51b128129696b9b9753893a60282c7a661e5b5a0df911" },
+    { file = "2b4e88c-host.patch", sha256 = "bee7bc01bc2ca1a900a713c9e06971617e3fcfd58ae77f20abdc77ce76b1ca00" },
+    { file = "19692ca-host.patch", sha256 = "deaf0e7d5c281e34fe61d9f554f13c128befba56d0ca22bbf133f085e496885f" },
+    { file = "2b4e88cb.patch", sha256 = "e3c9413eac64a8f8fbda754b6fe1850e98daa8b9e00f6cbd850bc5c2f9df2c61" },
+    { file = "19692ca8.patch", sha256 = "cfdcfadcfe2abb2ce4fd3bae63e3b9831e8ec378af035f40572e8df03644339c" },
+    { file = "e33d049b.patch", sha256 = "60711cafc7a82cc530a5f122996b98e24940d6b41b025bab0f8f3118e5923e8c" },
+    { file = "a8dc2db-host.patch", sha256 = "6877dd7ac5abf747923f6d0fa1a90ac3fad933a6a37eda633661734763af6b25" },
+    { file = "a8dc2dbb.patch", sha256 = "58e17b23c7ddcaf343e47d3669abec19321c414679bdfa04f53a27bf2f619989" },
+    { file = "18df906-llvm.patch", sha256 = "ba4730036c9b4cda2032920311df505468ab6bf968a59991dd37133bda0881b1" },
+    { file = "9b39373-host.patch", sha256 = "5473eed6fcebd860e4e72d947b7f3206e574e7a80ab6ccef1cf871de2c6d070f" },
+    { file = "9b393735.patch", sha256 = "523e8f137a73688304e0136539701fce4d7fbe9e9dd4d48eccf7bfdfa82eb48e" },
+    { file = "18df9066.patch", sha256 = "1ae5fe058812b755d3bebaf36fc2831dc0f7638fc73bc9ff870b5719432e76bd" },
+    { file = "unroll-limit.patch", sha256 = "532efef47e3f1c6731e08eb8882d87032f3d1863b32117c22dea8c5c56e139d1" },
+    { file = "7685254-host.patch", sha256 = "67317f494573bdc449012c3f5ce6a1d998681e431cefecd085369889a53401e4" },
+    { file = "b929f52-host.patch", sha256 = "77e8afd573b3bdda54e407c713bf28438b29ef590fe8d9c2125e3a6e48ec14f3" },
+    { file = "1266c4e-host.patch", sha256 = "699ba3b18f1ea91f20e9ab81b67e3b796c1ec3814f6dd35ba34812b8eca3e8dd" },
+    { file = "76852541.patch", sha256 = "21dd461157925cce8b03ccfbcf57cabe4f7c088939a442e165bad144eaa6ef54" },
+    { file = "b929f529.patch", sha256 = "d85861a85caf2923f8986cec67de71d528cd675c4364dd19f0aff329577915ca" },
+    { file = "1266c4ef.patch", sha256 = "d9b15181b76ca319ead4f5c0ded5fae43c24db43b1f6ee85ade0a8e8b2ee24c8" },
+    { file = "null-word.patch", sha256 = "b1e681027e17982dfa9ece5d92731195628daf17c1b71a92164287cbc26d6a5c" },
+    { file = "af204ca-host.patch", sha256 = "3158c047a0e7d0a2dc27d69f05783ff5d15732bde4bc90521d74edd825e0d2fe" },
+    { file = "9fd31a6-host.patch", sha256 = "c47d0639fed4b61576bde6d9859aaf4767a9b0ba11bcaa639594cf8e2a4f2301" },
+    { file = "af204ca0.patch", sha256 = "a91fb6bd9a24794c5d9f54a1270bd1df197788822f4f01a69569f8eb542da99a" },
+    { file = "9fd31a65.patch", sha256 = "ca5fcedf94c302c4a31715674a3d42e06117aaace0aa7f9b9a99a0973b3401b7" },
+    { file = "0025-nir-deref-Read-a-word-of-a-vector-of-three-halves.patch", mesa = true, sha256 = "d16a6ea1d660e4e14aaa8a21e257357f03498bd1b93e82fc62172acb3acd115d" },
+    { file = "varyings.patch", sha256 = "3a34029a70a26e7889a1bfa8c09768440768a92163dec981910cd4a858953f7c" },
+    { file = "afe4b5ab.patch", sha256 = "15f97c37c615b00c4684e14937db4261e92b0b4caf8bfc5c158ca9f92d152e1f" },
+    { file = "cb23dd67.patch", sha256 = "920a66cfbf156199a1ffc303fe73997e88b54e072b4d708b1ec37de461a11949" },
+    { file = "addressing.patch", sha256 = "2cd405d9f2ad5f5bcdf868d6a0c411caadac5195ebc94e6808a2b16c84e4ab08" },
+    { file = "y700-nir-used-prefix.patch", mesa = true, sha256 = "aa1e6aade497e499739d0197e173263c8b76674c473731e58fa79a3c499c24d5" },
+    { file = "wave-budget.patch", sha256 = "4b6ce5213707c11c101260380c5899ffea8808e7cf8c7580d72edeaf4a3203ac" },
 ]

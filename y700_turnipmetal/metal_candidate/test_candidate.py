@@ -3,6 +3,7 @@
 """Public, dependency-light checks. The actual arm64e and Vulkan suites run in reproduce.py."""
 from pathlib import Path
 import tempfile
+import subprocess as sp
 import unittest
 from unittest.mock import patch
 
@@ -23,6 +24,24 @@ class Candidate(unittest.TestCase):
 
     def test_argument_layout(self):
         frontend.check(self.src, self.work, 'Arguments')
+
+    def test_dispatch_dimensions(self):
+        frontend.check(self.src, self.work, 'Dispatch')
+
+    def test_shared_texture_properties(self):
+        frontend.check(self.src, self.work, 'Shared')
+
+    def test_heap_slots(self):
+        frontend.check(self.src, self.work, 'TextureSlots')
+
+    def test_pipeline_and_barriers(self):
+        for file in (self.src/'tests/metal/hazards.cpp', self.src/'tests/metal/pipeline_variants.cpp', stage.HERE/'Variants.cpp'):
+            with self.subTest(file=file):
+                exe = self.work/file.stem
+                sp.run(['/usr/bin/clang++', '-std=c++20', '-O1', '-Wall', '-Wextra', '-Werror', '-pthread',
+                        '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-I', self.src/'userland/metal/driver',
+                        file, '-o', exe], check=True)
+                sp.run([exe], check=True, timeout=30)
 
     def test_no_mixed_objects(self):
         # Exercise the production comparison logic on miniature disjoint binaries.

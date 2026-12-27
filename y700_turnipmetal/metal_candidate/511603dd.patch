@@ -2,51 +2,61 @@
 # Origin: https://github.com/yzddmr6/onepluspad-2pro-macos/commit/511603ddb0e2a3a4190d440da3252e2b86592434
 # Copyright (c) 2026 yzddmr6 and contributors. Retain the source file notices.
 
-diff --git a/tests/metal/backend/shaders.cpp b/tests/metal/backend/shaders.cpp
-index de988ba..e01ea3e 100644
---- a/tests/metal/backend/shaders.cpp
-+++ b/tests/metal/backend/shaders.cpp
-@@ -81,6 +81,22 @@ static nir_shader *fragment(const nir_shader_compiler_options *options, bool fet
-     return b.shader;
+diff --git a/tests/metal/conformance/cases/Compute.mm b/tests/metal/conformance/cases/Compute.mm
+index 82bd5b6..35e2331 100644
+--- a/tests/metal/conformance/cases/Compute.mm
++++ b/tests/metal/conformance/cases/Compute.mm
+@@ -404,7 +404,7 @@ kernel void run(device uint *out [[buffer(0)]], uint at [[thread_position_in_gri
+ #define VALUES(X) X(0) X(1) X(2) X(3) X(4) X(5) X(6) X(7) X(8) X(9) X(10) X(11) X(12) X(13) X(14) X(15) \
+                   X(16) X(17) X(18) X(19) X(20) X(21) X(22) X(23) X(24) X(25) X(26) X(27) X(28) X(29) X(30) X(31)
+ #define LOAD(n) const uint4 v##n = in[(at * 7 + n) % 64];
+-#define ADD(n) sum = sum * 31 + v##n;
++#define ADD(n) sum = sum * 31 + (v##n ^ next);
+ kernel void together(device uint4 *in [[buffer(0)]], device uint4 *out [[buffer(1)]], threadgroup uint *seen [[threadgroup(0)]],
+                      uint at [[thread_position_in_grid]], uint local [[thread_position_in_threadgroup]], uint size [[threads_per_threadgroup]]) {
+     VALUES(LOAD)
+@@ -412,21 +412,23 @@ kernel void together(device uint4 *in [[buffer(0)]], device uint4 *out [[buffer(
+     seen[local] = at;
+     threadgroup_barrier(mem_flags::mem_device);
+     threadgroup_barrier(mem_flags::mem_threadgroup);
++    const uint next = seen[(local + 1) % size];
+     VALUES(ADD)
+-    out[at] = sum + seen[(local + 1) % size];
++    out[at] = sum;
  }
-
-+// A blur of 243 samples in one direction, whose offsets do not all fit into registers.
-+static nir_shader *blur(const nir_shader_compiler_options *options) {
-+    nir_builder b = nir_builder_init_simple_shader(MESA_SHADER_FRAGMENT, options, "blur");
-+    nir_variable *uv = variable(&b, nir_var_shader_in, "uv", VARYING_SLOT_VAR0);
-+    nir_variable *color = variable(&b, nir_var_shader_out, "color", FRAG_RESULT_DATA0);
-+    nir_def *arguments = nir_load_global_offset(&b, 4, 32, pointer(&b, 8), nir_imm_int(&b, 0), .access = constant, .align_mul = 16);
-+    nir_def *center = nir_trim_vector(&b, nir_load_var(&b, uv), 2), *step = nir_trim_vector(&b, arguments, 2), *sum = nir_imm_float(&b, 0);
-+    for (int i = -121; i <= 121; ++i) {
-+        nir_def *at = nir_fadd(&b, center, nir_fmul_imm(&b, step, i));
-+        nir_def *texel = sample(&b, at, nir_channel(&b, arguments, 2), nir_channel(&b, arguments, 3));
-+        sum = nir_fadd(&b, sum, nir_fmul_imm(&b, nir_channel(&b, texel, 3), 1.0f / (3 + i * i)));
-+    }
-+    nir_store_var(&b, color, nir_replicate(&b, sum, 4), 0xf);
-+    return b.shader;
-+}
-+
- static nir_shader *kernelShader(const nir_shader_compiler_options *options) {
-     nir_builder b = nir_builder_init_simple_shader(MESA_SHADER_COMPUTE, options, "kernel");
-     b.shader->info.workgroup_size[0] = 32;
-@@ -129,6 +145,7 @@ int main(int, char **arguments) {
-         {"fragment1", fragment(options, false, 0.5f)},
-         {"fragment2", fragment(options, false, 0.75f)},
-         {"fetch", fragment(options, true, 1.0f)},
-+        {"blur", blur(options)},
-         {"kernel", kernelShader(options)},
-         {"anysize", anySize(options)},
+ kernel void alone(device uint4 *in [[buffer(0)]], device uint4 *out [[buffer(1)]], uint at [[thread_position_in_grid]]) {
+     VALUES(LOAD)
+     uint4 sum = out[at];
++    const uint next = 0;
+     VALUES(ADD)
+     out[at] = sum;
+ }
+ )metal");
+     std::vector<simd_uint4> values(64);
+     for (uint32_t i = 0; i < 64; i++) values[i] = simd_uint4{1, 3, 5, 7} * (i + 1);
+-    const auto sum = [&](uint32_t at) {
++    const auto sum = [&](uint32_t at, uint32_t next) {
+         simd_uint4 all = {};
+-        for (uint32_t n = 0; n < 32; n++) all = all * 31 + values[(at * 7 + n) % 64];
++        for (uint32_t n = 0; n < 32; n++) all = all * 31 + (values[(at * 7 + n) % 64] ^ next);
+         return all;
      };
-@@ -153,6 +170,11 @@ int main(int, char **arguments) {
-         FILE *file = fopen((std::string(arguments[1]) + "/" + name).c_str(), "wb");
-         fwrite(code.data, 1, code.size, file);
-         fclose(file);
--        printf("%s: %zu bytes, %u instructions\n", name, code.size, compiled[stage]->variant->info.instrs_count);
-+        const ir3_info &result = compiled[stage]->variant->info;
-+        printf("%s: %zu bytes, %u instructions\n", name, code.size, result.instrs_count);
-+        if (result.stp_count || result.ldp_count) {
-+            printf("%s: keeps registers in memory, %u stores and %u loads\n", name, result.stp_count, result.ldp_count);
-+            return 1;
-+        }
-     }
- }
+     id<MTLBuffer> in = buffer(values);
+@@ -452,7 +454,7 @@ kernel void alone(device uint4 *in [[buffer(0)]], device uint4 *out [[buffer(1)]
+     for (int i = 0; i < 4; i++)
+         for (uint32_t at = 0; at < sizes[i] * 2; at++) {
+             const uint32_t group = at / sizes[i] * sizes[i], next = group + (at - group + 1) % sizes[i];
+-            const simd_uint4 got = contents<simd_uint4>(outs[i])[at], want = sum(at) + next;
++            const simd_uint4 got = contents<simd_uint4>(outs[i])[at], want = sum(at, next);
+             require(simd_equal(got, want), @"dispatch %d, groups of %u: thread %u has %u, not %u", i, sizes[i], at, got.x, want.x);
+         }
+     id<MTLBuffer> out = buffer(1024 * 2 * sizeof(simd_uint4));
+@@ -463,7 +465,7 @@ kernel void alone(device uint4 *in [[buffer(0)]], device uint4 *out [[buffer(1)]
+         [encoder dispatchThreadgroups:MTLSizeMake(2, 1, 1) threadsPerThreadgroup:MTLSizeMake(1024, 1, 1)];
+     });
+     for (uint32_t at = 0; at < 2048; at++)
+-        require(simd_equal(contents<simd_uint4>(out)[at], sum(at)), @"thread %u of a whole group is wrong", at);
++        require(simd_equal(contents<simd_uint4>(out)[at], sum(at, 0)), @"thread %u of a whole group is wrong", at);
+
+     // A descriptor's limit is the one the pipeline reports.
+     MTLComputePipelineDescriptor *descriptor = [MTLComputePipelineDescriptor new];

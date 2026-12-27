@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Origin: Y700 adaptation of ed6fe82f, validate before narrowing
+# Copyright (c) 2026 yzddmr6 and contributors. Retain the source file notices.
+
+diff --git a/userland/metal/driver/ComputeEncoder.mm b/userland/metal/driver/ComputeEncoder.mm
+--- a/userland/metal/driver/ComputeEncoder.mm
++++ b/userland/metal/driver/ComputeEncoder.mm
+@@ -7,6 +7,14 @@
+ #import "RenderEncoder.h"
+
+ #include <algorithm>
++
++// The pipeline variant key is packed after narrowing. Reject invalid groups
++// before the divide in dispatchThreads: or a cast that could alias a valid key.
++static bool validThreadgroup(MTLSize size) {
++    const NSUInteger limit = shader::mostThreads;
++    return size.width && size.height && size.depth && size.width <= limit && size.height <= limit &&
++           size.depth <= limit && size.width * size.height * size.depth <= limit;
++}
+
+ @implementation AdrenoComputeEncoder {
+     AdrenoCommandBuffer *__unsafe_unretained _owner;
+@@ -153,6 +161,7 @@
+ }
+
+ - (void)dispatchThreadgroups:(MTLSize)threadgroups threadsPerThreadgroup:(MTLSize)threads {
++    if (!validThreadgroup(threads)) return [_owner fail:@"a threadgroup of no threads, or of more than the pipeline allows"];
+     const adreno::Dispatch dispatch = {
+         .threadsPerThreadgroup = {uint32_t(threads.width), uint32_t(threads.height), uint32_t(threads.depth)},
+         .threadgroups = {uint32_t(threadgroups.width), uint32_t(threadgroups.height), uint32_t(threadgroups.depth)},
+@@ -160,6 +169,7 @@
+     [self dispatch:dispatch indirect:nil];
+ }
+ - (void)dispatchThreads:(MTLSize)grid threadsPerThreadgroup:(MTLSize)threads {
++    if (!validThreadgroup(threads)) return [_owner fail:@"a threadgroup of no threads, or of more than the pipeline allows"];
+     if (grid.width % threads.width == 0 && grid.height % threads.height == 0 && grid.depth % threads.depth == 0) {
+         const MTLSize threadgroups = {grid.width / threads.width, grid.height / threads.height, grid.depth / threads.depth};
+         return [self dispatchThreadgroups:threadgroups threadsPerThreadgroup:threads];
+@@ -173,6 +183,7 @@
+ - (void)dispatchThreadgroupsWithIndirectBuffer:(id<MTLBuffer>)buffer
+                           indirectBufferOffset:(NSUInteger)offset
+                          threadsPerThreadgroup:(MTLSize)threads {
++    if (!validThreadgroup(threads)) return [_owner fail:@"a threadgroup of no threads, or of more than the pipeline allows"];
+     AdrenoBuffer *indirect = (AdrenoBuffer *)buffer;
+     _owner->_upkeep.retain(indirect);
+     const adreno::Dispatch dispatch = {

@@ -11,6 +11,7 @@ import shlex
 import subprocess as sp
 import sys
 
+from selected_nir import selected_nir
 from stage import HERE, check, lab
 
 
@@ -36,7 +37,7 @@ def compile_units(files, work, args):
 
     def one(p):
         obj = work/(p.stem+'.o')
-        sp.run(['/usr/bin/clang++', '-std=gnu++20', '-O1', '-fvisibility=hidden', '-Wall', '-Werror',
+        sp.run(['/usr/bin/clang++', '-std=gnu++20', '-O1', '-fno-rtti', '-fvisibility=hidden', '-Wall', '-Werror',
                 *args, '-c', p, '-o', obj], check=True)
         return obj
 
@@ -64,6 +65,8 @@ def compiler_lab(src, work, host, lib, llvm, zstd):
     options = [*flags(host.directory, 'tu_shader.cc'), '-I'+str(metal), '-isystem'+str(llvm/'include')]
     files = [*sorted((metal/'compiler').glob('*.cpp')), test/'translate.cpp', HERE/'NirProbe.cpp']
     objects = compile_units(files, work/'translator', options)
+    selected_nir(metal, work)
+    objects += compile_units([HERE/'SelectedNir.cpp'], work/'selection', [*options, '-I'+str(work), '-I'+str(metal/'compiler')])
     names = runpy.run_path(str(src/'tools/build-support/metal_compiler.py'))['LLVM_LIBRARIES']
     libs = [llvm/f'lib/libLLVM{name}.a' for name in names]
     sp.run(['/usr/bin/clang++', '-dynamiclib', '-Wl,-dead_strip', '-o', work/'compiler.so', *objects, lib, *libs,

@@ -25,9 +25,27 @@ def check(src, out, case):
                                  ('Read', '- (uint64_t)referenceAtIndex:', '- (void *)virtualAddressForBufferAtIndex:'),
                                  ('Writes', '- (void *)constantDataAtIndex:', '- (void)setBuffer:')]:
             (out/(file+'.inc')).write_text(section(text, begin, end))
+    elif case == 'Shared':
+        text = (driver/'Device.mm').read_text()
+        start = text.rindex('- (', 0, text.index('copyIOSurfaceSharedTextureProperties:'))
+        (out/'Shared.inc').write_text(text[start:text.index('\n}\n', start)+3])
+    elif case == 'TextureSlots':
+        text = (driver/'Texture.mm').read_text()
+        (out/'May.inc').write_text(next(line for line in text.splitlines() if line.startswith('bool may(')) + '\n')
+        fb, = [line for line in text.splitlines() if line.startswith('- (BOOL)isFramebufferOnly')]
+        (out/'Image.inc').write_text(section(text, '- (VkImageUsageFlags)imageUsage', '// LAYOUT places') +
+                                    section(text, '- (bool)describe {', '- (VkImageView)attachmentViewOfLevel:') +
+                                    section(text, '- (MTLTextureUsage)usage {', '- (MTLTextureSwizzleChannels)swizzle') +
+                                    fb + '\n')
+    elif case == 'Dispatch':
+        text = (driver/'ComputeEncoder.mm').read_text()
+        limit, = [s for s in (driver.parent/'shader_abi.h').read_text().splitlines() if s.startswith('constexpr unsigned mostThreads =')]
+        (out/'Limits.inc').write_text(limit+'\n')
+        (out/'Dispatch.inc').write_text(section(text, '- (void)dispatchThreadgroups:(MTLSize)', '- (void)executeCommandsInBuffer:'))
+        (out/'DispatchCheck.inc').write_text(section((driver/'Pipeline.h').read_text(), 'inline bool validThreadgroup(', '// What an encoder needs'))
     else:
         raise ValueError(case)
-    sp.run(['/usr/bin/clang++', '-std=c++20', '-Werror', '-Wall', '-Wextra', '-O1', '-I', out,
+    sp.run(['/usr/bin/clang++', '-std=c++20', '-Werror', '-Wall', '-Wextra', '-O1', '-I', out, '-I', driver.parent,
             '-fobjc-arc', '-fsanitize=address,undefined', '-fno-sanitize-recover=all', HERE/(case+'.mm'),
-            '-framework', 'Foundation', '-o', out/case], check=True)
+            '-framework', 'Foundation', '-framework', 'IOSurface', '-framework', 'Metal', '-o', out/case], check=True)
     sp.run([out/case], check=True)

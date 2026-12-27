@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Origin: https://github.com/yzddmr6/onepluspad-2pro-macos/commit/123511ea2d5179cf0b958309323a27b7c0b23e06
+# Copyright (c) 2026 yzddmr6 and contributors. Retain the source file notices.
+
+diff --git a/userland/metal/compiler/translator.cpp b/userland/metal/compiler/translator.cpp
+index 2c2ca40..e607b60 100644
+--- a/userland/metal/compiler/translator.cpp
++++ b/userland/metal/compiler/translator.cpp
+@@ -4,6 +4,7 @@
+
+ #include <llvm/ADT/PostOrderIterator.h>
+ #include <llvm/IR/CFG.h>
++#include <llvm/IR/InlineAsm.h>
+
+ namespace compiler {
+
+@@ -315,6 +316,11 @@ Value Translator::callLinked(const llvm::CallInst &c) {
+ }
+
+ Value Translator::invoke(const llvm::CallInst &c) {
++    if (const auto *assembly = dyn_cast<llvm::InlineAsm>(c.getCalledOperand())) {
++        // Chromium keeps the compiler from dropping its loops with an empty statement in each.
++        if (!assembly->getAsmString().empty() || !c.getType()->isVoidTy()) throw Refusal("Inline assembly is not supported");
++        return {};
++    }
+     const auto *f = dyn_cast<llvm::Function>(c.getCalledOperand()->stripPointerCasts());
+     if (!f) return callLinked(c);
+     if (f->isDeclaration()) return emitBuiltin(*this, c, f->getName());

@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Origin: https://github.com/yzddmr6/onepluspad-2pro-macos/commit/20397bc6394f07073d16ae69e6a57439967477d5
+# Copyright (c) 2026 yzddmr6 and contributors. Retain the source file notices.
+
+diff --git a/userland/metal/driver/PipelineVariants.h b/userland/metal/driver/PipelineVariants.h
+index 9e742ec..15f0aa4 100644
+--- a/userland/metal/driver/PipelineVariants.h
++++ b/userland/metal/driver/PipelineVariants.h
+@@ -21,6 +21,8 @@ public:
+         const std::optional<Pipeline> made = make();
+         if (made) {
+             std::lock_guard lock(_lock);
++            if (const auto known = std::ranges::find(_variants, wanted, &Variant::wanted); known != _variants.end())
++                return known->pipeline;
+             _variants.push_back({wanted, *made});
+         }
+         return made;
