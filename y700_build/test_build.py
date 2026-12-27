@@ -2,6 +2,7 @@
 """Offline tests with synthetic data. No firmware, devices or existing build needed."""
 import argparse
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -197,18 +198,55 @@ class Workspace(unittest.TestCase):
                 with self.subTest(name=name), self.assertRaises(ValueError):
                     board_source.prepare(True)
 
-    def test_rebuild_refuses_an_unpinned_zap_before_the_legacy_patch(self):
+    def stage_inputs(self, image):
         src = self.root/"original"
         src.mkdir()
         for script in ("patch_y700_touch.py", "patch_y700_gpu_bt.py"):
             (src/script).write_text("")
-        with mock.patch.dict(sys.modules, build_input=mock.Mock(), overlay=mock.Mock(), build_native=mock.Mock()), \
-                mock.patch.object(sys, "path", sys.path.copy()), mock.patch.object(bootstrap, "run") as run, \
-                mock.patch.object(sp, "check_output", side_effect=[bytes(258048), bytes(12088)]):
-            with self.assertRaisesRegex(ValueError, "firmware"):
-                bootstrap.compile_stage(self.root)
-            run.assert_not_called()
-            self.assertFalse((src/"backups/gpu_fw").exists())
+        self.enterContext(mock.patch.object(sys, "path", [str(fetch.SRC), *sys.path]))
+        self.enterContext(mock.patch.dict(os.environ, Y700_ELDEN_SOURCE=str(self.root/"absent")))
+        self.enterContext(mock.patch.dict(sys.modules, build_input=mock.Mock(), overlay=mock.Mock(), build_native=mock.Mock()))
+        self.legacy = self.enterContext(mock.patch.object(bootstrap, "run"))
+        self.extract = self.enterContext(mock.patch.object(sp, "check_output", side_effect=[image, bytes(12088)]))
+        return src/"backups"
+
+    def test_rebuild_rejects_same_length_touch_before_trimming(self):
+        backups = self.stage_inputs(b"x" + bytes(258047))
+        with self.assertRaisesRegex(ValueError, "firmware.*nt36536"):
+            bootstrap.compile_stage(self.root)
+        self.assertEqual(self.extract.call_count, 1)
+        self.legacy.assert_not_called()
+        self.assertFalse(backups.exists())
+
+    def pinned_touch(self, image):
+        backups = self.stage_inputs(image)
+        from y700_touch_dma import candidate
+        from y700_turnipmetal import board_firmware
+        digest = hashlib.sha256(image).digest()
+        lock = Path("pins/vendor-firmware.lock.toml")
+        text = (board_firmware.BOARD/lock).read_text()
+        (self.root/lock).parent.mkdir()
+        (self.root/lock).write_text(text.replace(candidate.FIRMWARE.hex(), digest.hex()))
+        self.enterContext(mock.patch.object(candidate, "FIRMWARE", digest))
+        self.enterContext(mock.patch.object(board_firmware, "BOARD", self.root.resolve()))
+        return backups
+
+    def test_rebuild_requires_zero_touch_padding_even_with_matching_digest(self):
+        backups = self.pinned_touch(bytes(258047) + b"x")
+        with self.assertRaisesRegex(ValueError, "touch padding"):
+            bootstrap.compile_stage(self.root)
+        self.legacy.assert_not_called()
+        self.assertFalse(backups.exists())
+
+    def test_rebuild_refuses_an_unpinned_zap_before_the_legacy_patch(self):
+        raw = b"x"*253952
+        backups = self.pinned_touch(raw + bytes(4096))
+        with self.assertRaisesRegex(ValueError, "firmware.*zap"):
+            bootstrap.compile_stage(self.root)
+        self.assertEqual(self.extract.call_args_list[0].args[0][-1], "Library/Firmware/novatek/nt36536-xn242.bin")
+        self.assertEqual((backups/"touch_fw/novatek_ts_csot_3k_fw.bin").read_bytes(), raw)
+        self.legacy.assert_not_called()
+        self.assertFalse((backups/"gpu_fw").exists())
 
     def test_factory_list_membership(self):
         # An equal count is not proof that each required sensor is present.

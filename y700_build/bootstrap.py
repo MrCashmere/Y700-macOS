@@ -142,16 +142,16 @@ def compile_stage(stage):
     sys.path.insert(0, str(SRC))
     from y700_turnipmetal import board_firmware
     board_firmware.check_profile()
-    for sub, name, dest in [
-        ("novatek", "nt36536-xn242.bin", "touch_fw/novatek_ts_csot_3k_fw.bin"),
-        (board_firmware.ADRENO, board_firmware.ZAP, "gpu_fw/"+board_firmware.ZAP),
+    for member, pin, dest in [
+        (board_firmware.TOUCH, board_firmware.touch_pin(), "touch_fw/novatek_ts_csot_3k_fw.bin"),
+        (board_firmware.ADRENO+"/"+board_firmware.ZAP, board_firmware.GPU_PINS[board_firmware.ZAP],
+         "gpu_fw/"+board_firmware.ZAP),
     ]:
-        fw = sp.check_output(["7zz", "x", "-so", ROOT/"project.img", "Library/Firmware/"+sub+"/"+name])
-        if sub == "novatek":
-            check(len(fw) == 258048 and not any(fw[-4096:]), "touch padding")
+        fw = sp.check_output(["7zz", "x", "-so", ROOT/"project.img", "Library/Firmware/"+member])
+        board_firmware.check_image(member, fw, pin)
+        if member == board_firmware.TOUCH:
+            check(not any(fw[-4096:]), "touch padding")
             fw = fw[:-4096]
-        else:
-            board_firmware.check_image(name, fw, board_firmware.GPU_PINS[name])
         path = src/"backups"/dest
         path.parent.mkdir(parents=True)
         path.write_bytes(fw)

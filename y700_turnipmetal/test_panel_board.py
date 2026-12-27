@@ -1,11 +1,14 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise independent cold, flip and GOP inputs in disposable trees."""
 from pathlib import Path
+import subprocess as sp
 import sys
 import tempfile
+import tomllib
 import unittest
 from unittest.mock import patch
 
+import board_firmware as fw
 import display
 import panel
 import refresh
@@ -13,6 +16,7 @@ from display import ROOT
 
 sys.path.insert(0, str(ROOT))
 from y700_powerkit import cold
+from y700_touch_dma import candidate
 
 
 class PanelBoard(unittest.TestCase):
@@ -72,6 +76,30 @@ class PanelBoard(unittest.TestCase):
                 with patch.object(elden, "snapshot", return_value=(bad, other)), self.assertRaises(ValueError):
                     elden.panel(out)
                 self.assertEqual(list(out.iterdir()), [])
+
+    def test_touch_and_display_headers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp).resolve()
+            display.board_header(out)
+            touch = candidate.stage(out/'touch')
+            irq = tomllib.loads((out/'board.toml').read_text())['touch']['irq_gpio']
+            size, digest = fw.touch_pin()
+            source = r'''#include <cstdio>
+#include "ErhaiBoard.h"
+#include "TouchBoard.h"
+#include "ErhaiDpuBoard.h"
+static_assert(erhai::panelReset == sm8750dpu::kPanelResetGpio);
+static_assert(erhai::width == sm8750dpu::kPanelWidth && erhaitouchboard::panel_width == erhai::width);
+static_assert(erhai::height == sm8750dpu::kPanelHeight && erhaitouchboard::panel_height == erhai::height);
+int main() {
+    std::printf("%s\n%u\n%u\n", erhai::firmwarePath, erhai::imageSize, erhai::irq);
+    std::fwrite(erhai::digest, 1, sizeof(erhai::digest), stdout);
+}
+'''
+            sp.run(['c++', '-std=c++17', '-Wall', '-Wextra', '-Werror', '-I', touch, '-I', out,
+                    '-x', 'c++', '-', '-o', out/'probe'], input=source, text=True, check=True)
+            self.assertEqual(sp.check_output([out/'probe']),
+                             f'/Library/Firmware/{fw.TOUCH}\n{size}\n{irq}\n'.encode() + digest)
 
     def test_stages(self):
         with tempfile.TemporaryDirectory() as tmp:

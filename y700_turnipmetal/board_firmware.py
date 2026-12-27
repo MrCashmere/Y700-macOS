@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
-"""Check the retained I GPU provider and the video firmware read from Project."""
+"""Check the retained I GPU provider and the touch and video firmware read from Project."""
 import hashlib
 from pathlib import Path
 import re
@@ -10,6 +10,7 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from y700_ci import elden
+from y700_touch_dma import candidate as touch
 
 BOARD = ROOT/'y700-macos'
 GPU = 'Sm8750Gpu'
@@ -17,6 +18,7 @@ ADRENO = 'Adreno830'
 VIDEO = 'Sm8750Video'
 VPU = 'vpu35_4v.mbn'
 MEMBER = VIDEO+'/'+VPU
+TOUCH = 'novatek/nt36536-xn242.bin'
 
 # The single I profile. elden 7852d821, config/elden_config.toml [device]
 # and [firmware] agree with the four active rows of our StockFirmware.h.
@@ -61,12 +63,15 @@ def check_file(file, pin):
 
 def inventory(project):
     check_profile()
-    expected = {name: project/'Library/Firmware'/ADRENO/name for name in GPU_PINS}
-    copies = [p for p in project.rglob('*') if p.name.casefold() in expected]
-    if set(copies) != set(expected.values()):
-        raise ValueError('missing, duplicate or aliased GPU firmware')
-    for name, file in expected.items():
-        check_file(file, GPU_PINS[name])
+    root = project/'Library/Firmware'
+    expected = {root/ADRENO/name: pin for name, pin in GPU_PINS.items()}
+    expected[root/TOUCH] = touch_pin()
+    names = {file.name for file in expected}
+    copies = {p for p in project.rglob('*') if p.name.casefold() in names}
+    if copies != expected.keys():
+        raise ValueError('missing, duplicate or aliased GPU or touch firmware')
+    for file, pin in expected.items():
+        check_file(file, pin)
     return {name: pin[1] for name, pin in GPU_PINS.items()}
 
 
@@ -76,24 +81,39 @@ def vendor_pin(board, member):
     if not isinstance(files, list):
         raise ValueError('invalid firmware lock')
     name = Path(member).name
+    # The retained lock still names the original DTBO property. The FC digest is checked separately.
+    if member == TOUCH:
+        image, source = 'dtbo.img', 'nt36536@0/firmware-data-0'
+    else:
+        image, source = 'vendor.img', '/firmware/'+name
+    names = {name, Path(source).name}
     # Count aliases on both sides of extraction, including a second
     # installation path for the same vendor member.
     selected = []
     for entry in files:
         if not isinstance(entry, dict) or not all(isinstance(entry.get(k), str) for k in ('path', 'member')):
             raise ValueError('invalid firmware lock entry')
-        if any(Path(entry[k]).name.casefold() == name for k in ('path', 'member')):
+        if any(Path(entry[k]).name.casefold() in names for k in ('path', 'member')):
             selected.append(entry)
     if len(selected) != 1:
         raise ValueError('missing or ambiguous firmware lock: '+member)
     pin, = selected
     if (pin.keys() - {'license'} != {'path', 'image', 'member', 'size', 'sha256'}
-            or pin['path'] != member or pin['image'] != 'vendor.img' or pin['member'] != '/firmware/'+name
+            or pin['path'] != member or pin['image'] != image or pin['member'] != source
             or sum(str(row.get('sha256')).lower() == pin['sha256'] for row in files) != 1
             or type(pin['size']) is not int or pin['size'] <= 0
             or not isinstance(pin['sha256'], str) or not re.fullmatch('[0-9a-f]{64}', pin['sha256'])):
         raise ValueError('invalid firmware pin: '+member)
     return pin['size'], bytes.fromhex(pin['sha256'])
+
+
+def touch_pin():
+    # patch_y700_touch.py recomputes the digest after padding the raw file to 258048 bytes.
+    # Check the padded Project member against the independent NT36536 driver digest first.
+    pin = vendor_pin(BOARD, TOUCH)
+    if pin != (258048, touch.FIRMWARE):
+        raise ValueError('touch firmware lock disagrees with the I driver')
+    return pin
 
 
 def validate(provider, release, files):

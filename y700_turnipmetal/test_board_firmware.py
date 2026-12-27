@@ -11,6 +11,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 import board_firmware as fw
+from y700_touch_dma import candidate
 
 
 class Profile(unittest.TestCase):
@@ -87,11 +88,17 @@ class FirmwareTests(unittest.TestCase):
         payload = b'synthetic I video'
         self.video.write_bytes(payload)
         digest = hashlib.sha256(payload).digest()
+        self.touch = self.root/'Library/Firmware/novatek/nt36536-xn242.bin'
+        self.touch.parent.mkdir()
+        self.touch.write_bytes(b't'*253952 + bytes(4096))
+        touch_digest = hashlib.sha256(self.touch.read_bytes()).digest()
         metadata = self.root/'metadata'
         for name in ('boards/erhai/board.toml', 'pins/vendor-firmware.lock.toml'):
             (metadata/name).parent.mkdir(parents=True)
             text = (fw.BOARD/name).read_text().replace(fw.I_VIDEO[1].hex(), digest.hex())
+            text = text.replace(candidate.FIRMWARE.hex(), touch_digest.hex())
             (metadata/name).write_text(text.replace(str(fw.I_VIDEO[0]), str(len(payload))))
+        self.enterContext(patch.object(candidate, 'FIRMWARE', touch_digest))
         self.enterContext(patch.object(fw, 'BOARD', metadata))
         self.enterContext(patch.object(fw, 'I_VIDEO', (len(payload), digest)))
         self.board, self.up = self.root/'I', self.root/'up'
@@ -149,6 +156,42 @@ class FirmwareTests(unittest.TestCase):
             fw.install(self.board, self.up, self.root)
         for variant in fw.VARIANTS:
             self.assertEqual((self.up/variant).read_bytes(), self.other)
+
+    def test_touch_must_match_the_driver_before_install_and_on_readback(self):
+        lock = fw.BOARD/'pins/vendor-firmware.lock.toml'
+        original = lock.read_text()
+        changed = b'x' + self.touch.read_bytes()[1:]
+        self.touch.write_bytes(changed)
+        for metadata in (original, original.replace(candidate.FIRMWARE.hex(), hashlib.sha256(changed).hexdigest())):
+            lock.write_text(metadata)
+            with self.subTest(lock_changed=metadata != original):
+                with self.assertRaises(ValueError):
+                    self.linked(b"".join(self.link_records()))
+                with self.assertRaises(ValueError):
+                    fw.install(self.board, self.up, self.root)
+                for variant in fw.VARIANTS:
+                    self.assertEqual((self.up/variant).read_bytes(), self.other)
+
+    def test_touch_identity(self):
+        lock = fw.BOARD/'pins/vendor-firmware.lock.toml'
+        original = lock.read_text()
+        for old, new in (('novatek/', 'other/'), ('dtbo.img', 'vendor.img'), ('258048', '253952'),
+                         ('firmware-data-0', 'firmware-data-1'), ('nt36536-xn242.bin"', 'nt36536-xn242.bin"\nsku = "other"')):
+            with self.subTest(field=old), self.assertRaises(ValueError):
+                lock.write_text(original.replace(old, new))
+                fw.inventory(self.root)
+        lock.write_text(original + '\n[[file]]\npath = "other.bin"\nmember = "nt36536@0/firmware-data-0"\n')
+        with self.assertRaises(ValueError):
+            fw.inventory(self.root)
+        lock.write_text(original)
+        alias = self.root/self.touch.name.upper()
+        alias.write_bytes(self.touch.read_bytes())
+        with self.assertRaises(ValueError):
+            fw.inventory(self.root)
+        alias.unlink()
+        alias.hardlink_to(self.touch)
+        with self.assertRaises(ValueError):
+            fw.inventory(self.root)
 
     def test_invalid_second_provider_leaves_first_untouched(self):
         second = self.up/fw.VARIANTS[1]
