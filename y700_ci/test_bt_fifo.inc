@@ -81,7 +81,7 @@ static void txFailure(bool preheld)
   worker.step();
   CHECK(healthy[0] >= 2 && healthy[1] == 1 && !b.unclocked && !worker.fBootError);
 
-  // Issue a real SRS command. Block CTS after the first word of the translated scan.
+  // Block CTS after the first word of the scan translated from Broadcom opcode 0xfe29.
   const uint8_t scan[] = {1, 0x29, 0xfe, 9, 0x43, 2, 1, 0, 1, 0, 0, 0, 0};
   const std::vector<uint8_t> firstWord = {1, 0x42, 0x20, 6};
   std::vector<uint8_t> wire;
