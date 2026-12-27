@@ -90,6 +90,10 @@ def verify(work, supplied, tag):
         raise RuntimeError(f"archive tests failed or incomplete (exit {result.returncode})\n{result.stderr}")
     build(home, work/"repacked")
     same_files(work/"repacked", expected)
+    print("checked independent rebuild only" if supplied is None else f"checked supplied directory {supplied.resolve().name}")
+    print("release label", tag or "none")
+    for filename, data in sorted(expected.items()):
+        print(f"{hashlib.sha256(data).hexdigest()}  {filename}")
     print(f"PASS {name} SHA-256 {digest} at {commit}, {summary[1]} tests, both references, four files identical")
 
 
