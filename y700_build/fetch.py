@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Fetch immutable build dependencies only. No firmware or device access."""
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
+import shutil
 import os
 from pathlib import Path
 import subprocess as sp
@@ -37,17 +39,70 @@ def check(ok, reason):
         raise ValueError(reason)
 
 
-def get(path, url, digest, offline, *flags):
+# Origin: yzddmr6/onepluspad-2pro-macos a0e8420 and 65739f1, release downloads.
+# Preserve the host builder's HTTPS-only curl policy, deadlines and clean scratch directory.
+CURL = ["curl", "-q", "--proto", "=https", "-fLsS", "--retry", "3", "--retry-all-errors",
+        "--connect-timeout", "20", "--max-time", "600"]
+PIECE = 4 << 20
+CONNECTIONS = 8
+
+
+def release_file(url, part, size):
+    """Only a pinned length can schedule work. A server may ignore the initial Range."""
+    def read(start):
+        end = min(size, start + PIECE)
+        block = part.with_name(f"block-{start}")
+        header = block.with_suffix(".headers")
+        limit = size if start == 0 else end - start
+        sp.run([*CURL, "--range", f"{start}-{end-1}", "--max-filesize", str(limit),
+                "--dump-header", header, "-o", block, url], check=True)
+        # Curl includes proxy and redirection headers. Only the last response
+        # describes this body. A partial reply must identify the exact interval.
+        data = header.read_bytes().replace(b"\r\n", b"\n")
+        check(data.endswith(b"\n\n"), "incomplete release headers")
+        lines = data.rstrip(b"\n").split(b"\n\n")[-1].splitlines()
+        status = lines[0].split() if lines else []
+        check(len(status) >= 2 and status[0].startswith(b"HTTP/"), "missing release status")
+        ranges = [line.split(b":", 1)[1].strip().lower() for line in lines[1:]
+                  if line.lower().startswith(b"content-range:")]
+        if start == 0 and status[1] == b"200":
+            check(not ranges and block.stat().st_size == size, "wrong release length")
+        else:
+            expected = f"bytes {start}-{end-1}/{size}".encode()
+            check(status[1] == b"206" and ranges == [expected] and block.stat().st_size == end - start,
+                  f"wrong release range at {start}")
+        return block
+
+    first = read(0)
+    first.rename(part)
+    if part.stat().st_size == size:
+        return
+    with part.open("ab") as out, ThreadPoolExecutor(max_workers=CONNECTIONS) as pool:
+        for block in pool.map(read, range(PIECE, size, PIECE)):
+            with block.open("rb") as stream:
+                shutil.copyfileobj(stream, out)
+            block.unlink()
+
+
+def get(path, url, digest, offline, *flags, size=None):
     path.parent.mkdir(parents=True, exist_ok=True)
     check(not path.is_symlink(), path)
     if not path.exists() and not offline:
         with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
             part = Path(tmp) / "download"
-            sp.run(["curl", "-q", "--proto", "=https", "-fLsS", "--retry", "3", "--retry-all-errors",
-                    "--connect-timeout", "20", "--max-time", "600", *flags, "-o", part, url], check=True)
-            check(part.is_file() and sha(part) == digest, "download digest mismatch: " + path.name)
-            part.replace(path)
-    check(path.is_file() and sha(path) == digest, f"missing or invalid {path}")
+            if size is not None and size > PIECE and not flags:
+                release_file(url, part, size)
+            else:
+                sp.run([*CURL, *flags, "-o", part, url], check=True)
+            check(part.is_file() and (size is None or part.stat().st_size == size) and sha(part) == digest,
+                  "download digest mismatch: " + path.name)
+            # A concurrent fetch can win publication. Never replace its file.
+            try:
+                os.link(part, path)
+            except FileExistsError:
+                pass
+    check(not path.is_symlink() and path.is_file() and (size is None or path.stat().st_size == size)
+          and sha(path) == digest, f"missing or invalid {path}")
     print("PASS", path.relative_to(ROOT))
 
 
@@ -71,12 +126,13 @@ def fetch(offline=False):
     get(CACHE/"unicorn.whl", WHEEL, "d6c93e0f60328d8f4a1792af3f834137a28050fcc2305f2ec01efe8558a9844e", offline)
     get(CACHE/"v014.tar.zst", URL+"/releases/download/v0.14.0/erhai-prebuilt-kernel.tar.zst",
         "fa38cfa66ee15dd9d5805d2c71da6a6a171d3fba655e21dd81986c5676943a07", offline)
-    for name, digest in {
-        "prebuilt-manifest.json": "736fc66795c260da2d1326521eb51e64f2adb5efe2a8530b0be5147862df3a52",
-        "erhai-prebuilt-kernel.tar.zst": "394b57866975861e43fa8857f1cc5cb7e167cb9c5df83a6045e457634c0410e5",
-        "erhai-prebuilt-userland.tar.zst": "4a2b8e592b0c227a7bf48e66085403780bc18ba499a8afbd56e7e35d4e2e61c9",
+    # Sizes from the pinned release and its independently verified archive records.
+    for name, (size, digest) in {
+        "prebuilt-manifest.json": (3932, "736fc66795c260da2d1326521eb51e64f2adb5efe2a8530b0be5147862df3a52"),
+        "erhai-prebuilt-kernel.tar.zst": (9129940, "394b57866975861e43fa8857f1cc5cb7e167cb9c5df83a6045e457634c0410e5"),
+        "erhai-prebuilt-userland.tar.zst": (4037922, "4a2b8e592b0c227a7bf48e66085403780bc18ba499a8afbd56e7e35d4e2e61c9"),
     }.items():
-        get(ROOT/"turnip-inputs"/name, URL+"/releases/download/v0.15.0/"+name, digest, offline)
+        get(ROOT/"turnip-inputs"/name, URL+"/releases/download/v0.15.0/"+name, digest, offline, size=size)
     start = KERNEL["header"]
     length = KERNEL["compressed"] + 1000
     get(CACHE/"kernel.zip.part", APPLE["source"][KERNEL["source"]]["url"],

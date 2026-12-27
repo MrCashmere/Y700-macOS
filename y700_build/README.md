@@ -44,6 +44,7 @@ python3 -B -u y700_build/pipeline.py all --offline
 
 - `fetch` 先按 [CI 输入清单](../y700_ci/baseline.toml)准备同级的 `chenyuhao0628-legion-y700`，核验 elden 提交与各输入摘要。已有目录不会被切换版本或覆盖。要使用另一份已准备的检出，可将 `Y700_ELDEN_SOURCE` 设为它的绝对路径。指定的本地目录缺失或 `--offline` 缺件时会报错。E、I 及历史回读不额外拉取该来源。
 - `fetch` 按[下载清单](fetch.py)核对 v0.14.0 和 v0.15.0 的 Git 提交，下载固定的编译对象、用户态组件、LLVM 18.1.8、7zz、Unicorn 和 Apple 锁文件指定的内核片段。下载后检查 SHA-256。失败时保留已有缓存，单独处理报错的文件。Mac 导入使用已校验的 7zz。
+- 固定 v0.15 的大归档先请求 4 MiB。仅在服务器准确报告分段位置和总长后并发读取其余分段，最多八个连接。服务器若直接返回完整文件，也按固定长度和整件 SHA-256 核对。失败后临时片段不留作续传，已有的有效文件可离线复用。Apple 内核片段仍只按原偏移读取。
 - `all` 依次运行 `check.sh`、重建 E、构建 I 对照组和组合组、运行主机模型、链接 TurnipMetal 以及独立回读。可改为依次执行 `e`、`i`、`tm`，每次均可带 `--offline`。`tm` 包含回读。不要重复执行已生成输出的阶段。
 - 公开测试可单独运行 `bash check.sh`。完成 `fetch` 后在 Mac 上运行 `python3 -B y700_build/pipeline.py host` 可检查图形模型。Linux 上出现 ARM 汇编错误或进程被终止时，请保留失败记录，不能按通过计。
 - 工具在仓库上一级生成 `cache/`、`inputs/`、`work/`、`bin/`、`peripheral-build/` 等目录。源码树内的 `y700_usb3/stock_phy.inc` 已由 Git 忽略。重新构建时选择新的空父目录，不要清理其他项目的同名目录。
