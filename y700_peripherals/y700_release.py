@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Board release identity for the combined Y700 image, separate from the E inputs."""
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 import os
 from pathlib import Path
 import plistlib
@@ -13,10 +13,11 @@ VERSION = (ROOT / 'VERSION').read_text().strip()
 # The letter describes the hardware integration, not the SemVer patch field.
 SERIES = 'I'
 PREVIOUS = '0.14.9'
-if VERSION != '0.15.0':
+if VERSION != '0.17.0':
     raise ValueError('Unexpected TB322FC release version')
-LABEL = f'Y700-macOS {SERIES}'
-REPO = 'MrCashmere/Y700-macOS'
+PROJECT = 'Y700-macOS'
+LABEL = f'{PROJECT} {SERIES}'
+REPO = 'MrCashmere/' + PROJECT
 IDENTITY = 'Library/Application Support/onepluspad-2pro-macos'
 LICENSE = ROOT / 'LICENSES/LicenseRef-MITNC-1.0.txt'
 FIRMWARE_KEY = b'system-firmware-version'.ljust(32, b'\0')
@@ -37,7 +38,7 @@ def firmware(commit, *, version=VERSION):
         raise ValueError('Unexpected board version')
     if not re.fullmatch(r'[a-f0-9]{12}|local-source', commit):
         raise ValueError('Unexpected board revision')
-    return f'Y700-macOS TB322FC {SERIES} v{version} ({commit})\0'.encode()
+    return f'{PROJECT} TB322FC {SERIES} v{version} ({commit})\0'.encode()
 
 
 def stamp_tree(tree, commit, *, source=BASE):
@@ -55,10 +56,24 @@ def previous_firmware():
     return firmware('5ec89c0fac51', version=PREVIOUS)
 
 
+def check_menu(fields):
+    if (fields.get('CFBundleIdentifier') != 'org.erhai.status'
+            or fields.get('CFBundleVersion') != VERSION or fields.get('CFBundleShortVersionString') != VERSION
+            or fields.get('Y700Release') != SERIES or fields.get('Y700ProjectURL') != 'https://github.com/' + REPO):
+        raise ValueError('Inconsistent Y700 menu identity')
+
+
 def stage(apps):
     info = apps / 'ErhaiStatus.app/Contents/Info.plist'
     fields = plistlib.loads(info.read_bytes())
-    assert fields['CFBundleIdentifier'] == 'org.erhai.status'
+    if fields.get('CFBundleIdentifier') != 'org.erhai.status':
+        raise ValueError('Unexpected menu application')
+    # Only a fresh upstream app or a repeat of this release can be staged.
+    labeled = any(fields.get(key) in (PREVIOUS, '0.15.0', VERSION)
+                  for key in ('CFBundleVersion', 'CFBundleShortVersionString'))
+    if labeled or 'Y700Release' in fields or 'Y700ProjectURL' in fields or (apps/'VERSION').exists():
+        check_menu(fields)
+        read_version(apps/'VERSION')
     fields.update(CFBundleShortVersionString=VERSION, CFBundleVersion=VERSION,
                   Y700Release=SERIES, Y700ProjectURL='https://github.com/' + REPO)
     credit = 'Copyright © 2026 MrCashmere · ' + REPO
@@ -69,7 +84,7 @@ def stage(apps):
     date = (datetime.fromtimestamp(int(os.environ['SOURCE_DATE_EPOCH']), timezone.utc)
             if 'SOURCE_DATE_EPOCH' in os.environ else datetime.now(timezone.utc))
     (apps / 'VERSION').write_text(f'{VERSION}\ncommit={revision()}\nbuilt={date.date()}\n'
-                                  f'project=Y700-macOS\nseries={SERIES}\n')
+                                  f'project={PROJECT}\nseries={SERIES}\n')
     upstream = (ROOT / 'y700-macos/NOTICE').read_bytes()
     (apps / 'NOTICE').write_bytes(
         (f'{LABEL} v{VERSION} · https://github.com/{REPO}\n'
@@ -84,13 +99,27 @@ def stage(apps):
 
 
 def read_version(path):
-    lines = path.read_text().splitlines()
-    fields = dict(line.split('=', 1) for line in lines[1:])
-    if (lines[0] != VERSION or fields['series'] != SERIES or fields['project'] != 'Y700-macOS'
-            or len(lines) != 5):
+    lines = path.read_bytes().decode('ascii').split('\n')
+    if (len(lines) != 6 or lines[0] != VERSION or not lines[1].startswith('commit=')
+            or not lines[2].startswith('built=') or lines[3:] != [f'project={PROJECT}', f'series={SERIES}', '']):
         raise ValueError('Inconsistent Y700 project identity')
-    firmware(fields['commit'])
-    return fields['commit']
+    commit = lines[1].removeprefix('commit=')
+    firmware(commit)
+    day = lines[2].removeprefix('built=')
+    if date.fromisoformat(day).isoformat() != day:
+        raise ValueError('Invalid Project build date')
+    return commit
+
+
+def check_version(root, tree):
+    # Read the active files from the already verified Project directory.
+    menu = root/'opt/erhai/Applications/ErhaiStatus.app/Contents/Info.plist'
+    check_menu(plistlib.loads(menu.read_bytes()))
+    commit = read_version(root/IDENTITY/'VERSION')
+    value = firmware(commit)
+    if tree.count(FIRMWARE_KEY) != 1 or FIRMWARE_KEY + struct.pack('<I', len(value)) + value not in tree:
+        raise ValueError('Project revision does not match TB322FC firmware')
+    return commit
 
 
 def collection_rows(kc):

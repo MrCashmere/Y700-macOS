@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: LicenseRef-MITNC-1.1 -->
 # UniToolKit · TB322FC 传感器参数采集与打包工具
 
-**UniToolKit v0.15.0** 适用于联想拯救者 Y700 第四代（TB322FC / SM8750）。可在 Windows、macOS 或 Linux 上采集本机传感器参数，并用已有的 TurnipMetal 候选生成 OTA 包或首装材料。
+**UniToolKit v0.17.0** 适用于联想拯救者 Y700 第四代（TB322FC / SM8750）。工具提供 Windows、macOS 和 Linux 的本地采集与归档入口。本版仅在 macOS 上完成主机单测与工具源码 ZIP 验证。设备采集只用替身测试，实机启动、更新、回退和首装均待验收。请勿依据预检结果或随附工具直接安装。
 
 **只含源码与脚本。** 发布归档不包含 Apple 系统镜像、联想/高通固件、本机传感器参数或任何构建产物；这些内容只在本机生成和使用，请遵守随附的 `NOTICE` 与仓库中 `y700_build/README.md` 的分发限制。
 
@@ -19,16 +19,27 @@ py -3 -B -m unitoolkit --version
 py -3 -B -m unitoolkit --help
 ```
 
-需要 Python 3.11+，仅用标准库。版本命令应输出 `UniToolKit 0.15.0`。需要重新打包工具本身时见[发布归档](#4-打包-unitoolkit-发布归档)。
+需要 Python 3.11+，仅用标准库。版本命令应输出 `UniToolKit 0.17.0`。需要重新打包工具本身时见[发布归档](#4-打包-unitoolkit-发布归档)。
 
-校验归档（macOS / Linux / Windows 任选其一）：
+### 离线核验下载的工具
+
+在执行下载的代码之前，先从可信发布记录独立取得 ZIP 的 SHA-256。将 ZIP、同名 `.zip.sha256` 和外部 `SHA256SUMS` 放在同一目录。从已有的可信仓库根目录运行下列命令，`EXPECTED_SHA256` 是独立取得的 64 位十六进制摘要。
+
+```sh
+PYTHONPATH=UniToolKit python3 -B -m unitoolkit verify-release \
+  ../release-unitoolkit/0.17.0/UniToolKit-0.17.0.zip --expected-sha256 "$EXPECTED_SHA256"
+```
+
+该命令只读本地文件，先比对整包摘要和两个外部校验文件，再核对 ZIP 内的文件名、普通文件权限、版本及两层 `SHA256SUMS`。不会联网、解压或执行包内程序。核验历史归档时显式传 `--version 0.15.0`，旧版文件名和包内版本都带 `v` 时传 `--version v0.15.0`。任一项不符即停止。随包摘要只能帮助发现损坏，不能独立证明来源。
+
+也可在下载目录、解压根目录和解压后的 `UniToolKit/` 分别复核对应清单。
 
 ```sh
 shasum -a 256 -c SHA256SUMS        # macOS
 sha256sum -c SHA256SUMS            # Linux
 ```
 
-Windows PowerShell：`Get-FileHash UniToolKit-*.zip -Algorithm SHA256`，与 `.zip.sha256` 中的摘要比对。
+Windows PowerShell：`Get-FileHash UniToolKit-*.zip -Algorithm SHA256`，与独立取得的摘要及 `.zip.sha256` 比对。
 
 可选外部工具（按本机 PATH 查找，也可用 `--adb` / `--fastboot` / `--qdl` / `--sevenz` 指定完整路径；Windows 下为 `adb.exe`、`fastboot.exe`、`qdl.exe`、`7z.exe` 等）：
 
@@ -109,11 +120,24 @@ persist.img                       # 仅 --keep-persist 时保留
 
 ## 3. 自动打包
 
-生成的清单分别记录工具版本 `toolkit_version` 和候选标签 `version`。两者默认都是 0.15.0。打包旧系统时请用 `--version 0.14.9` 标明实际版本。打包不会修改 BOOT.BIN、升级驱动或将基础版变成可机内更新的 PowerKit 版本。
+清单中的 `toolkit_version` 为 0.17.0。`pack ota`、`pack full` 和 `pack all` 默认要求候选版本与工具版本一致。**历史候选必须显式传入匹配的 `--version 0.15.0` 或 `--version 0.14.9`**。参数可带 `v` 前缀和 `-test` 后缀，清单的 `version` 保留匹配的标签。缺省时发现旧输入或显式版本不符都会停止。打包不会修改 BOOT.BIN、升级驱动或改变固定上游依赖与 26C62 基线。
 
-以下命令在仓库根目录执行（`PYTHONPATH=UniToolKit` 让 `python3 -m unitoolkit` 找到模块）；在解压的发布归档里可改为进入 `UniToolKit/` 目录后直接运行 `python3 -m unitoolkit`。Windows PowerShell 下把 `PYTHONPATH=UniToolKit python3 -B` 换成 `$env:PYTHONPATH='UniToolKit'; py -3 -B`（或进入 `UniToolKit` 目录运行 `py -3 -B -m unitoolkit`）。`CANDIDATE` 是构建输出目录（含 `EFI/DARWIN/BOOT.BIN`、`EFI/DARWIN/erhai-sensors.pack`、可选 `boot-args.txt` 与 `SHA256SUMS`），例如 `../turnip-build/TB322FC-TurnipMetal-03` 或 `../turnip-build/TB322FC-TM03-PowerKit-05/safe`。
+以下命令在仓库根目录执行（`PYTHONPATH=UniToolKit` 让 `python3 -m unitoolkit` 找到模块）；在解压的发布归档里可改为进入 `UniToolKit/` 目录后直接运行 `python3 -m unitoolkit`。Windows PowerShell 下把 `PYTHONPATH=UniToolKit python3 -B` 换成 `$env:PYTHONPATH='UniToolKit'; py -3 -B`（或进入 `UniToolKit` 目录运行 `py -3 -B -m unitoolkit`）。`CANDIDATE` 是构建输出目录（含 `EFI/DARWIN/BOOT.BIN`、`EFI/DARWIN/erhai-sensors.pack`、必需的 `SHA256SUMS` 与可选 `boot-args.txt`），例如 `../turnip-build/TB322FC-TurnipMetal-03` 或 `../turnip-build/TB322FC-TM03-PowerKit-05/safe`。
 
-### OTA 更新包
+### 只读检查候选
+
+从可信构建记录取得 BOOT.BIN 的独立 SHA-256，设为 `BOOT_SHA256`。以下命令默认期望 0.17.0。核对历史候选时加 `--version 0.15.0` 或 `--version 0.14.9`。
+
+```sh
+PYTHONPATH=UniToolKit python3 -B -m unitoolkit verify-candidate \
+  --candidate "$CANDIDATE" --expected-sha256 "$BOOT_SHA256"
+```
+
+此命令只做 **KC/DT 版本与输入预检**。它检查 DarwinBoot 四段长度、设备树版本、本地驱动与依赖版本，拒绝在内核集合中找不到的本地依赖，并核对 BOOT.BIN 和传感器包的清单摘要。SSCPACK1 文件总长最多 4 MiB，包含头部、条目表、名称区和数据。文件与目录按路径字节严格递增，目录的偏移与长度均须为零。
+
+预检不生成包，不能证明完整镜像通过验证。驱动身份与依赖拓扑、启动参数和设备状态须独立验收。Project 内的 App 与签名由仓库原有 APFS 回读流程核验。
+
+### OTA 候选材料
 
 ```sh
 CANDIDATE=../turnip-build/TB322FC-TurnipMetal-03
@@ -122,7 +146,7 @@ PYTHONPATH=UniToolKit python3 -B -m unitoolkit pack ota \
   --out ../TB322FC-TurnipMetal-03-OTA.zip
 ```
 
-`--sensors` 可用 `sensors` 命令的输出目录或 `erhai-sensors.pack` 替换候选目录里的传感器包。工具会自动寻找候选目录或上一级 `tools/y700-ota` 一并打包。
+`--sensors` 可用 `sensors` 命令的输出目录或 `erhai-sensors.pack` 替换候选目录里的传感器包。若指定的文件与原文件指向同一文件（含硬链接），仍核对候选清单摘要。工具会自动寻找候选目录或上一级 `tools/y700-ota` 一并打包。
 
 包内容：`EFI/DARWIN/BOOT.BIN`、`EFI/DARWIN/erhai-sensors.pack`、`boot-args.txt`、`tools/y700-ota`（可选）、`README.md`、`SHA256SUMS`、`manifest.json`。打包前校验 DarwinBoot 头部四段长度、SSCPACK1 传感器包结构与 `SHA256SUMS` 一致性；写入后逐文件回读。
 
@@ -145,6 +169,8 @@ PYTHONPATH=UniToolKit python3 -B -m unitoolkit pack full \
 
 包内容：`EFI/DARWIN/BOOT.BIN`、`EFI/DARWIN/erhai-sensors.pack`、`boot-args.txt`、`stock-install/...`（首装输入归档，逐项校验 `manifest.json` 里的 `sha256` 清单）、`README.md`、`SHA256SUMS`、`manifest.json`（`kind: full-from-zero`）。
 
+对照 `y700_build/full.py` 的 TB322FC 清单，工具检查 `requires_unlocked_bl=true`、`device_writes=false` 和 `directly_flashable=false`。这些字段不能证明设备已经解锁。归档中的共享 BOOT.BIN 必须与候选同版。拒绝清单重复字段、重复路径、越界路径和符号链接。`pack all` 在生成两种包之前核对共享版本，`--prefix` 仅接受文件名前缀。
+
 **从0刷会重新分区并清空数据。** 按仓库文档，原厂首装仍需在目标机核实解锁状态、底包与分区表，完成独立引导试启动与 9008 写入验收；`manifest.json` 如实记录 `directly_flashable`，本包不是可直接交给 9008 工具盲目刷入的通用安装包。详见 [y700_build/README.md](../y700_build/README.md)。
 
 ### 一次生成两种包
@@ -158,15 +184,15 @@ PYTHONPATH=UniToolKit python3 -B -m unitoolkit pack all \
 
 ## 4. 打包 UniToolKit 发布归档
 
-在仓库根目录运行，目标目录须为新目录或空目录。省略版本参数时使用 `UniToolKit/VERSION`。
+在仓库根目录运行，目标目录须为新目录或空目录。仓库与工具的 `VERSION` 必须一致。`--version` 和 `--tag` 仅用于核对，均可传 `0.17.0` 或 `v0.17.0`。文件名和包内版本统一使用 `0.17.0`。
 
 ```sh
-PYTHONPATH=UniToolKit python3 -B -m unitoolkit release --out ../release-unitoolkit/0.15.0
+PYTHONPATH=UniToolKit python3 -B -m unitoolkit release --out ../release-unitoolkit/0.17.0
 ```
 
-在任意 Windows / macOS / Linux 机器本地运行。输出 `UniToolKit-<版本>.zip`、`UniToolKit-<版本>.zip.sha256`、`SHA256SUMS` 与 `RELEASE_NOTES.md`。归档内是 `UniToolKit/` 自包含源码（含本测试文件与 `SHA256SUMS`），解压即可使用，不依赖 GitHub 或网络。
+本地运行后输出 `UniToolKit-<版本>.zip`、`UniToolKit-<版本>.zip.sha256`、`SHA256SUMS` 与 `RELEASE_NOTES.md`。归档内是 `UniToolKit/` 自包含源码（含本测试文件与 `SHA256SUMS`），含随附许可与 NOTICE。发布命令在返回成功前执行上述离线核验。解压后可在 `UniToolKit/` 中重打包，程序会先核对随附清单。源码 ZIP 不需要 Git、提交记录或网络。
 
-仓库另提供 Linux（`ubuntu-latest`）的 GitHub Actions 流程 [.github/workflows/release.yml](../.github/workflows/release.yml)：在 GitHub Release 发布时自动运行本测试、构建 `UniToolKit-<tag>.zip` 并上传到该 Release；`workflow_dispatch` 只上传为工作流制品。本地运行仍是默认路径，Action 流程仅作附加。
+仓库另提供 Linux（`ubuntu-latest`）的 GitHub Actions 流程 [.github/workflows/release.yml](../.github/workflows/release.yml)：在 GitHub Release 发布时自动运行本测试、核对标签、构建 `UniToolKit-0.17.0.zip` 并上传到该 Release；`workflow_dispatch` 只上传为工作流制品。本地运行仍是默认路径，Action 流程仅作附加。
 
 ## 离线测试
 
@@ -174,7 +200,7 @@ PYTHONPATH=UniToolKit python3 -B -m unitoolkit release --out ../release-unitoolk
 python3 -B UniToolKit/test_unitoolkit.py
 ```
 
-测试不连接任何设备：用纯 Python 构造最小 ext4 `persist` 镜像与 GPT，用假 `adb` / `fastboot` / `qdl` 脚本覆盖 ADB、Fastboot→9008→qdl 两条采集链路，并覆盖打包、校验、拒绝路径与发布归档。测试在 POSIX 上使用可执行脚本（Windows 上自动改用 `.cmd` 包装）；仓库 `check.sh` 与 `y700_ci` 的 gates 组也会运行它。
+测试不连接任何设备。用纯 Python 构造最小 ext4 `persist` 镜像与 GPT，用假 `adb` / `fastboot` / `qdl` 脚本覆盖 ADB、Fastboot→9008→qdl 两条采集链路，并覆盖打包、校验、拒绝路径与发布归档。测试在 POSIX 上使用可执行脚本（Windows 上自动改用 `.cmd` 包装）；仓库 `check.sh` 与 `y700_ci` 的 gates 组也会运行它。
 
 ## 来源与许可
 

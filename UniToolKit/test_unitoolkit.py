@@ -4,12 +4,16 @@
 """Offline host tests for UniToolKit. No device, network, root or 7-Zip required."""
 from __future__ import annotations
 
+from contextlib import redirect_stderr, redirect_stdout
 import hashlib
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
+import plistlib
 import shutil
+import stat
 import struct
 import subprocess
 import sys
@@ -155,6 +159,17 @@ def make_boot_bin(kernel: bytes = b"K" * 64, tree: bytes = b"T" * 48,
     return header + b"\0" * 1024 + kernel + tree + ramdisk + trust
 
 
+def candidate_boot(version="0.15.0", *, revision="local-source", driver=None, copies=1):
+    # Synthetic framing from y700_peripherals/test_release.py, no firmware input.
+    value = f"Y700-macOS TB322FC I v{version} ({revision})\0".encode()
+    record = b"system-firmware-version".ljust(32, b"\0") + struct.pack("<I", len(value)) + value
+    rows = [dict(CFBundleIdentifier=f"org.erhai.driver.Test{i}", CFBundleVersion=version,
+                 CFBundleShortVersionString=version) for i in range(30)]
+    if driver is not None:
+        rows[-1]["CFBundleVersion"] = driver
+    return make_boot_bin(plistlib.dumps({"_PrelinkInfoDictionary": rows}), record * copies)
+
+
 def make_gpt_head(persist_first: int, persist_count: int) -> bytes:
     head = bytearray(6 * BLOCK)
     header = memoryview(head)[BLOCK:2 * BLOCK]
@@ -289,7 +304,71 @@ sys.exit(1)
 '''
 
 
+def ssc_fixture(names, entries, body=b""):
+    """An independent SSCPACK1 table. None means the first byte of file data."""
+    start = 32 + 24 * len(entries) + len(names)
+    table = b"".join(struct.pack("<QQII", start if at is None else at, size, pos, flags)
+                     for at, size, pos, flags in entries) + names
+    return struct.pack("<8sIIQII", b"SSCPACK1", len(entries), len(names), start + len(body),
+                       sum(table) & 0xffffffff, 0) + table + body
+
+
+def invalid_ssc_tables():
+    # Keep the checksum and total valid so these exercise sl_check/ssp_open's own gates.
+    names = b"/\0/a\0/b\0"
+    root, a, b = (0, 0, 0, 1), (None, 1, 2, 0), (None, 1, 5, 0)
+    yield "empty table", ssc_fixture(b"/\0", [])
+    yield "empty names", ssc_fixture(b"", [root])
+    yield "unterminated tail", ssc_fixture(names + b"x", [root, a], b"x")
+    yield "relative", ssc_fixture(b"/\0aa\0", [root, a], b"x")
+    yield "duplicate files", ssc_fixture(b"/\0/a\0/a\0", [root, a, b], b"x")
+    yield "duplicate directory", ssc_fixture(names, [root, root])
+    yield "file and directory", ssc_fixture(names, [root, (0, 0, 2, 1), a], b"x")
+    yield "reverse order", ssc_fixture(names, [root, b, a], b"x")
+    yield "misordered directory", ssc_fixture(names, [a, root], b"x")
+    for label, row in (("unknown flags", (0, 0, 2, 2)), ("directory offset", (1, 0, 2, 1)),
+                       ("directory size", (0, 1, 2, 1)), ("name outside table", (0, 0, len(names), 1)),
+                       ("offset into table", (32, 1, 2, 0)), ("file past end", (None, 2, 2, 0)),
+                       ("oversize offset", (2**64 - 1, 1, 2, 0))):
+        yield label, ssc_fixture(names, [root, row], b"x")
+
+
 class SensorPackTests(unittest.TestCase):
+    def test_ssc_loader_size_includes_header_table_and_names(self):
+        size = (4 << 20) - (32 + 2 * 24 + len(b"/\0/a\0"))
+        for n in (size, size + 1):
+            files = {"/a": bytes(n)}
+            raw = ssc_fixture(b"/\0/a\0", [(0, 0, 0, 1), (None, n, 2, 0)], files["/a"])
+            if n == size:
+                self.assertEqual(len(raw), 4 << 20)
+                self.assertEqual(sensorpack.pack(files), raw)
+                self.assertEqual(sensorpack.unpack(raw), files)
+            else:
+                with self.subTest("read"), self.assertRaises(sensorpack.SensorPackError):
+                    sensorpack.unpack(raw)
+                with self.subTest("write"), self.assertRaises(sensorpack.SensorPackError):
+                    sensorpack.pack(files)
+
+    def test_ssc_table_matches_loader(self):
+        files = {"/é": b"utf8", "/z": b"", "/a/b": b"x"}
+        self.assertEqual(list(sensorpack.unpack(sensorpack.pack(files))), ["/a/b", "/z", "/é"])
+        for reason, raw in invalid_ssc_tables():
+            with self.subTest(reason=reason), self.assertRaises(sensorpack.SensorPackError):
+                sensorpack.unpack(raw)
+        # Keep the toolkit's existing UTF-8 check in addition to the loader's byte checks.
+        with self.assertRaises(sensorpack.SensorPackError):
+            sensorpack.unpack(ssc_fixture(b"/\xff\0", [(None, 0, 0, 0)]))
+
+    def test_ssc_input_paths_are_unambiguous(self):
+        for path in ("/a\0b", "/a/../b", "/a/./b", "/a//b", "/a/", "relative", "//double", "/"):
+            with self.assertRaises(sensorpack.SensorPackError, msg=repr(path)):
+                sensorpack.pack({path: b"x"})
+        with self.assertRaises(sensorpack.SensorPackError):
+            sensorpack.pack({"/a": b"x", "/a/b": b"y"})
+        vendor, registry, soc0 = sensor_fixtures()
+        with self.assertRaises(sensorpack.SensorPackError):
+            sensorpack.build_pack({**vendor, "/sns_reg_config": b"other"}, registry, soc0)
+
     def test_roundtrip(self):
         vendor, registry, soc0 = sensor_fixtures()
         blob = sensorpack.build_pack(vendor, registry, soc0)
@@ -566,6 +645,7 @@ class AcquisitionTests(unittest.TestCase):
             "FAKE_QDL_CONFIG": str(qdl_config),
         }
         with mock.patch.dict(os.environ, env), \
+                mock.patch.object(devices, "detect_adb", return_value=[]), \
                 mock.patch.object(devices, "detect_edl", fake_detect_edl):
             code = cli.main([
                 "sensors", "--out", str(out), "--via", "fastboot",
@@ -593,9 +673,14 @@ class AcquisitionTests(unittest.TestCase):
         programmer = self.root / "prog.melf"
         programmer.write_bytes(b"x")
         out = self.root / "sensors-novendor"
-        code = cli.main(["sensors", "--out", str(out), "--via", "edl",
-                         "--programmer", str(programmer)])
+        errors = io.StringIO()
+        with mock.patch.object(devices, "detect_all", return_value=[devices.Device("9008", "edl")]), \
+                mock.patch.object(edl, "read_persist", side_effect=AssertionError), redirect_stderr(errors):
+            code = cli.main(["sensors", "--out", str(out), "--via", "edl",
+                             "--programmer", str(programmer)])
         self.assertEqual(code, 1)
+        self.assertIn("--vendor", errors.getvalue())
+        self.assertFalse(out.exists())
 
     def test_gpt_parser(self):
         head = make_gpt_head(100, 32)
@@ -643,7 +728,11 @@ class PackagingTests(unittest.TestCase):
         self.candidate = self.root / "candidate"
         darwin = self.candidate / "EFI/DARWIN"
         darwin.mkdir(parents=True)
-        self.boot = make_boot_bin()
+        self._set_boot(candidate_boot())
+
+    def _set_boot(self, boot):
+        darwin = self.candidate / "EFI/DARWIN"
+        self.boot = boot
         (darwin / "BOOT.BIN").write_bytes(self.boot)
         (darwin / "erhai-sensors.pack").write_bytes(self.pack)
         (self.candidate / "boot-args.txt").write_text("ys=1 sm8750-gpu=2\n")
@@ -652,16 +741,18 @@ class PackagingTests(unittest.TestCase):
             f"{sha256(self.pack)}  EFI/DARWIN/erhai-sensors.pack\n"
         )
 
-    def _make_inputs(self) -> Path:
+    def _make_inputs(self, boot=None, extra=None) -> Path:
         inputs = self.root / "inputs.zip"
         payload = {
-            "shared/EFI/DARWIN/BOOT.BIN": self.boot,
+            "shared/EFI/DARWIN/BOOT.BIN": self.boot if boot is None else boot,
             "system/header.bin": b"H" * 128,
+            **(extra or {}),
         }
         manifest = {
             "model": "TB322FC",
             "kind": "stock-install-inputs",
             "directly_flashable": False,
+            "device_writes": False,
             "requires_unlocked_bl": True,
             "system_logical_bytes": 208718004224,
             "sha256": {name: sha256(data) for name, data in payload.items()},
@@ -671,6 +762,246 @@ class PackagingTests(unittest.TestCase):
             for name, data in payload.items():
                 archive.writestr(name, data)
         return inputs
+
+    def _pack_args(self, kind, out, inputs):
+        args = ["pack", kind, "--candidate", str(self.candidate),
+                "--out-dir" if kind == "all" else "--out", str(out)]
+        if kind != "ota":
+            args += ["--inputs", str(inputs)]
+        return args
+
+    def test_current_default_and_explicit_history(self):
+        for version in ("0.14.9", "0.15.0", "0.17.0"):
+            self._set_boot(candidate_boot(version, revision="abcdef012345"))
+            inputs = self._make_inputs()
+            for kind in ("ota", "full", "all"):
+                argv = self._pack_args(kind, self.root / "unused", inputs) + ["--json"]
+                if version != "0.17.0":
+                    argv += ["--version", version]
+                with self.subTest(version=version, kind=kind), mock.patch.object(packaging, "_write_zip") as writer:
+                    output = io.StringIO()
+                    with redirect_stdout(output):
+                        self.assertEqual(cli.main(argv), 0)
+                    self.assertEqual(writer.call_count, 2 if kind == "all" else 1)
+                    result = json.loads(output.getvalue())
+                    for manifest in (result.values() if kind == "all" else [result]):
+                        self.assertEqual(manifest["toolkit_version"], "0.17.0")
+                        self.assertEqual(manifest["version"], version)
+                        self.assertEqual(manifest["boot"]["sha256"], sha256(self.boot))
+            inputs.unlink()
+
+    def test_verify_candidate_is_read_only(self):
+        self._set_boot(candidate_boot("0.17.0"))
+        argv = ["verify-candidate", "--candidate", str(self.candidate), "--expected-sha256"]
+        before = {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
+        with mock.patch.object(devices, "detect_all", side_effect=AssertionError), \
+                mock.patch.object(subprocess, "run", side_effect=AssertionError), \
+                mock.patch.object(packaging, "_write_zip", side_effect=AssertionError):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                self.assertEqual(cli.main(argv + [sha256(self.boot)]), 0)
+            self.assertIn("KC/DT", output.getvalue())
+            self.assertIn("输入预检", output.getvalue())
+            self.assertIn("未验证完整镜像", output.getvalue())
+            self.assertEqual(cli.main(argv + ["0" * 64]), 1)
+            self.assertEqual(cli.main(argv + [sha256(self.boot), "--version", "0.15.0"]), 1)
+            self.assertEqual({p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}, before)
+            self._set_boot(candidate_boot())
+            self.assertEqual(cli.main(argv + [sha256(self.boot)]), 1)
+            self.assertEqual(cli.main(argv + [sha256(self.boot), "--version", "0.15.0"]), 0)
+
+    def test_unresolved_local_dependency_is_refused_for_any_consumer(self):
+        size, tree, _, _ = packaging.validate_boot(self.boot)
+        dt = self.boot[1040 + size:1040 + size + tree]
+        rows = plistlib.loads(self.boot[1040:1040 + size])["_PrelinkInfoDictionary"]
+        argv = ["verify-candidate", "--candidate", str(self.candidate), "--version", "0.15.0", "--expected-sha256"]
+        for owner in (rows[0]["CFBundleIdentifier"], "com.apple.example"):
+            for provider, expected in (("org.erhai.driver.Missing", 1), (rows[1]["CFBundleIdentifier"], 0)):
+                with self.subTest(owner=owner, provider=provider):
+                    libs = {provider: "0.15.0", "com.apple.kernel": "1.0"}
+                    if owner.startswith("org.erhai.driver."):
+                        updated = [dict(rows[0], OSBundleLibraries=libs), *rows[1:]]
+                    else:
+                        updated = [*rows, dict(CFBundleIdentifier=owner, OSBundleLibraries=libs)]
+                    self._set_boot(make_boot_bin(plistlib.dumps({"_PrelinkInfoDictionary": updated}), dt))
+                    errors = io.StringIO()
+                    with redirect_stderr(errors):
+                        self.assertEqual(cli.main(argv + [sha256(self.boot)]), expected)
+                    if expected:
+                        self.assertIn(provider, errors.getvalue())
+
+    def test_boot_shape_and_driver_version_checks(self):
+        with self.assertRaisesRegex(packaging.PackageError, "四段"):
+            packaging.validate_boot(b"\0" * 2048)
+        with self.assertRaisesRegex(packaging.PackageError, "长度"):
+            packaging.validate_boot(self.boot[:-1])
+        size, tree, _, _ = packaging.validate_boot(self.boot)
+        dt = self.boot[1040 + size:1040 + size + tree]
+        rows = plistlib.loads(self.boot[1040:1040 + size])["_PrelinkInfoDictionary"]
+        for changed in (rows[:-1], rows + [rows[0]], [*rows[:-1], rows[0]],
+                        [dict(rows[0], OSBundleCompatibleVersion="0.17.0"), *rows[1:]],
+                        [dict(rows[0], OSBundleLibraries={rows[1]["CFBundleIdentifier"]: "0.17.0"}), *rows[1:]]):
+            self._set_boot(make_boot_bin(plistlib.dumps({"_PrelinkInfoDictionary": changed}), dt))
+            with self.assertRaisesRegex(packaging.PackageError, "KC"):
+                packaging.load_candidate(self.candidate)
+
+    def test_mixed_or_missing_identity_stops_before_writing(self):
+        for boot in (make_boot_bin(), candidate_boot(copies=2), candidate_boot(revision="ABCDEF012345"),
+                     candidate_boot("0.16.0"), candidate_boot("0.17.0", driver="0.15.0")):
+            self._set_boot(boot)
+            with self.assertRaises(packaging.PackageError):
+                packaging.load_candidate(self.candidate)
+
+    def _refuse_pack(self, kind, inputs, options, reason):
+        out = self.root / kind
+        errors = io.StringIO()
+        with mock.patch.object(packaging, "_write_zip") as writer, redirect_stderr(errors):
+            self.assertEqual(cli.main(self._pack_args(kind, out, inputs) + options), 1)
+            writer.assert_not_called()
+        self.assertIn(reason, errors.getvalue())
+        self.assertFalse(out.exists())
+
+    def test_no_implicit_history_or_relabel_for_any_pack_command(self):
+        for old in ("0.15.0", "0.14.9"):
+            self._set_boot(candidate_boot(old))
+            with self.assertRaises(packaging.PackageError):
+                packaging.load_candidate(self.candidate).package_version(None)
+            inputs = self._make_inputs()
+            for kind in ("ota", "full", "all"):
+                for options in ([], ["--version", "0.17.0"], ["--version", ""]):
+                    with self.subTest(old=old, kind=kind, options=options):
+                        self._refuse_pack(kind, inputs, options, "BOOT.BIN")
+            inputs.unlink()
+
+    def test_cli_pack_defaults_require_tool_version(self):
+        parser = cli.build_parser()
+        for kind in ("ota", "full", "all"):
+            args = parser.parse_args(self._pack_args(kind, self.root / "unused", self.root / "inputs"))
+            with self.subTest(kind=kind):
+                self.assertEqual(args.pack_version, __version__)
+
+    def test_mixed_shared_boot_stops_before_either_write(self):
+        for outer, shared in (("0.17.0", "0.15.0"), ("0.15.0", "0.17.0"), ("0.14.9", "0.15.0")):
+            self._set_boot(candidate_boot(outer))
+            inputs = self._make_inputs(boot=candidate_boot(shared))
+            for kind in ("full", "all"):
+                with self.subTest(outer=outer, shared=shared, kind=kind):
+                    options = [] if outer == "0.17.0" else ["--version", outer]
+                    self._refuse_pack(kind, inputs, options, "首装输入的 BOOT.BIN")
+            inputs.unlink()
+
+    def test_candidate_rejects_invalid_directory_with_matching_checksums(self):
+        raw = bytearray(self.pack)
+        struct.pack_into("<Q", raw, 32, 1)  # root directory's data offset
+        count, names = struct.unpack_from("<II", raw, 8)
+        struct.pack_into("<I", raw, 24, sum(raw[32:32 + 24 * count + names]))
+        self.pack = bytes(raw)
+        self._set_boot(candidate_boot("0.17.0"))
+        with self.assertRaisesRegex(packaging.PackageError, "erhai-sensors.pack 无效"):
+            packaging.load_candidate(self.candidate)
+
+    def test_017_instructions_are_host_only(self):
+        for text in (packaging._ota_readme("0.17.0", "test", True).decode(),
+                     packaging._full_readme("0.17.0", "test", True, "inputs.zip").decode(),
+                     release._release_notes("0.17.0", None, "0" * 64, "example.zip")):
+            self.assertIn("实机", text)
+            self.assertNotIn("y700-ota apply", text)
+            self.assertNotIn("y700-ota rollback", text)
+
+    def test_candidate_checksums_are_unambiguous(self):
+        sums = self.candidate / "SHA256SUMS"
+        original = sums.read_text()
+        for text in ("", original.splitlines()[0], original + original,
+                     "z" * 64 + "  other\n" + original):
+            sums.write_text(text)
+            with self.subTest(text=text), self.assertRaises(packaging.PackageError):
+                packaging.load_candidate(self.candidate)
+
+    def test_sensor_override_alias_still_checks_digest(self):
+        actual = self.candidate / "EFI/DARWIN/erhai-sensors.pack"
+        alias = self.root / "other.pack"
+        os.link(actual, alias)
+        sums = self.candidate / "SHA256SUMS"
+        sums.write_text(sums.read_text().replace(sha256(self.pack), "0" * 64))
+        for path in (actual, alias):
+            with self.subTest(path=path), self.assertRaises(packaging.PackageError):
+                packaging.load_candidate(self.candidate, path)
+        separate = self.root / "separate.pack"
+        separate.write_bytes(self.pack)
+        self.assertEqual(packaging.load_candidate(self.candidate, separate).sensors, self.pack)
+
+    def test_stock_input_policy_and_manifest_are_checked(self):
+        folder = self.root / "source"
+        with zipfile.ZipFile(self._make_inputs()) as archive:
+            archive.extractall(folder)
+        manifest = folder / "manifest.json"
+        source = manifest.read_text()
+        self.assertEqual(packaging.load_inputs_archive(folder)[1]["model"], "TB322FC")
+        for key, value in (("model", "unknown"), ("device_writes", True), ("directly_flashable", True),
+                           ("requires_unlocked_bl", False), ("sha256", {"fake": "0" * 64})):
+            manifest.write_text(json.dumps({**json.loads(source), key: value}))
+            with self.subTest(key=key), self.assertRaises(packaging.PackageError):
+                packaging.load_inputs_archive(folder)
+        manifest.write_text('{"model":"unknown",' + source[1:])
+        with self.assertRaises(packaging.PackageError):
+            packaging.load_inputs_archive(folder)
+        manifest.write_text(source)
+        (folder / "system/header.bin").write_bytes(b"I" * 128)
+        with self.assertRaisesRegex(packaging.PackageError, "摘要不符"):
+            packaging.load_inputs_archive(folder)
+
+    def test_reject_ambiguous_input_names_and_prefixes(self):
+        self._set_boot(candidate_boot("0.17.0"))
+        for name in ("../other", "C:/other", r"dir\file", "/file", "system/HEADER.bin", "a//b"):
+            path = self._make_inputs(extra={name: b"x"})
+            with self.subTest(name=name), self.assertRaises(packaging.PackageError):
+                packaging.load_inputs_archive(path)
+            path.unlink()
+        inputs = self._make_inputs()
+        for prefix in ("../outside", r"..\outside", "D:drive"):
+            with self.subTest(prefix=prefix), mock.patch.object(packaging, "_write_zip") as writer:
+                self.assertEqual(cli.main(["pack", "all", "--candidate", str(self.candidate),
+                                           "--inputs", str(inputs), "--out-dir", str(self.root / "both"),
+                                           "--prefix", prefix]), 1)
+                writer.assert_not_called()
+
+    def test_failed_exclusive_open_does_not_remove_another_file(self):
+        out = self.root / "raced.zip"
+        out.write_bytes(b"other")
+        # A different process wins between the existence check and open("x").
+        with mock.patch.object(Path, "exists", return_value=False), self.assertRaises(FileExistsError):
+            packaging._write_zip(out, {})
+        self.assertEqual(out.read_bytes(), b"other")
+
+    def test_readback_failure_does_not_unlink_replaced_output(self):
+        out = self.root / "replaced.zip"
+
+        def replace(archive):
+            archive.close()  # Windows does not rename an open ZIP.
+            out.rename(self.root / "original.zip")
+            out.write_bytes(b"other")
+            return "bad"
+
+        with mock.patch.object(zipfile.ZipFile, "testzip", autospec=True, side_effect=replace), \
+                self.assertRaises(packaging.PackageError):
+            packaging._write_zip(out, {})
+        self.assertEqual(out.read_bytes(), b"other")
+
+    def test_inputs_paths_keep_the_callers_working_directory(self):
+        repo = self.root / "checkout"
+        (repo / "y700_build").mkdir(parents=True)
+        (repo / "y700_build/full.py").touch()
+        previous = Path.cwd()
+        os.chdir(self.root)
+        self.addCleanup(os.chdir, previous)
+        with mock.patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 1, "", "fake")) as run:
+            with self.assertRaisesRegex(packaging.PackageError, "fake"):
+                packaging.generate_inputs_archive("checkout", gpt=["gpt"], disk="disk", stock="stock",
+                                                  board="board", output="output", log=lambda *_: None)
+        argv = run.call_args.args[0]
+        self.assertEqual(argv[2], str(Path.cwd() / "checkout/y700_build/full.py"))
+        for name in ("gpt", "disk", "stock", "board", "output"):
+            self.assertEqual(argv[argv.index("--" + name) + 1], str(Path.cwd() / name))
 
     def test_ota_package(self):
         tool = self.root / "y700-ota"
@@ -721,11 +1052,13 @@ class PackagingTests(unittest.TestCase):
             self.assertFalse(manifest["directly_flashable"])
 
     def test_full_package_requires_inputs(self):
+        self._set_boot(candidate_boot("0.17.0"))
         out = self.root / "full-missing.zip"
         previous = os.getcwd()
         os.chdir(self.root)
         try:
-            code = cli.main(["pack", "full", "--candidate", str(self.candidate), "--out", str(out)])
+            with mock.patch.object(release, "find_repo_root", return_value=self.candidate):
+                code = cli.main(["pack", "full", "--candidate", str(self.candidate), "--out", str(out)])
         finally:
             os.chdir(previous)
         self.assertEqual(code, 1)
@@ -747,7 +1080,7 @@ class PackagingTests(unittest.TestCase):
         (bad / "EFI/DARWIN").mkdir(parents=True)
         (bad / "EFI/DARWIN/BOOT.BIN").write_bytes(b"\0" * 2048)
         (bad / "EFI/DARWIN/erhai-sensors.pack").write_bytes(self.pack)
-        with self.assertRaises(packaging.PackageError):
+        with self.assertRaisesRegex(packaging.PackageError, "四段"):
             packaging.load_candidate(bad)
         mismatch = self.root / "mismatch"
         shutil.copytree(self.candidate, mismatch)
@@ -756,6 +1089,7 @@ class PackagingTests(unittest.TestCase):
             packaging.load_candidate(mismatch)
 
     def test_existing_output_is_refused(self):
+        self._set_boot(candidate_boot("0.17.0"))
         out = self.root / "exists.zip"
         out.write_bytes(b"keep")
         code = cli.main(["pack", "ota", "--candidate", str(self.candidate), "--out", str(out)])
@@ -764,16 +1098,89 @@ class PackagingTests(unittest.TestCase):
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_no_release_relabel(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder) / "dist"
+            for version, tag in (("0.15.0", None), ("0.17.0", "v0.15.0"), ("../0.17.0", None),
+                                 ("v0.15.0-test", "v0.15.0-test"), ("", None)):
+                with self.subTest(version=version, tag=tag), self.assertRaises(release.ReleaseError):
+                    release.build_release(out, version, tag=tag, log=None)
+                self.assertFalse(out.exists())
+
+    def test_offline_verification(self):
+        with tempfile.TemporaryDirectory() as folder:
+            dist = Path(folder) / "dist"
+            result = release.build_release(dist, log=None)
+            path = Path(result["archive"])
+            digest = sha256(path.read_bytes())
+            argv = ["verify-release", str(path), "--expected-sha256"]
+            with mock.patch.object(devices, "detect_all", side_effect=AssertionError), \
+                    mock.patch.object(subprocess, "run", side_effect=AssertionError):
+                self.assertEqual(cli.main(argv + [digest]), 0)
+                for wrong in ("", "0" * 64, "g" * 64, digest[:63]):
+                    self.assertEqual(cli.main(argv + [wrong]), 1)
+                self.assertEqual(cli.main(argv + [digest, "--version", "0.15.0"]), 1)
+                for target in (path, dist / (path.name + ".sha256"), dist / "SHA256SUMS"):
+                    original = target.read_bytes()
+                    target.write_bytes(original[:-2])
+                    self.assertEqual(cli.main(argv + [digest]), 1)
+                    target.write_bytes(original)
+
+    def _reject_with_matching_external_digests(self, path):
+        digest = sha256(path.read_bytes())
+        side = path.with_name(path.name + ".sha256")
+        side.write_text(f"{digest}  {path.name}\n")
+        path.with_name("SHA256SUMS").write_text(
+            f"{digest}  {path.name}\n{sha256(side.read_bytes())}  {side.name}\n")
+        with self.assertRaises(release.ReleaseError):
+            release.verify_release(path, digest)
+
+    def test_archive_inventory_and_both_inner_checksums(self):
+        with tempfile.TemporaryDirectory() as folder:
+            dist = Path(folder) / "dist"
+            path = Path(release.build_release(dist, log=None)["archive"])
+            with zipfile.ZipFile(path) as archive:
+                payload = {name: (archive.read(name), 0o644) for name in archive.namelist()}
+            for name in ("SHA256SUMS", "UniToolKit/SHA256SUMS", "UniToolKit/NOTICE",
+                         "UniToolKit/VERSION", "UniToolKit/../outside", "UniToolKit/extra.py"):
+                with self.subTest(name=name):
+                    path.unlink()
+                    packaging._write_zip(path, {**payload, name: (b"changed", 0o644)})
+                    self._reject_with_matching_external_digests(path)
+
+    def test_release_rejects_repeated_or_nonregular_members(self):
+        with tempfile.TemporaryDirectory() as folder:
+            dist = Path(folder) / "dist"
+            path = Path(release.build_release(dist, log=None)["archive"])
+            with zipfile.ZipFile(path) as archive:
+                data = {name: archive.read(name) for name in archive.namelist()}
+            for mode in ("duplicate", "link", "executable"):
+                with self.subTest(mode=mode):
+                    with zipfile.ZipFile(path, "w") as z:
+                        for name, content in data.items():
+                            info = zipfile.ZipInfo(name)
+                            info.external_attr = (stat.S_IFREG | 0o644) << 16
+                            if name == "UniToolKit/VERSION":
+                                if mode == "duplicate":
+                                    z.writestr(info, content)
+                                    with self.assertWarns(UserWarning):
+                                        z.writestr(info, content)
+                                    continue
+                                info.external_attr = ((stat.S_IFLNK if mode == "link" else stat.S_IFREG) | 0o755) << 16
+                            z.writestr(info, content)
+                    self._reject_with_matching_external_digests(path)
+
     def test_release_archive(self):
         with tempfile.TemporaryDirectory() as folder:
             dist = Path(folder) / "dist"
-            result = release.build_release(dist, "v0.15.0-test", tag="v0.15.0-test", log=None)
+            result = release.build_release(dist, "v0.17.0", tag="v0.17.0", log=None)
             archive = Path(result["archive"])
             self.assertTrue(archive.is_file())
-            self.assertEqual(archive.name, "UniToolKit-v0.15.0-test.zip")
+            self.assertEqual(archive.name, "UniToolKit-0.17.0.zip")
             self.assertTrue((dist / (archive.name + ".sha256")).is_file())
             self.assertTrue((dist / "SHA256SUMS").is_file())
             self.assertTrue((dist / "RELEASE_NOTES.md").is_file())
+            self.assertIn("v0.17.0", (dist / "RELEASE_NOTES.md").read_text(encoding="utf-8"))
             recorded = (dist / "SHA256SUMS").read_text().splitlines()
             self.assertEqual(recorded[0], f"{sha256(archive.read_bytes())}  {archive.name}")
             with zipfile.ZipFile(archive) as z:
@@ -784,7 +1191,10 @@ class ReleaseTests(unittest.TestCase):
                 self.assertIn("UniToolKit/SHA256SUMS", names)
                 self.assertIn("UniToolKit/LICENSES/LicenseRef-MITNC-1.1.txt", names)
                 self.assertIn("SHA256SUMS", names)
-                self.assertEqual(z.read("UniToolKit/VERSION"), b"v0.15.0-test\n")
+                self.assertEqual(z.read("UniToolKit/VERSION"), b"0.17.0\n")
+                self.assertTrue(all(info.external_attr >> 16 == (stat.S_IFREG | 0o644) for info in z.infolist()))
+                self.assertEqual(z.read("UniToolKit/NOTICE"),
+                                 ((HERE if (HERE / "NOTICE").is_file() else REPO) / "NOTICE").read_bytes())
                 self.assertTrue(
                     z.read("UniToolKit/LICENSES/LicenseRef-MITNC-1.1.txt").startswith(
                         b"MIT + No Capture License (MITNC-1.1)\n"
@@ -820,15 +1230,28 @@ class ReleaseTests(unittest.TestCase):
                 text=True,
             )
             self.assertEqual(run.returncode, 0, run.stderr)
-            self.assertIn("UniToolKit v0.15.0-test", run.stdout)
+            self.assertEqual(run.stdout.strip(), "UniToolKit 0.17.0")
             # Repack outside a checkout. The new zip must contain the very
             # same license, NOTICE and checksums, even without a parent repo.
             second = Path(folder) / "second"
             subprocess.run([sys.executable, "-B", "-m", "unitoolkit", "release", "--out", str(second)],
                            cwd=extract / "UniToolKit", check=True, capture_output=True)
             self.assertEqual(archive.read_bytes(), (second / archive.name).read_bytes())
+            for name, contents in (("README.md", b"stale"), ("VERSION", b"0.17.0\r\n")):
+                member = extract / "UniToolKit" / name
+                original = member.read_bytes()
+                member.write_bytes(contents)
+                run = subprocess.run(
+                    [sys.executable, "-B", "-m", "unitoolkit", "release", "--out", str(dist / "stale")],
+                    cwd=extract / "UniToolKit", capture_output=True,
+                )
+                self.assertEqual(run.returncode, 1, name)
+                self.assertFalse((dist / "stale").exists())
+                member.write_bytes(original)
+
 
     def test_default_release_version(self):
+        self.assertEqual(__version__, "0.17.0")
         self.assertEqual(__version__, (HERE / "VERSION").read_text().strip())
         if (REPO / "y700_peripherals/y700_release.py").is_file():
             self.assertEqual(__version__, (REPO / "VERSION").read_text().strip())
@@ -844,6 +1267,18 @@ class ReleaseTests(unittest.TestCase):
             with self.assertRaises(release.ReleaseError):
                 release.build_release(root / "dist", repo_root=root, log=None)
             self.assertFalse((root / "dist").exists())
+            with zipfile.ZipFile(release.build_release(root / "ok", log=None)["archive"]) as archive:
+                archive.extractall(root)
+            toolkit = root / "UniToolKit"
+            with mock.patch.object(release, "__file__", str(toolkit / "unitoolkit/release.py")):
+                for name in ("NOTICE", "LICENSES/LicenseRef-MITNC-1.1.txt", "unitoolkit/cli.py"):
+                    source = toolkit / name
+                    original = source.read_bytes()
+                    source.unlink()
+                    with self.subTest(name=name), self.assertRaises(release.ReleaseError):
+                        release.build_release(root / "dist", log=None)
+                    self.assertFalse((root / "dist").exists())
+                    source.write_bytes(original)
 
     def test_help(self):
         run = subprocess.run(

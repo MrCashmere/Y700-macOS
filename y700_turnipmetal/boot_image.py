@@ -291,6 +291,7 @@ def readback(tmp, base, path, personality, check_kernel, expected=None, *, expec
             raise ValueError('BOOT changed while reading its payload')
         at += size
     archive = (powerkit or 'base', digest) if expected is None else None
+    previous = False
     if expected_boot == BASE_BOOT:
         previous = previous_release.matches(archive)
         if previous == (tmp/'original-identity').is_dir():
@@ -329,6 +330,8 @@ def readback(tmp, base, path, personality, check_kernel, expected=None, *, expec
         integration.verify(kc)
     else:
         check_kernel(release, kc, root, personality, archive=archive)
+    if not previous:
+        release.check_version(root, dt)
     verify.verify_usb(kc, flags)
     for tag in (b'org.erhai.driver.Sm8750Camera', b'org.erhai.driver.Sm8750Dp\0', b'Y700DPAudio',
                 b'DPU DSC8 FEC', b'2ppc/LM4+5', b'Y700Native: mirror=', b'Y700Native: keyboard-route=',

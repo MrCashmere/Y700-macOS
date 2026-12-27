@@ -477,6 +477,46 @@ func testMounts() throws {
     }
 }
 
+let releases = ["0.14.9", "0.15.0", "0.17.0"]
+
+func testKernelVersions() throws {
+    for version in releases {
+        let kc = try kernelFixture(version)
+        try checkKernel(kc,ota:false,version:version)
+        let powerKit = try kernelFixture(version,ota:true)
+        try checkKernel(powerKit,ota:true,version:version)
+        try checkKernel(powerKit,ota:false,version:version)
+        if version == "0.17.0" {
+            let missing = try kernelFixture(version) { $0[0].removeValue(forKey:"OSBundleLibraries") }
+            try refuses("incomplete current dependencies") { try checkKernel(missing,ota:false,version:version) }
+            let noTouch = try kernelFixture(version,ota:true) {
+                var libs = $0[10]["OSBundleLibraries"] as! [String:String]
+                libs.removeValue(forKey:"org.erhai.driver.ARMPlatformStandIn")
+                libs["org.erhai.driver.NativeUfs"] = version
+                $0[10]["OSBundleLibraries"] = libs
+            }
+            try refuses("missing Touch DMA dependency") { try checkKernel(noTouch,ota:true,version:version) }
+        }
+        let dup = try kernelFixture(version,duplicate:true)
+        try refuses("duplicate KC inventory") { try checkKernel(dup,ota:false,version:version) }
+        for other in releases where other != version {
+            try refuses("KC \(version) vs ADT \(other)") { try checkKernel(kc,ota:false,version:other) }
+            try refuses("OTA KC \(version) vs ADT \(other)") { try checkKernel(powerKit,ota:true,version:other) }
+            for key in ["CFBundleVersion","CFBundleShortVersionString","OSBundleCompatibleVersion"] {
+                let mixed = try kernelFixture(version) { $0[29][key] = other }
+                try refuses("mixed \(key)") { try checkKernel(mixed,ota:false,version:version) }
+            }
+            let mixed = try kernelFixture(version) {
+                var libs = $0[0]["OSBundleLibraries"] as! [String:String]
+                libs["org.erhai.driver.NativeRamBlock"] = other
+                $0[0]["OSBundleLibraries"] = libs
+            }
+            try refuses("mixed local dependency") { try checkKernel(mixed,ota:false,version:version) }
+        }
+    }
+    print("PASS KC/ADT 3 matching pairs, 6 mixed pairs refused, including per-driver version checks")
+}
+
 func testPolicy() throws {
     func disk(_ boot: UInt64 = 1, _ mac: UInt64 = 1, _ valid: UInt64 = 1, _ seed: UInt64 = 464_630_317_056,
               _ blocks: UInt64 = 113_438_715, _ name: String = "disk12") -> LiveDisk {
@@ -516,11 +556,20 @@ func testPolicy() throws {
             try ok(validFirmware(fw) && firmwareVersion(fw) == version, "paired firmware identity")
         }
     }
-    for bad in ["0.15.1 (abcdef012345)", "0.14.8 (abcdef012345)", "0.15.0 (1234)",
+    for rev in ["local-source", "abcdef012345"] {
+        let fw = firmwarePrefix + "0.17.0 (" + rev + ")"
+        try ok(firmwareVersion(fw) == "0.17.0", "read-only 0.17.0 firmware recognition")
+        try ok(!validFirmware(fw), "read-only recognition changed live firmware policy")
+    }
+    for bad in ["0.17.0 (abcdef01234)", "0.17.0 (ABCDEF012345)", "0.17.0 (local-source)junk",
+                "0.16.0 (abcdef012345)", "0.17.1 (abcdef012345)", "0.15.1 (abcdef012345)",
+                "0.14.8 (abcdef012345)", "0.15.0 (1234)",
                 "0.15.0 (ABCDEF012345)", "0.15.0 (local-source)junk"] {
-        try ok(!validFirmware(firmwarePrefix + bad), "invalid firmware identity")
+        try ok(!validFirmware(firmwarePrefix + bad) && firmwareVersion(firmwarePrefix + bad) == nil,
+               "invalid firmware identity")
     }
     try refuses("empty image") { try checkBundle(Data(),ota:true) }
+    try refuses("empty offline image") { _ = try inspectBundle(Data(),ota:false,readOnly:true) }
     try refuses("truncated bundle header") { _ = try Data([0,1]).u32(0) }
     try refuses("invalid packed disk") { _ = try checkRamdisk(Data(repeating:0,count:64)) }
     try refuses("bogus trust module") { try checkTrust(Data(repeating:255,count:512)) }
@@ -600,15 +649,23 @@ func testRecovery(_ image: Data, seed: UInt64) throws {
     print("PASS real recovery fixture",expected)
 }
 
-var recoveryTested = false
+var recoveryTested = Set<String>()
 func testImage(_ file: String) throws {
     let data = try regularBytes(URL(fileURLWithPath:file))
-    let seed = try checkBundle(data,ota:false)
+    let (seed,version) = try inspectBundle(data,ota:false,readOnly:true)
     let sizes = try (0..<4).map { try data.u32(4*$0) }
     let tree = try data.field(1040+sizes[0],sizes[1])
-    let version = firmwareVersion(try tree.property("system-firmware-version"))
-    try refuses("mixed ADT and driver versions") {
-        try checkKernel(data.field(1040,sizes[0]), ota:false, version:version == "0.15.0" ? "0.14.9" : "0.15.0")
+    let firmware = try tree.property("system-firmware-version")
+    try ok(firmwareVersion(firmware) == version, "offline ADT identity")
+    let kc = try data.field(1040,sizes[0])
+    try checkKernel(kc,ota:false,version:version)
+    for other in releases where other != version {
+        try refuses("mixed ADT and driver versions") { try checkKernel(kc,ota:false,version:other) }
+    }
+    if version == "0.17.0" {
+        try refuses("offline-only image on live path") { try checkBundle(data,ota:false) }
+    } else {
+        try ok(try checkBundle(data,ota:false) == seed, "historical base compatibility")
     }
     let cmd = try data.field(16,1024).cstring()+" "+tree.property("erhai-boot-args")
     let rd = try data.field(1040+sizes[0]+sizes[1],sizes[2])
@@ -625,13 +682,17 @@ func testImage(_ file: String) throws {
     try refuses("wrong port policy") { try checkArguments(cmd.replacingOccurrences(of:"yhh=6",with:"yhh=0"),ota:false) }
     try refuses("missing host ID") { try checkArguments(cmd.replacingOccurrences(of:"yha=1",with:""),ota:false) }
     if cmd.contains("elden-charge-ctrl=") {
-        try checkBundle(data,ota:true,liveSize:seed)
-        if !recoveryTested {
-            try testRecovery(data,seed:seed)
-            recoveryTested = true
+        let ota = try inspectBundle(data,ota:true,liveSize:seed,readOnly:true)
+        try ok(ota.seed == seed && ota.version == version, "offline OTA identity")
+        if version == "0.17.0" {
+            try refuses("offline-only recovery target") { try checkBundle(data,ota:true,liveSize:seed) }
+        } else {
+            try checkBundle(data,ota:true,liveSize:seed)
+            if recoveryTested.insert(version).inserted { try testRecovery(data,seed:seed) }
         }
     } else {
         try refuses("legacy image as OTA") { try checkBundle(data,ota:true) }
+        try refuses("base image as offline OTA") { _ = try inspectBundle(data,ota:true,readOnly:true) }
         let safe = cmd+" sm8750-dpu-cold=0 sm8750-sleep-wake=1 elden-charge-ctrl=0 elden-touch-dma=0"
             + " sm8750-sleep-cancel=1 native-ufs-suspend-cancel=1 sm8750-sleep-poll=250"
         for change in ["sm8750-sleep-cancel=1", "native-ufs-suspend-cancel=1", "sm8750-sleep-poll=250"] {
@@ -652,12 +713,13 @@ func testImage(_ file: String) throws {
             try checkArguments(charge.replacingOccurrences(of:"dma=0",with:"dma=1"),ota:true)
         }
     }
-    print("PASS real image",digest(data),"seed",seed)
+    print("PASS offline image",digest(data),"KC/ADT",version,"seed",seed)
 }
 
 do {
     try testTransaction()
     try testCommitBoundaries()
+    try testKernelVersions()
     try testPolicy()
     try testMounts()
     for file in CommandLine.arguments.dropFirst() { try testImage(file) }

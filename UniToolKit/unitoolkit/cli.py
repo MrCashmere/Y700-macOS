@@ -8,6 +8,8 @@ import json
 from pathlib import Path
 import sys
 import tempfile
+import zipfile
+import zlib
 
 from . import __version__
 from . import devices
@@ -144,12 +146,13 @@ def _build_full_inputs(args):
 
 def cmd_pack_full(args) -> int:
     candidate = packaging.load_candidate(args.candidate, args.sensors)
+    version = candidate.package_version(args.pack_version)
     inputs, holder = _build_full_inputs(args)
     try:
         manifest = packaging.build_full(
             candidate,
             args.out,
-            version=args.pack_version,
+            version=version,
             label=args.label,
             inputs=inputs,
         )
@@ -168,30 +171,37 @@ def cmd_pack_full(args) -> int:
 
 def cmd_pack_all(args) -> int:
     candidate = packaging.load_candidate(args.candidate, args.sensors)
+    version = candidate.package_version(args.pack_version)
     out_dir = Path(args.out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    prefix = args.prefix or f"TB322FC-TurnipMetal-03-{args.pack_version}"
+    prefix = args.prefix or f"TB322FC-TurnipMetal-03-{version}"
+    if not prefix.isprintable() or any(char in prefix for char in "/\\:"):
+        raise packaging.PackageError("--prefix 必须是文件名前缀")
     ota_out = out_dir / f"{prefix}-OTA.zip"
     full_out = out_dir / f"{prefix}-full.zip"
     ota_tool = args.ota_tool
     if ota_tool is None:
         ota_tool = _find_ota_tool(Path(args.candidate))
+    if ota_tool is not None and not ota_tool.is_file():
+        raise packaging.PackageError("y700-ota 工具不存在: " + str(ota_tool))
+    if any(p.exists() or p.is_symlink() for p in (ota_out, full_out)):
+        raise packaging.PackageError("输出文件已存在")
     inputs, holder = _build_full_inputs(args)
     try:
-        ota_manifest = packaging.build_ota(
-            candidate,
-            ota_out,
-            version=args.pack_version,
-            label=args.label,
-            ota_tool=ota_tool,
-            ota_license=args.ota_license,
-        )
+        # Validate the shared BOOT before writing either output.
         full_manifest = packaging.build_full(
             candidate,
             full_out,
-            version=args.pack_version,
+            version=version,
             label=args.label,
             inputs=inputs,
+        )
+        ota_manifest = packaging.build_ota(
+            candidate,
+            ota_out,
+            version=version,
+            label=args.label,
+            ota_tool=ota_tool,
+            ota_license=args.ota_license,
         )
     finally:
         if holder is not None:
@@ -206,13 +216,29 @@ def cmd_pack_all(args) -> int:
 
 def cmd_release(args) -> int:
     result = release_module.build_release(
-        args.out, args.version, tag=args.tag, repo_root=args.repo_root
+        args.out, args.version, tag=args.tag, repo_root=args.repo_root, log=None
     )
     if args.json:
         _print_json(result)
     else:
         print(f"PASS UniToolKit 发布归档: {result['archive']}")
         print(f"     sha256: {result['sha256']}")
+    return 0
+
+
+def cmd_verify_release(args) -> int:
+    release_module.verify_release(args.archive, args.expected_sha256, args.version)
+    print(f"PASS {args.archive.name} {args.expected_sha256.lower()}")
+    return 0
+
+
+def cmd_verify_candidate(args) -> int:
+    candidate = packaging.load_candidate(args.candidate)
+    candidate.package_version(args.version)
+    digest = candidate.boot_sha256
+    if digest != args.expected_sha256.lower():
+        raise packaging.PackageError("BOOT.BIN 与预期 SHA-256 不一致")
+    print(f"PASS KC/DT 版本与输入预检 {candidate.version}，未验证完整镜像或实机更新。BOOT.BIN SHA-256 {digest}")
     return 0
 
 
@@ -263,7 +289,6 @@ def build_parser() -> argparse.ArgumentParser:
     ota.add_argument("--ota-tool", type=Path, help="y700-ota 可执行文件")
     ota.add_argument("--ota-license", type=Path, help="y700-ota 许可文件")
     ota.add_argument("--label", help="包标签（默认 TurnipMetal 03）")
-    ota.add_argument("--version", dest="pack_version", default=__version__)
     ota.add_argument("--json", action="store_true")
     ota.set_defaults(func=cmd_pack_ota)
 
@@ -278,7 +303,6 @@ def build_parser() -> argparse.ArgumentParser:
     full.add_argument("--board", type=Path)
     full.add_argument("--repo-root", type=Path, help="仓库检出路径（调用 y700_build/full.py）")
     full.add_argument("--label", help="包标签（默认 TurnipMetal 03）")
-    full.add_argument("--version", dest="pack_version", default=__version__)
     full.add_argument("--json", action="store_true")
     full.set_defaults(func=cmd_pack_full)
 
@@ -296,17 +320,33 @@ def build_parser() -> argparse.ArgumentParser:
     both.add_argument("--board", type=Path)
     both.add_argument("--repo-root", type=Path)
     both.add_argument("--label")
-    both.add_argument("--version", dest="pack_version", default=__version__)
     both.add_argument("--json", action="store_true")
     both.set_defaults(func=cmd_pack_all)
 
+    for command in (ota, full, both):
+        command.add_argument("--version", dest="pack_version", default=__version__,
+                             help="默认要求 BOOT.BIN 版本为 %(default)s，历史候选须显式指定匹配版本")
+
     rel = sub.add_parser("release", help="打包 UniToolKit 发布归档")
     rel.add_argument("--out", type=Path, required=True, help="输出目录")
-    rel.add_argument("--version", help="归档版本（默认 UniToolKit/VERSION）")
+    rel.add_argument("--version", help="核对 UniToolKit/VERSION，可带 v 前缀")
     rel.add_argument("--tag", help="发布标签（写入发布说明）")
     rel.add_argument("--repo-root", type=Path)
     rel.add_argument("--json", action="store_true")
     rel.set_defaults(func=cmd_release)
+
+    verify = sub.add_parser("verify-release", help="离线核验工具 ZIP、摘要、清单和版本，不解压或执行")
+    verify.add_argument("archive", type=Path)
+    verify.add_argument("--expected-sha256", required=True, help="独立可信来源的归档 SHA-256")
+    verify.add_argument("--version", default=__version__, help="预期工具版本，历史归档需明确指定")
+    verify.set_defaults(func=cmd_verify_release)
+
+    scope = "仅做 KC/DT 版本与输入预检，不验证完整镜像或实机更新"
+    candidate = sub.add_parser("verify-candidate", help=scope, description=scope)
+    candidate.add_argument("--candidate", type=Path, required=True)
+    candidate.add_argument("--expected-sha256", required=True, help="独立可信来源的 BOOT.BIN SHA-256")
+    candidate.add_argument("--version", default=__version__, help="预期候选版本，历史候选需明确指定")
+    candidate.set_defaults(func=cmd_verify_candidate)
 
     ver = sub.add_parser("version", help="显示 UniToolKit 版本")
     ver.set_defaults(func=cmd_version)
@@ -324,6 +364,8 @@ def main(argv: list[str] | None = None) -> int:
         edl.EdlError,
         packaging.PackageError,
         release_module.ReleaseError,
+        zipfile.BadZipFile,
+        zlib.error,
         OSError,
         ValueError,
     ) as error:

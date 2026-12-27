@@ -114,11 +114,7 @@ def inspect(base,kind,baseline,seed,layers,d):
         import plistlib
         release.check_collection(kc)
         meta=folder/release.IDENTITY
-        revision=release.read_version(meta/'VERSION')
-        info=plistlib.loads((app/'Info.plist').read_bytes())
-        assert info['CFBundleVersion']==info['CFBundleShortVersionString']==release.VERSION
-        assert info['Y700Release']==release.SERIES
-        assert info['Y700ProjectURL']=='https://github.com/'+release.REPO
+        revision=release.check_version(folder,tree)
         notice=(meta/'NOTICE').read_bytes()
         assert release.LICENSE.read_bytes() in notice
         assert notice.endswith((release.ROOT/'y700-macos/NOTICE').read_bytes())

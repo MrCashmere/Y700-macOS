@@ -66,8 +66,11 @@ let minBoot = 80*1024*1024
 let maxBoot = 300*1024*1024
 let firmwarePrefix = "Y700-macOS TB322FC I v"
 
-func firmwareVersion(_ value: String) -> String? {
-    for version in ["0.15.0", "0.14.9"] {
+// Only offline inspection recognizes 0.17.0. Live preflight and recovery share the original list.
+private let liveVersions = ["0.15.0", "0.14.9"]
+
+func firmwareVersion(_ value: String, readOnly: Bool = true) -> String? {
+    for version in (readOnly ? ["0.17.0"] + liveVersions : liveVersions) {
         let prefix = firmwarePrefix + version + " ("
         guard value.hasPrefix(prefix), value.hasSuffix(")") else { continue }
         let revision = value.dropFirst(prefix.count).dropLast()
@@ -79,7 +82,7 @@ func firmwareVersion(_ value: String) -> String? {
     return nil
 }
 
-func validFirmware(_ value: String) -> Bool { firmwareVersion(value) != nil }
+func validFirmware(_ value: String) -> Bool { firmwareVersion(value,readOnly:false) != nil }
 
 // No inheritance of arbitrary boot switches from another board. The TM02 aliases
 // yuh/yhh/yha and native PTN3222 support are intentionally different from Elden's.
@@ -179,11 +182,12 @@ func checkTrust(_ tc: Data) throws {
                 "unsupported system trust layers")
 }
 
-func checkKernel(_ kc: Data, ota: Bool, version: String) throws {
+func checkKernel(_ kc: Data, ota: Bool, version: String, readOnly: Bool = true) throws {
     try require(try kc.u32(0) == 0xfeedfacf && kc.u32(4) == 0x0100000c
                 && kc.u32(12) == 12 && kc.u32(20) <= kc.count-32, "expected arm64 MH_FILESET")
     let key = Data("<key>_PrelinkInfoDictionary</key>".utf8)
-    guard let r = kc.range(of:key), let start = kc.range(of:Data("<plist".utf8),options:.backwards,
+    guard let r = kc.range(of:key), !readOnly || kc.range(of:key,in:r.upperBound..<kc.endIndex) == nil,
+        let start = kc.range(of:Data("<plist".utf8),options:.backwards,
         in:kc.startIndex..<r.lowerBound), let end = kc.range(of:Data("</plist>".utf8),
         in:r.upperBound..<kc.endIndex), end.upperBound-start.lowerBound < 8*1024*1024,
         let table = try PropertyListSerialization.propertyList(from:kc[start.lowerBound..<end.upperBound],
@@ -198,13 +202,32 @@ func checkKernel(_ kc: Data, ota: Bool, version: String) throws {
     Sm8750AirLink Sm8750Bluetooth ErhaiAdsp ErhaiAudio ErhaiAudioOutput Backlight Sm8750Dpu Sm8750Torch
     Sm8750Sensors Sm8750Camera ErhaiPower Sm8750Dp Sm8750UsbHost Sm8750XhciHost Sm8750UsbHostStackA2
     """.split(whereSeparator: { $0.isWhitespace }).map { prefix + $0 })
+    let local = expected
+    var dependencies = 0
+    var touchDMA = false
     for row in rows {
         guard let id = row["CFBundleIdentifier"] as? String else { throw Refusal("unnamed kernel module") }
+        if readOnly, let libraries = row["OSBundleLibraries"] {
+            guard let deps = libraries as? [String:Any] else { throw Refusal("invalid libraries for \(id)") }
+            for (name,dependency) in deps where name.hasPrefix(prefix) {
+                try require(local.contains(name) && dependency as? String == version,
+                            "unexpected dependency \(id) -> \(name)")
+                dependencies += 1
+                if id == prefix + "ErhaiTouch" && name == prefix + "ARMPlatformStandIn" { touchDMA = true }
+            }
+        }
         if !id.hasPrefix(prefix) { continue }
+        if readOnly, let compatible = row["OSBundleCompatibleVersion"] {
+            try require(compatible as? String == version, "unexpected compatible version for \(id)")
+        }
         try require(expected.remove(id) != nil && row["CFBundleVersion"] as? String == version
                     && row["CFBundleShortVersionString"] as? String == version, "unexpected driver \(id)")
     }
     try require(expected.isEmpty, "incomplete TM02 driver set")
+    if readOnly && version == "0.17.0" {
+        // verify-base also accepts an OTA profile. Only Touch DMA adds a local edge.
+        try require((!ota || touchDMA) && dependencies == (touchDMA ? 48 : 47), "incomplete local dependencies")
+    }
     var tags = ["Y700 PTN3222: host=", "Y700 UCSI: sibling", "Y700 FSA4480 addr=", "Y700 DIO4480 port ",
                 "Y700 host: refused", "Y700 handoff: quiesced", "Y700 DP: event=", "Y700DPAudio",
                 "DPU DSC8 FEC", "2ppc/LM4+5", "Y700Amp: AW88461 stereo IDs 2308/2308",
@@ -225,6 +248,11 @@ func checkKernel(_ kc: Data, ota: Bool, version: String) throws {
 
 @discardableResult
 func checkBundle(_ bytes: Data, ota: Bool, liveSize: UInt64? = nil) throws -> UInt64 {
+    try inspectBundle(bytes, ota:ota, liveSize:liveSize, readOnly:false).seed
+}
+
+func inspectBundle(_ bytes: Data, ota: Bool, liveSize: UInt64? = nil, readOnly: Bool) throws
+    -> (seed:UInt64, version:String) {
     try require((minBoot...maxBoot).contains(bytes.count), "BOOT.BIN outside 80..300 MiB")
     let sizes = try (0..<4).map { try bytes.u32(4*$0) }
     try require(sizes.allSatisfy { $0 > 0 } && sizes.reduce(1040,+) == bytes.count, "bad DarwinBoot sizes")
@@ -235,12 +263,12 @@ func checkBundle(_ bytes: Data, ota: Bool, liveSize: UInt64? = nil) throws -> UI
     let rd = try bytes.field(1040+kc.count+dt.count,sizes[2])
     let tc = try bytes.field(bytes.count-sizes[3],sizes[3])
     guard dt.has("lenovo,elden"), dt.has("qcom,sm8750"),
-          let version = firmwareVersion(try dt.property("system-firmware-version")) else {
+          let version = firmwareVersion(try dt.property("system-firmware-version"),readOnly:readOnly) else {
         throw Refusal("unsupported TB322FC firmware")
     }
     try checkArguments(head+" "+dt.property("erhai-boot-args"), ota:ota)
     let seed = try checkRamdisk(rd,liveSize:liveSize)
     try checkTrust(tc)
-    try checkKernel(kc, ota:ota, version:version)
-    return seed
+    try checkKernel(kc, ota:ota, version:version, readOnly:readOnly)
+    return (seed,version)
 }

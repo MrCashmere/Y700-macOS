@@ -48,10 +48,10 @@ def pack(files: dict[str, bytes]) -> bytes:
 
     directories = {"/"}
     for path in files:
-        parent = PurePosixPath(path).parent
-        while str(parent) != "/":
-            directories.add(str(parent))
-            parent = parent.parent
+        if (not path.startswith("/") or "\0" in path
+                or any(part in ("", ".", "..") for part in path[1:].split("/"))):
+            raise SensorPackError("invalid sensor pack path: " + repr(path))
+        directories.update(map(str, PurePosixPath(path).parents))
     clash = directories & set(files)
     if clash:
         raise SensorPackError("both a file and a directory: " + ", ".join(sorted(clash)))
@@ -77,6 +77,8 @@ def pack(files: dict[str, bytes]) -> bytes:
             table += struct.pack("<QQII", at, len(body), offsets[name], 0)
             data.append(body)
             at += len(body)
+    if at > MAX_PACK:
+        raise SensorPackError("sensor pack exceeds the loader's 4 MiB limit")
     head = table + area
     header = b"SSCPACK1" + struct.pack(
         "<IIQII", len(names), len(area), at, sum(head) & 0xFFFFFFFF, 0
@@ -86,6 +88,8 @@ def pack(files: dict[str, bytes]) -> bytes:
 
 def unpack(raw: bytes) -> dict[str, bytes]:
     """Parse and validate an SSCPACK1 pack; directories are omitted."""
+    if len(raw) > MAX_PACK:
+        raise SensorPackError("sensor pack exceeds the loader's 4 MiB limit")
     if len(raw) < 32:
         raise SensorPackError("sensor pack is truncated")
     magic, count, names_bytes, total, checksum, reserved = struct.unpack_from(
@@ -99,26 +103,34 @@ def unpack(raw: bytes) -> dict[str, bytes]:
         raise SensorPackError("sensor pack length mismatch")
     table_end = 32 + 24 * count
     names_end = table_end + names_bytes
-    if count > MAX_ENTRIES or names_bytes > MAX_NAMES or names_end > len(raw):
+    if not 0 < count <= MAX_ENTRIES or not 0 < names_bytes <= MAX_NAMES or names_end > len(raw):
         raise SensorPackError("sensor pack table out of range")
     if sum(raw[32:names_end]) & 0xFFFFFFFF != checksum:
         raise SensorPackError("sensor pack table checksum mismatch")
     names = raw[table_end:names_end]
+    if names[-1] != 0:
+        raise SensorPackError("unterminated sensor pack name area")
+    # SensorsPack.c uses a single, strictly byte-sorted table for files and directories.
+    previous = b""
     files: dict[str, bytes] = {}
     for index in range(count):
         offset, size, name_offset, is_dir = struct.unpack_from(
             "<QQII", raw, 32 + 24 * index
         )
-        if name_offset >= names_bytes:
+        if name_offset >= names_bytes or names[name_offset] != ord("/"):
             raise SensorPackError("bad sensor pack name offset")
         end = names.find(b"\0", name_offset)
-        if end < 0:
-            raise SensorPackError("unterminated sensor pack name")
+        encoded = names[name_offset:end]
+        if encoded <= previous:
+            raise SensorPackError("duplicate or unordered sensor pack path")
+        previous = encoded
         try:
-            name = names[name_offset:end].decode()
+            name = encoded.decode()
         except UnicodeDecodeError as error:
             raise SensorPackError("invalid sensor pack name") from error
         if is_dir:
+            if is_dir != 1 or offset or size:
+                raise SensorPackError("invalid sensor pack directory entry: " + name)
             continue
         if offset < names_end or offset + size > len(raw):
             raise SensorPackError("sensor pack entry out of range: " + name)
@@ -299,9 +311,9 @@ def build_pack(
     values = _normalise_soc0(soc0)
     files: dict[str, bytes] = {}
     for name, body in vendor.items():
-        files[VENDOR_PREFIX + "/" + name.lstrip("/")] = bytes(body)
+        files[VENDOR_PREFIX + "/" + name] = bytes(body)
     for name, body in registry.items():
-        files[REGISTRY_PREFIX + "/" + name.lstrip("/")] = bytes(body)
+        files[REGISTRY_PREFIX + "/" + name] = bytes(body)
     for name, value in values.items():
         files[SOC_PREFIX + "/" + name] = (value + "\n").encode()
     for required in (

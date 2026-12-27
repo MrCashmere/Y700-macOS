@@ -11,19 +11,8 @@ from __future__ import annotations
 from pathlib import Path
 
 
-def _read_version() -> str:
-    for candidate in (
-        Path(__file__).resolve().parents[1] / "VERSION",
-        Path(__file__).resolve().parents[2] / "VERSION",
-    ):
-        try:
-            value = candidate.read_text().strip()
-        except OSError:
-            continue
-        if value:
-            return value
-    return "0.1.0"
-
-
-__version__ = _read_version()
+# A standalone copy must never inherit a surrounding checkout's version.
+__version__ = (Path(__file__).resolve().parents[1] / "VERSION").read_text(encoding="ascii").strip()
+if __version__ != "0.17.0":
+    raise ValueError("UniToolKit/VERSION 与工具源码版本不一致")
 __all__ = ["__version__"]

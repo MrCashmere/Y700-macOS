@@ -22,13 +22,14 @@ func main(_ args: [String]) throws {
     let sha = try checkedDigest(args[3])
     let bytes = try regularBytes(URL(fileURLWithPath:args[1]))
     try require(digest(bytes) == sha, "input SHA-256 mismatch")
-    let seed = try checkBundle(bytes,ota:args[0] != "verify-base")
     if args[0] == "apply" {
+        try checkBundle(bytes,ota:true)
         // Success is printed only after the verified read-only postflight.
         try update(newImage:bytes,expected:sha)
         return
     }
-    print("PASS \(args[0] == "verify-base" ? "base only" : "OTA profile") seed=\(seed) sha256=\(sha)")
+    let (seed,version) = try inspectBundle(bytes,ota:args[0] == "verify",readOnly:true)
+    print("PASS \(args[0] == "verify-base" ? "base only" : "OTA profile") KC/ADT=\(version) seed=\(seed) sha256=\(sha)")
 }
 
 do { try main(Array(CommandLine.arguments.dropFirst())) }
