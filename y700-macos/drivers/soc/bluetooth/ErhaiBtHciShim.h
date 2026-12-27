@@ -12,8 +12,8 @@
 //     0xfc79/0xfc5a identify BCM4388C2 0xb8, 0xfdd0 sub (0x01, 0x17) returns 0x79b8 (matching BCM4388C2 0xb8 / SRS_7932)
 //     while echoing 2-byte sub-opcodes for other 0xfdd0 VSCs so bluetoothd's _SRS_SubOpcodeChecker
 //     completes immediately instead of timing out, 0xfc01/0xfc1a acknowledge BD_ADDR, 0xfc1c/0xfc1e/0xfc7e
-//     acknowledge Broadcom SCO/PCM/WBS setup so HFP proceeds to standard HCI SCO, remaining
-//     0xfc00..0xffff return Unknown HCI Command 0x01) and Default Erroneous Data Reporting
+//     acknowledge Broadcom SCO/PCM/WBS setup so HFP proceeds to standard HCI SCO, 0xfe29 toggles
+//     extended scanning, remaining VSCs return Unknown HCI Command and two parameter bytes) and Default Erroneous Data Reporting
 //     (0x0c5a -> 0x00 disabled, 0x0c5b -> 0x00 success).
 //   - Standard HCI sanitization: strips random Own_Address_Type bit 0 when no random address
 //     has been programmed yet (Bluetooth Core Spec Vol 4 Part E 7.8.10/7.8.53/7.8.64; Linux
@@ -117,6 +117,7 @@ struct ErhaiBtHciShim {
   ScanTrans scanTrans = ScanTrans::Idle;
   bool leScanActive = false;
   uint8_t scanReplySub2 = 0x01u;
+  uint16_t scanReplyOpcode = 0;   // zero after the requesting tty closed
   uint8_t scanTargetEnable = 0;
   uint8_t scanTargetFilterDup = 0;
   uint8_t scanParamsCmd[12] = {};
@@ -138,16 +139,21 @@ struct ErhaiBtHciShim {
     for (size_t i = advRandFlushPos; i < advRandFlushLen; ++i) (void)filterRxByte(rxFramer, advRandFlush[i]);
     for (size_t i = 0; i < advRandHoldLen; ++i) (void)filterRxByte(rxFramer, advRandHold[i]);
     for (size_t i = scanFlushPos; i < scanFlushLen; ++i) (void)filterRxByte(rxFramer, scanFlush[i]);
-    for (size_t i = 0; i < scanHoldLen; ++i) (void)filterRxByte(rxFramer, scanHold[i]);
+    // A forwarded scan still owns the controller's command credit. Consume its reply, even across a split,
+    // without answering the next tty or sending further commands for the previous client.
+    scanReplyOpcode = 0;
+    if (txReady || synthTxLen) scanTrans = ScanTrans::Idle;
+    if (scanTrans == ScanTrans::Idle) {
+      for (size_t i = 0; i < scanHoldLen; ++i) (void)filterRxByte(rxFramer, scanHold[i]);
+      scanHoldLen = 0;
+    }
     txHave = 0;
     txNeed = 0;
     txDiscard = 0;
     txReady = false;
     rxHead = 0;
     rxLen = 0;
-    scanTrans = ScanTrans::Idle;
     synthTxLen = 0;
-    scanHoldLen = 0;
     scanFlushPos = 0;
     scanFlushLen = 0;
     advRandTrans = AdvRandTrans::Idle;
@@ -242,7 +248,7 @@ struct ErhaiBtHciShim {
   bool txPending() const
   {
     return txReady || txHave != 0 || txDiscard != 0 || synthTxLen != 0 ||
-           scanTrans != ScanTrans::Idle || advRandTrans != AdvRandTrans::Idle;
+           (scanTrans != ScanTrans::Idle && scanReplyOpcode) || advRandTrans != AdvRandTrans::Idle;
   }
   bool hasTxWork() const { return txReady || synthTxLen != 0; }
   bool hasDrainableRx() const
@@ -530,6 +536,9 @@ struct ErhaiBtHciShim {
       b = uint8_t(b | 0x0cu);
     } else if (f.watchBufSize && f.pos == 9 && self) {
       self->scoMtu = b;
+    } else if (f.watchLeFeat && f.pos == 11u) {
+      // LE feature 37: keep the ordinary interval when a mouse updates its connection parameters.
+      b = uint8_t(b & ~0x20u);
     }
 
     if (f.hdr[0] == 0x04u && f.hdr[1] == 0x3eu && f.pos >= 3u) {
@@ -599,33 +608,47 @@ struct ErhaiBtHciShim {
     synthTxLen = len;
   }
 
-  void completeSrsScanReply(uint8_t ncmd, uint8_t status)
+  void completeScanReply(uint8_t ncmd, uint8_t status)
   {
-    const uint8_t ev[9] = {0x04u, 0x0eu, 0x06u, ncmd, 0xd0u, 0xfdu, status, 0x04u, scanReplySub2};
-    (void)enqueueRx(ev, sizeof(ev));
+    const bool srs = scanReplyOpcode == 0xfdd0u;
+    const uint8_t ev[9] = {0x04u, 0x0eu, uint8_t(srs ? 6 : 4), ncmd, uint8_t(scanReplyOpcode),
+                           uint8_t(scanReplyOpcode >> 8), status, 0x04u, scanReplySub2};
+    (void)enqueueRx(ev, srs ? 9u : 7u);
     scanTrans = ScanTrans::Idle;
   }
 
   void onScanTransComplete(uint8_t ncmd, uint8_t status)
   {
-    if (scanTrans == ScanTrans::WaitDisable) {
+    if (!scanReplyOpcode) {
+      if (!status && scanTrans != ScanTrans::WaitParams)
+        leScanActive = scanTrans == ScanTrans::WaitFinalEnable && scanTargetEnable;
+      scanTrans = ScanTrans::Idle;
+      return;
+    }
+    // A rejected disable leaves scanning active. Never reprogram parameters until it has stopped.
+    if (status != 0u) {
+      completeScanReply(ncmd, status);
+    } else if (scanTrans == ScanTrans::WaitDisable) {
       leScanActive = false;
       scanTrans = ScanTrans::WaitParams;
       stageSynthTx(scanParamsCmd, sizeof(scanParamsCmd));
     } else if (scanTrans == ScanTrans::WaitParams) {
-      if (status != 0x00u) {
-        leScanActive = false;
-        completeSrsScanReply(ncmd, status);
-      } else {
-        uint8_t enCmd[10];
-        buildExtScanEnable(enCmd, 1u, scanTargetFilterDup);
-        scanTrans = ScanTrans::WaitFinalEnable;
-        stageSynthTx(enCmd, sizeof(enCmd));
-      }
+      uint8_t enCmd[10];
+      buildExtScanEnable(enCmd, 1u, scanTargetFilterDup);
+      scanTrans = ScanTrans::WaitFinalEnable;
+      stageSynthTx(enCmd, sizeof(enCmd));
     } else if (scanTrans == ScanTrans::WaitFinalEnable) {
-      leScanActive = (scanTargetEnable != 0u) && (status == 0x00u);
-      completeSrsScanReply(ncmd, status);
+      leScanActive = scanTargetEnable != 0u;
+      completeScanReply(ncmd, status);
     }
+  }
+
+  void sendFinalScanEnable(uint8_t enable, uint8_t filterDup)
+  {
+    buildExtScanEnable(txBuf, enable, filterDup);
+    txHave = txNeed = 10u;
+    txReady = true;
+    scanTrans = ScanTrans::WaitFinalEnable;
   }
 
   // Translates SRS _SRS_LESetScanEnable (0xfdd0 sub 0x04 0x01, plen=11) and
@@ -645,6 +668,7 @@ struct ErhaiBtHciShim {
     if (window < 0x0004u) window = 0x0010u;
     if (window > interval) window = interval;
 
+    scanReplyOpcode = 0xfdd0u;
     scanReplySub2 = sub2;
     scanTargetEnable = enable;
     scanTargetFilterDup = filterDup;
@@ -652,11 +676,7 @@ struct ErhaiBtHciShim {
     ++vscCount;
 
     if (!enable) {
-      buildExtScanEnable(txBuf, 0u, 0u);
-      txHave = 10u;
-      txNeed = 10u;
-      txReady = true;
-      scanTrans = ScanTrans::WaitFinalEnable;
+      sendFinalScanEnable(0u, 0u);
       return;
     }
 
@@ -1010,22 +1030,16 @@ struct ErhaiBtHciShim {
         ev[10] = 0x79u;
         ev[11] = 0x01u;
         evLen = 12u;
-      } else if (plen >= 2u) {
-        ev[6] = 0x01u;  // Unknown HCI Command with echoed sub-opcodes so _SRS_SubOpcodeChecker matches
-        ev[2] = 6u;
-        ev[7] = params[0];
-        ev[8] = params[1];
-        evLen = 9u;
-      } else {
-        ev[6] = 0x01u;
-        ev[2] = 4u;
-        evLen = 7u;
+        break;
       }
-      break;
+      [[fallthrough]];
     default:
-      ev[6] = 0x01u;  // Unknown HCI Command
-      ev[2] = 4u;
-      evLen = 7u;
+      // Both the Broadcom byte-stream parser and the SRS sub-opcode checker expect two bytes after status.
+      ev[2] = 6u;
+      ev[6] = 0x01u;
+      if (plen) ev[7] = params[0];
+      if (plen > 1u) ev[8] = params[1];
+      evLen = 9u;
       break;
     }
     if (!enqueueRx(ev, evLen)) return false;
@@ -1112,6 +1126,15 @@ struct ErhaiBtHciShim {
         if (opcode == 0xfdd0u && tryStartSrsScanTranslation(txBuf + 4, txBuf[3])) {
           return 1;
         }
+        if (opcode == 0xfe29u && txBuf[3] == 9u) {
+          // Second power-on: bluetoothd already sent the scan parameters via 0x2041.
+          scanReplyOpcode = opcode;
+          scanTargetEnable = txBuf[4] ? 1u : 0u;
+          ++scanTranslated;
+          ++vscCount;
+          sendFinalScanEnable(scanTargetEnable, txBuf[6]);
+          return 1;
+        }
         if ((opcode >> 10) == 0x3fu || opcode == 0x0c5au || opcode == 0x0c5bu) {
           if (handleVsc(opcode, txBuf + 4, txBuf[3])) {
             txHave = 0;
@@ -1157,8 +1180,9 @@ struct ErhaiBtHciShim {
     }
   }
 
-  void consumeForwarded()
+  void consumeForwarded(bool sent = true)
   {
+    if (!sent) scanTrans = ScanTrans::Idle;
     txHave = 0;
     txNeed = 0;
     txReady = false;

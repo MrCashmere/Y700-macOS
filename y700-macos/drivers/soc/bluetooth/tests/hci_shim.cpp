@@ -85,8 +85,8 @@ static void testVscAndRxFramerAcrossSessions()
       0x04, 0x0e, 0x04, 0x01, 0x1a, 0xfc, 0x00,
       0x04, 0x0e, 0x09, 0x01, 0xd0, 0xfd, 0x00, 0x01, 0x17, 0xb8, 0x79, 0x01,
       0x04, 0x0e, 0x06, 0x01, 0xd0, 0xfd, 0x01, 0x02, 0x99,
-      0x04, 0x0e, 0x04, 0x01, 0xd0, 0xfd, 0x01,
-      0x04, 0x0e, 0x04, 0x01, 0x2e, 0xfc, 0x01,
+      0x04, 0x0e, 0x06, 0x01, 0xd0, 0xfd, 0x01, 0x05, 0x00,
+      0x04, 0x0e, 0x06, 0x01, 0x2e, 0xfc, 0x01, 0x00, 0x00,
   };
   assert(toHost == expectedVsc);
 
@@ -345,12 +345,13 @@ static void testHfpScoVscRoutingAndFraming()
   std::vector<uint8_t> toHost;
   drainAllTx(shim, txIn, toCtrl, toHost);
   assert(toCtrl.empty());
-  assert(toHost.size() == 8u * 7u);
+  assert(toHost.size() == 8u * 9u);
   for (size_t i = 0; i < 8u; ++i) {
-    const uint8_t *ev = toHost.data() + i * 7u;
-    assert(ev[0] == 0x04 && ev[1] == 0x0e && ev[2] == 0x04 && ev[3] == 0x01);
+    const uint8_t *ev = toHost.data() + i * 9u;
+    assert(ev[0] == 0x04 && ev[1] == 0x0e && ev[2] == 0x06 && ev[3] == 0x01);
     assert(ev[4] == uint8_t(liveUnknowns[i].op & 0xffu) && ev[5] == uint8_t(liveUnknowns[i].op >> 8));
     assert(ev[6] == 0x01u);  // Unknown HCI Command
+    assert(ev[7] == (liveUnknowns[i].plen ? 0x11u : 0u) && ev[8] == ev[7]);
   }
 
   // 2. Documented Broadcom SCO/WBS VSCs (0xfc1c/0xfc1e/0xfc7e): valid lengths return 0x00, bad lengths return 0x12.
@@ -749,6 +750,135 @@ static void testPlacementNewAndPassiveBle50()
   assert(std::vector<uint8_t>(out.begin() + sizeof(remFeat03) + expDle03.size(), out.end()) == expPhy03);
 
   shim->~ErhaiBtHciShim();
+}
+
+static void testMouseFeaturesAndReconnect()
+{
+  ErhaiBtHciShim shim;
+  const std::vector<uint8_t> features = {4, 0x0e, 12, 1, 3, 0x20, 0, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+  for (size_t split = 1; split < features.size(); ++split) {
+    shim.resetController();
+    std::vector<uint8_t> host;
+    auto deliver = [&](const uint8_t *p, size_t n) { host.insert(host.end(), p, p+n); return n; };
+    assert(shim.forwardRealRx(features.data(), split, deliver) == split);
+    assert(!shim.hasLeFeatures);
+    shim.resetSession();
+    assert(shim.forwardRealRx(features.data()+split, features.size()-split, deliver) == features.size()-split);
+    auto expected = features;
+    expected[11] = 0xdf;
+    assert(host == expected && shim.hasLeFeatures && !std::memcmp(shim.leFeatures, expected.data()+7, 8));
+    shim.resetController();
+    auto failure = features;
+    failure[6] = 0x0c;
+    host.clear();
+    assert(shim.forwardRealRx(failure.data(), failure.size(), deliver) == failure.size());
+    assert(host == failure && !shim.hasLeFeatures);
+
+    // LE Connection Complete, Connection Update Complete, disconnect and reuse the mouse handle.
+    const uint8_t connected[] = {4, 0x3e, 19, 1, 0, 0x40, 0, 0, 0, 1, 2, 3, 4, 5, 6, 24, 0, 0, 0, 200, 0, 0};
+    const uint8_t update[] = {4, 0x3e, 10, 3, 0, 0x40, 0, 12, 0, 0, 0, 200, 0};
+    const uint8_t lost[] = {4, 5, 4, 0, 0x40, 0, 8};
+    for (int cycle = 0; cycle < 2; ++cycle) {
+      assert(shim.forwardRealRx(connected, sizeof connected, deliver) == sizeof connected);
+      host.clear();
+      assert(shim.forwardRealRx(update, sizeof update, deliver) == sizeof update);
+      assert(host == std::vector<uint8_t>(update, update+sizeof update) && shim.isLeHandle(0x40));
+      assert(shim.forwardRealRx(lost, sizeof lost, deliver) == sizeof lost);
+      assert(!shim.isLeHandle(0x40));
+    }
+  }
+}
+
+static void testSecondPowerOnScan()
+{
+  ErhaiBtHciShim shim;
+  Fifo input;
+  std::vector<std::vector<uint8_t>> wire;
+  std::vector<uint8_t> host;
+  auto deliver = [&](const uint8_t *p, size_t n) { host.insert(host.end(), p, p+n); return n; };
+  auto start = [&](bool on) {
+    wire.clear();
+    host.clear();
+    input.push({1, 0x29, 0xfe, 9, uint8_t(on ? 0x43 : 0), 2, 1, 0, 1, 0, 0, 0, 0});
+    drainAllTx(shim, input, wire, host);
+    assert(host.empty() && shim.txPending() && wire.size() == 1);
+    assert((wire[0] == std::vector<uint8_t>{1, 0x42, 0x20, 6, on, on, 0, 0, 0, 0}));
+  };
+  for (size_t split = 1; split < 7; ++split) {
+    shim.resetController();
+    for (bool on : {true, false}) {
+      start(on);
+      const uint8_t done[] = {4, 0x0e, 4, 2, 0x42, 0x20, 0};
+      assert(shim.forwardRealRx(done, split, deliver) == split && host.empty() && !shim.rxAvailable());
+      assert(shim.forwardRealRx(done+split, 7-split, deliver) == 7-split && host.empty());
+      assert(shim.drainRx(deliver) == 7 && !shim.txPending() && shim.leScanActive == on);
+      assert((host == std::vector<uint8_t>{4, 0x0e, 4, 2, 0x29, 0xfe, 0}));
+    }
+    start(true);
+    const uint8_t error[] = {4, 0x0f, 4, 0x0c, 1, 0x42, 0x20};
+    assert(shim.forwardRealRx(error, sizeof error, deliver) == sizeof error);
+    assert(shim.drainRx(deliver) == 7 && !shim.txPending() && !shim.leScanActive);
+    assert((host == std::vector<uint8_t>{4, 0x0e, 4, 1, 0x29, 0xfe, 0x0c}));
+    // Closing the tty cancels the reply, not a controller command that is already on the wire.
+    const uint8_t late[] = {4, 0x0e, 4, 1, 0x42, 0x20, 0};
+    for (bool on : {true, false}) {
+      start(on);
+      const size_t beforeClose = on ? split : 0;
+      assert(shim.forwardRealRx(late, beforeClose, deliver) == beforeClose);
+      shim.resetSession();
+      assert(!shim.txPending() && !shim.rxAvailable());
+      assert(shim.forwardRealRx(late+beforeClose, 7-beforeClose, deliver) == 7-beforeClose);
+      assert(shim.leScanActive == on && !shim.rxAvailable() && host.empty() && !shim.rxFramer.pos);
+    }
+  }
+  // A cancelled UART send has no completion to wait for on reopen.
+  input.push({1, 0x29, 0xfe, 9, 0x43, 2, 1, 0, 1, 0, 0, 0, 0});
+  assert(shim.pullFrame([&](uint8_t *d, uint32_t n) { return input.take(d, n); }) == 1);
+  shim.consumeForwarded(false);
+  shim.resetSession();
+  assert(!shim.txPending() && !shim.leScanActive);
+  // A rejected BCM disable leaves the old scan active. SRS must stop it before reprogramming.
+  const uint8_t ok[] = {4, 0x0e, 4, 1, 0x42, 0x20, 0};
+  const uint8_t denied[] = {4, 0x0e, 4, 1, 0x42, 0x20, 0x0c};
+  start(true);
+  assert(shim.forwardRealRx(ok, sizeof ok, deliver) == sizeof ok);
+  assert(shim.drainRx(deliver) == 7 && shim.leScanActive);
+  start(false);
+  assert(shim.forwardRealRx(denied, sizeof denied, deliver) == sizeof denied);
+  assert(shim.drainRx(deliver) == 7 && shim.leScanActive);
+  assert((host == std::vector<uint8_t>{4, 0x0e, 4, 1, 0x29, 0xfe, 0x0c}));
+  host.clear();
+  wire.clear();
+  input.push({1, 0xd0, 0xfd, 11, 4, 1, 1, 0, 1, 0, 0, 0x60, 0, 0x30, 0});
+  drainAllTx(shim, input, wire, host);
+  assert((wire.size() == 1 && wire[0] == std::vector<uint8_t>{1, 0x42, 0x20, 6, 0, 0, 0, 0, 0, 0}));
+  assert(shim.forwardRealRx(ok, sizeof ok, deliver) == sizeof ok);
+  drainAllTx(shim, input, wire, host);
+  assert(wire.size() == 2 && wire[1][1] == 0x41 && wire[1][2] == 0x20);
+  const uint8_t params[] = {4, 0x0e, 4, 1, 0x41, 0x20, 0};
+  assert(shim.forwardRealRx(params, sizeof params, deliver) == sizeof params);
+  drainAllTx(shim, input, wire, host);
+  assert(wire.size() == 3 && wire[2][1] == 0x42 && wire[2][4] == 1);
+  assert(shim.forwardRealRx(ok, sizeof ok, deliver) == sizeof ok);
+  assert(shim.drainRx(deliver) == 9 && shim.leScanActive);
+  assert((host == std::vector<uint8_t>{4, 0x0e, 6, 1, 0xd0, 0xfd, 0, 4, 1}));
+  host.clear();
+  wire.clear();
+  // A refused intermediate disable cannot advance to Set Extended Scan Parameters.
+  input.push({1, 0xd0, 0xfd, 11, 4, 1, 1, 0, 1, 0, 0, 0x60, 0, 0x30, 0});
+  drainAllTx(shim, input, wire, host);
+  assert((wire.size() == 1 && wire[0] == std::vector<uint8_t>{1, 0x42, 0x20, 6, 0, 0, 0, 0, 0, 0}));
+  assert(shim.forwardRealRx(denied, sizeof denied, deliver) == sizeof denied);
+  assert(shim.drainRx(deliver) == 9 && shim.leScanActive && !shim.txPending());
+  assert((host == std::vector<uint8_t>{4, 0x0e, 6, 1, 0xd0, 0xfd, 0x0c, 4, 1}));
+  host.clear();
+  wire.clear();
+  input.push({1, 0x29, 0xfe, 2, 0x43, 2});
+  input.push({1, 2, 0xfd, 5, 1, 2, 0, 3, 0});
+  drainAllTx(shim, input, wire, host);
+  assert(wire.empty() && !shim.txPending());
+  assert((host == std::vector<uint8_t>{4, 0x0e, 6, 1, 0x29, 0xfe, 1, 0x43, 2,
+                                       4, 0x0e, 6, 1, 2, 0xfd, 1, 1, 2}));
 }
 
 static void testSrsAtomicScanTranslation()
@@ -1261,6 +1391,8 @@ static void testExtAdvSetRandDeferredReplay()
 
 int main()
 {
+  testMouseFeaturesAndReconnect();
+  testSecondPowerOnScan();
   testVscAndRxFramerAcrossSessions();
   testLeOwnAddressSanitization();
   testOversizedUnknownDropAndA2dpReassembly();

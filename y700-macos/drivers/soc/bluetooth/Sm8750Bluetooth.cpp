@@ -1150,7 +1150,7 @@ void Sm8750Bluetooth::pump()
       ++fTxPackets;
       // Bounded 1000 ms per-frame GENI UART TX deadline (BtBringup.h portSend).
       const int rc = portSend(p, fShim->txBuf, n, 1000);
-      fShim->consumeForwarded();
+      fShim->consumeForwarded(rc == kBtOk);
       if (rc && rc != kBtCancelled) {
         fBootError = EIO;
         note("bt-path1: H4 TX failed (%d); endpoint unavailable", rc);
