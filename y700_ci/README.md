@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
 # TB322FC 公开源码复验
 
-从干净的完整 Git 检出运行。使用 Apple Silicon Mac、Xcode 命令行工具、Python 3.11+、Git、Bash 和 patch。输出目录须为仓库外的新目录。建议使用虚拟环境安装[视频测试](../y700_turnipmetal/media_tests/README.md)依赖。已有兼容的 FFmpeg 时，可设置 `IMAGEIO_FFMPEG_EXE` 指向其绝对路径并跳过安装。
+从干净的完整 Git 检出运行。使用 Apple Silicon Mac、Xcode 命令行工具、Python 3.11+、Git、Bash、patch、mtools 和 zstd。输出目录须为仓库外的新目录。建议使用虚拟环境安装[视频测试](../y700_turnipmetal/media_tests/README.md)依赖。已有兼容的 FFmpeg 时，可设置 `IMAGEIO_FFMPEG_EXE` 指向其绝对路径并跳过安装。
 
 ```bash
 python3 -m pip install --only-binary=:all: --no-deps imageio-ffmpeg==0.6.0
@@ -10,9 +10,13 @@ python3 -Bu y700_ci/run.py ../tm03-host-results
 
 [工作流](../.github/workflows/tm03-host.yml)只授予仓库读取权限。程序在临时目录按当前提交检出本项目，并按[锁定记录](baseline.toml)检出 v0.15.0 与既有 elden 板级源。优先使用仓库同级的 `turnip-upstream-015`、`chenyuhao0628-legion-y700`，不存在时仅向 GitHub 取对应的公开提交。已有目录缺少固定提交会失败。保留板级补丁摘要验证。可用环境变量 `Y700_ELDEN_SOURCE` 指定已有本地 elden 检出的绝对目录。指定目录缺失时直接报错。CI 从该目录克隆并检出固定提交，测试子进程只读隔离副本。独立构建时冷屏和触控均使用同一检出，HEAD 须为 `7852d821cf7c3cbd8ce0e70f8d89fdf22c5aaf76`。板表、GOP、补丁 02 和 03 按实际消费项核对摘要。历史镜像摘要保持不变。未使用外部 Toolkit 或整套补丁。
 
+GPU 调度对照组还需要 [固定的 0.16.0 与 0.17.0 测试输入](../y700_turnipmetal/scheduler/sources.py)。可将 `Y700_COMPARISON_SOURCE` 指向以 `8ba1bac` 为 HEAD、包含自 `c5dee36` 起完整历史的本地 Git 检出，也可放在同级 `turnip-comparison-017`。未提供本地来源时，测试程序仅在临时目录获取该固定范围。对照组不替换构建使用的 v0.15.0。六个调度模型各自重新生成成套源码。双环、四环及改变提交语义的阶段仅为独立主机模型，未装入系统。
+
 [套件清单](suites.toml)是执行入口。每次重新生成所需板级头文件，分组运行上游原版、仓库检查、02 对照、03 基础版、外设、PowerKit。上游条目在独立空目录中编译并执行，使用 ASan 和 UBSan。已有组合脚本继续按原顺序自行编译并运行模型，按一次集成检查记账，报告中标记为 `integrated`。保留原脚本的 sanitizer 选项，其中 GPU device 模型关闭 leak 检测。Swift、Python 和部分旧版检查不适用双 sanitizer。
 
 TM03 基础版主机检查分为 `tm03.board`、`tm03.media`、`tm03.gpu` 和 `tm03.display`。每组单独核对上游并保留 180 秒时限。视频和温控共享同一份临时生成头。直接运行 `python3 -Bu y700_turnipmetal/lab.py --tm03 --host-only` 仍按原顺序执行全部四组。另有 `ports.bluetooth` 覆盖 I 版 H4 分帧和 UART 停泊，`powerkit.menu` 验证菜单语言回退。
+
+默认核对自 `e43bd75` 起的测试变化。可用 `--base` 指定较新的祖先。受影响项优先执行一次，完整计划仍必须通过。新增测试程序须按路径登记，间接调用的测试列在 `[inputs]`。删除程序、减少断言、移除原有命令或出现跳过记录均阻止自动通过。单独的 [Metal 配对全量复建](../y700_turnipmetal/metal_candidate/README.md) 还需 Mesa 和 LLVM 公开源码，公开计划只含轻量的候选核验。
 
 查看输出目录中的 `report.json` 和同名日志。报告记录实际源码提交、工具链、清单摘要、各项耗时和状态。编译失败的测试不会启动。缺失、超时、跳过、失败、空会话或记录不全均不能通过。测试数以本次执行清单为准，不能从文档或其他项目的套件数推断。
 

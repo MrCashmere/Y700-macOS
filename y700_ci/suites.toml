@@ -76,6 +76,13 @@ esp = "python3 -B y700_esp/build.py"
 ota = "bash y700_ota/test.sh"
 
 [groups.candidates]
+ring-inputs = "python3 -Bu y700_turnipmetal/scheduler/test_inputs.py"
+ring-base15 = "python3 -Bu y700_turnipmetal/scheduler/run.py --stage base15"
+ring-fix15 = "python3 -Bu y700_turnipmetal/scheduler/run.py --stage fix15"
+ring-dual16 = "python3 -Bu y700_turnipmetal/scheduler/run.py --stage dual16"
+ring-quad17 = "python3 -Bu y700_turnipmetal/scheduler/run.py --stage quad17"
+ring-flags16 = "python3 -Bu y700_turnipmetal/scheduler/run.py --stage flags16"
+ring-isolate17 = "python3 -Bu y700_turnipmetal/scheduler/run.py --stage isolate17"
 panel144 = "python3 -B y700_ci/models.py panel144"
 cold144 = "python3 -B y700_ci/models.py cold144"
 burst = "python3 -B y700_touch_dma/candidate.py --touch-dma-burst"
@@ -159,3 +166,10 @@ wifi-tx = "python3 -B y700_perf/wifi/test.py"
 "ports.playback" = ["y700_headset/test_playback.cpp", "y700_headset/", "y700_usb3/dp_audio/", "y700-macos/drivers/soc/audio/"]
 "candidates.gpio" = ["y700_touch_dma/"]
 "candidates.burst" = ["y700_touch_dma/"]
+"candidates.ring-inputs" = ["y700_turnipmetal/scheduler/", "y700_ci/comparison.py"]
+"candidates.ring-base15" = ["y700_turnipmetal/scheduler/", "y700_ci/comparison.py", "y700_turnipmetal/scheduler/test_device.cpp", "y700_turnipmetal/scheduler/test_finish.mm", "y700_turnipmetal/scheduler/test_irq.cpp", "y700_turnipmetal/scheduler/test_power.cpp"]
+"candidates.ring-fix15" = ["y700_turnipmetal/scheduler/", "y700_ci/comparison.py", "y700_turnipmetal/scheduler/test_device.cpp", "y700_turnipmetal/scheduler/test_finish.mm", "y700_turnipmetal/scheduler/test_irq.cpp", "y700_turnipmetal/scheduler/test_power.cpp"]
+"candidates.ring-dual16" = ["y700_turnipmetal/scheduler/", "y700_ci/comparison.py", "y700_turnipmetal/scheduler/test_device.cpp", "y700_turnipmetal/scheduler/test_finish.mm", "y700_turnipmetal/scheduler/test_irq.cpp", "y700_turnipmetal/scheduler/test_power.cpp"]
+"candidates.ring-quad17" = ["y700_turnipmetal/scheduler/", "y700_ci/comparison.py", "y700_turnipmetal/scheduler/test_device.cpp", "y700_turnipmetal/scheduler/test_finish.mm", "y700_turnipmetal/scheduler/test_irq.cpp", "y700_turnipmetal/scheduler/test_power.cpp"]
+"candidates.ring-flags16" = ["y700_turnipmetal/scheduler/", "y700_ci/comparison.py", "y700_turnipmetal/scheduler/test_device.cpp", "y700_turnipmetal/scheduler/test_finish.mm", "y700_turnipmetal/scheduler/test_irq.cpp", "y700_turnipmetal/scheduler/test_power.cpp"]
+"candidates.ring-isolate17" = ["y700_turnipmetal/scheduler/", "y700_ci/comparison.py", "y700_turnipmetal/scheduler/test_device.cpp", "y700_turnipmetal/scheduler/test_finish.mm", "y700_turnipmetal/scheduler/test_irq.cpp", "y700_turnipmetal/scheduler/test_power.cpp"]

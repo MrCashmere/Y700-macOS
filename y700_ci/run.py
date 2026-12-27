@@ -16,6 +16,7 @@ import tempfile
 import time
 import tomllib
 
+import comparison
 import elden
 import inventory
 from evidence import ROOT, baseline, git, verify
@@ -187,6 +188,7 @@ def main():
         tree = checkout(tmp, "board", report["source"])
         for key, (name, repo) in SOURCES.items():
             checkout(tmp, name, meta[key], repo)
+        report["scheduler_inputs"] = comparison.prepare(tmp, meta["upstream"])
         up = tmp/SOURCES["upstream"][0]
         recipes = tomllib.loads((up/"tests/host-tests.toml").read_text())["test"]
         env = child_environment()

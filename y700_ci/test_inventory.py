@@ -6,6 +6,7 @@ from pathlib import Path
 import tempfile
 import tomllib
 import unittest
+from unittest.mock import patch
 
 import run
 
@@ -52,6 +53,18 @@ class Inventory(unittest.TestCase):
         self.assertEqual(inventory.touched(names, {"ports.wifi": ["radio/"]}, ["radio/a", "radio/b"]),
                          ["ports.wifi"])
         self.assertIn("tm03.media", names)
+
+    def test_comparison_cannot_replace_the_board_pin(self):
+        import comparison
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder)
+            with self.assertRaisesRegex(ValueError, 'build pin'):
+                comparison.prepare(target, "0"*40)
+            for source, message in [("relative", "local Git checkout"), (str(run.ROOT), "comparison HEAD")]:
+                with self.subTest(source=source), patch.dict(os.environ, Y700_COMPARISON_SOURCE=source):
+                    with self.assertRaisesRegex(ValueError, message):
+                        comparison.prepare(target, run.baseline()["upstream"])
+            self.assertEqual(list(target.iterdir()), [])
 
     def test_working_tree(self):
         import inventory
