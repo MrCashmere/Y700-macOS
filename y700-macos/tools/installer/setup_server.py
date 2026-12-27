@@ -238,7 +238,8 @@ class Server(tablet.Events):
     def connect(self, ssid, psk):
         self.send(self.wifi(connecting=ssid))
         try:
-            self.erhai_net('connect', ssid, psk)
+            if 'HTTP clock unavailable' in self.erhai_net('connect', ssid, psk).splitlines():
+                self.report('HTTP clock unavailable')
         except RuntimeError as error:
             reason = str(error).split()[0] if str(error).split() else 'timeout'
             self.send(self.wifi(error=reason if reason in ('auth', 'dhcp', 'timeout') else 'timeout'))

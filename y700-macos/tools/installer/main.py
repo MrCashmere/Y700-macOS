@@ -6,7 +6,6 @@
 import argparse
 import base64
 import binascii
-import gzip
 from dataclasses import asdict, replace
 import hashlib
 import json
@@ -46,7 +45,7 @@ from layout import (
 import identity
 import sensors
 from sparse import encode, logical_size, zero_image
-from transport import Fastboot, Serial, preflight, quote
+from transport import CHUNK, READ_TIMEOUT, Fastboot, Serial, preflight, quote, read_piece, read_pipeline
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / 'boot/menu'))
@@ -953,21 +952,25 @@ class Installer:
         listing = ''.join(f'{start} {count}\n' for start, count in runs).encode()
         self.channel.run(f"printf 'READY\\n'; head -c {len(listing)} > /run/blocks", data=listing, quiet=True)
         device = CFG['disk'] + str(self.table.part(MACOS_NAME).number)
-        return self.channel.run(f'while read start count; do dd if={device} bs=4096 skip=$start count=$count 2>/dev/null; '
-                                f'done < /run/blocks | {into}', timeout=600, quiet=True)
+        source = (f'while read start count; do dd if={device} bs=4096 skip=$start count=$count 2>/dev/null || exit $?; '
+                  'done < /run/blocks')
+        return self.channel.run(read_pipeline(source, into), timeout=READ_TIMEOUT, label='Reading the macos partition', quiet=True)
 
+    # Origin: yzddmr6/onepluspad-2pro-macos 47c79691ea5aec00eea9b3cda12cc7fc61147e69 (metadata reads).
     def read_macos(self, blocks):
-        """Blocks of the macos partition, read on the tablet in one command: {block: data}."""
+        """Blocks of the macos partition, checked in the same pieces as file downloads."""
         blocks = sorted(set(blocks))
-        encoded = self.macos_blocks(blocks, 'gzip -c | base64')
-        try:
-            data = gzip.decompress(base64.b64decode(encoded))
-        except (binascii.Error, EOFError, OSError, zlib.error) as error:
-            raise RuntimeError(f'Reading the macos partition failed: {error}') from None
         page = system_disk.PAGE
-        need(len(data) == page * len(blocks), 'Short read of the macos partition')
+        count = CHUNK // page
+        result = {}
+        for start in range(0, len(blocks), count):
+            piece = blocks[start:start + count]
+            data = read_piece(lambda: self.macos_blocks(piece, 'gzip -c | base64'), page * len(piece),
+                              f'Reading the macos partition at block {piece[0]}')
+            for i, block in enumerate(piece):
+                result[block] = data[i * page:(i + 1) * page]
         self.blocks_read = getattr(self, 'blocks_read', 0) + len(blocks)
-        return {block: data[i * page:(i + 1) * page] for i, block in enumerate(blocks)}
+        return result
 
     def installed_system(self):
         """The installed system disk, read from the macos partition, against this bundle's (system_disk.SystemUpdate)."""

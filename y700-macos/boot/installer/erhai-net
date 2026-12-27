@@ -10,6 +10,8 @@
 The radio keeps the firmware's own regulatory domain, as Ubuntu leaves it: on this WCN7860, setting CN cut 5 GHz
 traffic on channel 149 after the join, while the firmware's domain carried it at 80 MHz HE."""
 import argparse
+from contextlib import closing
+from datetime import timedelta
 import email.utils
 import http.client
 import json
@@ -20,6 +22,7 @@ import socket
 import subprocess
 import sys
 import time
+from types import SimpleNamespace
 
 CTRL = Path('/run/wpa_supplicant')
 CONF = Path('/run/erhai/wpa_supplicant.conf')
@@ -133,17 +136,68 @@ def connect(wpa, ssid, psk):
     set_clock()
 
 
+class ClockResponse(http.client.HTTPResponse):
+    def begin(self):
+        # http.client also accepts EOF as the empty line. A truncated Age can still be digits.
+        fp = self.fp
+        status_line = True
+
+        def readline(limit=-1):
+            nonlocal status_line
+            line = fp.readline(limit)
+            if not line.endswith(b'\r\n') or b'\r' in line[:-2]:
+                raise http.client.HTTPException('Invalid HTTP header line ending')
+            if status_line and not re.match(rb'HTTP/[0-9]\.[0-9] [0-9]{3}(?: |\r\n)', line):
+                raise http.client.HTTPException('Invalid HTTP status line')
+            if line.startswith((b' ', b'\t')):
+                raise http.client.HTTPException('Folded HTTP header')
+            status_line = line == b'\r\n'  # A 100 Continue precedes another status line.
+            return line
+
+        self.fp = SimpleNamespace(readline=readline, close=fp.close)
+        try:
+            super().begin()
+        finally:
+            self.fp = fp
+        if self.headers.defects:
+            raise http.client.HTTPException('Malformed HTTP headers')
+
+
+# Origin: yzddmr6/onepluspad-2pro-macos 41fde04d4c6bb0d15316476abf31aff46b3aaf00 (cached replies).
+def http_date(date, age):
+    """A cache's Date is the time of its copy. Age is in seconds since then."""
+    date = (date or '').strip(' \t')
+    stamp = email.utils.parsedate_to_datetime(date)
+    # The mail parser also accepts local dates and trailing text, including another Date.
+    if email.utils.format_datetime(stamp, usegmt=True) != date:
+        raise ValueError('Invalid HTTP Date')
+    if age is None:
+        return stamp
+    age = age.strip(' \t')
+    if not re.fullmatch('[0-9]+', age):
+        raise ValueError('Invalid HTTP Age')
+    seconds = int(age)
+    if seconds >= 1 << 31:  # RFC 9111 §1.2.2 uses 2^31 to signal overflow.
+        raise ValueError('HTTP Age overflow')
+    return stamp + timedelta(seconds=seconds)
+
+
 def set_clock():
     """TLS needs the real date, and the PMIC clock without Android's offset may be far behind: take it from an
     HTTP Date header. It only moves the clock; downloads are still checked by TLS and SHA-256."""
     try:
-        connection = http.client.HTTPConnection('connectivitycheck.gstatic.com', timeout=10)
-        connection.request('HEAD', '/generate_204')
-        stamp = email.utils.parsedate_to_datetime(connection.getresponse().getheader('Date'))
-    except (OSError, TypeError, ValueError, http.client.HTTPException):
-        return
-    if abs(stamp.timestamp() - time.time()) > 60:
-        subprocess.run(['date', '-u', '-s', stamp.strftime('%Y-%m-%d %H:%M:%S')], stdout=subprocess.DEVNULL)
+        with closing(http.client.HTTPConnection('connectivitycheck.gstatic.com', timeout=10)) as connection:
+            connection.response_class = ClockResponse
+            connection.request('HEAD', '/generate_204')
+            reply = connection.getresponse()
+            if not 200 <= reply.status < 300:
+                raise ValueError('HTTP error')
+            stamp = http_date(reply.getheader('Date'), reply.getheader('Age'))
+        if abs(stamp.timestamp() - time.time()) > 60:
+            subprocess.run(['date', '-u', '-s', stamp.strftime('%Y-%m-%d %H:%M:%S')], stdout=subprocess.DEVNULL,
+                           check=True)
+    except (OSError, TypeError, ValueError, OverflowError, http.client.HTTPException, subprocess.CalledProcessError):
+        print('HTTP clock unavailable', file=sys.stderr)
 
 
 def main():

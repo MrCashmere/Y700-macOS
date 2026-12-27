@@ -357,7 +357,7 @@ class FakeSerial:
             self.table = replace(self.table, parts=[parts[n] for n in sorted(parts)])
         elif command.startswith('sgdisk --verify'):
             return 'No problems found. 1230 free sectors available.'
-        elif command.endswith('done < /run/blocks | sha256sum'):
+        elif command.endswith('done < /run/blocks); echo $? >&3; } | sha256sum >&4) || exit $?; exit "${rc:-1}"'):
             return FakeSystem.readback + '  -'
         elif command.startswith('rm -f /run/esp/'):
             self.files.pop(shlex.split(command)[2], None)

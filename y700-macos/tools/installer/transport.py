@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 """POSIX USB ACM transport, and the local backend for the installer on the tablet; Python standard library only."""
 import base64
-import binascii
 from collections import deque
 import glob
 import grp
@@ -31,13 +30,59 @@ RULE_HELP = (f'  sudo install -m 644 tools/installer/{RULE} /etc/udev/rules.d/\n
 ACCESS_HELP = 'This user cannot open the installer USB serial port. Install the udev rule once, then retry:\n' + RULE_HELP
 MODEM_HELP = ('ModemManager is running and would type AT commands into the installer shell. Install the current\n'
               'udev rule, which keeps it away from the tablet, then retry:\n' + RULE_HELP)
-# Raw bytes per upload command. Each command starts a few processes on the tablet, about a second in all
+# Raw bytes per transfer command. Each command starts a few processes on the tablet, about a second in all
 # for a 200 MB payload at this size, and one piece still crosses a slow link well within the reply timeout.
 CHUNK = 4 << 20
+# Origin: yzddmr6/onepluspad-2pro-macos 47c79691ea5aec00eea9b3cda12cc7fc61147e69 (serial reads).
+TRIES = 5
+# Preserve the per-command read timeout of Serial.download and Installer.macos_blocks (commit e43bd75).
+READ_TIMEOUT = 600
+# boot/installer/device uses blockdev --getsize64 for partition byte counts.
+MAX_FILE_SIZE = (1 << 64) - 1
 
 
 def quote(value):
     return shlex.quote(str(value))
+
+
+def read_pipeline(source, into='gzip -c | base64'):
+    """Compose a read with fixed filters, preserving the rightmost failure in POSIX sh."""
+    # Each pair streams its output on fd 4. Only the left exit status goes to the substitution on fd 3.
+    # Keep the source in a subshell so an exit inside the block loop still reports its status.
+    for stage in into.split(' | '):
+        source = (f'exec 4>&1; rc=$(exec 3>&1; {{ ({source}); echo $? >&3; }} | {stage} >&4) || exit $?; '
+                  'exit "${rc:-1}"')
+    return source
+
+
+class PieceSizeError(ValueError):
+    """A valid gzip stream of the wrong size remains a refusal for an update preview."""
+
+
+def decode_reply(encoded, limit):
+    raw = base64.b64decode(encoded.replace('\n', ''), validate=True)
+    # A full output buffer alone does not establish that the gzip trailer passed.
+    decoder = zlib.decompressobj(wbits=31)
+    data = decoder.decompress(raw, limit)
+    if not decoder.eof or decoder.unused_data:
+        raise ValueError('Expected one complete gzip stream')
+    return data
+
+
+def read_piece(ask, size, what):
+    """Retry only a damaged reply. A command failure or a lost connection ends the transaction."""
+    failure = f'{what} failed {TRIES} times'
+    for _ in range(TRIES):
+        encoded = ask()
+        try:
+            data = decode_reply(encoded, size + 1)
+        except (ValueError, zlib.error) as error:
+            problem = RuntimeError(f'{failure}: {error}')
+        else:
+            if len(data) == size:
+                return data
+            problem = PieceSizeError(f'{failure}: expected {size} bytes')
+    raise problem
 
 
 def preflight():
@@ -197,23 +242,47 @@ class Serial:
                 self.write(data, deadline)
                 data = None
                 continue
-            if line.startswith(f'END {token} '.encode()):
-                if int(line.split()[-1]):
+            # The console can contain "END I2C ...". Only a whole sequence field starts a trailer.
+            if re.match(rb'END I[0-9]+(?:\s|$)', line):
+                # boot/installer/server prints one shell exit status. ValueError would trigger preview cleanup.
+                end = re.fullmatch(rb'END ' + token.encode() + rb' (0|[1-9][0-9]{0,2})', line)
+                if not end or (status := int(end[1])) > 255:
+                    raise RuntimeError('Invalid serial command status')
+                if status:
+                    # A failed read pipeline may already have sent part of the file.
+                    if quiet and label:
+                        raise RuntimeError(f'{label} failed with exit status {status}')
                     raise RuntimeError(output.decode(errors='replace'))
                 # Replies are text, but some carry logs, such as the last boot's console, with stray bytes.
                 return output.decode(errors='replace').strip()
             output += line + b'\n'
 
     def download(self, remote, local):
-        """Copy a tablet file or partition to the host, compressed on the tablet: partitions are mostly
-        padding and payloads mostly compressible, so a few times less crosses the line."""
-        encoded = self.run(f'gzip -c <{quote(remote)} | base64', timeout=600, label=f'download {remote} -> {local}')
+        """Keep the destination absent until every piece has passed its CRC and length checks."""
+        print(f'SERIAL download {remote} -> {local}', flush=True)
+        pieces = []
         try:
-            data = gzip.decompress(base64.b64decode(encoded))
-        except (binascii.Error, EOFError, OSError, zlib.error) as error:
-            raise RuntimeError(f'Download of {remote} failed: {error}') from None
+            # A lost digit can turn a nonempty file into zero or drop whole pieces. Protect even the zero count.
+            encoded = self.run(read_pipeline(f'wc -c <{quote(remote)}'),
+                               timeout=READ_TIMEOUT, label='Read file size', quiet=True)
+            try:
+                count = decode_reply(encoded, len(str(MAX_FILE_SIZE)) + 1)
+                if not re.fullmatch(rb' *(?:0|[1-9][0-9]*)\n', count) or (size := int(count)) > MAX_FILE_SIZE:
+                    raise ValueError
+            except (ValueError, zlib.error):
+                raise RuntimeError('Invalid file size') from None
+            # sysfs supplies at most a page per read. Count pages even for the device tree.
+            block = 4096
+            for start in range(0, size, CHUNK):
+                command = read_pipeline(f'dd if={quote(remote)} bs={block} skip={start // block} '
+                                        f'count={CHUNK // block} 2>/dev/null')
+                label = f'Read at byte {start}'
+                pieces.append(read_piece(lambda: self.run(command, timeout=READ_TIMEOUT, label=label, quiet=True),
+                                         min(CHUNK, size - start), label))
+        except (PieceSizeError, RuntimeError) as error:
+            raise RuntimeError(f'Download of {remote} failed: {error}') from error
         with Path(local).open('xb') as stream:
-            stream.write(data)
+            stream.writelines(pieces)
             stream.flush()
             os.fsync(stream.fileno())
 
