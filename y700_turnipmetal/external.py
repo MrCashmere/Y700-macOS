@@ -52,6 +52,23 @@ def service(s):
             else s->menu.finish(s->next,''')
     s = once(s, '            if (!s->pending) {', '            if (!s->pending && !s->draining) {')
     if os.environ.get('Y700_TM03'):
+        # The framebuffer poll also registers the client and advances retry ticks.
+        # A mode read must do neither, even when HPD changed between polls.
+        poll = '        if (name && name->isEqualTo("Y700DpFramebuffer")) {'
+        s = once(s, poll, '''        if (name && name->isEqualTo("Y700DpModeActive")) {
+            const auto id=reinterpret_cast<uintptr_t>(a), serial=reinterpret_cast<uintptr_t>(b);
+            if (!id || !serial || id>UINT32_MAX || serial>UINT32_MAX || c || d) return kIOReturnBadArgument;
+            if (y700_dp_current()!=1) return kIOReturnNotReady; // FSA may sleep outside the service lock
+            IOLockLock(lock);
+            Sm8750PortEvent latest{};
+            const bool ok=ready && awake && !pending && !reports.reset && y700dp::route(reports.port) &&
+                          !menu.changing() && __atomic_load_n(&online,__ATOMIC_ACQUIRE) &&
+                          menu.live.generation==serial && menu.live.activeId==id && menu.live.find(uint32_t(id)) &&
+                          y700_dp_snapshot(&latest)==1 && latest.sequence==reports.sequence;
+            IOLockUnlock(lock);
+            return ok ? kIOReturnSuccess : kIOReturnNotReady;
+        }
+''' + poll)
         s = '#ifdef Y700_DOCK_SLEEP\n#include "DockInputs.h"\n#endif\n'+s
         s = once(s, 'if (docked) s->setProperty("Y700DPSleepGuard", kOSBooleanTrue);',
                  '''if (docked) {
@@ -338,6 +355,71 @@ constexpr uint32_t config2(const IntfTiming &t) { return config2(t.wide); }''')
 ''')
 
 
+def modes(s):
+    # Origin: yzddmr6/onepluspad-2pro-macos 60575dbde2a063ceee27d477a13265bd31f6b599
+    # NativeGopDisplay, Copyright (c) 2026 yzddmr6 and contributors (BSD-2-Clause-Patent).
+    # Do not rely on the IOMFB gate in get_block. Publish generation and applied ID together.
+    tail = '    void releaseBands();'
+    s = once(s, tail, tail + '''
+    uint64_t fAppliedMode = 0;
+    bool fPublishingRange = false;''')
+    setter = '    IOReturn set_digital_out_mode(unsigned int, unsigned int) override;'
+    s = once(s, setter, setter + '''
+    uint64_t externalMode() const {
+        const uint64_t mode = __atomic_load_n(&fAppliedMode, __ATOMIC_ACQUIRE);
+        if (!mode || !__atomic_load_n(&fExtOnline, __ATOMIC_ACQUIRE)) return 0;
+        // The DP service retains itself for the lifetime of its port callback.
+        auto *dp = __atomic_load_n(&fExtDp, __ATOMIC_ACQUIRE);
+        if (!dp || dp->callPlatformFunction("Y700DpModeActive", false,
+                reinterpret_cast<void *>(uintptr_t(uint32_t(mode))), reinterpret_cast<void *>(uintptr_t(mode >> 32)),
+                nullptr, nullptr) != kIOReturnSuccess) return 0;
+        return __atomic_load_n(&fExtOnline, __ATOMIC_ACQUIRE) &&
+               __atomic_load_n(&fAppliedMode, __ATOMIC_ACQUIRE) == mode ? mode : 0;
+    }
+#include "ModeBlock.inc"''')
+    s = once(s, '    if (fExtDp)\n        return fExtDp;',
+             '    if (auto *dp = __atomic_load_n(&fExtDp, __ATOMIC_ACQUIRE)) return dp;')
+    s = once(s, '    fExtDp = dp;', '    __atomic_store_n(&fExtDp, dp, __ATOMIC_RELEASE);')
+    s = once(s, '    return fExtDp;', '    return dp;')
+    s = once(s, '    OSSafeReleaseNULL(fExtDp);', '''    if (auto *dp = __atomic_exchange_n(&fExtDp, nullptr, __ATOMIC_ACQ_REL))
+        dp->release();''')
+    clear = '__atomic_store_n(&fAppliedMode, 0ull, __ATOMIC_RELEASE);'
+    for marker in ('void NativeGopDisplay::stop(IOService *provider)\n{',
+                   'IOReturn NativeGopDisplay::stop_hardware_gated()\n{',
+                   '    fDpAppliedTiming = 0;'):
+        s = once(s, marker, marker + '\n    ' + clear)
+    s = once(s, '    if (!online || attach) {', '    if (!online || attach) {\n        ' + clear)
+    s = once(s, '        setProperty("DPPlugged", kOSBooleanTrue);\n        hotPlug_notify(1);',
+             '''        setProperty("DPPlugged", kOSBooleanTrue);
+    }
+    __atomic_store_n(&fAppliedMode, (uint64_t(fCatalog.generation) << 32) | fDpAppliedTiming, __ATOMIC_RELEASE);
+    if (attach) {
+        hotPlug_notify(1);''')
+
+    # Origin: yzddmr6/onepluspad-2pro-macos 856ff18fbb1032872ff6191f08eb87c1c7d98306
+    # The family asks for capabilities while constructing the boot and attach dictionaries.
+    first = '    get_timing_attributes_gated(reinterpret_cast<IOMFB::RefreshTimingAttributes *>(words), false);'
+    s = once(s, first, '    fPublishingRange = true;\n' + first)
+    s = once(s, '    if (!iomfbSetDisplayRefreshProperties(this)) {', '''    const bool published = iomfbSetDisplayRefreshProperties(this);
+    fPublishingRange = false;
+    if (!published) {''')
+    s = span(s, '    const bool ok = fExternal && !fixed', '    if (++fTimingAttributeCalls', '''    const auto *active = fCatalog.find(fCatalog.activeId);
+    if (!active || active->refreshHz != fRefreshHz) return 0;
+    if (fixed || !fPublishingRange) {
+        if (!fPlugged || fDpAppliedTiming != active->id || fDpRequestedTiming != active->id ||
+            externalMode() != ((uint64_t(fCatalog.generation) << 32) | active->id)) return 0;
+    }
+    if (!goprefresh::rangeAttributes(fixed ? fRefreshHz : fCatalog.maxHz(),
+                                     fixed ? fRefreshHz : fCatalog.minHz(), nsToAbs, words)) return 0;
+    if (fixed) {
+        // Only a capability ceiling rounds up. A fixed period uses the same floor at both ends.
+        words[goprefresh::kMaxFixed] = words[goprefresh::kMinFixed];
+        words[goprefresh::kMaxAbs] = words[goprefresh::kMinAbs];
+    }
+''')
+    return s
+
+
 def display(s):
     # I already moved its work array off the kernel stack. Replace the
     # matching allocation and free only in this final TurnipMetal stage.
@@ -414,7 +496,7 @@ def display(s):
     s = once(s, '    if (!map) {\n        memory->complete();', '''    if (!map || map->getLength() < memory->getLength()) {
         OSSafeReleaseNULL(map);
         memory->complete();''')
-    return s
+    return modes(s) if os.environ.get('Y700_TM03') else s
 
 
 def prepare(work):

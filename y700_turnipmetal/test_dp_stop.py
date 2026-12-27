@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Host slices of the staged bridge and the ordinary and dock workers."""
-from display import HERE, ROOT, once
+from display import GOP, HERE, ROOT, once
 import os
 import subprocess as sp
 
@@ -54,6 +54,44 @@ def bridge(work, dp):
          power + '        ++gates;\n    }\n}\n').replace('DpBridge::','') +
         'void unplug() {\n    constexpr bool havePort=false;\n    sm8750dp::PortState port{};\n' +
         disconnect + '}\n')
+
+
+def mode_queries(head, work, gop, service):
+    """Connect the generated GOP to the same worker and live port producer as the drain tests."""
+    def part(first, last):
+        start = gop.index(first)
+        return gop[start:gop.index(last, start)]
+
+    # Include any overrides after the setter. Without them the mock Legacy base answers.
+    code = part('    IOReturn set_digital_out_mode(', '    IOReturn get_dot_pitch(').split('\n', 1)[1]
+    code += part('    void releaseBands();', '\n};').split(';', 1)[1] + '\n'
+    code += part('    bool externalDoubleActive() const', '    const char *logTag()')
+    code += part('bool NativeGopDisplay::externalIdle()', '// AppleParavirtDisplay::clean_queue_gated:')
+    code += part('IOReturn NativeGopDisplay::get_timing_attributes_gated(', '// AppleParavirtDisplay: dots per inch')
+    code += part('bool NativeGopDisplay::createDisplayAttributes()', '    uint32_t width = static_cast<uint32_t>(fVideo.v_width)')
+    code += '    return !fail && set_digital_out_mode(kColorID, fCatalog.activeId) == kIOReturnSuccess;\n}\n'
+    (work/'ModeGop.inc').write_text(code.replace('NativeGopDisplay::', ''))
+    catalog = '    bool catalog(erhaidpext::Catalog &out) {'
+    head = once(head, catalog, '    sm8750dp::DpExternalModes trained{};\n' + catalog + '''
+        if (trained.count) return running && y700dp::catalog(out,trained,timingId());''')
+    start = service.index('\n', service.index('    IOReturn callPlatformFunction('))
+    rpc = service[start:service.index('        const bool flip=name', start)]
+    head = once(head, '    int poll(bool present=true) {', '''
+    int callPlatformFunction(const char *key, bool wait, void *a, void *b, void *c, void *d) {
+        assert(!wait);
+        (void)c; (void)d;
+        struct Symbol {
+            const char *key;
+            bool isEqualTo(const char *s) const { return !strcmp(key,s); }
+        } symbol{key};
+        auto *name=&symbol;
+        enum { kIOReturnSuccess, kIOReturnBusy, kIOReturnNotReady, kIOReturnBadArgument };
+''' + rpc + '''
+        assert(false);
+    }
+    int poll(bool present=true) {''')
+    head = once(head, 'int main(int argc,char **argv) {', '#include "test_dp_modes.inc"\nint main(int argc,char **argv) {')
+    return head + '\n    if (!strcmp(argv[1], "query")) return testModes(dp,pan);\n'
 
 
 def workers(stage, dp, flags):
@@ -135,6 +173,7 @@ int observedLease() {
     head += fixture[fixture.index('int main() {'):fixture.index('    const auto old=loans.available();')]
     head = once(head, 'int main() {', 'int main(int argc,char **argv) {\n    assert(argc==2);')
     if os.environ.get('Y700_TM03'):
+        head = mode_queries(head, stage, (stage/GOP).read_text(), src)
         idle = (HERE/'DockIdle.inc').read_text()
         decision = idle[:idle.index('static void dockKick()')] + idle[idle.index('static bool wantDockIdle()'):
                                                                    idle.index('// Only the existing power worker')]
@@ -173,7 +212,8 @@ static unsigned releases, late;
                 events, '-o', work/'drain'], check=True)
         guard = (['guard-producer','guard-hub','guard-usb','guard-conflict','guard-commit',
                   'guard-missed','guard-reset','guard-epoch','guard-rise'] if variant and os.environ.get('Y700_TM03') else [])
-        for case in (*guard,'irq','mode','obsolete','fallback','retry','terminal','report','wake','ack-event','close','exhaust',
+        query = ['query'] if os.environ.get('Y700_TM03') else []
+        for case in (*query,*guard,'irq','mode','obsolete','fallback','retry','terminal','report','wake','ack-event','close','exhaust',
                      'mute','revoke','revoke-high','low-high','low-fail','train-low','stop-low','drain-low',
                      'prepare-low', *(['panel'] if variant else [])):
             sp.run([work/'drain', case], check=True, timeout=30)

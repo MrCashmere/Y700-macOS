@@ -20,7 +20,11 @@ IOReturn get_block(task *client, unsigned block, unsigned offset, const unsigned
     if (block != kModeBlock)
         return IOMobileFramebufferLegacy::get_block(client, block, offset, args, count, out, length);
     if (!out || offset || length != sizeof(PanelModeBlock)) return kIOReturnBadArgument;
+#ifdef Y700_TURNIP_DP
+    const uint32_t timing = uint32_t(externalMode());
+#else
     const uint32_t timing = y700_active_timing(this);
+#endif
     if (!timing) return kIOReturnNotReady;
     const PanelModeBlock mode{0, kColorID, timing, {}};
     memcpy(out, &mode, sizeof mode);
