@@ -7,6 +7,7 @@
 // nothing written; with both, the disk's pages are the store's and no earlier page comes back.
 #include "../PersistOverlay.h"
 #include <cassert>
+#include <charconv>
 #include <cstdio>
 #include <cstring>
 #include <vector>
@@ -49,11 +50,36 @@ bool hexDigest (const std::vector<uint8_t> &text, uint8_t out[32])
 {
   if (text.size () < 64) return false;
   for (int i = 0; i < 32; ++i) {
+    const auto *first = reinterpret_cast<const char *> (text.data ()) + 2 * i;
     unsigned v = 0;
-    if (sscanf (reinterpret_cast<const char *> (text.data ()) + 2 * i, "%2x", &v) != 1) return false;
+    const auto parsed = std::from_chars (first, first + 2, v, 16);
+    if (parsed.ec != std::errc{} || parsed.ptr != first + 2) return false;
     out[i] = uint8_t (v);
   }
   return true;
+}
+
+// packed_ramdisk.logical_hash writes exactly 64 characters without a NUL.
+void testHexDigest ()
+{
+  std::vector<uint8_t> text (64, 'a');
+  text[0] = '0';
+  text[1] = '9';
+  text[62] = 'B';
+  text[63] = 'f';
+  uint8_t out[32] = {};
+  assert (hexDigest (text, out));
+  assert (out[0] == 9 && out[31] == 0xbf);
+  for (unsigned i = 1; i < 31; ++i) assert (out[i] == 0xaa);
+  for (unsigned i = 0; i < text.size (); ++i) {
+    for (uint8_t bad : {' ', 'g', '+', '-', '\0'}) {
+      auto invalid = text;
+      invalid[i] = bad;
+      assert (!hexDigest (invalid, out));
+    }
+  }
+  text.pop_back ();
+  assert (!hexDigest (text, out));
 }
 
 struct Case {
@@ -244,6 +270,7 @@ int main (int argc, char **argv)
     fprintf (stderr, "usage: %s <store header> <empty seed digest> <disk> <store image> <store header image>\n", argv[0]);
     return 2;
   }
+  testHexDigest ();
   Case c;
   c.header = readFile (argv[1]);
   assert (c.header.size () == persist::kBlock);

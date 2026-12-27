@@ -35,10 +35,14 @@ def model(name, out):
             lab.gpu_tests(out)
         else:
             lab.display_models(out)
-    elif name == "wifi":
-        # Use the board sources that actually ship in I for this control.
+    elif name in ("wifi", "ramblock-persist-system"):
+        # Execute the receiving recipe verbatim, including any arguments to the test binary.
         tests = tomllib.loads((ROOT/"y700-macos/tests/host-tests.toml").read_text())["test"]
-        recipe, = [t for t in tests if t["name"] == "wifi-datapath"]
+        target = "wifi-datapath" if name == "wifi" else name
+        recipe, = [t for t in tests if t["name"] == target]
+        required = ("-Werror", "-fsanitize=address,undefined", "-fno-sanitize-recover=all")
+        if recipe.get("needs") or not all(flag in recipe["run"] for flag in required):
+            raise ValueError("unexpected receiving test recipe: " + target)
         sp.run(["bash", "-euo", "pipefail", "-c", recipe["run"]], cwd=ROOT/"y700-macos",
                env=dict(os.environ, OUT=str(out)), check=True)
     elif name == "bluetooth":

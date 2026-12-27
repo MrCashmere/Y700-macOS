@@ -27,6 +27,7 @@ upstream = [
 # Compound checks keep the project's own build and run sequence. No --kernel,
 # --ports or full PowerKit link here: those have additional local prerequisites.
 [groups.gates]
+fc-store = "python3 -Bu y700_ci/models.py ramblock-persist-system"
 installer-socket = "python3 -B -Werror y700-macos/tests/installer/test_erhai_net.py"
 installer-reads = "python3 -B -Werror y700-macos/tests/installer/test_read_replies.py"
 boot-menu = "python3 -B y700-macos/boot/menu/test_config.py"
@@ -106,6 +107,11 @@ wifi-tx = "python3 -B y700_perf/wifi/test.py"
 
 # Indirect inputs to compound jobs. Direct script names come from the commands.
 [inputs]
+"gates.fc-store" = [
+    "y700-macos/tests/host-tests.toml", "y700-macos/drivers/common/ramblock/tests/persist_system.cpp",
+    "y700-macos/drivers/common/ramblock/", "y700-macos/image/packed_ramdisk.py", "y700-macos/image/system_disk.py",
+    "y700-macos/tools/installer/",
+]
 "gates.installer-socket" = ["y700-macos/boot/installer/erhai-net"]
 "gates.installer-reads" = [
     "y700-macos/boot/installer/erhai-net", "y700-macos/boot/installer/server",
@@ -180,7 +186,8 @@ wifi-tx = "python3 -B y700_perf/wifi/test.py"
     "y700-macos/drivers/common/geni/GeniSerial.h", "y700-macos/tests/host-tests.toml",
 ]
 "ports.dtim" = ["y700-macos/drivers/soc/wifi/", "y700_perf/wifi/test_dtim.cpp"]
-"ports.wifi" = ["y700-macos/drivers/soc/wifi/"]
+"ports.wifi" = ["y700-macos/drivers/soc/wifi/", "y700-macos/tests/host-tests.toml",
+                "y700-macos/boards/erhai/board.toml", "y700-macos/drivers/common/include/"]
 "ports.pan" = ["y700_dual/test_pan.cpp"]
 "ports.reconnect" = ["y700_dual/test_reconnect.cpp"]
 "ports.telemetry" = ["y700_dual/test_power_telemetry.cpp", "y700_dual/BatteryUpdates.h", "y700_dual/power_telemetry.py",
