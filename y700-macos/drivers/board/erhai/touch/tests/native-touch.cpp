@@ -3,6 +3,7 @@
 // Origin: lenzhang/UniXNU-xiaomipad8pro@ba3f4c833e93e47a319d8a6668f6b2baf06d4311 (package/PianoTouch/tests/touch_native_host.cpp)
 // Adapted for OnePlus Pad 2 Pro (erhai): board.toml panel geometry (TouchBoard.h), NT36536 direct
 // landscape contact coordinates, native slot router, IOHIDEventDriver digitizer model and keyframe injector.
+// Y700 host fixture uses the portrait coordinates specified by boards/erhai/board.toml [display.panel].
 #include "TouchBoard.h"
 #include "TouchNative.h"
 #include "TouchScreenHid.h"
@@ -165,9 +166,14 @@ static void testDescriptor() {
         slots += (tip == 1 && x == 1);
     }
     CHECK(slots == kScreenSlots);
-    // Board.toml physical panel size: 274 x 193 mm (tenths of mm) over 3392 x 2400 active pixels.
-    CHECK(kPanelW == 3392 && kPanelH == 2400);
-    CHECK(kScreenPhysW == 2740 && kScreenPhysH == 1930);
+    // TB322FC portrait panel: 118 x 190 mm, expressed here in tenths of a millimetre.
+    CHECK(kPanelW == 1904 && kPanelH == 3040);
+    CHECK(kScreenPhysW == 1180 && kScreenPhysH == 1900);
+
+    CHECK(kScreenSlots == 8 && kScreenReportBytes == 49 && kScreenMax == 32767);
+    for (int x = 0; x <= 1903; ++x) CHECK(screenScale(x, kPanelW) == x * 32767 / 1903);
+    for (int y = 0; y <= 3039; ++y) CHECK(screenScale(y, kPanelH) == y * 32767 / 3039);
+    CHECK(screenScale(-1, kPanelH) == 0 && screenScale(3040, kPanelH) == kScreenMax);
 
     ScreenSlot sl[kScreenSlots] = {};
     sl[0] = ScreenSlot{uint8_t(kSlotTip | kSlotInRange | kSlotValid), 1, 0, uint16_t(kScreenMax)};
@@ -327,6 +333,8 @@ struct Rig {
         for (unsigned i = 0; i < o.noteCount; ++i) notes.push_back(o.notes[i]);
     }
     void frame(const std::vector<InjectPoint> &pts) {
+        // Gesture paths must not silently collapse onto the boundary.
+        for (const auto &p : pts) CHECK(p.px >= 0 && p.px < 1904 && p.py >= 0 && p.py < 3040);
         NativeContact c[kScreenSlots + 2];
         const unsigned n = pts.size() < (kScreenSlots + 2) ? unsigned(pts.size()) : (kScreenSlots + 2);
         for (unsigned i = 0; i < n; ++i)
@@ -348,21 +356,21 @@ struct Rig {
 
 static void testTapAndDrag() {
     Rig rig;
-    for (int i = 0; i < 4; ++i) rig.frame({{1, false, 1696, 1200}});
+    for (int i = 0; i < 4; ++i) rig.frame({{1, false, 952, 1520}});
     rig.lift();
     CHECK(rig.r.downs == 1 && rig.r.ups == 1 && rig.r.cancels == 0 && nativeIdle(rig.r));
     const auto t = rig.transitions();
     CHECK(t.size() == 2 && t[0] == std::make_pair(1u, true) && t[1] == std::make_pair(1u, false));
     const Child &first = rig.events.front().children.front();
-    CHECK(first.finger && std::fabs(first.x - 1696.0 / (kPanelW - 1)) < 0.002 &&
-          std::fabs(first.y - 1200.0 / (kPanelH - 1)) < 0.002);
+    CHECK(first.finger && std::fabs(first.x - 952.0 / (kPanelW - 1)) < 0.002 &&
+          std::fabs(first.y - 1520.0 / (kPanelH - 1)) < 0.002);
     const size_t afterLift = rig.reports.size();
     rig.lift(4);
     CHECK(rig.reports.size() == afterLift);
 
     // Drag monotonically across the panel.
     Rig drag;
-    for (int i = 0; i <= 40; ++i) drag.frame({{1, false, 600 + 40 * i, 1000}});
+    for (int i = 0; i <= 40; ++i) drag.frame({{1, false, 337 + 898 * i / 40, 1267}});
     drag.lift();
     unsigned moves = 0;
     double lastX = -1;
@@ -373,7 +381,7 @@ static void testTapAndDrag() {
             if (ch.touch) { monotonic = monotonic && ch.x >= lastX; lastX = ch.x; }
         }
     }
-    CHECK(moves == 40 && monotonic && std::fabs(lastX - 2200.0 / (kPanelW - 1)) < 0.002);
+    CHECK(moves == 40 && monotonic && std::fabs(lastX - 1235.0 / (kPanelW - 1)) < 0.002);
     CHECK(drag.transitions().size() == 2 && drag.m.overloads == 0);
 }
 
@@ -381,10 +389,10 @@ static void testMultiFingerAndOverflow() {
     // 2F pinch -> lift right finger -> left finger keeps its Contact Identifier.
     Rig rig;
     for (int i = 0; i <= 15; ++i)
-        rig.frame({{1, false, 1400 - 15 * i, 1200}, {2, false, 1992 + 15 * i, 1200}});
+        rig.frame({{1, false, 786 - 8 * i, 1520}, {2, false, 1118 + 8 * i, 1520}});
     CHECK(rig.r.downs == 2 && rig.r.maxFingers == 2);
     for (int i = 0; i < 8; ++i)
-        rig.frame({{1, false, 1175 - 15 * i, 1200}});
+        rig.frame({{1, false, 666 - 8 * i, 1520}});
     rig.lift();
     CHECK(rig.r.ups == 2 && nativeIdle(rig.r) && rig.m.overloads == 0);
     CHECK(rig.transitions().size() == 4);
@@ -393,10 +401,10 @@ static void testMultiFingerAndOverflow() {
     Rig four;
     for (int i = 0; i <= 10; ++i) {
         four.frame({
-            {1, false, 1000 + 20 * i, 1200},
-            {2, false, 1400 + 20 * i, 1200},
-            {3, false, 1800 + 20 * i, 1200},
-            {4, false, 2200 + 20 * i, 1200},
+            {1, false, 561 + 11 * i, 1520},
+            {2, false, 786 + 11 * i, 1520},
+            {3, false, 1010 + 11 * i, 1520},
+            {4, false, 1235 + 11 * i, 1520},
         });
     }
     CHECK(four.r.downs == 4 && four.r.maxFingers == 4);
@@ -409,7 +417,8 @@ static void testMultiFingerAndOverflow() {
     NativeRouter r;
     nativeReset(r);
     NativeContact c[9];
-    for (unsigned i = 0; i < 9; ++i) c[i] = NativeContact{uint8_t(1 + i), false, int32_t(200 + 300 * i), 1000};
+    for (unsigned i = 0; i < 9; ++i) c[i] = NativeContact{uint8_t(1 + i), false, int32_t(112 + 168 * i), 1267};
+    for (const auto &contact : c) CHECK(contact.x >= 0 && contact.x < 1904 && contact.y >= 0 && contact.y < 3040);
     NativeOut o;
     nativeUpdate(r, c, 9, kPanelW, kPanelH, o);
     CHECK(o.count == 1 && r.downs == 8 && r.full == 1);
@@ -427,7 +436,7 @@ static void testPalmsAndCancel() {
     // Resting palm beside dragging finger never allocates a slot.
     {
         Rig rig;
-        for (int i = 0; i <= 10; ++i) rig.frame({{1, false, 1000 + 20 * i, 1200}, {2, true, 2600, 2000}});
+        for (int i = 0; i <= 10; ++i) rig.frame({{1, false, 1000 + 20 * i, 1200}, {2, true, 1460, 2533}});
         rig.lift();
         for (const auto &e : rig.events) CHECK(e.children.size() <= 1);
         CHECK(rig.r.downs == 1 && rig.r.cancels == 0 && nativeIdle(rig.r));
@@ -449,7 +458,7 @@ static void testPalmsAndCancel() {
         CHECK(rig.reports.size() == beforeBlocked && !nativeIdle(rig.r));
         rig.lift();
         CHECK(nativeIdle(rig.r));
-        rig.frame({{3, false, 2000, 600}});
+        rig.frame({{3, false, 1122, 760}});
         rig.lift();
         CHECK(rig.r.downs == 3 && rig.m.overloads == 0);
     }
@@ -487,16 +496,21 @@ static void testPanelCorners() {
 
 static void testInjectParserAndPlayback() {
     InjectScript sc;
+    CHECK(injectParse("100:1903,3039", 13, kPanelW, kPanelH, sc) == 0);
+    CHECK(sc.count == 1 && sc.s[0].n == 1 && sc.s[0].c[0].x == 1903 && sc.s[0].c[0].y == 3039);
+    CHECK(injectParse("100:100,2400", 12, kPanelW, kPanelH, sc) == 0);
+    CHECK(injectParse("100:1904,100", 12, kPanelW, kPanelH, sc) != 0);
+    CHECK(injectParse("100:100,3040", 12, kPanelW, kPanelH, sc) != 0);
     // Empty or malformed scripts must be rejected with non-zero 1-based error offset.
     CHECK(injectParse("", 0, kPanelW, kPanelH, sc) != 0);
     CHECK(injectParse("100:3392,100", 12, kPanelW, kPanelH, sc) != 0);   // x out of bounds
-    CHECK(injectParse("100:100,2400", 12, kPanelW, kPanelH, sc) != 0);   // y out of bounds
+    CHECK(injectParse("100:100,2400", 12, 3392, 2400, sc) != 0);         // landscape control
     CHECK(injectParse("100:-1,100", 10, kPanelW, kPanelH, sc) != 0);     // negative x
     CHECK(injectParse("10001:100,100", 13, kPanelW, kPanelH, sc) != 0);  // duration > max
     CHECK(injectParse("100:100,100,0", 13, kPanelW, kPanelH, sc) != 0);  // area < 1
 
     // Two-finger spread (pinch zoom) script with clean lift.
-    const char *pinch = "80:1400,1200;1992,1200 400:800,1200;2592,1200 80:";
+    const char *pinch = "80:786,1520;1118,1520 400:449,1520;1455,1520 80:";
     CHECK(injectParse(pinch, unsigned(std::strlen(pinch)), kPanelW, kPanelH, sc) == 0);
     CHECK(sc.count == 3 && sc.totalMs == 560);
 
@@ -519,7 +533,7 @@ static void testInjectParserAndPlayback() {
             spread1 = s;
         }
     }
-    // 592 / 3391 (~0.174) -> 1792 / 3391 (~0.528)
+    // 332 / 1903 (~0.174) -> 1006 / 1903 (~0.529)
     CHECK(spread0 > 0.16 && spread0 < 0.19 && spread1 > 0.51 && spread1 < 0.54);
 
     // Palm injection via area >= kPalmAreaThreshold.

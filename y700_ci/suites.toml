@@ -27,6 +27,7 @@ upstream = [
 # Compound checks keep the project's own build and run sequence. No --kernel,
 # --ports or full PowerKit link here: those have additional local prerequisites.
 [groups.gates]
+fc-touch = "python3 -Bu y700_ci/models.py touch-native"
 fc-store = "python3 -Bu y700_ci/models.py ramblock-persist-system"
 installer-socket = "python3 -B -Werror y700-macos/tests/installer/test_erhai_net.py"
 installer-reads = "python3 -B -Werror y700-macos/tests/installer/test_read_replies.py"
@@ -107,6 +108,11 @@ wifi-tx = "python3 -B y700_perf/wifi/test.py"
 
 # Indirect inputs to compound jobs. Direct script names come from the commands.
 [inputs]
+"gates.fc-touch" = [
+    "y700-macos/tests/host-tests.toml", "y700-macos/boards/erhai/board.toml",
+    "y700-macos/drivers/board/erhai/touch/tests/native-touch.cpp", "y700-macos/drivers/board/erhai/touch/board-header.py",
+    "y700-macos/drivers/board/erhai/touch/", "y700-macos/drivers/common/include/TouchRotation.h",
+]
 "gates.fc-store" = [
     "y700-macos/tests/host-tests.toml", "y700-macos/drivers/common/ramblock/tests/persist_system.cpp",
     "y700-macos/drivers/common/ramblock/", "y700-macos/image/packed_ramdisk.py", "y700-macos/image/system_disk.py",

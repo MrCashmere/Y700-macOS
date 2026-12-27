@@ -35,7 +35,7 @@ def model(name, out):
             lab.gpu_tests(out)
         else:
             lab.display_models(out)
-    elif name in ("wifi", "ramblock-persist-system"):
+    elif name in ("wifi", "ramblock-persist-system", "touch-native"):
         # Execute the receiving recipe verbatim, including any arguments to the test binary.
         tests = tomllib.loads((ROOT/"y700-macos/tests/host-tests.toml").read_text())["test"]
         target = "wifi-datapath" if name == "wifi" else name
