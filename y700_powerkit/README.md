@@ -72,6 +72,8 @@ Y700ColdPanelReady 表示最近一次初始化或唤醒后的冷恢复可用状�
 
 ## 源码构建
 
+使用历史 I 输入时，先按[相机重编步骤](../README.md#4-构建-turnipmetal-03-候选文件)在独立工作目录准备当前对象，保留原 I 目录。使用本次重建的 I 时，请按[重建 I 的独立终端](../y700_build/README.md#重建-i-的独立终端)提供环境及 `--rebuilt-i`。
+
 在本地复现仓库根目录使用 TurnipMetal 02 已固定的 I 版输入、上游 0.15、Apple SDK 和 ../chenyuhao0628-legion-y700 的 elden 板级文件及补丁 02、03。所有板级改动应用到临时副本，默认构建及原有 --ports 模式保持独立。若在不允许读取 CTR_EL0 的虚拟机中运行，改用 y700_powerkit/host 下的可选主机依赖构建说明。
 
 ~~~sh

@@ -135,7 +135,7 @@ python3 -B y700_build/full.py matrix
 | --- | --- |
 | 主仓库和两份固定上游源码 | 第 1 步的主机测试 |
 | 匹配的 E 基线、工具链和本机备份 | 第 2、3 步生成 I v0.14.9 文件更新包，使用 NativeAdrenoMetal |
-| 通过固定摘要检查的完整 I 工作目录及上游 v0.15.0 文件 | 第 4、5 步生成 TurnipMetal 03 候选文件和本地 ZIP，并在原构建环境回读 |
+| 通过固定摘要检查的 I 输入、当前分支重编的相机对象及上游 v0.15.0 文件 | 第 4、5 步生成 TurnipMetal 03 候选文件和本地 ZIP，并在原构建环境回读 |
 
 **下文两种历史 ZIP 都含本机数据，仅适用于文件更新。** 不要把 `BOOT.BIN` 当作分区镜像。按 [NOTICE](NOTICE) 将合并二进制、固件、校准文件和归档留在本地，不上传到 Git、Release 或公开日志。
 
@@ -257,9 +257,9 @@ git switch v017-y700
 
 ### 4. 构建 TurnipMetal 03 候选文件
 
-开始前请确认已经回到 `v017-y700`。新候选从旧 I 的临时副本构建，生成 v0.17.0 的本地驱动、设备树、菜单和 Project 标识。原始 I 文件保持不变。
+开始前请确认已经回到 `v017-y700`。历史 I 的 BOOT 和 Project 只作固定输入。新版组合内核还要使用当前提交编译的相机对象。[lab.py](y700_turnipmetal/lab.py#L406) 把 `camera/` 链接到临时目录，[外设构建](y700_peripherals/additions.py#L108) 直接取其中的 `camera/native-kexts`。第 3 步生成的旧对象会使[组合内核摘要检查](y700_turnipmetal/lab.py#L212)失败。
 
-保留 `$out` 下的 `combined/`、`apps-exp/VERSION`、`host-deps/`、`camera/`、`perf/`、`private/` 及链接目标。I 版 ZIP 缺少这些中间文件。已有 I 工作目录时，还要在当前检出中用 `python3 -B y700_usb3/stock_phy.py` 生成本地 PHY 表。
+请先保留完整的原始工作目录。在**另一份独立工作目录**按第 2 步准备当前检出、工具链、`work/` 和本地输入。复用历史 I 的 `combined/`、`apps-exp/VERSION`、`host-deps/`、`perf/`、`private/` 及必要的链接目标。不要带入原来的 `camera/` 目录或同名链接。I 版 ZIP 缺少这些中间文件。已有 I 输入时也要在当前检出中生成本地 PHY 表。新建 I 则按[独立重建流程](y700_build/README.md#在空目录构建)执行，`pipeline.py` 已负责相机编译、审计及 `--rebuilt-i` 收据校验。
 
 本次测试固定到 [I 版提交 5ec89c0](https://github.com/MrCashmere/Y700-macOS/commit/5ec89c0fac51f32ab9265ff08a7682025e01b318) 的一次具体构建。新构建会写入版本、日期等信息，即使同为 v0.14.9，文件也可能不同。先核对 [BASE_BOOT](y700_turnipmetal/boot_image.py) 和 [BASE_PROJECT](y700_turnipmetal/lab.py)。**任一项不符就停在 I 版**，保留现有包，检查基线和工具链。不要修改脚本里的预期摘要。
 
@@ -273,6 +273,25 @@ SUMS
 )
 ```
 
+在上述独立目录的 `latest/` 中，按第 2 步设置环境。从当前提交编译并审计一次相机。目标目录必须尚不存在，不能是链接。已有本地 PHY 表只复核，不覆盖。后续同一提交的试链接复用这份新对象。更换提交或工具链后应重新核对。
+
+```bash
+set -euo pipefail
+test "$(git branch --show-current)" = v017-y700
+test -z "$(git status --porcelain)"
+out="$(cd .. && pwd)/peripheral-build/i"
+test -d "$out/combined"
+test ! -e "$out/camera"
+test ! -L "$out/camera"
+if [ -e y700_usb3/stock_phy.inc ] || [ -L y700_usb3/stock_phy.inc ]; then
+    python3 -B y700_usb3/stock_phy.py --check
+else
+    python3 -B y700_usb3/stock_phy.py
+fi
+bash y700_camera/build.sh "$out/camera"
+python3 -B y700_camera/audit.py "$out/camera"
+```
+
 首次构建时从[上游 v0.15.0 发布页](https://github.com/yzddmr6/onepluspad-2pro-macos/releases/tag/v0.15.0)下载以下三份文件。已有完整的 `../turnip-inputs/` 可跳过下载。`lab.py` 会先核对清单摘要，再按清单核对两个归档的长度与 SHA-256。
 
 ```bash
@@ -283,6 +302,8 @@ do
     curl -fL --retry 3 "$release/$file" -o "../turnip-inputs/$file"
 done
 ```
+
+先按[完整离线链接](y700_turnipmetal/README.md#完整离线链接)准备 Metal 构建环境与固定源码，执行 `python3 -Bu y700_turnipmetal/lab.py --tm03`。只有出现 `PASS exact I kernel collection before graphics swap` 和 `PASS offline link only, no EFI written` 才说明当前对象通过了这次试链接。试链接本身不验证新启动文件。
 
 选择一个仓库外、尚不存在的候选目录。`--boot` 会链接、构建并回读，成功时输出 `PASS verified local candidate`。已有候选目录时跳过 `--boot`，将 `tm` 指向它。单独运行 `--verify` 仍需原工作目录和工具链。
 

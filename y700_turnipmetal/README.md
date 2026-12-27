@@ -192,6 +192,8 @@ python3 -Bu y700_turnipmetal/texture_driver.py /path/to/mesa.git /path/to/new/Tu
 
 在本仓库所在目录的上一级准备以下输入，全部留在 Git 之外。
 
+历史 I 的 BOOT 和 Project 仍按固定摘要读取。试链接及新构建先按[历史输入的相机重编步骤](../README.md#4-构建-turnipmetal-03-候选文件)在独立工作目录生成并审计当前提交的 `camera/native-kexts`。不要复制旧对象或覆盖原来的目录和链接。
+
 1. 按 I 版构建说明准备 `bin`、`work`、私有输入及当前树的 `y700_usb3/stock_phy.inc`。保留 I 版 `peripheral-build/i` 下的完整工作目录，包括 `combined/EFI/DARWIN`、`combined/project.packed`、`combined/project.trustcache`、`apps-exp/VERSION` 和 `host-deps`。实验锁定此次 I 构建的哈希。
 2. 按上节准备 elden 板级源码，并将上游 v0.15.0 源码检出到 `turnip-upstream-015`。从同一发布下载 `prebuilt-manifest.json`、`erhai-prebuilt-kernel.tar.zst` 和 `erhai-prebuilt-userland.tar.zst`，放在 `turnip-inputs`。
 3. 在仓库根目录执行下列命令。使用 I 版同一台 Mac 的 SDK 和 Unicorn 2.1.4。
