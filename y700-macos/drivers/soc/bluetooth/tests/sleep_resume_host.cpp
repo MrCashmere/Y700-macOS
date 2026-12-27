@@ -36,6 +36,9 @@ struct SleepBoard {
   std::deque<uint8_t> rxFifo, chipTx;
   static constexpr size_t kRxBytes = 64;
   Sim chip;
+  std::vector<uint8_t> *wire = nullptr;
+  bool holdCts = false;
+  uint64_t blockedAtUs = 0;
   bool powered = false, railsOn = false;
   uint64_t poweredAt = 0;
   unsigned unclocked = 0, railsGets = 0, railsPuts = 0;
@@ -112,6 +115,7 @@ struct SleepBoard {
   {
     if (reg(kUartTxTransCfg) & kUartCtsMask) return true;
     if (loopback()) return rfrReady();
+    if (holdCts && wire && wire->size() >= 4) return false;
     return chipReady() && pinIsEngine(24);
   }
   void power()
@@ -138,6 +142,7 @@ struct SleepBoard {
     }
     if (!pinIsEngine(26) || !chipReady() || hostBaud() != chip.chipBaud) return;
     chip.flow = !(reg(kUartTxTransCfg) & kUartCtsMask);
+    if (wire) wire->push_back(b);
     chip.rxByte(b);
   }
   void tick()
@@ -398,6 +403,72 @@ static void testSleepModeSelection()
   CHECK(sleepMode(true, true, true, true, 0) == SleepMode::kQuiesce);
 }
 
+// A setup failure powers off the controller. A pending sleep must stop even a blocked firmware segment.
+static void testSetupCancellation()
+{
+  for (bool segment : {false, true}) {
+    SleepBoard b;
+    Hw hw = hwFor(b);
+    gB = Bringup{};
+    const Options o = level4Options();
+    CHECK(powerOn(gB, hw, o) == kBtOk && uartUp(gB, hw, o) == kBtOk);
+    std::vector<uint8_t> wire;
+    b.wire = &wire;
+    hw.write = [](void *ctx, unsigned win, uint32_t off, uint32_t value, const char *what) {
+      auto &board = *static_cast<SleepBoard *>(ctx);
+      board.write(win, off, value, what);
+      // Stop on the first word of an actual rampatch download after qcaSetup changes baud.
+      if (win == kWinSe && off == kTxFifo && board.chip.frame.size() == 4 &&
+          le16(board.chip.frame.data() + 1) == kOpEdl && board.chip.frame[3] > 1) {
+        board.holdCts = true;
+        board.blockedAtUs = board.us;
+      }
+    };
+    hw.cancelled = [](void *ctx) { return static_cast<SleepBoard *>(ctx)->holdCts; };
+    if (segment) {
+      CHECK(controllerUp(gB, hw, o, fwFor(b), gNvm, sizeof gNvm) == kBtSetup);
+      CHECK(gB.setup.step == -kStepRampatch && gB.setup.error == kSetupTransport);
+      CHECK(b.holdCts && b.us == b.blockedAtUs && !gB.port.txTimeouts);
+    } else {
+      // A short bootstrap command blocks at DONE instead of a full FIFO.
+      b.holdCts = true;
+      hw.cancelled = [](void *ctx) { return !static_cast<SleepBoard *>(ctx)->wire->empty(); };
+      const uint8_t cmd[] = {1, 0, 0xfc, 1, 0x19};
+      PortSetup setup{&gB.port, nullptr};
+      const SetupIo io = portSetupIo(setup);
+      const auto start = b.us;
+      CHECK(io.send(io.ctx, cmd, sizeof cmd) < 0 && wire.size() == 4);
+      CHECK(b.us == start && !gB.port.txTimeouts && !b.mActive && b.txFifo.empty());
+      safeOff(gB, hw, o);
+    }
+    CHECK(!gB.up && !b.powered && !gB.uart.clocked && !b.unclocked && b.railsPuts == 1);
+  }
+}
+
+// A runtime TX timeout powers down the controller, but pre-existing QUP votes can keep the SE clocked.
+static void testTxTimeoutClockVotes()
+{
+  for (bool preheld : {false, true}) {
+    SleepBoard b;
+    if (preheld) b.gcc[kGccQup2Vote] = kVoteBits;
+    const Hw hw = hwFor(b);
+    Options o = level4Options();
+    o.release = false;   // Same shared-rail policy as bringupOptions().
+    gB = Bringup{};
+    CHECK(bringUp(gB, hw, o, fwFor(b), gNvm, sizeof gNvm) == kBtOk && gB.up);
+    CHECK(gB.uart.added == (preheld ? 0u : kVoteBits));
+    std::vector<uint8_t> wire;
+    b.wire = &wire;
+    b.holdCts = true;
+    const uint8_t cmd[] = {1, 0x42, 0x20, 6, 1, 1, 0, 0, 0, 0};
+    CHECK(portSend(gB.port, cmd, sizeof cmd, 1000) == kBtTx);
+    CHECK(wire.size() == 4 && !std::memcmp(wire.data(), cmd, 4) && gB.port.txTimeouts == 1);
+    safeOff(gB, hw, o);
+    CHECK(!gB.up && !gB.uart.engineUp && !b.powered && b.railsPuts == 1 && b.railsOn);
+    CHECK(b.clocked() == preheld && gB.uart.clocked == preheld && !b.unclocked);
+  }
+}
+
 static void testUartSuspendResumePreservesControllerAndState()
 {
   SleepBoard b;
@@ -532,6 +603,8 @@ int main()
 {
   testTtyBlockingWriteAndSelect();
   testSleepModeSelection();
+  testSetupCancellation();
+  testTxTimeoutClockVotes();
   testUartSuspendResumePreservesControllerAndState();
   if (failures) {
     std::printf("sleep_resume_host: %d failure(s)\n", failures);

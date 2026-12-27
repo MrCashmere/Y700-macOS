@@ -65,6 +65,7 @@ sleep-clock = "python3 -B y700_turnipmetal/test_sleep_clock.py"
 dp-guard = "python3 -B y700_dp/test_dp_guard.py"
 dtim = "python3 -B y700_perf/wifi/test_dtim.py"
 bluetooth = "python3 -Bu y700_ci/models.py bluetooth"
+bt-worker = "python3 -Bu y700_ci/test_bt_worker.py"
 ufs = "python3 -B y700_ufs/write_booster.py"
 touch = "python3 -B y700_touch_dma/candidate.py"
 pan = "bash y700_dual/test_pan.sh"
@@ -158,7 +159,17 @@ wifi-tx = "python3 -B y700_perf/wifi/test.py"
     "y700_sdhc/test_aks.cpp", "y700_sdhc/test_torch.cpp",
 ]
 "control.thermal" = ["y700_perf/build.sh", "y700_perf/test.cpp", "y700_perf/policy/tests.cpp"]
-"ports.bluetooth" = ["y700-macos/drivers/soc/bluetooth/tests/hci_shim.cpp", "y700-macos/drivers/soc/bluetooth/", "y700_ci/test_bt_park.inc"]
+"ports.bluetooth" = [
+    "y700-macos/drivers/soc/bluetooth/tests/hci_shim.cpp", "y700-macos/drivers/soc/bluetooth/tests/sleep_resume_host.cpp",
+    "y700-macos/drivers/soc/bluetooth/", "y700_ci/test_bt_park.inc",
+    "y700-macos/drivers/soc/wifi/board-header.py", "y700-macos/boards/erhai/board.toml",
+    "y700-macos/drivers/common/geni/GeniSerial.h", "y700-macos/tests/host-tests.toml",
+]
+"ports.bt-worker" = [
+    "y700-macos/drivers/soc/bluetooth/", "y700_ci/test_bt_fifo.inc",
+    "y700-macos/drivers/soc/wifi/board-header.py", "y700-macos/boards/erhai/board.toml",
+    "y700-macos/drivers/common/geni/GeniSerial.h", "y700-macos/tests/host-tests.toml",
+]
 "ports.dtim" = ["y700-macos/drivers/soc/wifi/", "y700_perf/wifi/test_dtim.cpp"]
 "ports.wifi" = ["y700-macos/drivers/soc/wifi/"]
 "ports.pan" = ["y700_dual/test_pan.cpp"]

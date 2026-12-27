@@ -1384,7 +1384,8 @@ void Sm8750Bluetooth::run()
       const uint32_t obs = fUartIrq.wake.load();
       const uint64_t rxBefore = gB.port.rxBytes, txBefore = fTxPackets, shimBefore = fShimRxDelivered;
       pump();
-      const bool rxPending = (detail::seRd(gB.port, kRxFifoStatus) & kRxWordsMask) != 0;
+      // pump() can power the radio down on TX failure. Other QUP votes can leave clocked true.
+      const bool rxPending = !fBootError && (detail::seRd(gB.port, kRxFifoStatus) & kRxWordsMask) != 0;
       const bool drainPending = __atomic_load_n(&qbt_transport_drain_waiters, __ATOMIC_ACQUIRE) != 0;
       const bool attached = qbt_transport_active();
       const bool txWork = attached && fShim->hasTxWork();
@@ -1393,7 +1394,7 @@ void Sm8750Bluetooth::run()
                         !gB.port.rawHave && !qbt_transport_tx_pending() &&
                         !txWork && !fShim->hasDrainableRx() && !drainPending;
       slept = fUartIrq.sleepIfIdle(idle, obs, rxPending);
-      const bool rxNow = !slept && !fSuspended && gB.uart.clocked &&
+      const bool rxNow = !slept && !fBootError && !fSuspended && gB.uart.clocked &&
                          (detail::seRd(gB.port, kRxFifoStatus) & kRxWordsMask) != 0;
       // Never put stalled/backpressured shim RX buffers into fastYield: let IOSleep(1) pace retries.
       fastYield = !slept && (gB.port.rxBytes != rxBefore || fTxPackets != txBefore ||
