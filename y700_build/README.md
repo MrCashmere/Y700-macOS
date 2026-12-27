@@ -31,7 +31,7 @@ TM03 的首次构建需要[重编 Metal 驱动的工具链](../y700_turnipmetal/
 ```bash
 set -euo pipefail
 umask 077
-git clone --single-branch --branch v017-y700 https://github.com/MrCashmere/Y700-macOS.git latest
+git clone --single-branch --branch main https://github.com/MrCashmere/Y700-macOS.git latest
 cd latest
 git rev-parse HEAD
 python3 -B -c 'import sys; assert sys.version_info >= (3, 11) and __debug__'
@@ -54,7 +54,7 @@ python3 -B -u y700_build/pipeline.py all --offline
 | 阶段 | 检查 |
 | --- | --- |
 | E | 从 Git 历史的 `e1020c3`、`b938cc8`、`91302ea` 和 v0.14.0 对象还原驱动。重新链接的内核 SHA-256 必须为 `80216e05e1360dead2aa896c4c300987b4eb428ffa38a4eeabdd517585cd3df7`。中间容器保留 v4 桌面，只供重建使用。 |
-| I | 再次逐字节比对 E。v0.17.0 组合内核 SHA-256 必须为 `2d4abc5d76be87abcaad35aaa8d0ea4634b11ca7b1309c2b1131a3efcccfcfa2`。回读 Project、代码签名、系统层、USB、触控和传感器，记录至 `../peripheral-build/i/verified-i.json`。 |
+| I | 再次逐字节比对 E。v0.17.1 组合内核 SHA-256 必须为 `7b67805a0184686af00a1a73823a46c04cdcfad4054321df2d9bef33650fa09a`。回读 Project、代码签名、系统层、USB、触控和传感器，记录至 `../peripheral-build/i/verified-i.json`。 |
 | TurnipMetal 03 | 重读并核对本次 I 构建的实际文件，替换图形和视频对象，接入 CPU 与显示带宽申报，核对设备树、内核、Data、DP 及外设。最后应输出 `PASS BOOT.BIN`。不同提交和 APFS 元数据会改变完整文件摘要。 |
 
 ```bash
@@ -126,7 +126,9 @@ python3 -B y700_build/full.py pack \
 
 [当前 I 构建](pipeline.py#L100)在全新目录编译相机并运行审计。若手工复用历史 I 的 BOOT 与 Project，先按[相机重编步骤](../README.md#4-构建-turnipmetal-03-候选文件)准备当前提交的对象，再试链接。旧相机对象无法满足下述组合内核摘要。
 
-在 `e43bd75` 和 `8b77523` 的源码上复建的 I v0.15.0 全量摘要为 `acbf044dacb6f382d16a43cca3e2f46958aff41c5dd5951c5b81b623e6a19ec6`。该版本可从历史提交单独复验。当前构建只接受表中的 v0.17.0 摘要。
+在 `e43bd75` 和 `8b77523` 的源码上复建的 I v0.15.0 全量摘要为 `acbf044dacb6f382d16a43cca3e2f46958aff41c5dd5951c5b81b623e6a19ec6`。该版本可从历史提交单独复验。当前构建只接受表中的 v0.17.1 摘要。
+
+v0.17.0 的组合内核摘要为 `2d4abc5d76be87abcaad35aaa8d0ea4634b11ca7b1309c2b1131a3efcccfcfa2`。在同一 E 基线上，v0.17.1 的两次独立链接结果完全一致。相比 v0.17.0，仅有 136 个 prelink 元数据字节和 29 个 kmod_info 版本字节不同。TM03 的内屏修复在组合内核通过检查后才加入，不能用旧组合内核代替。
 
 在相同 E 内核上对比 `8b77523` 与 `28ab1f2`，197 个实际链接的输入对象中，代码变化限于 NativeUfs、相机、DP Bridge 和音频四个对象。其余模块的指令差异均能归到链接重定位，导入、导出和对象所属模块不变。对同一组对象只切换本地版号，差异为 136 个 prelink 元数据字节和 29 个 kmod_info 版本字节。0.17.0 的两次隔离试链接逐字节一致，在 `0ca70ce` 所对应的源码树再次复现。
 

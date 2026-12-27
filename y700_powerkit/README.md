@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
 # TB322FC · TurnipMetal 与 PowerKit 05
 
-**v0.17.0 只支持离线核验。** 本页的更新和回退步骤仅适用于原先已支持的版本。新工具不会据此开放 v0.17.0 的设备写入。[版本限制](../y700_ota/README.md)
+**v0.17.0 和 v0.17.1 只支持离线核验。** 本页的更新和回退步骤仅适用于原先已支持的版本。新工具不会据此开放这两个版本的设备写入。[版本限制](../y700_ota/README.md)
 
 TurnipMetal 03 的四档候选保留 05 的策略，新增显示带宽管理和内屏抓取。请配套使用同一输出目录的 `tools/y700-ota`，旧工具会拒绝新增的 `native-gop-display-shot=1` 参数。仅在目标机需要截图时运行 `sudo tools/gop-shot --stdout > panel.png`，请保护好生成的文件。工具通过 Metal 解压原始帧，抓取时切帧会返回忙，静止画面后重试。
 

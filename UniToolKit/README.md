@@ -1,9 +1,11 @@
 <!-- SPDX-License-Identifier: LicenseRef-MITNC-1.1 -->
 # UniToolKit · TB322FC 传感器参数采集与打包工具
 
-**UniToolKit v0.17.0** 适用于联想拯救者 Y700 第四代（TB322FC / SM8750）。工具提供 Windows、macOS 和 Linux 的本地采集与归档入口。本版仅在 macOS 上完成主机单测与工具源码 ZIP 验证。设备采集只用替身测试，实机启动、更新、回退和首装均待验收。请勿依据预检结果或随附工具直接安装。
+**UniToolKit v0.17.1** 适用于联想拯救者 Y700 第四代（TB322FC / SM8750）。工具提供 Windows、macOS 和 Linux 的本地采集与归档入口。本版仅在 macOS 上完成主机单测与工具源码 ZIP 验证。设备采集只用替身测试，实机启动、更新、回退和首装均待验收。请勿依据预检结果或随附工具直接安装。
 
 **只含源码与脚本。** 发布归档不包含 Apple 系统镜像、联想/高通固件、本机传感器参数或任何构建产物；这些内容只在本机生成和使用，请遵守随附的 `NOTICE` 与仓库中 `y700_build/README.md` 的分发限制。
+
+**内屏启动修复随 Y700 v0.17.1 仓库源码提供。** 若 v0.17.0 启动时在 120 → 165 Hz 切换处退出，请从同标签完整仓库重新构建 TM03。仅更新工具或重新打包已有 BOOT.BIN 不会改变显示驱动。两版均未开放机内 OTA 写入。
 
 ## 获取与运行
 
@@ -19,7 +21,7 @@ py -3 -B -m unitoolkit --version
 py -3 -B -m unitoolkit --help
 ```
 
-需要 Python 3.11+，仅用标准库。版本命令应输出 `UniToolKit 0.17.0`。需要重新打包工具本身时见[发布归档](#4-打包-unitoolkit-发布归档)。
+需要 Python 3.11+，仅用标准库。版本命令应输出 `UniToolKit 0.17.1`。需要重新打包工具本身时见[发布归档](#4-打包-unitoolkit-发布归档)。
 
 ### 离线核验下载的工具
 
@@ -27,10 +29,10 @@ py -3 -B -m unitoolkit --help
 
 ```sh
 PYTHONPATH=UniToolKit python3 -B -m unitoolkit verify-release \
-  ../release-unitoolkit/0.17.0/UniToolKit-0.17.0.zip --expected-sha256 "$EXPECTED_SHA256"
+  ../release-unitoolkit/0.17.1/UniToolKit-0.17.1.zip --expected-sha256 "$EXPECTED_SHA256"
 ```
 
-该命令只读本地文件，先比对整包摘要和两个外部校验文件，再核对 ZIP 内的文件名、普通文件权限、版本及两层 `SHA256SUMS`。不会联网、解压或执行包内程序。核验历史归档时显式传 `--version 0.15.0`，旧版文件名和包内版本都带 `v` 时传 `--version v0.15.0`。任一项不符即停止。随包摘要只能帮助发现损坏，不能独立证明来源。
+该命令只读本地文件，先比对整包摘要和两个外部校验文件，再核对 ZIP 内的文件名、普通文件权限、版本及两层 `SHA256SUMS`。不会联网、解压或执行包内程序。核验历史归档时显式传 `--version 0.17.0` 或 `--version 0.15.0`，旧版文件名和包内版本都带 `v` 时传 `--version v0.15.0`。任一项不符即停止。随包摘要只能帮助发现损坏，不能独立证明来源。
 
 也可在下载目录、解压根目录和解压后的 `UniToolKit/` 分别复核对应清单。
 
@@ -120,13 +122,13 @@ persist.img                       # 仅 --keep-persist 时保留
 
 ## 3. 自动打包
 
-清单中的 `toolkit_version` 为 0.17.0。`pack ota`、`pack full` 和 `pack all` 默认要求候选版本与工具版本一致。**历史候选必须显式传入匹配的 `--version 0.15.0` 或 `--version 0.14.9`**。参数可带 `v` 前缀和 `-test` 后缀，清单的 `version` 保留匹配的标签。缺省时发现旧输入或显式版本不符都会停止。打包不会修改 BOOT.BIN、升级驱动或改变固定上游依赖与 26C62 基线。
+清单中的 `toolkit_version` 为 0.17.1。`pack ota`、`pack full` 和 `pack all` 默认要求候选版本与工具版本一致。**历史候选必须显式传入匹配的 `--version 0.17.0`、`--version 0.15.0` 或 `--version 0.14.9`**。参数可带 `v` 前缀和 `-test` 后缀，清单的 `version` 保留匹配的标签。缺省时发现旧输入或显式版本不符都会停止。打包不会修改 BOOT.BIN、升级驱动或改变固定上游依赖与 26C62 基线。
 
 以下命令在仓库根目录执行（`PYTHONPATH=UniToolKit` 让 `python3 -m unitoolkit` 找到模块）；在解压的发布归档里可改为进入 `UniToolKit/` 目录后直接运行 `python3 -m unitoolkit`。Windows PowerShell 下把 `PYTHONPATH=UniToolKit python3 -B` 换成 `$env:PYTHONPATH='UniToolKit'; py -3 -B`（或进入 `UniToolKit` 目录运行 `py -3 -B -m unitoolkit`）。`CANDIDATE` 是构建输出目录（含 `EFI/DARWIN/BOOT.BIN`、`EFI/DARWIN/erhai-sensors.pack`、必需的 `SHA256SUMS` 与可选 `boot-args.txt`），例如 `../turnip-build/TB322FC-TurnipMetal-03` 或 `../turnip-build/TB322FC-TM03-PowerKit-05/safe`。
 
 ### 只读检查候选
 
-从可信构建记录取得 BOOT.BIN 的独立 SHA-256，设为 `BOOT_SHA256`。以下命令默认期望 0.17.0。核对历史候选时加 `--version 0.15.0` 或 `--version 0.14.9`。
+从可信构建记录取得 BOOT.BIN 的独立 SHA-256，设为 `BOOT_SHA256`。以下命令默认期望 0.17.1。核对历史候选时加 `--version 0.17.0`、`--version 0.15.0` 或 `--version 0.14.9`。
 
 ```sh
 PYTHONPATH=UniToolKit python3 -B -m unitoolkit verify-candidate \
@@ -171,7 +173,7 @@ PYTHONPATH=UniToolKit python3 -B -m unitoolkit pack full \
 
 对照 `y700_build/full.py` 的 TB322FC 清单，工具检查 `requires_unlocked_bl=true`、`device_writes=false` 和 `directly_flashable=false`。这些字段不能证明设备已经解锁。归档中的共享 BOOT.BIN 必须与候选同版。拒绝清单重复字段、重复路径、越界路径和符号链接。`pack all` 在生成两种包之前核对共享版本，`--prefix` 仅接受文件名前缀。
 
-**从零安装会重新分区并清空数据。** 原厂首装仍需在目标机核实解锁状态、底包与分区表，完成独立引导试启动与 9008 写入验收。请遵守 `manifest.json` 中的 `directly_flashable=false`，勿把归档交给 9008 工具直接刷入。详见 [y700_build/README.md](https://github.com/MrCashmere/Y700-macOS/blob/v017-y700/y700_build/README.md)。
+**从零安装会重新分区并清空数据。** 原厂首装仍需在目标机核实解锁状态、底包与分区表，完成独立引导试启动与 9008 写入验收。请遵守 `manifest.json` 中的 `directly_flashable=false`，勿把归档交给 9008 工具直接刷入。详见 [y700_build/README.md](https://github.com/MrCashmere/Y700-macOS/blob/v0.17.1/y700_build/README.md)。
 
 ### 一次生成两种包
 
@@ -184,15 +186,15 @@ PYTHONPATH=UniToolKit python3 -B -m unitoolkit pack all \
 
 ## 4. 打包 UniToolKit 发布归档
 
-在仓库根目录运行，目标目录须为新目录或空目录。仓库与工具的 `VERSION` 必须一致。`--version` 和 `--tag` 仅用于核对，均可传 `0.17.0` 或 `v0.17.0`。文件名和包内版本统一使用 `0.17.0`。
+在仓库根目录运行，目标目录须为新目录或空目录。仓库与工具的 `VERSION` 必须一致。`--version` 和 `--tag` 仅用于核对，均可传 `0.17.1` 或 `v0.17.1`。文件名和包内版本统一使用 `0.17.1`。
 
 ```sh
-PYTHONPATH=UniToolKit python3 -B -m unitoolkit release --out ../release-unitoolkit/0.17.0
+PYTHONPATH=UniToolKit python3 -B -m unitoolkit release --out ../release-unitoolkit/0.17.1
 ```
 
 本地运行后输出 `UniToolKit-<版本>.zip`、`UniToolKit-<版本>.zip.sha256`、`SHA256SUMS` 与 `RELEASE_NOTES.md`。归档内是 `UniToolKit/` 自包含源码（含本测试文件与 `SHA256SUMS`），含随附许可与 NOTICE。发布命令在返回成功前执行上述离线核验。解压后可在 `UniToolKit/` 中重打包，程序会先核对随附清单。源码 ZIP 不需要 Git、提交记录或网络。
 
-[Linux 发布工作流](https://github.com/MrCashmere/Y700-macOS/blob/v017-y700/.github/workflows/release.yml)在上传前运行归档复验。GitHub Release 发布时会核对标签，并将工具归档上传到该 Release。`workflow_dispatch` 只上传为工作流制品。
+[Linux 发布工作流](https://github.com/MrCashmere/Y700-macOS/blob/v0.17.1/.github/workflows/release.yml)在上传前运行归档复验。GitHub Release 发布时会核对标签，并将工具归档上传到该 Release。`workflow_dispatch` 只上传为工作流制品。
 
 ## 离线测试
 
@@ -200,13 +202,13 @@ PYTHONPATH=UniToolKit python3 -B -m unitoolkit release --out ../release-unitoolk
 
 ```sh
 python3 -B UniToolKit/test_unitoolkit.py
-python3 -B y700_ci/test_toolkit_archive.py ../release-unitoolkit/0.17.0
+python3 -B y700_ci/test_toolkit_archive.py ../release-unitoolkit/0.17.1
 ```
 
-[归档复验程序](https://github.com/MrCashmere/Y700-macOS/blob/v017-y700/y700_ci/test_toolkit_archive.py) 从当前提交独立构建，逐字节比对 ZIP、两份外部校验文件和发布说明。核对包内每个源文件之后，它在临时目录中加入仓库的两份参考程序，运行解压后的测试，再用解压出的源码重建归档。缺少参考测试或出现跳过都会导致复验失败。
+[归档复验程序](https://github.com/MrCashmere/Y700-macOS/blob/v0.17.1/y700_ci/test_toolkit_archive.py) 从当前提交独立构建，逐字节比对 ZIP、两份外部校验文件和发布说明。核对包内每个源文件之后，它在临时目录中加入仓库的两份参考程序，运行解压后的测试，再用解压出的源码重建归档。缺少参考测试或出现跳过都会导致复验失败。
 
 只有 ZIP 时，可以在解压根目录执行第一条命令。此时缺少仓库的两个参考程序，传感器生成器与 ext4 解析器的两项交叉核对会显示跳过。其余测试用合成数据和模拟的 `adb`、`fastboot`、`qdl` 检查采集、归档和拒绝路径，不连接设备。
 
 ## 来源与许可
 
-SSCPACK1 格式与 ext4 解析规则来自本仓库既有实现：[make-erhai-sensor-pack.py](https://github.com/MrCashmere/Y700-macOS/blob/v017-y700/y700-macos/drivers/soc/sensors/make-erhai-sensor-pack.py)（BSD-2-Clause-Patent，UniXNU contributors 与 Leo Zhang）和 [make_y700_sensor_pack.py](https://github.com/MrCashmere/Y700-macOS/blob/v017-y700/y700_sdhc/make_y700_sensor_pack.py)（BSD-2-Clause-Patent）。UniToolKit 新增代码使用 [MITNC 1.1](https://github.com/MrCashmere/Y700-macOS/blob/v017-y700/LICENSES/LicenseRef-MITNC-1.1.txt)（MIT + No Capture License，源码可见许可）。解压后可在本目录的 `LICENSES/LicenseRef-MITNC-1.1.txt` 和 `NOTICE` 离线查看许可与署名。
+SSCPACK1 格式与 ext4 解析规则来自本仓库既有实现：[make-erhai-sensor-pack.py](https://github.com/MrCashmere/Y700-macOS/blob/v0.17.1/y700-macos/drivers/soc/sensors/make-erhai-sensor-pack.py)（BSD-2-Clause-Patent，UniXNU contributors 与 Leo Zhang）和 [make_y700_sensor_pack.py](https://github.com/MrCashmere/Y700-macOS/blob/v0.17.1/y700_sdhc/make_y700_sensor_pack.py)（BSD-2-Clause-Patent）。UniToolKit 新增代码使用 [MITNC 1.1](https://github.com/MrCashmere/Y700-macOS/blob/v0.17.1/LICENSES/LicenseRef-MITNC-1.1.txt)（MIT + No Capture License，源码可见许可）。解压后可在本目录的 `LICENSES/LicenseRef-MITNC-1.1.txt` 和 `NOTICE` 离线查看许可与署名。

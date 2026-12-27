@@ -13,6 +13,6 @@ from pathlib import Path
 
 # A standalone copy must never inherit a surrounding checkout's version.
 __version__ = (Path(__file__).resolve().parents[1] / "VERSION").read_text(encoding="ascii").strip()
-if __version__ != "0.17.0":
+if __version__ != "0.17.1":
     raise ValueError("UniToolKit/VERSION 与工具源码版本不一致")
 __all__ = ["__version__"]

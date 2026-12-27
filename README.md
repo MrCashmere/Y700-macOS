@@ -1,19 +1,25 @@
 # macOS on Lenovo Legion Y700 Gen 4
 
-联想拯救者 Y700 第四代（elden / Snapdragon 8 Elite）的实验性 macOS 移植，目标机型为国行 TB322FC。本分支为 **[I 系列 v0.17.0](VERSION) 源码候选**，默认图形栈为 [TurnipMetal 03](y700_turnipmetal/README.md#turnipmetal-03)。[UniToolKit v0.17.0](UniToolKit/README.md) 提供 Windows、macOS 和 Linux 本地采集与打包工具。
+联想拯救者 Y700 第四代（elden / Snapdragon 8 Elite）的实验性 macOS 移植，目标机型为国行 TB322FC。本分支为 **[I 系列 v0.17.1](VERSION) 源码候选**，默认图形栈为 [TurnipMetal 03](y700_turnipmetal/README.md#turnipmetal-03)。[UniToolKit v0.17.1](UniToolKit/README.md) 提供 Windows、macOS 和 Linux 本地采集与打包工具。
 
-## v0.17.0 的验证范围
+## v0.17.1 内屏启动修复
 
-本分支为 `v017-y700`。Y700 本地版本与 UniToolKit 均为 0.17.0。系统仍按 macOS 27.3（26C62）准备，TM03 仍从固定的 v0.15.0 源码及经核验的对象开始构建。
+部分 TB322FC 在首次启动时会从 120 Hz 切换到 165 Hz。v0.17.0 在两路计数使能寄存器都读到零时拒绝切换，导致 WindowServer 退出。v0.17.1 会先确认两路帧计数和扫描行都在推进，再按原流程校验带宽、锁存和时序。默认保留 60、90、120、165 Hz。
+
+**使用修复需要从本版源码重建 TM03。** [UniToolKit](UniToolKit/README.md) 的 ZIP 仅提供采集、检查与打包工具。重新打包旧 BOOT.BIN 无法更新驱动。机内 OTA 对 v0.17.0 和 v0.17.1 仅支持离线核验。
+
+## v0.17.1 的验证范围
+
+Y700 本地版本与 UniToolKit 均为 0.17.1。系统仍按 macOS 27.3（26C62）准备，TM03 仍从固定的 v0.15.0 源码及经核验的对象开始构建。
 
 | 路径 | 变更与证据 |
 | --- | --- |
 | FC 与 TM03 | 独立外屏页表与故障定位、双屏 GPU 等待、开放 GOP 同会话恢复、普通电池通知节流、UFS 回调栈、DP 音频和相机同步。保留双 VIG QSEED4、双 USB-C、2K240 DSC、停流确认及原厂保护。主机模型和离线试链接见[构建记录](y700_build/README.md)。 |
 | 无线 | Wi-Fi DTIM 和蓝牙 HCI 改动已在驱动源码上回放。现有 I 版无线预编译对象仍沿用原输入，两者须分别验收。 |
 | 图形 | [Metal 配对候选](y700_turnipmetal/metal_candidate/README.md)独立重编译编译器、Mesa 和驱动，验证纹理、颜色、模板、计算和重心坐标。[GPU 多环调度](y700_turnipmetal/scheduler/README.md)仅有独立主机模型。两者均未替换默认图形组件。 |
-| 工具 | [UniToolKit](UniToolKit/README.md) 仅发布工具源码、测试、文档和许可。校验涵盖文件内容、版本、两份参考实现和重打包一致性。v0.17.0 的 [OTA](y700_ota/README.md) 仅支持离线核验。 |
+| 工具 | [UniToolKit](UniToolKit/README.md) 仅发布工具源码、测试、文档和许可。校验涵盖文件内容、版本、两份参考实现和重打包一致性。v0.17.1 的 [OTA](y700_ota/README.md) 仅支持离线核验。 |
 
-**本版实机验收为 pending。** 没有发布系统镜像、首装或升级包。Night Shift 实际观感、蓝牙和 Wi-Fi 生命周期、出光、休眠、功耗与图形应用均待同机验证。历史机型、启动和回读数据不作为本版实机证据。
+在一台 TB322FC 上，基于 v0.17.0 并带有相同显示补丁的本地构建完成 120 → 165 Hz 切换，进入桌面并通过 360 秒启动保护检查。v0.17.1 标签构建尚未单独上机。触控、Night Shift 观感、外接显示、蓝牙、Wi-Fi、休眠和功耗仍待实测。未发布系统镜像或刷机包。
 
 ## v0.15.0 历史更新
 
@@ -102,12 +108,12 @@
 
 ```sh
 python3 -B UniToolKit/test_unitoolkit.py
-PYTHONPATH=UniToolKit python3 -B -m unitoolkit release --out ../release-unitoolkit/0.17.0
-(cd ../release-unitoolkit/0.17.0 && shasum -a 256 -c SHA256SUMS)
-python3 -B y700_ci/test_toolkit_archive.py ../release-unitoolkit/0.17.0
+PYTHONPATH=UniToolKit python3 -B -m unitoolkit release --out ../release-unitoolkit/0.17.1
+(cd ../release-unitoolkit/0.17.1 && shasum -a 256 -c SHA256SUMS)
+python3 -B y700_ci/test_toolkit_archive.py ../release-unitoolkit/0.17.1
 ```
 
-输出包括 `UniToolKit-0.17.0.zip`、单独的 SHA-256 文件、校验清单和发布说明。解压后进入 `UniToolKit/`，运行 `python3 -B -m unitoolkit --version` 核对版本。
+输出包括 `UniToolKit-0.17.1.zip`、单独的 SHA-256 文件、校验清单和发布说明。解压后进入 `UniToolKit/`，运行 `python3 -B -m unitoolkit --version` 核对版本。
 
 ### 新工作目录构建 TurnipMetal 03
 
@@ -116,7 +122,7 @@ python3 -B y700_ci/test_toolkit_archive.py ../release-unitoolkit/0.17.0
 ```bash
 set -euo pipefail
 umask 077
-git clone --single-branch --branch v017-y700 https://github.com/MrCashmere/Y700-macOS.git latest
+git clone --single-branch --branch main https://github.com/MrCashmere/Y700-macOS.git latest
 cd latest
 python3 -B y700_build/test_build.py
 python3 -B -u y700_build/pipeline.py fetch
@@ -129,7 +135,7 @@ python3 -B y700_build/full.py matrix
 
 ### 历史 I 工作目录的文件更新流程
 
-第 3 步检出旧提交以复现固定的 I v0.14.9 输入，完成后切回 `v017-y700`。已有原版 v4 和厂包的新构建请使用上面的入口。
+第 3 步检出旧提交以复现固定的 I v0.14.9 输入，完成后切回 `main`。已有原版 v4 和厂包的新构建请使用上面的入口。
 
 | 已有输入 | 可以完成的工作 |
 | --- | --- |
@@ -148,7 +154,7 @@ python3 -B y700_build/full.py matrix
 ```bash
 set -euo pipefail
 umask 077
-git clone --branch v017-y700 --single-branch https://github.com/MrCashmere/Y700-macOS.git latest
+git clone --branch main --single-branch https://github.com/MrCashmere/Y700-macOS.git latest
 git clone --branch v0.15.0 --depth 1 https://github.com/yzddmr6/onepluspad-2pro-macos.git turnip-upstream-015
 cd latest
 python3 -B -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) and __debug__ else "需要 Python 3.11+ 并开启断言")'
@@ -194,7 +200,7 @@ export Y700_UNICORN_PYTHON=/usr/bin/python3
 
 已有匹配的完整 I 工作目录时直接去第 4 步。新建时使用独立的工作目录，保留已有的 I 和 `private/` 备份。替换示例中的两个设备输入路径。`inputs.py` 会在 `../peripheral-build/private/` 写入本机传感器包和马达波形。
 
-下面的命令在全新检出中暂时切换到 I 版提交，使用提交日期生成版本记录，完成后回到 `v017-y700`。若在本地阅读 README，请先保留本页副本，切换提交时文档也会跟着切换。
+下面的命令在全新检出中暂时切换到 I 版提交，使用提交日期生成版本记录，完成后回到 `main`。若在本地阅读 README，请先保留本页副本，切换提交时文档也会跟着切换。
 
 <details>
 <summary>展开 I v0.14.9 构建和打包命令</summary>
@@ -236,7 +242,7 @@ python3 -B y700_peripherals/build.py upstream
 python3 -B y700_peripherals/build.py combined
 python3 -B y700_peripherals/bundle.py
 unset SOURCE_DATE_EPOCH
-git switch v017-y700
+git switch main
 ```
 
 </details>
@@ -257,7 +263,7 @@ git switch v017-y700
 
 ### 4. 构建 TurnipMetal 03 候选文件
 
-开始前请确认已经回到 `v017-y700`。历史 I 的 BOOT 和 Project 只作固定输入。新版组合内核还要使用当前提交编译的相机对象。[lab.py](y700_turnipmetal/lab.py#L406) 把 `camera/` 链接到临时目录，[外设构建](y700_peripherals/additions.py#L108) 直接取其中的 `camera/native-kexts`。第 3 步生成的旧对象会使[组合内核摘要检查](y700_turnipmetal/lab.py#L212)失败。
+开始前请确认已经回到 `main`。历史 I 的 BOOT 和 Project 只作固定输入。新版组合内核还要使用当前提交编译的相机对象。[lab.py](y700_turnipmetal/lab.py#L406) 把 `camera/` 链接到临时目录，[外设构建](y700_peripherals/additions.py#L108) 直接取其中的 `camera/native-kexts`。第 3 步生成的旧对象会使[组合内核摘要检查](y700_turnipmetal/lab.py#L212)失败。
 
 请先保留完整的原始工作目录。在**另一份独立工作目录**按第 2 步准备当前检出、工具链、`work/` 和本地输入。复用历史 I 的 `combined/`、`apps-exp/VERSION`、`host-deps/`、`perf/`、`private/` 及必要的链接目标。不要带入原来的 `camera/` 目录或同名链接。I 版 ZIP 缺少这些中间文件。已有 I 输入时也要在当前检出中生成本地 PHY 表。新建 I 则按[独立重建流程](y700_build/README.md#在空目录构建)执行，`pipeline.py` 已负责相机编译、审计及 `--rebuilt-i` 收据校验。
 
@@ -277,7 +283,7 @@ SUMS
 
 ```bash
 set -euo pipefail
-test "$(git branch --show-current)" = v017-y700
+test "$(git branch --show-current)" = main
 test -z "$(git status --porcelain)"
 out="$(cd .. && pwd)/peripheral-build/i"
 test -d "$out/combined"

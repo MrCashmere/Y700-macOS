@@ -1,8 +1,10 @@
 # TB322FC 的 TurnipMetal 合并实验
 
-当前板级版本为 [v0.17.0](../VERSION)。手工流程使用的历史输入基线为 [Y700 I v0.14.9](https://github.com/MrCashmere/Y700-macOS/commit/5ec89c0fac51f32ab9265ff08a7682025e01b318)，图形栈固定到[一加 v0.15.0 预览版](https://github.com/yzddmr6/onepluspad-2pro-macos/releases/tag/v0.15.0) 的 [c5dee36](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/c5dee36fa8637bc6b558168fc0609f5ae8750547)。
+当前板级版本为 [v0.17.1](../VERSION)。手工流程使用的历史输入基线为 [Y700 I v0.14.9](https://github.com/MrCashmere/Y700-macOS/commit/5ec89c0fac51f32ab9265ff08a7682025e01b318)，图形栈固定到[一加 v0.15.0 预览版](https://github.com/yzddmr6/onepluspad-2pro-macos/releases/tag/v0.15.0) 的 [c5dee36](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/c5dee36fa8637bc6b558168fc0609f5ae8750547)。
 
-**v0.17.0 分支**保留 26C62、原 GPU 帧等待及既有的驱动签名和缓存校验。新[编译器配对验证](metal_candidate/README.md)和[调度模型](scheduler/README.md)独立运行。默认安装流程没有改用它们。外屏 L3 分配与内屏表分开，失败时不向外屏发布无效映射。主机回放不能证明实机性能、应用兼容性、色彩或插拔表现。
+**内屏刷新率**　TB322FC 可在两路 `COUNT_EN` 同时读零时继续扫描。切档入口按 `DpuSlices.h` 的计数采样规则，在现有 50 ms 上限内确认两侧扫描行变化、帧各推进至少两次且差值不超过一帧。两路使能读数必须在事务内保持一致。带宽申请后的安全窗口和锁存后的双路时序回读仍须通过。该检查不改写计数使能寄存器。
+
+**v0.17.1**保留 26C62、原 GPU 帧等待及既有的驱动签名和缓存校验。新[编译器配对验证](metal_candidate/README.md)和[调度模型](scheduler/README.md)独立运行。默认安装流程没有改用它们。外屏 L3 分配与内屏表分开，失败时不向外屏发布无效映射。主机回放不能证明实机性能、应用兼容性、色彩或插拔表现。
 
 **TurnipMetal 02 曾在 TB322FC 上进入桌面，机主确认内屏画面和触摸正常。** TurnipMetal 02 已记录内屏首个 UBWC 压缩帧。DP 720p、1080p、QHD 和 UHD 的压缩路径目前只通过主机模拟，QHD / UHD 直扫默认关闭。脚本不连接平板，默认只做离线链接，显式指定 `--boot` 才生成本地候选文件。主线打包仍要求原来的 NativeAdrenoMetal。[仅用公开源码复验](#仅用公开源码复验) · [本地构建和回读](#本地构建和回读启动候选文件) · [来源与许可](#来源与许可)
 
@@ -182,7 +184,7 @@ python3 -Bu y700_turnipmetal/texture_driver.py /path/to/mesa.git /path/to/new/Tu
 
 ## 完整离线链接
 
-新候选将 v0.17.0 写入本地驱动、设备树、菜单与 Project 文件。手工流程只在临时副本更新历史输入。`--rebuilt-i` 复用已核验的新 I 构建。回读旧镜像时，只有五份固定历史包及 [A16 七份候选](previous_release.py) 的完整 BOOT 摘要与实验选项、策略全部匹配，才采用原来的 v0.14.9 身份。两组各自的 Metal、视频、温控与截图校验保持独立。
+新候选将 v0.17.1 写入本地驱动、设备树、菜单与 Project 文件。手工流程只在临时副本更新历史输入。`--rebuilt-i` 复用已核验的新 I 构建。回读旧镜像时，只有五份固定历史包及 [A16 七份候选](previous_release.py) 的完整 BOOT 摘要与实验选项、策略全部匹配，才采用原来的 v0.14.9 身份。两组各自的 Metal、视频、温控与截图校验保持独立。
 
 新 TM03 构建（含 PowerKit 和 `--ports`）使用[签名配对检查](texture_bundle.py)。首次手工链接前运行 `python3 -Bu y700_build/pipeline.py fetch` 准备公开输入，并按上节准备编译环境。位于 `../cache/` 的驱动缓存缺失时，`lab.py` 仅从本地固定源码重编。它先核对发行包，再在临时副本中替换驱动并重签。编译器、缓存身份和 Info.plist 都沿用原文件。
 
@@ -222,7 +224,7 @@ python3 -B -u y700_turnipmetal/lab.py --tm03 --verify "$out"
 
 [boot_image.py](boot_image.py) 只挂载临时文件中的 Project 卷，沿用六个文件的原有 inode，按新插件的目录和权限写入。使用已有签名更新 Project 清单，保留系统的三个信任层。卸载后检查 APFS、压缩与还原，复用 I 版封装流程。回读从 BOOT.BIN 重新解析四段长度，核对内核及外设、设备树、启动参数、Data、Project 全部文件、代码签名、触控坐标和传感器包。
 
-候选目录包含 `EFI/DARWIN/BOOT.BIN`、`EFI/DARWIN/erhai-sensors.pack`、`SHA256SUMS` 和 `boot-args.txt`。保留 I 系列及显示、外设参数，使用本地 v0.17.0 版本标识。v0.15.0 GPU 使用 `sm8750-gpu-mem-ws-reserve-mib=1536` 保留窗口服务的显存额度，移除旧驱动专用的五项参数。默认未启用 `ydu=1`。BOOT.BIN 是引导程序读取的文件，长度会变化，请勿将它作为原始分区镜像或套用等长差分。上述输出仅供本机使用，不随仓库发布。
+候选目录包含 `EFI/DARWIN/BOOT.BIN`、`EFI/DARWIN/erhai-sensors.pack`、`SHA256SUMS` 和 `boot-args.txt`。保留 I 系列及显示、外设参数，使用本地 v0.17.1 版本标识。v0.15.0 GPU 使用 `sm8750-gpu-mem-ws-reserve-mib=1536` 保留窗口服务的显存额度，移除旧驱动专用的五项参数。默认未启用 `ydu=1`。BOOT.BIN 是引导程序读取的文件，长度会变化，请勿将它作为原始分区镜像或套用等长差分。上述输出仅供本机使用，不随仓库发布。
 
 ## 真机验收顺序
 

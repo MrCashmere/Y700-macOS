@@ -49,7 +49,7 @@ int main(void) {
         prefs.showPanelCompute = prefs.showPanelNetwork = prefs.showPanelPower = YES;
         prefs.showPanelBootSwitch = prefs.expandAllDetails = YES;
         ErhaiStatusPopoverController *ctrl = [[ErhaiStatusPopoverController alloc]
-            initWithAppVersion:@"0.17.0" macOSLabel:@"host" commitShort:nil prefs:prefs];
+            initWithAppVersion:@"0.17.1" macOSLabel:@"host" commitShort:nil prefs:prefs];
         NSView *container = ctrl.view.subviews.firstObject;
         [ctrl updateBootSwitchHaveLinux:YES haveAndroid:YES pendingNext:@"linux"];
         [ctrl updateTorchAvailable:YES lit:NO milliamps:0];

@@ -74,7 +74,7 @@ def reject(label, check, *args, **kwargs):
 
 
 def release_matrix(base):
-    versions = ('0.14.9', '0.15.0', '0.17.0')
+    versions = ('0.14.9', '0.15.0', '0.17.0', '0.17.1')
     commit = 'abcdef012345'
     with TemporaryDirectory() as tmp, patch.object(release, 'revision', return_value=commit):
         root = Path(tmp)
@@ -90,7 +90,7 @@ def release_matrix(base):
         dt = release.stamp_tree(record, commit)
 
         def at(data, version):
-            return data.replace(b'0.17.0', version.encode())
+            return data.replace(b'0.17.1', version.encode())
 
         accepted = []
         with redirect_stdout(StringIO()):
@@ -104,7 +104,7 @@ def release_matrix(base):
                     continue
                 assert revision == commit
                 accepted.append((kc, tree, app, version))
-        assert accepted == [('0.17.0',)*4], accepted
+        assert accepted == [('0.17.1',)*4], accepted
         for tree in (dt + dt, dt[:-1], dt.replace(commit.encode(), b'012345abcdef')):
             reject('mismatched ADT revision or property', release.check_version, root, tree)
         # A stale copy elsewhere cannot stand in for either active file.
@@ -122,7 +122,7 @@ def release_matrix(base):
                     'Y700ProjectURL', 'Y700Release'):
             info.write_bytes(plistlib.dumps(dict(plistlib.loads(menu), **{key: '0.15.0'})))
             reject(f'mismatched menu field {key}', release.check_version, root, dt)
-    print('PASS current KC/DT/App/Project identity: 1 accepted, 78 mixed and 2 older sets refused')
+    print('PASS current KC/DT/App/Project identity: 1 accepted, 252 mixed and 3 older sets refused')
 
 
 def project_identity(path):
@@ -168,7 +168,7 @@ def main():
         pass
     else:
         raise AssertionError("Accepted USB audio with no library list")
-    assert release.VERSION == '0.17.0' and release.SERIES == 'I'
+    assert release.VERSION == '0.17.1' and release.SERIES == 'I'
     assert release.PREVIOUS == '0.14.9'
     assert (release.ROOT/'UniToolKit/VERSION').read_text().strip() == release.VERSION
     assert (release.ROOT/'y700-macos/VERSION').read_text().strip() == '0.14.0'
@@ -177,12 +177,13 @@ def main():
     record = release.FIRMWARE_KEY + struct.pack('<I', len(release.BASE)) + release.BASE
     loader = b'firmware-version'.ljust(32, b'\0') + struct.pack('<I', 4) + b'abc\0'
     updated = release.stamp_tree(record + loader, commit)
-    assert updated[36:80] == b'Y700-macOS TB322FC I v0.17.0 (123456789abc)\0'
+    assert updated[36:80] == b'Y700-macOS TB322FC I v0.17.1 (123456789abc)\0'
     old = record.replace(release.BASE, release.previous_firmware())
     assert release.stamp_tree(old + loader, commit, source=release.previous_firmware()) == updated
     assert release.previous_firmware() == updated[36:80].replace(
-        b'0.17.0 (123456789abc)', b'0.14.9 (5ec89c0fac51)')
-    for source in (updated[36:80].replace(b'0.17.0', b'0.15.0'),
+        b'0.17.1 (123456789abc)', b'0.14.9 (5ec89c0fac51)')
+    for source in (updated[36:80].replace(b'0.17.1', b'0.17.0'),
+                   updated[36:80].replace(b'0.17.1', b'0.15.0'),
                    release.previous_firmware().replace(b'5ec89c0fac51', b'abcdef012345')):
         reject('unpinned build input', release.stamp_tree, record.replace(release.BASE, source),
                commit, source=source)
@@ -208,17 +209,18 @@ def main():
             assert meta['NSHumanReadableCopyright'].count('MrCashmere ·') == 1
             assert release.LICENSE.read_bytes() in (out/'NOTICE').read_bytes()
         project_identity(out/'VERSION')
-        for version in ('0.14.9', '0.15.0'):
+        for version in ('0.14.9', '0.15.0', '0.17.0'):
             info.write_bytes(plistlib.dumps(dict(meta, CFBundleVersion=version, CFBundleShortVersionString=version)))
             before = {p: p.read_bytes() for p in out.rglob('*') if p.is_file()}
             reject('old menu', release.stage, out)
             assert before == {p: p.read_bytes() for p in out.rglob('*') if p.is_file()}
         (out/'VERSION').unlink()
-        info.write_bytes(plistlib.dumps(dict(CFBundleIdentifier='org.erhai.status', CFBundleVersion='0.15.0',
-                                            CFBundleShortVersionString='0.15.0')))
-        reject('old menu with missing board fields', release.stage, out)
-        assert not (out/'VERSION').exists()
-    print('PASS Y700 I v0.17.0, bounded firmware identity, app metadata and upstream notices')
+        for previous in ('0.15.0', '0.17.0'):
+            info.write_bytes(plistlib.dumps(dict(CFBundleIdentifier='org.erhai.status', CFBundleVersion=previous,
+                                                CFBundleShortVersionString=previous)))
+            reject('old menu with missing board fields', release.stage, out)
+            assert not (out/'VERSION').exists()
+    print('PASS Y700 I v0.17.1, bounded firmware identity, app metadata and upstream notices')
 
 
 if __name__ == '__main__':

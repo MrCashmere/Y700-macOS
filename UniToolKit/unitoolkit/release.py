@@ -46,6 +46,12 @@ UniToolKit 是 TB322FC（Lenovo Legion Y700 Gen 4，SM8750）的本地工具箱�
 `LICENSES/LicenseRef-MITNC-1.1.txt`；引用的既有生成器保持原许可。
 工具支持本地离线运行。本版仅在 macOS 进行主机测试和源码 ZIP 验证。
 
+### 本次修复
+
+同标签的 Y700 源码修复了部分 TB322FC 在启动时切换内屏刷新率导致 WindowServer 退出的问题。
+本 ZIP 只包含工具。要使用显示修复，需从仓库的 v{version} 源码重新构建 TM03。
+下载或重新打包工具不会更改设备上的驱动。v0.17.0 和 v0.17.1 均只支持离线核验，未开放机内 OTA 写入。
+
 ### 功能
 
 - `unitoolkit detect`：列出已连接的 ADB、Fastboot 与 Qualcomm 9008（EDL）设备。
@@ -73,7 +79,7 @@ python3 -B -m unitoolkit --help
 ```
 
 工具版本为 {version}。`pack ota`、`pack full` 和 `pack all` 默认要求候选同版。
-历史候选须显式传入匹配的 `--version 0.15.0` 或 `--version 0.14.9`。打包不会修改 BOOT.BIN。
+历史候选须显式传入匹配的 `--version 0.17.0`、`--version 0.15.0` 或 `--version 0.14.9`。打包不会修改 BOOT.BIN。
 本版只完成主机验证。实机启动、更新、回退与首装均待验收，请勿依据预检结果直接安装。
 
 要复验这四个文件，请从相同提交的仓库根目录运行
@@ -105,7 +111,7 @@ def _add_checksums(payload: dict[str, bytes]) -> None:
 def verify_release(archive: str | Path, expected_sha256: str, version: str = __version__) -> None:
     """Check a download against an independent digest without extracting or executing it."""
     path = Path(archive)
-    if version not in (__version__, "0.15.0", "v0.15.0") or path.name != f"UniToolKit-{version}.zip":
+    if version not in (__version__, "0.17.0", "0.15.0", "v0.15.0") or path.name != f"UniToolKit-{version}.zip":
         raise ReleaseError("归档名称与指定的工具版本不一致")
     if not re.fullmatch(r"[0-9a-fA-F]{64}", expected_sha256):
         raise ReleaseError("需要独立提供的 64 位十六进制 SHA-256")

@@ -66,11 +66,13 @@ let minBoot = 80*1024*1024
 let maxBoot = 300*1024*1024
 let firmwarePrefix = "Y700-macOS TB322FC I v"
 
-// Only offline inspection recognizes 0.17.0. Live preflight and recovery share the original list.
+// Keep the same dependency checks for both offline-only releases. Live
+// preflight and recovery continue to share the original allowlist.
+private let inspectionOnly = ["0.17.1", "0.17.0"]
 private let liveVersions = ["0.15.0", "0.14.9"]
 
 func firmwareVersion(_ value: String, readOnly: Bool = true) -> String? {
-    for version in (readOnly ? ["0.17.0"] + liveVersions : liveVersions) {
+    for version in (readOnly ? inspectionOnly + liveVersions : liveVersions) {
         let prefix = firmwarePrefix + version + " ("
         guard value.hasPrefix(prefix), value.hasSuffix(")") else { continue }
         let revision = value.dropFirst(prefix.count).dropLast()
@@ -224,7 +226,7 @@ func checkKernel(_ kc: Data, ota: Bool, version: String, readOnly: Bool = true) 
                     && row["CFBundleShortVersionString"] as? String == version, "unexpected driver \(id)")
     }
     try require(expected.isEmpty, "incomplete TM02 driver set")
-    if readOnly && version == "0.17.0" {
+    if readOnly && inspectionOnly.contains(version) {
         // verify-base also accepts an OTA profile. Only Touch DMA adds a local edge.
         try require((!ota || touchDMA) && dependencies == (touchDMA ? 48 : 47), "incomplete local dependencies")
     }

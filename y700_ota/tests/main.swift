@@ -477,7 +477,8 @@ func testMounts() throws {
     }
 }
 
-let releases = ["0.14.9", "0.15.0", "0.17.0"]
+let offlineVersions = ["0.17.0", "0.17.1"]
+let releases = ["0.14.9", "0.15.0"] + offlineVersions
 
 func testKernelVersions() throws {
     for version in releases {
@@ -486,7 +487,7 @@ func testKernelVersions() throws {
         let powerKit = try kernelFixture(version,ota:true)
         try checkKernel(powerKit,ota:true,version:version)
         try checkKernel(powerKit,ota:false,version:version)
-        if version == "0.17.0" {
+        if offlineVersions.contains(version) {
             let missing = try kernelFixture(version) { $0[0].removeValue(forKey:"OSBundleLibraries") }
             try refuses("incomplete current dependencies") { try checkKernel(missing,ota:false,version:version) }
             let noTouch = try kernelFixture(version,ota:true) {
@@ -514,7 +515,7 @@ func testKernelVersions() throws {
             try refuses("mixed local dependency") { try checkKernel(mixed,ota:false,version:version) }
         }
     }
-    print("PASS KC/ADT 3 matching pairs, 6 mixed pairs refused, including per-driver version checks")
+    print("PASS KC/ADT 4 matching pairs, 12 mixed pairs refused, including per-driver version checks")
 }
 
 func testPolicy() throws {
@@ -556,13 +557,16 @@ func testPolicy() throws {
             try ok(validFirmware(fw) && firmwareVersion(fw) == version, "paired firmware identity")
         }
     }
-    for rev in ["local-source", "abcdef012345"] {
-        let fw = firmwarePrefix + "0.17.0 (" + rev + ")"
-        try ok(firmwareVersion(fw) == "0.17.0", "read-only 0.17.0 firmware recognition")
-        try ok(!validFirmware(fw), "read-only recognition changed live firmware policy")
+    for version in offlineVersions {
+        for rev in ["local-source", "abcdef012345"] {
+            let fw = firmwarePrefix + version + " (" + rev + ")"
+            try ok(firmwareVersion(fw) == version, "read-only firmware recognition")
+            try ok(!validFirmware(fw), "read-only recognition changed live firmware policy")
+        }
     }
     for bad in ["0.17.0 (abcdef01234)", "0.17.0 (ABCDEF012345)", "0.17.0 (local-source)junk",
-                "0.16.0 (abcdef012345)", "0.17.1 (abcdef012345)", "0.15.1 (abcdef012345)",
+                "0.17.1 (abcdef01234)", "0.17.1 (ABCDEF012345)", "0.17.1 (local-source)junk",
+                "0.16.0 (abcdef012345)", "0.17.2 (abcdef012345)", "0.15.1 (abcdef012345)",
                 "0.14.8 (abcdef012345)", "0.15.0 (1234)",
                 "0.15.0 (ABCDEF012345)", "0.15.0 (local-source)junk"] {
         try ok(!validFirmware(firmwarePrefix + bad) && firmwareVersion(firmwarePrefix + bad) == nil,
@@ -662,7 +666,7 @@ func testImage(_ file: String) throws {
     for other in releases where other != version {
         try refuses("mixed ADT and driver versions") { try checkKernel(kc,ota:false,version:other) }
     }
-    if version == "0.17.0" {
+    if offlineVersions.contains(version) {
         try refuses("offline-only image on live path") { try checkBundle(data,ota:false) }
     } else {
         try ok(try checkBundle(data,ota:false) == seed, "historical base compatibility")
@@ -684,7 +688,7 @@ func testImage(_ file: String) throws {
     if cmd.contains("elden-charge-ctrl=") {
         let ota = try inspectBundle(data,ota:true,liveSize:seed,readOnly:true)
         try ok(ota.seed == seed && ota.version == version, "offline OTA identity")
-        if version == "0.17.0" {
+        if offlineVersions.contains(version) {
             try refuses("offline-only recovery target") { try checkBundle(data,ota:true,liveSize:seed) }
         } else {
             try checkBundle(data,ota:true,liveSize:seed)

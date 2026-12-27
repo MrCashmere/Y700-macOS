@@ -58,7 +58,7 @@ def _boot_version(data: bytes) -> str:
     size, = struct.unpack_from("<I", dt, pos)
     value = dt[pos + 4:pos + 4 + size]
     match = re.fullmatch(
-        rb"Y700-macOS TB322FC I v(0\.14\.9|0\.15\.0|0\.17\.0) \(([0-9a-f]{12}|local-source)\)\0", value
+        rb"Y700-macOS TB322FC I v(0\.14\.9|0\.15\.0|0\.17\.[01]) \(([0-9a-f]{12}|local-source)\)\0", value
     )
     if not match or len(value) != size:
         raise PackageError("BOOT.BIN 的 TB322FC I 版本或修订号无效")

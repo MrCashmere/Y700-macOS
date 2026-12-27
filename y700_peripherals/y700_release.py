@@ -13,7 +13,7 @@ VERSION = (ROOT / 'VERSION').read_text().strip()
 # The letter describes the hardware integration, not the SemVer patch field.
 SERIES = 'I'
 PREVIOUS = '0.14.9'
-if VERSION != '0.17.0':
+if VERSION != '0.17.1':
     raise ValueError('Unexpected TB322FC release version')
 PROJECT = 'Y700-macOS'
 LABEL = f'{PROJECT} {SERIES}'
@@ -69,7 +69,7 @@ def stage(apps):
     if fields.get('CFBundleIdentifier') != 'org.erhai.status':
         raise ValueError('Unexpected menu application')
     # Only a fresh upstream app or a repeat of this release can be staged.
-    labeled = any(fields.get(key) in (PREVIOUS, '0.15.0', VERSION)
+    labeled = any(fields.get(key) in (PREVIOUS, '0.15.0', '0.17.0', VERSION)
                   for key in ('CFBundleVersion', 'CFBundleShortVersionString'))
     if labeled or 'Y700Release' in fields or 'Y700ProjectURL' in fields or (apps/'VERSION').exists():
         check_menu(fields)
