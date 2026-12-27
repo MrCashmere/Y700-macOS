@@ -217,8 +217,15 @@ def parse_unixnu_toml(text: str) -> dict:
     doc = tomllib.loads(text)
     if doc.get("version") != SCHEMA_VERSION:
         raise ValueError(f"Unsupported unixnu.toml schema version: {doc.get('version')!r}")
-    boot = doc.get("boot") or {}
-    entries = doc.get("entry") or []
+    boot = doc.get("boot", {})
+    ui = doc.get("ui", {})
+    entries = doc.get("entry", [])
+    if not isinstance(boot, dict):
+        raise ValueError("Expected a [boot] table in unixnu.toml")
+    if not isinstance(ui, dict):
+        raise ValueError("Expected a [ui] table in unixnu.toml")
+    if not isinstance(entries, list) or not all(isinstance(entry, dict) for entry in entries):
+        raise ValueError("Expected [[entry]] tables in unixnu.toml")
     systems = tuple(e["id"] for e in entries if e.get("id") in SYSTEM_ORDER and e.get("enabled", True))
     if not systems:
         raise ValueError("unixnu.toml contains no operating system entries")
@@ -230,13 +237,17 @@ def parse_unixnu_toml(text: str) -> dict:
         "default": default,
         "timeout": int(boot.get("timeout", DEFAULT_MULTI_TIMEOUT)),
         "fallback_timeout": int(boot.get("fallback_timeout", DEFAULT_FALLBACK_TIMEOUT)),
-        "title": (doc.get("ui") or {}).get("title", "UniXNU"),
+        "title": ui.get("title", "UniXNU"),
         "systems": systems,
         "entries": entries,
     }
 
 
-_DEFAULT_LINE_RE = re.compile(r'^(\s*default\s*=\s*)(?:"(?:\\.|[^"\\])*"|\'[^\']*\')(\s*(?:#.*)?)$', re.M)
+# Only simple single-line string assignments can be edited in place. Never
+# allow a quote inside a multiline string to consume the actual boot line.
+_DEFAULT_LINE_RE = re.compile(
+    r"""^([ \t]*default[ \t]*=[ \t]*)("(?:\\[^\r\n]|[^"\\\r\n])*"|'[^'\r\n]*')[ \t]*(?:#[^\r\n]*)?\r?$""", re.M,
+)
 
 
 def set_default_system(text: str, system_id: str) -> str:
@@ -245,10 +256,21 @@ def set_default_system(text: str, system_id: str) -> str:
     target = system_id.strip().lower()
     if target not in parsed["systems"]:
         raise ValueError(f"Operating system {system_id!r} is not installed (available: {', '.join(parsed['systems'])})")
-    updated, count = _DEFAULT_LINE_RE.subn(rf'\g<1>{_toml_quote(target, "default")}\g<2>', text, count=1)
-    if count != 1 or parse_unixnu_toml(updated)["default"] != target:
-        raise ValueError("Expected a [boot] default = \"...\" assignment in unixnu.toml")
-    return updated
+    for match in _DEFAULT_LINE_RE.finditer(text):
+        # A valid OS name cannot be a boolean. Identify the owner with the
+        # same parser as the reader, including indented or quoted tables.
+        try:
+            prefix = tomllib.loads(text[:match.end(1)] + "false")
+        except tomllib.TOMLDecodeError:
+            continue  # e.g. an open multiline literal containing a fake assignment
+        if prefix.get("boot", {}).get("default") is not False:
+            continue
+        start, end = match.span(2)
+        updated = text[:start] + _toml_quote(target, "default") + text[end:]
+        if parse_unixnu_toml(updated)["default"] == target:
+            return updated
+        break
+    raise ValueError("Expected a [boot] default = \"...\" assignment in unixnu.toml")
 
 
 def _write_atomic(path: Path, content: str) -> None:
