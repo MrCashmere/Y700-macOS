@@ -33,8 +33,10 @@ jobs:
           if [ -n "$RELEASE_TAG" ]; then
             PYTHONPATH=UniToolKit python3 -B -m unitoolkit release \
               --out dist --version "$RELEASE_TAG" --tag "$RELEASE_TAG"
+            python3 -B y700_ci/test_toolkit_archive.py dist --tag "$RELEASE_TAG"
           else
             PYTHONPATH=UniToolKit python3 -B -m unitoolkit release --out dist
+            python3 -B y700_ci/test_toolkit_archive.py dist
           fi
       - name: Upload workflow artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
