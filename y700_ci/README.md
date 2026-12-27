@@ -30,6 +30,18 @@ TM03 基础版主机检查分为 `tm03.board`、`tm03.media`、`tm03.gpu` 和 `t
 
 脚本只执行已与该提交逐字节匹配的源码。传感器的两份参考程序仅在临时验证目录提供，因此解压后的测试可执行两项交叉核对。退出失败、缺少参考测试或出现跳过均会阻止发布。采集测试只使用替身。此项不验证设备、引导镜像或安装。
 
+## 早期显示的只读核对
+
+[几何审计](early_framebuffer.py) 使用固定的 FC 板表和 GOP 文件。每次只检查一种材料，文件必须已存在、来源可信且读取期间保持不变。命令在仓库根目录执行。
+
+| 命令 | 能证明的内容 |
+|---|---|
+| `python3 -B y700_ci/early_framebuffer.py adt "$BOOT_BIN"` | 检查四段长度、唯一的内屏 GOP 路径及 ADT 声明。独立的文件摘要和来源校验仍然必需。 |
+| `python3 -B y700_ci/early_framebuffer.py video "$VIDEO_RECORD"` | 只读已单独保存的 48 字节 DarwinBoot Video 字段。不可把完整内存、引导文件或其他数据当作该记录。 |
+| `python3 -B y700_ci/early_framebuffer.py console "$CONSOLE_LINE"` | 只读一条已脱敏的 NativeGopDisplay 成功读取控制台的记录，不接收整份日志。 |
+
+三种输入的内屏宽高应为 1904 × 3040，行距 7616 字节，像素深度 32 位。成功仅说明对应输入的几何匹配。早期硬件出光、系统卷挂载和 WindowServer 首帧需要各自的证据。
+
 ## 本地第六轮镜像
 
 具备 [I 工作目录和本地依赖](../y700_turnipmetal/README.md#完整离线链接)时，可在同一仓库单独执行以下命令。日志留在本机。
