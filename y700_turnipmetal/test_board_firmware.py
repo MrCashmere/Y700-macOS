@@ -22,6 +22,43 @@ class Profile(unittest.TestCase):
                           for name, size, values in rows], list(fw.GPU_PINS.items()))
         self.assertEqual(len(rows), 4)
 
+    def test_same_release_suffix_cannot_select_another_firmware_batch(self):
+        # Negative metadata only. Origin: chenyuhao0628/legion-y700-gen4-macos,
+        # 0636a686d0443cbca456f5f68eb6bcef52494ad9, Issue 10 (.096_ST_260201).
+        other_zap = bytes.fromhex("3ee30cc124903c930f87b0d003710c59cdd6ab09beb48e5a7847424d3aff3378")
+        other_video = (2392776, bytes.fromhex("10ead4eae61ec6e499b957aee8c79376bffbcd5ce80c12430a39a29e43f6eedb"))
+        pins = {name: sha for name, (_, sha) in fw.GPU_PINS.items()}
+        _, release = fw.vendor_pin(fw.BOARD, fw.ADRENO+'/'+fw.ZAP)
+        common = b"".join(sha for name, sha in pins.items() if name != fw.ZAP)
+        original = common + release
+        fw.validate(common + pins[fw.ZAP], original, pins)
+        # A provider and an inventory agreeing with one another are not
+        # sufficient when both differ from the independently retained board.
+        for zap in (other_zap, other_zap[:-1] + bytes([other_zap[-1] ^ 1])):
+            for image in (pins[fw.ZAP], zap):
+                with self.subTest(provider=zap[:4], member=image[:4]), self.assertRaises(ValueError):
+                    fw.validate(common + zap, original, {**pins, fw.ZAP: image})
+
+        # Vary each field separately, then substitute the whole foreign record.
+        # Keep the path and member correct so the profile check is actually reached.
+        with tempfile.TemporaryDirectory() as tmp:
+            board = Path(tmp).resolve()
+            for name in ('boards/erhai/board.toml', 'pins/vendor-firmware.lock.toml'):
+                path = board/name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes((fw.BOARD/name).read_bytes())
+            self.assertEqual(fw.video_pin(board), fw.I_VIDEO)
+            lock = board/'pins/vendor-firmware.lock.toml'
+            baseline = lock.read_text()
+            old_size, old_digest = fw.I_VIDEO
+            for size, sha in ((other_video[0], old_digest), (old_size, other_video[1]), other_video):
+                lock.write_text(baseline.replace(str(old_size), str(size)).replace(old_digest.hex(), sha.hex()))
+                self.assertEqual(fw.vendor_pin(board, fw.MEMBER), (size, sha))
+                with self.assertRaisesRegex(ValueError, 'VPU board profile'):
+                    fw.video_pin(board)
+            lock.write_text(baseline)
+            self.assertEqual(fw.video_pin(board), fw.I_VIDEO)
+
     def test_unknown_board(self):
         with patch.object(fw.elden, 'manifest', return_value={'elden_inputs': {fw.elden.BOARD: '0'*64}}):
             with self.assertRaisesRegex(ValueError, 'profile'):
