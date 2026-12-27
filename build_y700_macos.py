@@ -88,17 +88,8 @@ for group in build_mod["DRIVER_GROUPS"]:
 
 # Keep kernelcollection-persistent.bin if already built for our Y700 MODULES!
 
-# 4. Preserve already-built & apfsck-verified disk.img if interrupted during cross-fs cache copy
-vol_dir = OUTPUT / "desktop/volumes"
-if all((vol_dir / n).is_file() for n in ("disk.img", "disk.json", "scratch-disk.img")):
-    sys.path.insert(0, str(REPO / "image"))
-    import root_inputs
-    desk_mod = runpy.run_path(str(REPO / "tools/build-support/desktop.py"))
-    if (OUTPUT / "desktop/desktop.toml").is_file() and not (OUTPUT / "desktop/data-recipe.sha256").is_file():
-        dig = desk_mod["_recipe_volume_digests"](OUTPUT / "desktop/desktop.toml")
-        (OUTPUT / "desktop/data-recipe.sha256").write_text(dig["Data"])
-        root_inputs.record(vol_dir, root_inputs.identity(False))
-        print("==> Preserved existing apfsck-verified disk.img (skipping rebuild!)", flush=True)
+# 4. Leave missing disk receipts missing. desktop.drop_stale will rebuild
+# an interrupted image whose writer and recipe cannot be established.
 
 # 5. Run tools/build desktop with fast ext4 ERHAI_PRODUCT_CACHE
 env = dict(os.environ, APFS_PREBUILT_DIR=str(OUTPUT / "prebuilt-host-tools"), ERHAI_PRODUCT_CACHE="/root/y700-cache")

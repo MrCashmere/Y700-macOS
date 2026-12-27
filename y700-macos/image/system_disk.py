@@ -140,14 +140,17 @@ def assemble(os_image, disk, logical, uuids, mkapfs, container=None, scratch=Non
     container's place; CONTAINER then is the bytes the main container grows to now, the rest of the disk not written until
     finish() grows it to its partition. SCRATCH: a directory for the iBoot system container while it is made."""
     isc, main = geometry(logical)
+    if container is not None and not 0 < container <= main[1]:
+        raise ValueError('invalid staged main container size')
     tools = volume_tools(mkapfs)
     if not Path(disk).exists():
         with open(disk, 'xb') as handle:
             handle.truncate(logical)
-    end = main[0] + (container or main[1])
+    # Only a complete disk gets the secondary GPT now. Staged writes end before the scratch area.
+    end = logical if container is None else main[0] + container
     with open(disk, 'r+b') as handle:
         for offset, data in gpt(logical):
-            if offset < end:
+            if offset + len(data) <= end:
                 handle.seek(offset)
                 handle.write(data)
     with tempfile.TemporaryDirectory(dir=scratch or Path(disk).parent) as folder:

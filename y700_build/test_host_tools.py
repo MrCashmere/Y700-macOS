@@ -5,11 +5,18 @@ from hashlib import sha256
 from pathlib import Path
 import runpy
 import shutil
+import struct
+import sys
+import tomllib
+import zlib
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 REPO = Path(__file__).resolve().parents[1]/'y700-macos'
+
+
+sys.path.insert(0, str(REPO/'image'))
 
 
 class FileIdentity(unittest.TestCase):
@@ -53,6 +60,128 @@ class FileIdentity(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     module['add']('indirect', root/'indirect')
                 self.assertEqual(source.read_bytes(), b'other source')
+
+
+class DiskWriter(unittest.TestCase):
+    logical = 64 << 30
+    main = (1025 << 20, (64 << 30) - (1026 << 20))
+
+    def capture(self, size, *, refused=False):
+        # The production seek/write loop runs on a sparse in-memory recorder.
+        # No real volume commands or disk image creation.
+        import system_disk
+        handle = MagicMock()
+        handle.__enter__.return_value = handle
+        writes = {}
+        at = None
+
+        def seek(offset):
+            nonlocal at
+            self.assertGreaterEqual(offset, 0)
+            at = offset
+
+        def write(data):
+            self.assertNotIn(at, writes)
+            self.assertLessEqual(at+len(data), self.logical if size is None else self.main[0]+size)
+            writes[at] = bytes(data)
+            return len(data)
+
+        handle.seek.side_effect = seek
+        handle.write.side_effect = write
+        tools = MagicMock(ROLES={'D': 1, 'B': 2, 'V': 3})
+        with tempfile.TemporaryDirectory() as temp, patch.object(system_disk, 'volume_tools', return_value=tools), \
+                patch.object(system_disk, 'isc_container'), patch.object(system_disk, 'copy_into'), \
+                patch.object(system_disk, 'volumes', return_value={}), patch.object(system_disk, 'open', create=True, return_value=handle) as opening:
+            disk = Path(temp)/'mock'
+            args = (None, disk, self.logical, {'Data': 'd', 'Preboot': 'p', 'VM': 'v'}, 'mkapfs')
+            if refused:
+                with self.assertRaises(ValueError):
+                    system_disk.assemble(*args, container=size)
+                opening.assert_not_called()
+                return
+            system_disk.assemble(*args, container=size)
+            handle.truncate.assert_called_once_with(self.logical)
+            length = self.main[1] if size is None else size
+            tools.Image.assert_called_once_with(disk, self.main[0], length)
+            self.assertEqual(tools.add_volumes.call_args.kwargs['grow_to'], length)
+            self.assertFalse(disk.exists())
+        return writes
+
+    def test_reciprocal_tables(self):
+        writes = self.capture(None)
+        sectors = self.logical // 512
+        self.assertEqual(sorted(writes), [0, 512, 1024, (sectors-33)*512, self.logical-512])
+        self.assertEqual(writes[0][510:], b'\x55\xaa')
+        for current, backup, table in ((1, sectors-1, 2), (sectors-1, 1, sectors-33)):
+            header = bytearray(writes[current*512])
+            self.assertEqual(len(header), 512)
+            self.assertEqual(header[:8], b'EFI PART')
+            size, crc = struct.unpack_from('<II', header, 12)
+            self.assertEqual(size, 92)
+            struct.pack_into('<I', header, 16, 0)
+            self.assertEqual(zlib.crc32(header[:size]), crc)
+            self.assertEqual(struct.unpack_from('<QQ', header, 24), (current, backup))
+            address, count, item, table_crc = struct.unpack_from('<QIII', header, 72)
+            self.assertEqual((address, count, item), (table, 128, 128))
+            self.assertEqual(len(writes[table*512]), count*item)
+            self.assertEqual(zlib.crc32(writes[table*512]), table_crc)
+        self.assertEqual(writes[1024], writes[(sectors-33)*512])
+
+    def test_staging_does_not_write_the_backup(self):
+        whole = self.capture(None)
+        chunk = 128 << 20
+        grown = ((40 << 30) - self.main[0]) // chunk * chunk
+        for size in (grown, self.main[1]):
+            with self.subTest(size=size):
+                self.assertEqual(self.capture(size), {offset: whole[offset] for offset in (0, 512, 1024)})
+        for size in (0, -1, self.main[1]+1):
+            with self.subTest(size=size):
+                self.capture(size, refused=True)
+
+    def test_cache_tracks_writer_even_with_fixed_root_identity(self):
+        tools = tomllib.loads((REPO/'pins/image-tools.lock.toml').read_text())
+        with tempfile.TemporaryDirectory() as temp:
+            copy = Path(temp)
+            paths = ['boards/erhai/board.toml', 'tools/build-support/volumes.py',
+                     'image/apfs_vm.py', 'image/packed_ramdisk.py', 'image/build_volumes.py',
+                     'image/system_disk.py', 'image/data-template.sh', 'image/seed_settings.py', 'image/apple_trust.py']
+            paths.extend('image/'+p for kind in ('apfsprogs', 'linux-apfs-rw') for p in tools[kind]['patches'])
+            for rel in paths:
+                (copy/rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(REPO/rel, copy/rel)
+            mod = runpy.run_path(str(copy/'tools/build-support/volumes.py'))
+
+            def keys():
+                return (mod['disk_cache_key']('fixed', 'data', 65536, tools),
+                        mod['project_cache_key']('project', tools), mod['apple_trustcache_key']('v', ['a', 'b']))
+
+            before = keys()
+            with (copy/'image/system_disk.py').open('a') as out:
+                out.write('\n# revised GPT assembly\n')
+            after = keys()
+            self.assertNotEqual(before[0], after[0])
+            self.assertEqual(before[1:], after[1:])
+
+    def test_no_new_receipt_for_an_interrupted_disk(self):
+        # Exercise only the wrapper's volume-reuse block. Never hydrate or build anything.
+        src = (REPO.parent/'build_y700_macos.py').read_text()
+        code = src[src.index('# Keep kernelcollection-persistent.bin'):src.index('# 5. Run tools/build desktop')]
+        desktop = runpy.run_path(str(REPO/'tools/build-support/desktop.py'))
+        import root_inputs
+        with tempfile.TemporaryDirectory() as temp:
+            out = Path(temp)
+            folder = out/'desktop/volumes'
+            folder.mkdir(parents=True)
+            for name in ('disk.img', 'disk.json', 'scratch-disk.img'):
+                (folder/name).write_bytes(b'incomplete')
+            (folder.parent/'desktop.toml').write_text('')
+            with patch.object(runpy, 'run_path', return_value={'_recipe_volume_digests': lambda _: {'Data': 'fresh'}}), \
+                    patch.object(root_inputs, 'record') as record, patch.object(root_inputs, 'identity', return_value='fresh'):
+                exec(code, dict(OUTPUT=out, REPO=REPO, runpy=runpy, sys=sys))
+                record.assert_not_called()
+            self.assertFalse((folder.parent/'data-recipe.sha256').exists())
+            desktop['drop_stale'](folder.parent, {'Data': 'fresh', 'Project': 'fresh'}, 'fresh')
+            self.assertFalse(any(folder.iterdir()))
 
 
 if __name__ == '__main__':
