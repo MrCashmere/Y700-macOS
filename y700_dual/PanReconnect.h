@@ -131,8 +131,8 @@ struct Wire {
         return result;
     }
     bool checking(const Sm8750ChargeContract &c, uint64_t now) const {
-        // Wake adjusts command timestamps across s2idle. Require a new
-        // write as well as the readback of the expected long-edge command.
+        // Uptime pauses across s2idle. An old write can share a timestamp
+        // with a new probe, so also require the write count to advance.
         return probe && c.writes!=writesAtProbe && c.linked && c.initialized && !c.quarantined &&
                c.connector==1 && c.stage==Sm8750ContractStatus &&
                c.command==sm8750_contract_stage_command(&c) && c.wire==2 &&

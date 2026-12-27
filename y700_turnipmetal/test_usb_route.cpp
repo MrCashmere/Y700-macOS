@@ -106,6 +106,18 @@ static void trace(unsigned ver,unsigned owner) {
     supply(q,false); expect(q,2,Y7UsbPeripheral);
     q.flags[2]=0; q.plug(2); q.finish();
     supply(q,true); expect(q,0,Y7UsbPower);
+    // No connector bit survives the PPM reset. A short-edge peripheral
+    // attached while asleep must still be found behind the long-edge PD.
+    const auto prior=q.c.seq;
+    sm8750_contract_timeout(&q.c,q.now);
+    sm8750_contract_link(&q.c,1);
+    q.flags[2]=mouse;
+    assert(!q.event && q.c.seq==prior);
+    q.finish();
+    assert(q.c.seq==prior+1 && q.c.connector==2 && !q.c.sink && model_mux()==2);
+    supply(q,false); expect(q,2,Y7UsbPeripheral);
+    q.flags[2]=0; q.plug(2); q.finish();
+    supply(q,true); expect(q,0,Y7UsbPower);
     q.flags[1]=0; q.plug(1); q.finish(); expect(q,0,Y7UsbNone);
     model_set(1);
     ColdPpm p;

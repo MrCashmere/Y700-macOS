@@ -17,6 +17,9 @@ def dual_source(s, *, idle=False):
     # UCSI relink invalidates both ports once, before draining the inbox.
     s = once(s, '{ ports = (typeof(ports)){0}; y700_port_status(1,0); y700_port_status(2,0); }',
              'ports = (typeof(ports)){0};')
+    # sm8750_contract_link preserves seq but clears the last published STATUS.
+    # Probe behind a PD sink once per link, even if reset lost both change bits.
+    s = once(s, '(!c->seq || lost_data)', '(!c->status_bytes || lost_data)')
     if idle:
         s = once(s, '} ports;', '''    uint64_t decided_ms;
     unsigned reason, seq, generation, failures, connector, flags;
@@ -41,7 +44,58 @@ def dual_source(s, *, idle=False):
         y700_port_status(1,0);''')
 
 
+def sleep_clock(s):
+    # Origin: https://github.com/yzddmr6/onepluspad-2pro-macos d46583378349a2010e50444a0def4e48c51325b9
+    # k27 0062 rewinds absolute time. Keep every PBM and UCSI deadline on that clock.
+    s = once(s, '#include <kern/clock.h>', '#include <kern/clock.h>\n#include <mach/mach_time.h>')
+    s = once(s, '''static uint64_t asleep;            // s2idle time; the charge model runs on awake time
+ // held while the AP supervises a charge
+''', '')
+    s = once(s, 'static void signal() {', '''static bool wokeFromSleep(uint64_t &seen) {
+    // Compare the lower bound of this offset with the previous upper bound.
+    // Preemption between reads cannot invent a sleep or count it twice.
+    const uint64_t before = mach_continuous_time();
+    const uint64_t awake = mach_absolute_time();
+    uint64_t ns;
+    const bool primed = seen != UINT64_MAX;
+    if (primed) {
+        if (before < awake) return false;
+        absolutetime_to_nanoseconds(before - awake, &ns);
+        const uint64_t total = ns / 1000000;
+        if (total < seen || total - seen < 100) return false; // ErhaiPower d4658337
+    }
+    const uint64_t after = mach_continuous_time();
+    if (after < awake || after < before) return false;
+    absolutetime_to_nanoseconds(after - awake, &ns);
+    seen = ns / 1000000;
+    return primed;
+}
+static void signal() {''')
+    s = once(s, '    for (;;) {\n        Frame packet;', '''    uint64_t seenSleep = UINT64_MAX;
+    for (;;) {
+        Frame packet;''')
+    s = once(s, '            uint64_t sleepStart = uptimeMs();\n', '')
+    # Sample even when an inbox or a callback bypasses the timed wait. A new
+    # PMIC session already resets the input, wire state and both ports.
+    start = s.index('            uint64_t wokeAt = uptimeMs();')
+    end = s.index('        }\n        runtime.wake = false;', start)
+    wake = s[s.index('                session.model.wake();', start):end]
+    for stamp in ('sent_ms', 'command_ms', 'poll_ms', 'notify_ms', 'reset_ms'):
+        wake = once(wake, f'                if (c.{stamp}) c.{stamp} += slept;\n', '')
+    s = once(s, s[start:end], '')
+    reset = '        if (session.epoch != epoch || session.pd != pd || session.ready != ready) {'
+    s = once(s, reset, '        const bool woke = wokeFromSleep(seenSleep);\n'+reset)
+    reset_done = '            reset(epoch, pd, ready); flag("PMICChannelUp", up);\n'
+    return once(s, reset_done, reset_done+'''        } else if (woke && ready) {
+            IOLockLock(runtime.lock);
+            if (runtime.up && runtime.epoch == epoch) {
+                const uint64_t wokeAt = uptimeMs();
+'''+wake+'''            IOLockUnlock(runtime.lock);
+''')
+
+
 def power_source(s, *, idle=False):
+    s = sleep_clock(s)
     if idle:
         s = '#include "DockInputs.h"\n#include "DockRoute.h"\n#include "UsbRoute.h"\n'+s
         s = once(s, 'static void wakeWorker()', '#include "DockIdle.inc"\nstatic void wakeWorker()')

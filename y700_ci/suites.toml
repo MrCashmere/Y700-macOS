@@ -53,6 +53,7 @@ open-gop = "python3 -B y700_turnipmetal/media_tests/run.py"
 stream = "python3 -B y700_turnipmetal/media_tests/test_stream.py"
 
 [groups.ports]
+sleep-clock = "python3 -B y700_turnipmetal/test_sleep_clock.py"
 dp-guard = "python3 -B y700_dp/test_dp_guard.py"
 dtim = "python3 -B y700_perf/wifi/test_dtim.py"
 bluetooth = "python3 -Bu y700_ci/models.py bluetooth"
@@ -119,6 +120,7 @@ wifi-tx = "python3 -B y700_perf/wifi/test.py"
 "powerkit.esp" = ["y700_esp/test_disk.cpp"]
 "powerkit.ota" = ["y700_ota/tests/main.swift", "y700-macos/firmware/boot-manager/tests/test_boot_manager.c"]
 "tm03.board" = [
+    "y700_turnipmetal/test_pd_ports.inc", "y700_turnipmetal/dock_sleep.py", "y700_dual/PanReconnect.h",
     "y700_turnipmetal/test_board_firmware.py", "y700_turnipmetal/test_video_firmware.py",
     "y700_turnipmetal/test_gpu_boot.py", "y700_turnipmetal/test_gpu_boot.cpp", "y700_turnipmetal/test_panel_board.py",
     "y700_turnipmetal/test_refresh_table.py", "y700_turnipmetal/test_dock_idle.py", "y700_turnipmetal/test_dock_idle.cpp",
@@ -151,3 +153,4 @@ wifi-tx = "python3 -B y700_perf/wifi/test.py"
 "ports.ufs" = ["y700_ufs/", "y700-macos/drivers/soc/ufs/"]
 "candidates.ufs-delivery" = ["y700_perf/ufs_delivery/", "y700_perf/ufs_delivery/test_stack.cpp", "y700-macos/drivers/soc/ufs/UfsAsyncQueue.h"]
 "ports.dp-guard" = ["y700_dp/test_dp_guard.cpp", "y700_dp/live.py", "y700_usb3/coexist/", "y700_turnipmetal/external.py"]
+"ports.sleep-clock" = ["y700_turnipmetal/test_sleep_clock.cpp", "y700_turnipmetal/dock_sleep.py", "y700_charge/", "y700-macos/drivers/soc/power/"]

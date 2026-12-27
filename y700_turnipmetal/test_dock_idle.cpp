@@ -10,6 +10,10 @@
 #include "PanReconnect.h"
 #include "DockRoute.h"
 #include "DockInputs.inc"
+#include "UsbRoute.h"
+#include "DataView.h"
+#include "Y700Supply.h"
+#include "ppm.inc"
 constexpr bool kOSBooleanTrue=true, kOSBooleanFalse=false;
 #include "manager.inc"
 
@@ -63,11 +67,6 @@ struct Root {
     }
 } root;
 Root *IOService::getPMRootDomain() { assert(!locked && !scanning); return root.present ? &root : nullptr; }
-static Sm8750PortEvent latest{};
-extern "C" int y700_dp_snapshot(Sm8750PortEvent *p) {
-    *p=latest;
-    return latest.length!=0;
-}
 #include "DockIdle.inc"
 
 static void change(unsigned source,bool active) {
@@ -80,8 +79,11 @@ static void step(bool want) {
     root.flush();
     assert(bool(root.active)==want);
 }
+#include "test_pd_ports.inc"
+
 int main(int argc,char **argv) {
     if (argc==2) {
+        if (!strcmp(argv[1],"pd-ports")) return pdPorts();
         const bool early=!strcmp(argv[1],"stop-before-channel");
         assert(early || !strcmp(argv[1],"stop-before-register"));
         change(DockRole,true);
@@ -162,12 +164,7 @@ int main(int argc,char **argv) {
         change(DockDisplay,true);
         step(true);
         const auto prior=root.releases;
-        const uint8_t pan[32]{12,128,0,0,2,0,0,0,0x16,0,1,0xff,0,1,3,0,0,0,1,0xff,0x44};
-        memcpy(latest.data,pan,sizeof pan);
-        latest.data[14]=pin%2 ? 2 : 3;
-        latest.data[20]=uint8_t(pin | (high ? 0x40 : 0));
-        latest.length=32;
-        latest.sequence=17;
+        const auto latest=publishPan(pin,high);
         change(DockDisplay,false);
         const bool hold=high || pin%2==0;
         step(hold);
@@ -177,10 +174,10 @@ int main(int argc,char **argv) {
         assert(root.releases==prior+1);
         change(DockDisplay,true);
         step(true);
-        latest.sequence=18;
-        y700_dock_activity(DockDisplay,false,17);
+        assert(publishPan(pin,high).sequence!=latest.sequence);
+        y700_dock_activity(DockDisplay,false,latest.sequence);
         step(hold);
-        latest={}; // UCSI reset without another delivered event
+        y700_pan_reset(); // UCSI reset without another delivered event
         step(false);
         assert(root.releases==prior+2);
     }

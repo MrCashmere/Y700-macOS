@@ -12,9 +12,12 @@ import dock_sleep
 DUAL = ROOT/'y700_dual'
 sys.path[:0] = [str(DUAL), str(ROOT/'y700_peripherals')]
 from y700_charge import build
+import additions
 import board
 import host_build
+import overlay
 import power_telemetry
+import test_ppm
 
 
 def supply(w):
@@ -82,8 +85,12 @@ def test(w):
         if (!strcmp(key,"sm8750-usbhost-role")) hostRole=!strcmp(value,"host");
     }
 ''' + host[host.index('const char *orientationWord'):host.index('// Levels 3 and 4:')].replace('IOService *self','Manager *self'))
-    step = '        const auto v=portView(w);'
-    src = once(src, step, step+'''
+    src = once(src, '        const bool published=true;', '')
+    src = once(src, '        const auto v=portView(w);', '''        follow(ready);
+    }
+    void follow(bool ready) {
+        const bool published=true;
+        const auto v=portView(w);
         char line[512];
         publishPort(self,true,w,v,rs,line,sizeof line);
         assert(hostRole == (v.role.role==Role::host));
@@ -94,15 +101,28 @@ def test(w):
     (w/'r2.inc').write_text('assert(false);\n')
     start = host.index('    const bool detached = session.follow(')
     (w/'r3.inc').write_text(host[start:host.index('    if (gLive.active && nowMs() >= gLive.nextPoll)',start)])
-    args = ['-std=c++20', '-O1', '-Wall', '-Wextra', '-Werror', '-fno-sanitize-recover=all']
+    with patch.object(overlay, 'WORK', w), patch.object(overlay, 'POWER', w):
+        overlay.prepare()
+    dual = additions.dual_source(w/'Dual.c')
+    dual.write_text(dock_sleep.dual_source(dual.read_text(), idle=True) +
+                    '\nvoid reset_mux(void) { model_pin[0]=1; model_pin[1]=0; }\n')
+    (w/'ppm.inc').write_text(test_ppm.dual)
+    (w/'DpExt.h').write_bytes((HERE/'DpExtTm03.h').read_bytes())
+    args = ['-O1', '-Wall', '-Wextra', '-Werror', '-fno-sanitize-recover=all']
     for inc in (w, HERE, DUAL, host_build.host, host_build.usb, board.soc/'dp', board.drivers/'common/include',
+                board.power, board.power/'protocol',
                 board.drivers/'common/smmu', *[f.parent for f in board.power.glob('*/PortEvents.h')]):
         args += ['-I', inc]
     for sanitizer in ('address,undefined', 'thread'):
-        sp.run(['/usr/bin/clang++', *args, '-fsanitize='+sanitizer, HERE/'test_dock_idle.cpp',
-                '-o', w/'idle'], check=True)
+        flags = [*args, '-fsanitize='+sanitizer]
+        for unit in (dual, DUAL/'Y700Events.c'):
+            sp.run(['/usr/bin/clang', '-std=gnu11', '-DMODEL', *flags, '-c', unit,
+                    '-o', w/(unit.stem+'.o')], check=True)
+        sp.run(['/usr/bin/clang++', '-std=c++20', '-DPORT_MODEL', '-DY700_DOCK_SLEEP', *flags,
+                HERE/'test_dock_idle.cpp', ROOT/'y700_peripherals/ports.cpp', w/'Dual.o',
+                w/'Y700Events.o', '-o', w/'idle'], check=True)
         sp.run([w/'idle'], check=True, timeout=30)
-        for timing in ('stop-before-channel','stop-before-register'):
+        for timing in ('stop-before-channel','stop-before-register','pd-ports'):
             sp.run([w/'idle', timing], check=True, timeout=30)
 
 
