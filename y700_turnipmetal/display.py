@@ -408,6 +408,21 @@ def dirty_cursor(s):
     if (status != kIOReturnSuccess)''')
 
 
+def panel_power(s):
+    # The I timing object addresses later fields by offset. Keep the byte and pointer slots,
+    # but never wait for ErhaiTouchPanel: Y700's Nt36536 answers only the rotation call.
+    s = once(s, '#include "ErhaiTouchClient.h"\n', '')
+    s = span(s, '    bool fPanelWantsTouch,', '    // The VBL tick while the display is off', '''    bool : 8;
+    bool fPanelNeedsWake, fPanelBacklightOnly;
+    alignas(void *) unsigned char fReservedPanelSlot[sizeof(void *)];
+''')
+    s = span(s, '    if (fDpuPanel) {\n        unsigned touch = 0;', '    if (fDpuPcc || fDpuPanel)')
+    s = span(s, '        if (fPanelTouch)\n', '        return;\n    }\n\n    if (fPanelBacklightOnly)')
+    s = span(s, '    if (fPanelWantsTouch) {', '    const IOReturn result = dpu->callPlatformFunction("Sm8750DpuPanel"')
+    s = once(s, '    if (fPanelNeedsWake || fPanelTouch)', '    if (fPanelNeedsWake)')
+    return once(s, '    OSSafeReleaseNULL(fPanelTouch);\n', '')
+
+
 def panel(s):
     s = panel_rate(s)
     setter = '    IOReturn set_digital_out_mode(unsigned int, unsigned int) override;'
@@ -549,7 +564,7 @@ extern "C" bool y700_cursor_flip(void *, void *, Sm8750DpuFlipRequest *, bool,
     s = once(s, '    noteLayers(layers, swapID);', '    y700_cursor_layers(this, layers, swapID);')
     s = once(s, 'const bool flipOk = dpuFlip(', 'const bool flipOk = y700_cursor_flip(this, ')
     if os.environ.get('Y700_TM03'):
-        s = dirty_cursor(s)
+        s = dirty_cursor(panel_power(s))
     s = s.replace('dpuFlip(nullptr, &request)', 'y700_cursor_flip(this, nullptr, &request, false, nullptr, false, nullptr, nullptr, nullptr)')
     s = span(s, 'static bool appendTiming(OSArray *timings', '// IOAV Default RGB')
     s = once(s, 'bool NativeGopDisplay::createDisplayAttributes()\n{',

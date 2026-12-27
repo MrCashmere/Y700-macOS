@@ -125,8 +125,10 @@ def display_models(tmp):
     external.prepare(work)
     external.test(work)
     if os.environ.get('Y700_TM03'):
+        import test_color
         import test_cursor_queue
         import test_cursor_dirty
+        test_color.frames(work)
         test_cursor_queue.test(work, (work/'Internal.cpp').read_text())
         test_cursor_dirty.test(out, (work/'Internal.cpp').read_text())
     test_bands.test(work, (work/'Internal.cpp').read_text())

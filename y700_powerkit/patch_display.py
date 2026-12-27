@@ -190,3 +190,40 @@ def refresh(s):
     s = once(s, 'if (!(gdsc & 0x80000000u))', 'if (gdsc == 0xffffffffu || !(gdsc & 0x80000000u))')
     return once(s, 'if (!(en0 & 1u)', '''if (en0 == ~0u || en1 == ~0u || dsi0Ctrl == ~0u || dsi1Ctrl == ~0u ||
         !(en0 & 1u)''')
+
+
+def compose_color(out, dpu, source):
+    """Apply location 9 directly, keeping each DSPP's own boot PCC and the existing brightness path."""
+    # Origin: yzddmr6/onepluspad-2pro-macos dbd03ea0 and 119e52ff.
+    header = (dpu/'DpuNightShift.h').read_text()
+    start = header.index('// This opt-in path')
+    header = once(header, header[start:header.index('#pragma once', start)],
+                  '// Location 9 is already composed. Exact identity restores the captured panel PCC.\n')
+    start = header.index('    // Location 9 includes adaptation')
+    header = once(header, header[start:header.index('    if (identityInput) correction_', start)],
+                  '''    // The first sample can already be in the middle of a ramp.
+    matrix_ = identityInput ? identity() : d.m;
+''')
+    start = header.index('  static bool invertReference(')
+    header = once(header, header[start:header.index('  uint32_t correction_', start)],
+                  '  Matrix matrix_ = identity();\n')
+    (out/'DpuNightShift.h').write_text(header)
+    # DCS panel power stays disabled on this board. The existing colour-only notification must still reach the worker.
+    source = once(source, 'if (gA.panel && name->isEqualTo("Sm8750DpuPanel"))',
+                  'if ((gA.panel || gA.nightShift) && name->isEqualTo("Sm8750DpuPanel"))')
+    start = source.index('      note("night shift: PCC read back apply')
+    end = source.index('    } else if (replay)', start)
+    source = once(source, source[start:end], '''      char line[128];
+      snprintf(line, sizeof line, "%05x %05x %05x | %05x %05x %05x | %05x %05x %05x / "
+               "%05x %05x %05x | %05x %05x %05x | %05x %05x %05x",
+               l[0][0], l[1][0], l[2][0], l[0][1], l[1][1], l[2][1], l[0][2], l[1][2], l[2][2],
+               r[0][0], r[1][0], r[2][0], r[0][1], r[1][1], r[2][1], r[0][2], r[1][2], r[2][2]);
+      if (gService) gService->setProperty("sm8750-dpu-night-shift-pcc", line);
+      if (switching)
+        note("night shift: PCC read back apply %u, %s, en %x/%x, %d us; DSPP0/1 %s",
+             gPccApplies, why, a.enable[0], a.enable[1], a.latchUs, line);
+''')
+    return once(source, '  const bool changed = !pcc::same(wanted, gNightShiftLast);',
+                '''  const bool changed = !pcc::same(wanted, gNightShiftLast);
+  const bool switching = wanted.dspp[0].enabled != gNightShiftLast.dspp[0].enabled ||
+                         wanted.dspp[1].enabled != gNightShiftLast.dspp[1].enabled;''')

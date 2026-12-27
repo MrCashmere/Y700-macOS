@@ -499,16 +499,31 @@ def test(out):
     model = once(model, '    writes.push_back({pa, v});',
                  '    if (pa == dropOnce) { dropOnce = 0; return; }\n    writes.push_back({pa, v});')
     model = once(model, '  int refs = 0;', '  int refs = 0, uses = 0;')
-    model = once(model, '  void smmuWr(uint32_t off, uint32_t v)', '''
+    # Origin: yzddmr6/onepluspad-2pro-macos d32ae9fb5a08ebd29ee4ad0a20624d52cf305232
+    # tests/flip_rig.h, Copyright (c) 2026 yzddmr6 and contributors (BSD-2-Clause-Patent).
+    # Route both IRQ writes through the same observer as the flip engine.
+    model = once(model, '    dpu.wr(pa, v);', '''    if (onStore) onStore(pa, v);
+    dpu.wr(pa, v);''')
+    model = once(model, '{ dpu.wr(pa, v); }', '{ wr(pa, v); }')
+    model = once(model, 'dpu.wr(kMdp + kTopIntrEn,', 'wr(kMdp + kTopIntrEn,')
+    model = once(model, '  void barrier() { if (traceClean) cleanEvents.emplace_back("barrier"); }', '''
+  std::function<void(uint64_t, uint32_t)> onStore;
+  void barrier() {
+    if (traceClean) cleanEvents.emplace_back("barrier");
+    if (onStore) onStore(0, 0);
+  }''')
+    model = once(model, '  void smmuWr(uint32_t off, uint32_t v) { smmu.wr(off, v); }', '''
   bool dpUse(void *s, void *md) {
     if (s != md) return false;
     ++static_cast<FakeSurface *>(s)->uses;
     return true;
   }
   void dpUnuse(void *s) { --static_cast<FakeSurface *>(s)->uses; }
-  void smmuWr(uint32_t off, uint32_t v)''')
-    model = once(model, '  void smmuWr(uint32_t off, uint32_t v)',
-                 '  size_t dpWrites() const { return smmu.writes.size(); }\n  void smmuWr(uint32_t off, uint32_t v)')
+  size_t dpWrites() const { return smmu.writes.size(); }
+  void smmuWr(uint32_t off, uint32_t v) {
+    if (onStore) onStore(kSmmu + off, v);
+    smmu.wr(off, v);
+  }''')
     model = once(model, 'kOutSize, kOutXy, kMultirect}', '''kOutSize, kOutXy, kMultirect, kSrc2Addr, kYStride1,
                          kOpMode, kUnpack, kUbwcStatic, kFetchConfig, kCdpCntl, kCreqLut0, kCreqLut1}''')
     model = once(model, 'set(b + kSrcXy, v && variant == 0 ? 1696 : 0);',
@@ -520,7 +535,7 @@ def test(out):
     (out/'panel_model.inc').write_text(model)
     body = (out/'DpuFlip.cpp').read_text()
     (out/'FlipFunction.inc').write_text(section(body, 'void flipPanelEnd(', 'bool vsyncFunction('))
-    tests = ['test_panel', 'test_boot_reply', 'test_windows']
+    tests = ['test_panel', 'test_panel_writes', 'test_boot_reply', 'test_windows']
     if os.environ.get('Y700_TM03'):
         # Exercise the producer as well as the consumer. A hand-built V5
         # request alone misses early rejections in waitFrame and dpuFlip.

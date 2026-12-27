@@ -135,6 +135,7 @@ static_assert(sm8750dpu::kPanelVspGpio == 72 && sm8750dpu::kPanelVsnGpio == 73 &
     s = once(s, 'uint32_t n = cold::kMdssDepth;', 'uint32_t n = 0;')
     s = patch_display.slices(s)
     if os.environ.get('Y700_TM03'):
+        s = patch_display.compose_color(out, DPU, s)
         s = once(s, 'if (out.ok && y7Cycle.dualStop(gSleepState)) coldSleep(gSleepState.seq);',
                  '''if (out.ok && y7Cycle.dualStop(gSleepState)) {
     y700_bw_sleep(true);
