@@ -103,7 +103,7 @@ wifi-tx = "python3 -B y700_perf/wifi/test.py"
 [inputs]
 "tm03.rpmh" = [
     "y700_ci/test_rpmh_link.cpp", "y700_ci/test_rpmh_link.c", "y700_turnipmetal/tm03.py",
-    "y700_camera/", "y700-macos/drivers/soc/camera/", "y700-macos/drivers/soc/video/",
+    "y700_camera/", "y700-macos/drivers/soc/camera/", "y700-macos/drivers/soc/video/", "y700-macos/boards/erhai/board.toml",
     "y700-macos/drivers/common/include/Sm8750RpmhVote.h", "y700-macos/drivers/soc/gpu/",
 ]
 "gates.toolkit-archive" = [

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 """Joint FC camera and TM03 video consumers with the existing GPU active-writes path."""
 from pathlib import Path
+import shutil
 import subprocess as sp
 import sys
 import tempfile
@@ -13,8 +14,21 @@ import lab
 import tm03
 
 
+def sensor_only(out):
+    # The sensor-only target never includes CameraRpmh.h. It should still run
+    # with just the camera sources and board table available.
+    tree = ROOT/'y700-macos'
+    cam = shutil.copytree(tree/'drivers/soc/camera', out/'standalone/drivers/soc/camera')
+    target = out/'sensor-out/camera_sensor_host'
+    target.parent.mkdir()
+    sp.run(['make', '-s', '-C', cam, 'OUT='+str(target.parent), 'BOARD='+str(tree/'boards/erhai/board.toml'),
+            'CXX=clang++ -fsanitize=address,undefined -fno-sanitize-recover=all', target], check=True)
+    sp.run([target], check=True)
+
+
 def run(out):
     lab.require_upstream()
+    sensor_only(out)
     stage.stage(out/'camera')
     camera = out/'camera/src/drivers/soc/camera'
     common = ROOT/'y700-macos/drivers/common'

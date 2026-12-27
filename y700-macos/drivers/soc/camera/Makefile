@@ -5,11 +5,11 @@ OUT ?= build
 BOARD ?= ../../../boards/erhai/board.toml
 CPPFLAGS += -I. -I$(OUT) -I../../common/rpmh -I../../common/include
 CXXFLAGS += -std=c++20 -O2 -Wall -Wextra -Werror
-HEADERS := $(wildcard *.h) ../../common/include/Sm8750RpmhVote.h
+HEADERS := $(wildcard *.h)
 .PHONY: test
 $(OUT)/ErhaiCameraBoard.h: board-header.py $(BOARD)
 	python3 board-header.py $(BOARD) $@
-$(OUT)/camera_host: tests/camera_host.cpp $(HEADERS) $(OUT)/ErhaiCameraBoard.h
+$(OUT)/camera_host: tests/camera_host.cpp $(HEADERS) ../../common/include/Sm8750RpmhVote.h $(OUT)/ErhaiCameraBoard.h
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $< -o $@
 $(OUT)/camera_sensor_host: tests/camera_sensor_host.cpp $(HEADERS) $(OUT)/ErhaiCameraBoard.h
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $< -o $@

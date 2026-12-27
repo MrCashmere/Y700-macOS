@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
+// Origin: https://github.com/yzddmr6/onepluspad-2pro-macos commit 3f00ed5f62d8b6eec98f1c7ca7974f389bcbe0ec
+// Copyright (c) 2026 yzddmr6 and contributors.
 // The kernel's RPMh transport on the application processor's DRV-2 (osfmk/arm64/sm8750_rpmh.c).
 #pragma once
 #include <stdint.h>
