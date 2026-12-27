@@ -104,7 +104,9 @@ def main():
     def add(role, path):
         destination = names.get(role, path.name)
         target = out / destination
-        if path != target:
+        # The output directory may have an alias. Never follow a link at the actual destination.
+        need(not target.is_symlink(), f'Indirect output file: {target}')
+        if not (target.exists() and target.samefile(path)):
             shutil.copyfile(path, target)
         files[role] = dict(name=destination, bytes=target.stat().st_size, sha256=digest(target))
     hook = runpy.run_path(str(REPO / 'tools/boot-hook.py'))
