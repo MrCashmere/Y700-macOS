@@ -30,6 +30,8 @@ struct ErhaiTouchHID {
     unsigned loads = 0, checks = 0, stops = 0, starts = 0, burst = 0;
     unsigned failAt = 0, sleepAt = 0, stopAt = 0, dmaCommands = 0, gpioCommands = 0;
     unsigned seenHigh = 0, seenLow = 0, mismatched = 0, trimByte = 0;
+    unsigned flipTrim = sizeof(trim), crcWords = 0;
+    bool badInfo = false;
     void setProperty(const char *name, uint64_t v, unsigned) {
         if (!strcmp(name, "Y700TouchDmaBurstBytes")) burst = unsigned(v);
     }
@@ -59,7 +61,8 @@ struct ErhaiTouchHID {
     void sampleBus(unsigned) { trimByte = 0; }
     template<bool = false> uint8_t byte(uint8_t) {
         assert(trimByte < sizeof(trim));
-        return trim[trimByte++];
+        const auto index = trimByte++;
+        return trim[index] ^ (index == flipTrim);
     }
 
     // Decode the two SPI commands independently of the writer. Every byte must
@@ -87,10 +90,17 @@ struct ErhaiTouchHID {
         expectPage = !expectPage;
     }
     bool sram = false;
-    void word(uint32_t addr, unsigned v, unsigned = 1) {
-        if (addr == 0x1fb43e && v == 0x69) sram = false;
+    void word(uint32_t addr, unsigned v, unsigned bytes = 1) {
+        if (addr == 0x1fb43e && v == 0x69) { sram = false; crcWords = 0; }
+        if (addr >= 0x1fcc30 && addr < 0x1fcc50) {
+            // FC cascade CRC bank: destination, last byte offset, CRC, for both images.
+            constexpr unsigned words[] = {0, 0x1fc2b, 0xc9bbe411, 0x100000, 0x158bf, 0x47059e2f};
+            assert(crcWords < 6 && v == words[crcWords] && bytes == (crcWords % 3 == 2 ? 4u : 3u));
+            assert(addr == 0x1fcc30 + (crcWords / 3) * 16 + (crcWords % 3) * 4);
+            ++crcWords;
+        }
         if (addr == 0x1fc825) {
-            assert(v == 0x56);
+            assert(v == 0x56 && crcWords == 6);
             part = offset = 0;
             expectPage = sram = true;
         }
@@ -105,7 +115,7 @@ struct ErhaiTouchHID {
             *data = ready ? 0 : 1;
         }
         if (addr == 0x130960) *data = 0xa0;
-        if (addr == 0x130978) { data[0] = 1; data[1] = 254; data[12] = 0xf1; }
+        if (addr == 0x130978) { data[0] = 1; data[1] = badInfo ? 253 : 254; data[12] = 0xf1; }
     }
 
     std::vector<uint8_t> gpio;
@@ -125,6 +135,7 @@ struct ErhaiTouchHID {
         if (rx) {
             assert(!skip && want == sizeof(trim));
             memcpy(rx, trim, want);
+            if (flipTrim < want) rx[flipTrim] ^= 1;
             return true;
         }
         if (!sram) return true;
@@ -162,6 +173,24 @@ struct ErhaiTouchHID {
 int main() {
     for (unsigned i = 0; i < sizeof(image); ++i) image[i] = uint8_t(i*17 + i/251);
     IOBufferMemoryDescriptor fw;
+    for (bool requestDma : {false, true}) {
+        for (unsigned index = 2; index < sizeof(trim); ++index) {
+            ErhaiTouchHID d;
+            if (requestDma) d.startDma();
+            d.flipTrim = index;
+            const unsigned attempts = d.geniDmaActive && index != 4 ? 2 : 1;
+            assert(d.loadController(&fw) == (index == 4)); // third trim byte is unmasked
+            assert(d.loads == attempts);
+            if (index != 4) assert(!d.gpioCommands && !d.dmaCommands && !d.checks && !d.bootFwVer);
+        }
+        ErhaiTouchHID d;
+        if (requestDma) d.startDma();
+        d.badInfo = true;
+        const unsigned attempts = d.geniDmaActive ? 2 : 1;
+        assert(!d.loadController(&fw) && !d.bootFwVer && !d.wide && d.checks == d.loads);
+        assert(d.loads == attempts);
+    }
+    puts("PASS FC trim mask, CRC banks and refusal on invalid firmware version pair");
     ErhaiTouchHID gpio, dma;
     assert(gpio.loadController(&fw) && gpio.gpioCommands == 434 && !gpio.starts && !gpio.dmaCommands);
     dma.startDma();

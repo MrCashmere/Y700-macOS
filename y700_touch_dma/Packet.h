@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 // The Y700 panel is unrotated at the SPI/HID boundary, including on a dock.
 #pragma once
+#include "Nt36536Report.h"
 #include "Route.h"
 #include "TouchBoard.h"
 namespace y7source {
 static_assert(Y7_PANEL_W == erhaitouchboard::panel_width && Y7_PANEL_H == erhaitouchboard::panel_height);
-inline void report(void *self, const uint8_t (&frame)[120], bool wide) {
+inline void report(void *self, const uint8_t (&frame)[NT36536_FRAME_BYTES], bool wide) {
     y7::Finger pts[10]{};
     // Keep the low three status bits through the checksum-validated path.
     // UP (3) is absent from the active set, just like an omitted slot.

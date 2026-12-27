@@ -2,3 +2,8 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
 Local adapter for the Nt36536 driver and the SPI transport in patch 03 of
 chenyuhao0628/legion-y700-gen4-macos, revision 0c58a093b16317806a316ee00e1ce1d38c12a14b.
 See ../LICENSES/legion-y700-gen4-macos.txt and ../y700-macos/drivers/board/erhai/touch/LICENSE.
+Copyright (c) 2026 yzddMr6 and contributors. All rights reserved.
+Origin: yzddmr6/onepluspad-2pro-macos@9ba6be7d159a7f8611ff5d8bcb624494ca789f85 (Nt36536.cpp, watchdog recovery)
+Origin: yzddmr6/onepluspad-2pro-macos@41e71b2fc68bf8139aacbae5b092a8859d279e5a (TouchScreen.cpp, startup checks)
+HID integration copyright 2026 Leo Zhang and macOS-DroidVM contributors.
+Origin: lenzhang/UniXNU-xiaomipad8pro@ba3f4c833e93e47a319d8a6668f6b2baf06d4311 (package/PianoTouch/PianoTouch.cpp).

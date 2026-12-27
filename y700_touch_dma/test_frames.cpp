@@ -4,6 +4,7 @@
 #include <cassert>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 #include "Y700Native.cpp"
 #include "Packet.h"
 #include "TouchNative.h"
@@ -41,17 +42,27 @@ extern "C" void release(void *p) { assert(p == buffer); }
 static void sm8750_cpu_input_boost() {}
 static void sm8750_gpu_input_boost() {}
 static uint64_t nowMs() { return 1; }
+struct IOBufferMemoryDescriptor {};
+#define OSSafeReleaseNULL(p) do { assert(!(p)); (p) = nullptr; } while (false)
+struct OSObject {};
+struct IOTimerEventSource {
+    unsigned delay = 0;
+    void setTimeoutMS(unsigned ms) { delay = ms; }
+};
 
-struct ErhaiTouchHID {
+struct ErhaiTouchHID : OSObject {
     unsigned burst = 0, stopAfter = 0, sleepAfter = 0;
     uint32_t stopping = 0, injectPending = 0;
     bool injectEnabled = false, fastDrainUsed = false;
     void waitWorker(volatile uint32_t *, uint32_t, uint32_t);
+    static void pollTick(OSObject *, IOTimerEventSource *);
     uint8_t rapid[2][120]{};
     uint8_t wire[120]{}, penReport[10]{1}, penApplied = 1;
     uint32_t penWanted = 1, penAngle = 0;
     bool wide = false, penKnown = true, contactsDown = false, screen = true;
     bool recoveryPending = false, geniDmaActive = false, dmaSeClocked = false;
+    bool readFault = false;
+    uint8_t watchdogReports = 0;
     bool asleep = false, reloadOk = true, publishedAsleep = false;
     unsigned edges = 0, publishedWakes = 0, publishedReloads = 0, publishedSkips = 0;
     unsigned spiReadCount = 0, spiReadMaxUs = 0, spiReadTotalUs = 0, badChecksums = 0;
@@ -89,15 +100,27 @@ struct ErhaiTouchHID {
     bool applyPenScan(uint8_t) { assert(false); return false; }
     void ackPendingSleep() {}
     bool checkFirmwareAlive() { assert(false); return false; }
-    bool reloadCascadeFirmware() { return reloadOk; }
+    IOBufferMemoryDescriptor image, *firmware = &image;
+    IOBufferMemoryDescriptor *loadImage() { assert(false); return nullptr; }
+    bool geniDmaEnsureReady() { return true; }
+    bool loadController(IOBufferMemoryDescriptor *img) {
+        assert(img == &image && !asleep && !stopping);
+        return reloadOk;
+    }
+#include "Reload.inc"
     bool irqHwArmed() { return irqPin.armed; }
     bool shouldSleep() { return asleep; }
     bool parkDma() { dmaSeClocked = false; return true; }
     void fallbackToBitbang(const char *) { dmaSeClocked = geniDmaActive = false; }
     int requestRotation(uint64_t angle) { return angle ? -1 : 0; }
-    bool readTouchFrame(uint8_t *out, unsigned n) {
-        assert(n == 65 || n == 120);
+#include "ReadTouchFrame.inc"
+    void read(uint32_t address, uint8_t *out, unsigned n) {
+        assert(address == 0x130900 && n == (penApplied ? 120u : 65u));
         assert(!irqPin.armed && irqPin.clears >= edges);
+        if (readFault) {
+            assert(geniDmaActive);
+            fallbackToBitbang("read"); // wire now represents the GPIO reread
+        }
         memcpy(out, wire, n);
         if (stopAfter == edges) stopping = 1;
         if (sleepAfter == edges) asleep = true;
@@ -108,7 +131,6 @@ struct ErhaiTouchHID {
             memcpy(wire, rapid[burst & 1], sizeof(wire));
             irqPin.pending = true;
         }
-        return true;
     }
     void sendPen() { handle(pen, penReport, 0, 0); }
     unsigned hidCount = 0;
@@ -454,8 +476,181 @@ static void rapidTaps(bool wide, bool scanPen) {
         assert(!y7_configure(&d, Y7_VIEW_CLEAR));
     }
 }
+static void watchdog(bool scanPen) {
+    ErhaiTouchHID d;
+    d.penWanted = d.penApplied = scanPen;
+    assert(!y7_configure(&d, Y7_TAG));
+    auto marker = [&](unsigned i, bool valid = false) {
+        memset(d.wire, 0, sizeof(d.wire));
+        for (unsigned j = 0; j < 6; ++j)
+            d.wire[j] = i == 0 ? 0xfd : i == 1 ? 0xfe : (j & 1) ? 0xfd : 0xfe;
+        if (valid) checksum(d.wire, 65);
+    };
+    auto three = [&](bool valid = false) {
+        for (unsigned i = 0; i < 3; ++i) {
+            marker(i, valid);
+            d.frame();
+            assert(!d.recoveryPending && d.irqPin.armed);
+        }
+    };
+    finger(d);
+    d.frame();
+    three();
+    assert(d.nativeRouter.cancels == 1 && d.badChecksums == 3 && router.blocked == 2);
+    d.irqPin.pending = true;
+    assert(d.serviceStep() == kDrainYieldMs && d.recoveryPending && !d.irqPin.armed);
+    assert(d.wakeState.forceReload && !d.wakeState.reloads && d.badChecksums == 3);
+    assert(!router.seen && !router.blocked && !pointer.pressed && d.nativeRouter.cancels == 1);
+    d.reloadOk = false;
+    assert(d.serviceStep() == kAwakeCheckMs && d.wakeState.reloadFailures == 1);
+    d.reloadOk = true;
+    assert(d.serviceStep() == kActiveIdleWaitMs && d.wakeState.reloads == 1);
+    assert(!d.recoveryPending && d.irqPin.armed && d.edges == 5);
+
+    // Every position matters, even in a nonmatching frame with a bad checksum.
+    for (unsigned j = 0; j < 6; ++j) {
+        three();
+        d.wire[j] = 0xfc;
+        d.frame();
+        assert(!d.recoveryPending);
+    }
+    three();
+    memset(d.wire, 0, sizeof(d.wire));
+    d.frame();
+    three();
+    const auto edges = d.edges;
+    d.asleep = true;
+    assert(d.serviceStep() == kAsleepWaitMs && !d.irqPin.armed);
+    d.asleep = false;
+    assert(d.serviceStep() == kActiveIdleWaitMs && d.edges == edges && d.wakeState.reloads == 2);
+    three();
+    memset(d.wire, 0x77, 6);
+    d.frame();
+    assert(d.recoveryPending && d.serviceStep() == kActiveIdleWaitMs && d.wakeState.reloads == 3);
+
+    // A failed DMA read may return an apparently good GPIO frame. Discard it.
+    d.geniDmaActive = d.dmaSeClocked = true;
+    three(true);
+    const auto reads = d.spiReadCount;
+    d.readFault = true;
+    finger(d);
+    d.frame();
+    assert(d.recoveryPending && !d.geniDmaActive && d.spiReadCount == reads && d.nativeRouter.downs == 1);
+    d.readFault = false;
+    assert(d.serviceStep() == kActiveIdleWaitMs && d.wakeState.reloads == 4);
+    three();
+    memset(d.wire, 0, sizeof(d.wire));
+    d.frame();
+
+    // DMA checksum faults still fall back on the first bad frame, even on marker four.
+    for (bool fourth : {false, true}) {
+        d.geniDmaActive = d.dmaSeClocked = true;
+        if (fourth) three(true);
+        const auto bad = d.badChecksums;
+        marker(0);
+        d.frame();
+        assert(!d.geniDmaActive && d.recoveryPending && d.badChecksums == bad + 1);
+        assert(d.serviceStep() == kActiveIdleWaitMs);
+    }
+    // A valid checksum cannot hide a watchdog reset or dispatch frame four.
+    d.geniDmaActive = d.dmaSeClocked = true;
+    three(true);
+    finger(d, 2, Down, 1);
+    d.frame();
+    assert(d.geniDmaActive && d.recoveryPending && d.nativeRouter.downs == 1);
+    assert(d.serviceStep() == kActiveIdleWaitMs && d.wakeState.reloads == 7);
+}
+
+static void polledWatchdog() {
+    for (unsigned value : {0xfdu, 0xfeu}) {
+        ErhaiTouchHID d;
+        d.irqPin.ok = d.irqPin.enabled = d.irqPin.armed = false;
+        d.penWanted = d.penApplied = value == 0xfe;
+        IOTimerEventSource timer;
+        memset(d.wire, value, sizeof(d.wire));
+        memset(d.rapid, value, sizeof(d.rapid));
+        d.irqPin.pending = true;
+        d.burst = 4;
+        d.pollTick(&d, &timer);
+        assert(d.edges == 4 && d.recoveryPending && timer.delay == kDrainYieldMs);
+        d.reloadOk = false;
+        d.pollTick(&d, &timer);
+        assert(timer.delay == kAwakeCheckMs && d.wakeState.reloadFailures == 1 && d.edges == 4);
+        d.reloadOk = true;
+        d.pollTick(&d, &timer);
+        assert(!d.recoveryPending && d.wakeState.reloads == 1 && timer.delay == kDrainYieldMs);
+        timer.delay = 0;
+        d.asleep = d.irqPin.pending = true;
+        d.pollTick(&d, &timer);
+        assert(!timer.delay && d.edges == 4 && d.wakeState.asleep());
+    }
+}
+
+static void penGap() {
+    for (unsigned end = 0; end < 4; ++end) {
+        ErhaiTouchHID d;
+        d.wide = end & 1;
+        assert(!y7_configure(&d, panelRequest(y7pack({380,476,1140,714}), 1, 4)));
+        finger(d);
+        auto *p = d.wire + 65;
+        p[0] = 1; p[1] = 2; p[3] = 3; p[5] = 1; p[7] = 6;
+        checksum(p, 14);
+        d.frame();
+        assert(flags[1] == 0x11 && d.contactsDown && !pointer.pressed);
+        const auto sent = submissions;
+        const auto downs = tipDowns, ups = tipUps;
+        // No edge, a missing pen sample, an ID frame and a damaged lift.
+        assert(d.serviceStep() == kActiveIdleWaitMs && d.spiReadCount == 1);
+        finger(d, 1, Move);
+        p[0] = 0;
+        d.frame();
+        p[0] = 0xf0;
+        d.frame();
+        p[0] = 1; p[5] = 0;
+        checksum(p, 14);
+        p[13] ^= 1;
+        d.frame();
+        assert(d.penBadChecksums == 1 && d.penIdFrames == 1 && d.penFrames == 1);
+        assert(submissions == sent && flags[1] == 0x11 && !pointer.pressed && d.contactsDown);
+        if (end == 0) {
+            finger(d, 1, Up);
+            p[13] ^= 1;
+            d.frame();
+            d.frame();
+            assert(d.penReleases == 1 && d.nativeRouter.ups == 1);
+        } else if (end == 1) {
+            d.wire[64] ^= 1;
+            d.frame();
+            d.frame();
+            assert(d.badChecksums == 2 && d.nativeRouter.cancels == 1 && router.blocked == 2);
+            d.cancelAllTouches();
+        } else if (end == 2) {
+            d.asleep = true;
+            assert(d.serviceStep() == kAsleepWaitMs && d.serviceStep() == kAsleepWaitMs);
+            assert(d.nativeRouter.cancels == 1 && d.spiReadCount == 4);
+        } else {
+            // The final marker contains a valid finger and pen. Neither may be delivered.
+            memset(d.wire, 0xfd, 6);
+            for (unsigned i = 0; i < 4; ++i) {
+                finger(d, 1, Move, 1);
+                if (i == 3) { p[5] = 1; checksum(p, 14); }
+                d.frame();
+            }
+            assert(d.recoveryPending && d.nativeRouter.cancels == 1 && d.penFrames == 1);
+        }
+        assert(!d.contactsDown && nativeIdle(d.nativeRouter) && !router.seen && !pointer.pressed);
+        assert(!flags[1] && !flags[2] && submissions == sent + 1 && tipDowns == downs && tipUps == ups + 1);
+        for (unsigned j : {1u, 6u, 7u, 8u, 9u}) assert(!d.penReport[j]);
+    }
+}
+
 int main() {
     irqTests();
+    watchdog(false);
+    watchdog(true);
+    polledWatchdog();
+    penGap();
+    puts("PASS NT36536 watchdog, IRQ/poll, GPIO/DMA recovery and mixed pen/contact gaps");
     for (unsigned i = 0; i < 4; ++i) {
         rapidTaps(i & 1, i & 2);
         turnover(i & 1, i & 2);

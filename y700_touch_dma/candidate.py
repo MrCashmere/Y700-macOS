@@ -306,21 +306,35 @@ def host(work, d):
     (d/'Reload.inc').write_text(replace(reload, 'ErhaiTouchHID::', ''))
     (d/'Download.inc').write_text(span(core, 'bool ErhaiTouchHID::download(', 'bool ErhaiTouchHID::report()'))
     (d/'Write.inc').write_text(span(core, '    void selectPage(', '    void word('))
+    (d/'ReadTouchFrame.inc').write_text(span((HERE/'DmaLifecycle.inc').read_text(),
+                                             'bool readTouchFrame(', 'void fallbackToBitbang('))
     (d/'ReleasePen.inc').write_text(span(core, '    bool releasePen()', '    void sendPen()'))
+    # Exercise the actual HID startup and teardown around the simulated controller.
+    start = span(core, 'bool ErhaiTouchHID::start(', 'void ErhaiTouchHID::stop(')
+    close = span(core, 'void ErhaiTouchHID::releaseBus()', 'bool ErhaiTouchHID::start(')
+    (d/'ScreenStart.inc').write_text(
+        span(start, '    screenReportBuf = ', '    bool ready=interrupt.open(') +
+        span(start, '    if (!IOService::start(provider))', '    if (injectEnabled) {'))
+    (d/'ScreenClose.inc').write_text(
+        span(close, '    OSSafeReleaseNULL(firmware);', '    if (injectLock)') +
+        span(close, '    if(pen){releasePen();', '    releaseDma();'))
+    (d/'ScreenPublish.inc').write_text(
+        span(core, 'bool ErhaiTouchHID::publishNative()', 'void ErhaiTouchHID::nativeStatus('))
     (d/'WaitWorker.inc').write_text(
         span(core, 'void ErhaiTouchHID::waitWorker(', '// The shared primary handler'))
     (d/'Worker.inc').write_text(
         span(core, 'void ErhaiTouchHID::cancelAllTouches()', 'void ErhaiTouchHID::playInject()') +
         span(core, 'bool ErhaiTouchHID::report()', 'void ErhaiTouchHID::displayPowerChanged(') +
-        span(core, 'uint32_t ErhaiTouchHID::serviceStep()', 'void ErhaiTouchHID::pollTick('))
+        span(core, 'uint32_t ErhaiTouchHID::serviceStep()', 'void ErhaiTouchHID::waitWorker('))
     fixture = (NATIVE/'TestTouchMap.h').read_text()
     require(fixture.count('instance[0x20f]') == 2, 'pen fixture')
     (d/'TestTouchMap.h').write_text(fixture.replace('instance[0x20f]', 'core.penReport[1]'))
     for src in (d/'tests/geni_spi_host.cpp', d/'tests/touch_dma_host.cpp', d/'tests/wake.cpp',
                 HERE/'test_lifecycle.cpp', HERE/'test_transport.cpp', HERE/'test_route.cpp',
-                HERE/'test_frames.cpp', HERE/'test_firmware.cpp'):
+                HERE/'test_start.cpp', HERE/'test_frames.cpp', HERE/'test_firmware.cpp', HERE/'test_report.c'):
         exe = work/src.stem
-        sp.run(['c++', '-std=c++17', '-O1', '-Wall', '-Wextra', '-Werror',
+        compiler = ['cc', '-std=c17'] if src.suffix == '.c' else ['c++', '-std=c++17']
+        sp.run([*compiler, '-O1', '-Wall', '-Wextra', '-Werror',
                 *(touch_flags() if src.name == 'test_firmware.cpp' else []),
                 '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
                 '-DY700_BUILTIN', '-I', d, '-I', HERE, '-I', DRIVERS/'common/include', '-I', ROOT/'y700_builtin', '-I', NATIVE,

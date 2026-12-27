@@ -69,15 +69,16 @@
      sm8750tlmm::Pin irqPin{};
      IOBufferMemoryDescriptor *firmware = nullptr;
      IONotifier *sleepNotifier = nullptr;
-@@ -197,6 +217,7 @@
+@@ -197,6 +217,8 @@
      bool configured = false, wide = false, recoveryPending = false;
      uint8_t bootFwVer = 0;
      erhaitouch::TouchWakeMachine wakeState{};
 +    bool fastDrainUsed = false;
++    uint8_t watchdogReports = 0;
      uint32_t publishedWakes = ~0u, publishedReloads = ~0u, publishedSkips = ~0u;
      bool publishedAsleep = false;
      static void irqThread(void *context, wait_result_t);
-@@ -298,6 +319,7 @@
+@@ -298,6 +320,7 @@
      void publishNativeProps();
      void processContacts(const InjectPoint *pts, unsigned count);
      void cancelAllTouches();
@@ -85,7 +86,7 @@
      void playInject();
      void kickWorker() {
          if (irqPin.ok) sm8750irq::kick(&irqPin.s->gen[irqPin.slot]);
-@@ -373,6 +395,11 @@
+@@ -373,6 +396,11 @@
          return rx;
      }
      void selectPage(uint32_t address) {
@@ -97,7 +98,7 @@
          begin();
          FastSpiOps ops{this};
          bool mosiHigh = true;
-@@ -384,6 +411,12 @@
+@@ -384,6 +412,12 @@
      }
      void write(uint32_t addr, const uint8_t *data, unsigned size) {
          selectPage(addr);
@@ -110,7 +111,7 @@
          begin();
          FastSpiOps ops{this};
          bool mosiHigh = true;
-@@ -399,6 +432,12 @@
+@@ -399,6 +433,12 @@
      }
      void read(uint32_t addr, uint8_t *data, unsigned size) {
          selectPage(addr);
@@ -123,10 +124,11 @@
          begin();
          FastSpiOps ops{this};
          bool mosiHigh = false;
-@@ -729,11 +768,14 @@
+@@ -729,11 +769,15 @@
  }
 
  void ErhaiTouchHID::cancelAllTouches() {
++    watchdogReports = 0;
 +    cancelContacts(false);
 +}
 +
@@ -140,7 +142,7 @@
  }
 
  void ErhaiTouchHID::processContacts(const InjectPoint *pts, unsigned count) {
-@@ -750,7 +792,29 @@
+@@ -750,7 +794,29 @@
      if (outCount) { sm8750_cpu_input_boost(); sm8750_gpu_input_boost(); }
      if (!screen) return;
      NativeOut no;
@@ -171,7 +173,7 @@
      deliverNative(no);
  }
 
-@@ -848,7 +912,7 @@
+@@ -848,7 +914,7 @@
      auto *number = OSDynamicCast(OSNumber, value);
      if (!number || dict->getCount() != 1) return kIOReturnBadArgument;
      if (callerPrivilege(current_task()) == CallerPrivilege::None) return kIOReturnNotPrivileged;
@@ -180,7 +182,7 @@
  }
 
  IOReturn ErhaiTouchHID::callPlatformFunction(const OSSymbol *name, bool wait, void *p1, void *p2,
-@@ -867,12 +931,27 @@
+@@ -867,12 +933,27 @@
      uint8_t id[6];
      write(0x1fb104, zeros, sizeof(zeros));
      // Linux leaves the trim page selected between the dummy write and read.
@@ -214,7 +216,7 @@
      IOLog("ErhaiTouch: trim %02x %02x %02x %02x %02x %02x\n", id[0],id[1],id[2],id[3],id[4],id[5]);
      // Byte two is unmasked in the silicon trim table.
      if (id[0]!=expected[0] || id[1]!=expected[1] || memcmp(id+3,expected+3,3)) {
-@@ -886,8 +965,8 @@
+@@ -886,8 +967,8 @@
      word(0x1fb43e, 0x69); IOSleep(5);
      struct Part { uint32_t addr, offset, size, crc; };
      constexpr Part parts[] = {
@@ -225,7 +227,7 @@
      };
      for (unsigned i=0; i<2; ++i) {
          uint32_t reg = 0x1fcc30 + 16*i;
-@@ -896,6 +975,12 @@
+@@ -896,6 +977,12 @@
      word(0x1fc825, 0x56);
 +#ifdef Y700_TOUCH_DMA_BURST
 +    if (geniDmaActive) {
@@ -238,42 +240,69 @@
              write(part.addr+n, image+part.offset+n, MIN(1024u,part.size-n));
      uint8_t state = 0xff;
      for (unsigned n=0; n<200 && state; ++n) { read(0x1fc825,&state,1); if (state) IOSleep(1); }
-@@ -926,7 +1011,7 @@
+@@ -921,12 +1008,12 @@
+ }
+
+ bool ErhaiTouchHID::report() {
+-    uint8_t frame[120];
++    uint8_t frame[NT36536_FRAME_BYTES];
+     // Touch contacts + checksum occupy bytes 0..64; read the 120-byte tail only while pen scan is active.
      const bool penActive = __atomic_load_n(&penApplied, __ATOMIC_RELAXED) != 0;
-     const unsigned frameBytes = penActive ? sizeof(frame) : 65u;
+-    const unsigned frameBytes = penActive ? sizeof(frame) : 65u;
++    const unsigned frameBytes = penActive ? sizeof(frame) : NT36536_TOUCH_BYTES;
      const uint64_t t0 = mach_absolute_time();
 -    read(0x130900, frame, frameBytes);
 +    if (!readTouchFrame(frame, frameBytes)) return false;
      uint64_t ns = 0;
      absolutetime_to_nanoseconds(mach_absolute_time() - t0, &ns);
      const uint32_t readUs = uint32_t(ns / 1000);
-@@ -936,6 +1021,7 @@
+@@ -936,24 +1023,31 @@
      if (spiReadCount == 1 || (spiReadCount & 63u) == 0) {
          setProperty("TouchSpiReadMeanUs", uint64_t(spiReadTotalUs / spiReadCount), 32);
          setProperty("TouchSpiReadMaxUs", uint64_t(spiReadMaxUs), 32);
 +        if (geniDmaActive) setProperty("TouchDmaXfers", dmaXferCount, 64);
      }
      // Linux nt36536.c nvt_fw_recovery: six 0x77 bytes request firmware recovery.
-     if (erhaitouch::isRecoveryFrame(frame, frameBytes)) {
-@@ -950,8 +1036,15 @@
-     for (unsigned i=0; i<65; ++i) sum+=frame[i];
-     if (sum) {
-         ++badChecksums;
--        return true;
--    }
+-    if (erhaitouch::isRecoveryFrame(frame, frameBytes)) {
+-        recoveryPending = true;
++    const bool esd = erhaitouch::isRecoveryFrame(frame, frameBytes);
++    watchdogReports = nt36536_watchdog_report(frame, frameBytes) ? uint8_t(watchdogReports + 1) : 0;
++    const bool recover = esd || watchdogReports >= NT36536_WATCHDOG_REPORTS;
++    // A watchdog report can itself be the first DMA checksum fault. Still retire DMA on that frame.
++    const bool badChecksum = !esd && (!recover || geniDmaActive) &&
++                             !nt36536_touch_checksum_ok(frame, frameBytes);
++    if (recover || badChecksum) {
 +        // A damaged lift may be the last edge. Cancel now, and suppress
 +        // held IDs until absent if continuing on the same GPIO stream.
-+        const bool reload = geniDmaActive;
-+        if (reload) fallbackToBitbang("checksum");
-+        releasePen();
-+        cancelContacts(!reload);
-+        return !reload;
++        recoveryPending = recover || geniDmaActive;
++        if (badChecksum) {
++            ++badChecksums;
++            if (geniDmaActive) fallbackToBitbang("checksum");
++        }
+         releasePen();
+-        cancelAllTouches();
+-        return false;
+-    }
+-    // Validate the 65-byte touch half before parsing fingers or pen (yzddmr6/linux-sm8750@e87020348141
+-    // drivers/input/touchscreen/nt36536/nt36536.c:892-898, 1006).
+-    uint8_t sum=0;
+-    for (unsigned i=0; i<65; ++i) sum+=frame[i];
+-    if (sum) {
+-        ++badChecksums;
+-        return true;
+-    }
++        if (recoveryPending) cancelAllTouches();
++        else cancelContacts(true);
++        return !recoveryPending;
 +    }
 +    bool penSample = false;
      if(penActive){
-         const uint8_t penId = frame[65];
+-        const uint8_t penId = frame[65];
++        const uint8_t penId = frame[NT36536_TOUCH_BYTES];
          erhaitouch::stylus::PenSample sample;
-@@ -961,7 +1054,7 @@
+         const auto kind = penCodec.decodeFrame(frame, sizeof(frame), sample);
+         if (kind == erhaitouch::stylus::PenDecode::Sample) {
+@@ -961,7 +1055,7 @@
              __atomic_add_fetch(&penFrames, 1u, __ATOMIC_RELAXED);
              sample = erhaitouch::stylus::mapSensorPen(sample, penAngle);
              erhaitouch::stylus::packPenReport(sample, 0, penReport, sizeof(penReport));
@@ -282,7 +311,7 @@
          } else if (kind == erhaitouch::stylus::PenDecode::Release) {
              if (releasePen()) __atomic_add_fetch(&penReleases, 1u, __ATOMIC_RELAXED);
          } else if (penId == 0xf0) {
-@@ -970,19 +1063,10 @@
+@@ -970,19 +1064,10 @@
              __atomic_add_fetch(&penBadChecksums, 1u, __ATOMIC_RELAXED);
          }
      }
@@ -306,7 +335,7 @@
      return true;
  }
 
-@@ -1033,6 +1117,7 @@
+@@ -1033,6 +1118,7 @@
  }
 
  bool ErhaiTouchHID::checkFirmwareAlive() {
@@ -314,7 +343,7 @@
      uint8_t resetState = 0;
      read(0x130960, &resetState, 1);
      uint8_t fwPair[2]{};
-@@ -1044,7 +1129,8 @@
+@@ -1044,7 +1130,8 @@
      IOBufferMemoryDescriptor *owned = nullptr;
      IOBufferMemoryDescriptor *img = firmware;
      if (!img) img = owned = loadImage();
@@ -324,7 +353,7 @@
      OSSafeReleaseNULL(owned);
      if (ok && irqPin.ok) irqPin.clear();
      recoveryPending = !ok;
-@@ -1061,6 +1147,9 @@
+@@ -1061,6 +1148,9 @@
              if (self->irqPin.ok) self->irqPin.mask();
              self->releasePen();
              self->cancelAllTouches();
@@ -334,11 +363,16 @@
              self->ackPendingSleep();
          }
          void syncPenAndUuid() {
-@@ -1077,15 +1166,19 @@
+@@ -1076,16 +1166,23 @@
+             }
          }
          bool checkFirmwareAlive() { return self->checkFirmwareAlive(); }
-         bool reloadFirmware() { return self->reloadCascadeFirmware(); }
+-        bool reloadFirmware() { return self->reloadCascadeFirmware(); }
 -        bool irqLatched() { return self->irqPin.latched(); }
++        bool reloadFirmware() {
++            self->watchdogReports = 0;
++            return self->reloadCascadeFirmware();
++        }
 +        bool canDrain() const {
 +            return !__atomic_load_n(&self->stopping, __ATOMIC_ACQUIRE) && !self->shouldSleep();
 +        }
@@ -356,7 +390,7 @@
              ++self->edges;
              return self->report();
          }
-@@ -1122,12 +1215,30 @@
+@@ -1122,12 +1219,30 @@
  }
 
  void ErhaiTouchHID::waitWorker(volatile uint32_t *event, uint32_t seen, uint32_t waitMs) {
@@ -393,7 +427,7 @@
      // Sm8750Irq.h waitFor: 1/8 leeway on intervals >= 20 ms for kernel timer coalescing.
      const uint32_t leewayMs = clampedMs >= erhaitouch::kFallbackPollMs ? clampedMs / 8u : 0u;
      uint64_t waitAbs = 0, leewayAbs = 0;
-@@ -1137,10 +1248,7 @@
+@@ -1137,10 +1252,7 @@
                                       leewayMs ? TIMEOUT_URGENCY_SYS_NORMAL | TIMEOUT_URGENCY_LEEWAY
                                                : TIMEOUT_URGENCY_SYS_NORMAL,
                                       mach_absolute_time() + waitAbs, leewayAbs);
@@ -405,7 +439,7 @@
          clear_wait(current_thread(), THREAD_AWAKENED);
          return;
      }
-@@ -1191,8 +1299,8 @@
+@@ -1191,8 +1303,8 @@
      ackPendingSleep();
      OSSafeReleaseNULL(firmware);
      if (eventPublished) { eventPublished->remove(); eventPublished = nullptr; }
@@ -415,7 +449,7 @@
          IOLockLock(screenLock);
          ErhaiTouchScreenHID *old = screen;
          screen = nullptr;
-@@ -1206,6 +1314,7 @@
+@@ -1206,6 +1318,7 @@
      if (injectNext) { IOFreeData(injectNext, sizeof(InjectScript)); injectNext = nullptr; }
      if (injectPlay) { IOFreeData(injectPlay, sizeof(InjectScript)); injectPlay = nullptr; }
      if(pen){releasePen();pen->terminate(kIOServiceSynchronous);pen->release();pen=nullptr;}
@@ -423,7 +457,25 @@
      if (configured) {
          interrupt.regs[2]=interrupt.intr;
          interrupt.regs[0]=interrupt.control;
-@@ -1232,22 +1341,15 @@
+@@ -1222,32 +1335,31 @@
+     __asm__ volatile("mrs %0, cntfrq_el0" : "=r"(cntfrq));
+     halfCycleTicks = spiHalfCycleTicks(cntfrq, spiMaxHz);
+     screenReportBuf = IOBufferMemoryDescriptor::withCapacity(kScreenReportBytes, kIODirectionNone);
+-    if (screenReportBuf) screenReportBuf->setLength(kScreenReportBytes);
++    if (!screenReportBuf) { IOLog("ErhaiTouch: screen report allocation failed\n"); return false; }
++    screenReportBuf->setLength(kScreenReportBytes);
+     penReportBuf = IOBufferMemoryDescriptor::withCapacity(sizeof(penReport), kIODirectionNone);
+     if (penReportBuf) penReportBuf->setLength(sizeof(penReport));
+
+     firmware = loadImage();
+-    if (!firmware) { IOLog("ErhaiTouch: missing or invalid %s\n",firmwarePath); return false; }
++    if (!firmware) {
++        OSSafeReleaseNULL(penReportBuf);
++        OSSafeReleaseNULL(screenReportBuf);
++        IOLog("ErhaiTouch: missing or invalid %s\n",firmwarePath);
++        return false;
++    }
+     bool ready=interrupt.open(irq);
      for (unsigned i=0; ready && i<4; ++i) ready=bus[i].open(miso+i);
      if (ready) {
          configured=true;
@@ -451,7 +503,20 @@
          else IOLog("ErhaiTouch: GPIO mux/direction readback failed\n");
      }
      if (!ready) { dumpPins(); releaseBus(); IOLog("ErhaiTouch: controller startup failed\n"); return false; }
-@@ -1324,3 +1426,5 @@
+@@ -1269,6 +1381,12 @@
+         eventPublished = IOService::addMatchingNotification(gIOFirstPublishNotification, matching,
+                                                             eventServicePublished, this, nullptr);
+         matching->release();
++    }
++    if (!eventPublished) {
++        IOLog("ErhaiTouch: HID event service notification failed\n");
++        releaseBus();
++        IOService::stop(provider);
++        return false;
+     }
+     if (panelDisplayUuid(nativeUuid, sizeof(nativeUuid))) {
+         publishNative();
+@@ -1324,3 +1442,5 @@
      releaseBus();
      IOService::stop(provider);
  }
