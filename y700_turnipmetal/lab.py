@@ -25,7 +25,9 @@ INPUT = ROOT.parent/'turnip-inputs'
 BASE = ROOT.parent/'peripheral-build/i'
 REV = 'c5dee36fa8637bc6b558168fc0609f5ae8750547'
 MANIFEST = '736fc66795c260da2d1326521eb51e64f2adb5efe2a8530b0be5147862df3a52'
-BASE_KC = 'acbf044dacb6f382d16a43cca3e2f46958aff41c5dd5951c5b81b623e6a19ec6'
+# Local combined 0.17.0 at a6bf356. The four FC object changes and
+# version-only comparison are recorded in y700_build/README.md.
+BASE_KC = '2d4abc5d76be87abcaad35aaa8d0ea4634b11ca7b1309c2b1131a3efcccfcfa2'
 BASE_PROJECT = '5b0f9d9cf5bbd826524b65bc11e7a0fc57a0f580dc66efa0291bb6ec80d2a957'
 COMPILER = 'f5775f746d02857e6f1ace20d943bf94a41dfc41c8e7e0d53d972a3782c0da4d'
 GPU = board_firmware.GPU
@@ -207,9 +209,15 @@ def desktop(tmp, project, personality, expected_project=BASE_PROJECT, *, verifyi
     print('PASS I project copy, signed arm64e TurnipMetal, matching compiler, probe and firmware loader')
 
 
+def check_combined_kernel(kc, version):
+    if (version != '0.17.0' or hashlib.sha256(kc).hexdigest() != BASE_KC
+            or b'NativeAdrenoMetalDevice' not in kc):
+        raise ValueError('expected the complete pre-TM Y700 I 0.17.0 kernel collection')
+
+
 def link(tmp, build, personality, w, kc, *, ports, powerkit):
     from additions import check_calls
-    assert build.sha(kc) == BASE_KC and b'NativeAdrenoMetalDevice' in kc
+    check_combined_kernel(kc, build.release.VERSION)
     print('PASS exact I kernel collection before graphics swap')
     k = w/'native-kexts'
     if ports:

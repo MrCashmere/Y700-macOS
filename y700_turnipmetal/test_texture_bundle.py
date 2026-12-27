@@ -19,6 +19,20 @@ class Bundle(unittest.TestCase):
             ctx.start()
             self.addCleanup(ctx.stop)
 
+    def test_combined_kernel_before_replacement(self):
+        lab = bundle.driver.lab
+        kernel = b'NativeAdrenoMetalDevice' + bytes(84)
+        digest = hashlib.sha256(kernel).hexdigest()
+        with patch.object(lab, 'BASE_KC', digest):
+            lab.check_combined_kernel(kernel, '0.17.0')
+            for wrong, version in ((kernel+b'x', '0.17.0'), (kernel, '0.15.0'), (kernel, '0.14.9')):
+                with self.subTest(version=version), self.assertRaises(ValueError):
+                    lab.check_combined_kernel(wrong, version)
+        # Even an internally matched candidate cannot be fed back as the control.
+        with patch.object(lab, 'BASE_KC', hashlib.sha256(b'TurnipMetalDevice').hexdigest()):
+            with self.assertRaises(ValueError):
+                lab.check_combined_kernel(b'TurnipMetalDevice', '0.17.0')
+
     def test_inventory(self):
         prefix = Path('System/Library/Extensions/TurnipMetal.bundle')
         def files(mapping):
