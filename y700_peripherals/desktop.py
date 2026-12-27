@@ -59,8 +59,30 @@ def menu_sources(menu,out,*,experimental,powerkit):
                                 'return y7MirrorMain();\n        for ('))
         ]))
         if powerkit:
+            popover=out/'StatusPopoverView.m'
+            derived(popover,popover,[
+                ('    ErhaiFlippedView *_container;',
+                 '    ErhaiFlippedView *_container;\n    NSScrollView *_y7Body;\n    __weak NSView *_y7StatusButton;'),
+                ('    [self syncCustomizeControlsFromPrefs];\n    [self relayoutPopover];\n}',
+                 '    [self syncCustomizeControlsFromPrefs];\n    [self relayoutPopover];\n'
+                 '    [_y7Body.documentView scrollPoint:NSZeroPoint];\n}'),
+                ('- (void)relayoutPopover {',
+                 '#include "../y700_powerkit/PopoverFit.inc"\n\n- (void)relayoutPopover {'),
+                ('_customizeGroup.frame = NSMakeRect(kPadX, contentTop,', '_customizeGroup.frame = NSMakeRect(kPadX, 0,'),
+                ('_dashboardGroup.frame = NSMakeRect(kPadX, contentTop,', '_dashboardGroup.frame = NSMakeRect(kPadX, 0,'),
+                ('NSSize targetSize = NSMakeSize(kPopoverWidth, totalH);',
+                 'NSSize targetSize = NSMakeSize(kPopoverWidth, [self y700MenuHeight:totalH header:contentTop]);'),
+            ])
             main=out/'StatusMain.m'
             derived(main,main,[
+                ('#import "StatusPopoverView.h"',
+                 '#import "StatusPopoverView.h"\n@interface ErhaiStatusPopoverController (Fit)\n'
+                 '- (void)y700FitBelow:(NSView *)button;\n@end'),
+                ('    _popoverController.owningPopover = self.popover;',
+                 '    _popoverController.owningPopover = self.popover;\n    [_popoverController y700FitBelow:btn];'),
+                ('    if ([self isSuspended]) return;\n    [self updateStatusBarImage];\n}',
+                 '    if ([self isSuspended]) return;\n    [_popoverController y700FitBelow:self.statusItem.button];\n'
+                 '    [self updateStatusBarImage];\n}'),
                 # Sm8750Torch::setProperties only queues the request. Keep the displayed
                 # value until the existing readback, even when that request succeeds.
                 ('    [_popoverController updateTorchAvailable:YES lit:(milliamps > 0) milliamps:milliamps];\n',''),

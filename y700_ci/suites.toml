@@ -117,6 +117,7 @@ wifi-tx = "python3 -B y700_perf/wifi/test.py"
 ]
 "powerkit.controls" = [
     "y700_peripherals/desktop.py", "y700_peripherals/additions.py", "y700_peripherals/test_torch_menu.m",
+    "y700_peripherals/test_popover.m", "y700_powerkit/PopoverFit.inc",
     "y700_peripherals/test_hall.c", "y700_peripherals/test_panel.cpp", "y700_peripherals/panel.cpp",
     "y700_peripherals/Hall.h", "y700_av/backlight.cpp", "y700-macos/userland/menubar/",
     "y700-macos/drivers/soc/torch/", "y700-macos/drivers/soc/sensors/",

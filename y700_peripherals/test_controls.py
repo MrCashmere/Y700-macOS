@@ -49,6 +49,11 @@ if __name__ == "__main__":
         sources = desktop.menu_sources(MENU, out, experimental=True, powerkit=True)
         main, = [s for s in sources if s.name == "StatusMain.m"]
         torch(out, main)
+        popover, = [s for s in sources if s.name == "StatusPopoverView.m"]
+        sp.run(["clang", *FLAGS, "-fobjc-arc", "-I", HERE, "-I", MENU,
+                "-framework", "AppKit", "-framework", "QuartzCore", "-framework", "CoreGraphics",
+                HERE / "test_popover.m", popover, "-o", out / "popover"], check=True)
+        sp.run([out / "popover"], check=True)
         sp.run(["clang", "-target", "arm64-apple-macos14.0", "-Wall", "-Wextra", "-Werror",
                 "-fobjc-arc", "-fblocks", "-fsyntax-only", "-DY700_MIRROR_TOUCH", "-DY700_USB_STATUS",
                 "-I", HERE, "-I", MENU, *sources], check=True)
