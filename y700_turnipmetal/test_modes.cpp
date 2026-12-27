@@ -620,6 +620,28 @@ int main(){
     }
     shared.dp=0;
     puts("PASS all panel rates and shared vote with no DP, QHD240 and UHD60");
+    // Rebuild the active-first list after an interrupted publication.
+    // The timing ID returned to createDisplayAttributes must remain the user's.
+    for (const auto &selected : kModes) {
+        setup(kModes[0]);
+        assert(!y700_set_digital_out_mode(ctx,kColorID,selected.timingId));
+        const int before=writes;
+        const auto vote=shared.panel;
+        assert(applyRefreshHz(30)==dpuBadArgument);
+        for (failAppend=0; failAppend<int(kModeCount); ++failAppend) {
+            modes.clear();
+            assert(!y700_setup_timings(nullptr,nullptr,ctx) && !allocated);
+            expectMode(selected);
+        }
+        failAppend=-1;
+        modes.clear();
+        const auto active=y700_setup_timings(nullptr,nullptr,ctx);
+        assert(active==selected.timingId && modes.size()==kModeCount && modes.front().id==active);
+        assert(!y700_set_digital_out_mode(ctx,kColorID,active));
+        assert(writes==before && shared.panel==vote && timingMatches(selected));
+        expectMode(selected);
+    }
+    puts("PASS selected panel mode survives partial enumeration and retry, no 30 Hz switch");
 #endif
     unsigned failcases=0, tested=0, transitions=0;
     for(const auto &a:kModes) for(const auto &b:kModes){

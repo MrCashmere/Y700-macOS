@@ -165,6 +165,18 @@ template<class Service> static int testModes(Service &dp, uint8_t *pan) {
         g.externalPlugPoll();
         assert(g.fExtOnline && g.fDpAppliedTiming==id && g.fRefreshHz==hz);
         expect(id,hz);
+        if (hz == 240) {
+            // The producer can change before its callback. The last 240 Hz
+            // layout still exists, but no live mode can be reported from it.
+            omitCallback=true;
+            assert(sm8750_port_publish(pan,32)==2 && !dp.pending);
+            assert(g.fExtOnline && g.fPlugged && g.fDpAppliedTiming==id && g.fRefreshHz==hz);
+            expect(0);
+            omitCallback=false;
+            assert(sm8750_port_publish(pan,32)==2);
+            dp.run();
+            expect(id,hz);
+        }
     }
     if (failures) return 1;
     assert(!g.get_timing_attributes_gated(nullptr,true));

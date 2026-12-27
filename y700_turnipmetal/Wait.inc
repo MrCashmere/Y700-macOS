@@ -1,4 +1,16 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
+#ifdef Y700_TM03
+// Origin: yzddmr6/onepluspad-2pro-macos 83c80ab8e9744316909870f40e8de4b69eb6038a
+// NativeGopDisplay.cpp, Copyright (c) 2026 yzddmr6 and contributors.
+// Copyright (c) 2026, the macOS-DroidVM contributors and Leo Zhang (BSD-2-Clause-Patent).
+// One governor (A830Dcvs::noteFrame), two objects in the GOP kext.
+// A file-local flag would let the copy workers report overlapping frames.
+extern bool y700GpuFrameTimed __attribute__((visibility("hidden")));
+#ifdef Y700_TURNIP_PANEL
+bool y700GpuFrameTimed = false;
+#endif
+#endif
+
 // Runs only on the copy thread with both surfaces retained by the job.
 bool NativeGopDisplay::waitFrame(const Job &job, uint32_t &fence)
 {
@@ -57,7 +69,15 @@ bool NativeGopDisplay::waitFrame(const Job &job, uint32_t &fence)
 #endif
         IOService *gpu = ensureGpu();
         if (!gpu || !fGpuFrameSymbol) return false;
+#ifdef Y700_TM03
+        // Only serialize the hint. Both readers still need their own fence and deadline.
+        const bool timed = request.wanted && !__atomic_exchange_n(&y700GpuFrameTimed, true, __ATOMIC_ACQUIRE);
+        if (!timed) request.wanted = 0;
+#endif
         status = gpu->callPlatformFunction(fGpuFrameSymbol, false, &request, nullptr, nullptr, nullptr);
+#ifdef Y700_TM03
+        if (timed) __atomic_store_n(&y700GpuFrameTimed, false, __ATOMIC_RELEASE);
+#endif
         return status == kIOReturnSuccess;
     });
     fence = frame.fence;

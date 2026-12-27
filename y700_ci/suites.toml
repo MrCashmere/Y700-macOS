@@ -44,6 +44,7 @@ tm02 = "python3 -Bu y700_turnipmetal/lab.py --host-only"
 cold02 = "python3 -B y700_ci/models.py cold02"
 
 [groups.tm03]
+screen-policy = "python3 -B y700_turnipmetal/test_screen_policy.py"
 metal-candidate = "python3 -B y700_turnipmetal/metal_candidate/test_candidate.py"
 color = "python3 -B y700_turnipmetal/test_color.py"
 board = "python3 -Bu y700_ci/models.py tm03-board"
@@ -96,6 +97,10 @@ wifi-tx = "python3 -B y700_perf/wifi/test.py"
 
 # Indirect inputs to compound jobs. Direct script names come from the commands.
 [inputs]
+"tm03.screen-policy" = [
+    "y700_turnipmetal/test_screen_policy.cpp", "y700_turnipmetal/Wait.inc", "y700_turnipmetal/VideoWait.inc",
+    "y700_turnipmetal/Frame.h", "y700_turnipmetal/display.py", "y700_turnipmetal/DpExtTm03.h",
+]
 "powerkit.controls" = [
     "y700_peripherals/desktop.py", "y700_peripherals/additions.py", "y700_peripherals/test_torch_menu.m",
     "y700_peripherals/test_hall.c", "y700_peripherals/test_panel.cpp", "y700_peripherals/panel.cpp",
