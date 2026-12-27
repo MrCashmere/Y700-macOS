@@ -27,6 +27,10 @@ upstream = [
 # Compound checks keep the project's own build and run sequence. No --kernel,
 # --ports or full PowerKit link here: those have additional local prerequisites.
 [groups.gates]
+inventory = "python3 -B y700_ci/test_inventory.py"
+a830 = "python3 -Bu y700_ci/host_models.py a830"
+sensors = "python3 -Bu y700_ci/host_models.py sensors"
+portable = "python3 -Bu y700_ci/host_models.py portable"
 policy = "python3 -B y700_ci/test_gates.py"
 repository = "bash check.sh"
 factory = "python3 -B y700_build/test_build.py"
@@ -70,3 +74,58 @@ gpio = "python3 -B y700_touch_dma/candidate.py --touch-gpio-control"
 ufs-read = "python3 -B y700_perf/ufs_read/test.py"
 ufs-delivery = "python3 -B y700_perf/ufs_delivery/test.py"
 wifi-tx = "python3 -B y700_perf/wifi/test.py"
+
+# Indirect inputs to compound jobs. Direct script names come from the commands.
+[inputs]
+"gates.inventory" = ["y700_ci/inventory.py", "y700_ci/suites.toml", "y700_ci/run.py"]
+"gates.policy" = ["y700_ci/", "README.md"]
+"gates.factory" = ["y700_build/"]
+"gates.a830" = ["y700_ci/host-a830.patch"]
+"gates.sensors" = ["y700_ci/host-sensors.patch"]
+"gates.portable" = ["y700_ci/host-portable.patch"]
+"gates.repository" = [
+    "Y700Keyboard/test_keys.c", "y700_peripherals/test_mirror.c", "y700_peripherals/test_release.py",
+    "y700_dual/test.py", "y700_dual/test_ppm.py", "y700_power/test.cpp", "y700_native/test.cpp",
+    "y700_native/test_geometry.cpp", "y700_native/test_integration.cpp", "y700_builtin/test.cpp",
+    "y700_refresh/test_refresh.cpp", "y700_refresh/test_switch.cpp", "y700_sdhc/test_sdhc.cpp",
+    "y700_sdhc/test_aks.cpp", "y700_sdhc/test_torch.cpp",
+]
+"control.thermal" = ["y700_perf/build.sh", "y700_perf/test.cpp", "y700_perf/policy/tests.cpp"]
+"ports.bluetooth" = ["y700-macos/drivers/soc/bluetooth/", "y700_ci/test_bt_park.inc"]
+"ports.wifi" = ["y700-macos/drivers/soc/wifi/"]
+"ports.pan" = ["y700_dual/test_pan.cpp"]
+"ports.reconnect" = ["y700_dual/test_reconnect.cpp"]
+"ports.telemetry" = ["y700_dual/test_power_telemetry.cpp", "y700-macos/drivers/soc/power/"]
+"ports.camera" = ["y700_camera/calibrated/test.cpp", "y700_camera/calibrated/test_cmio.m", "y700_camera/calibrated/test_cmio.py"]
+"ports.touch" = ["y700_touch_dma/test_firmware.cpp", "y700_touch_dma/test_lifecycle.cpp",
+                 "y700_touch_dma/test_frames.cpp", "y700_touch_dma/test_route.cpp", "y700_touch_dma/test_transport.cpp"]
+"powerkit.menu" = ["y700_powerkit/test_menu.m", "y700_powerkit/test_usb_locale.py"]
+"powerkit.cold03" = ["y700_powerkit/test_platform.cpp", "y700_powerkit/test_scanout.cpp", "y700_powerkit/test_transition.cpp"]
+"powerkit.refresh" = ["y700_turnipmetal/test_modes.cpp"]
+"powerkit.charge" = ["y700_charge/test_board.cpp"]
+"powerkit.esp" = ["y700_esp/test_disk.cpp"]
+"powerkit.ota" = ["y700_ota/tests/main.swift", "y700-macos/firmware/boot-manager/tests/test_boot_manager.c"]
+"tm03.board" = [
+    "y700_turnipmetal/test_board_firmware.py", "y700_turnipmetal/test_video_firmware.py",
+    "y700_turnipmetal/test_gpu_boot.py", "y700_turnipmetal/test_gpu_boot.cpp", "y700_turnipmetal/test_panel_board.py",
+    "y700_turnipmetal/test_refresh_table.py", "y700_turnipmetal/test_dock_idle.py", "y700_turnipmetal/test_dock_idle.cpp",
+    "y700_turnipmetal/test_dock_domain.py", "y700_turnipmetal/test_dock_domain.cpp", "y700_dual/test_loan.cpp",
+    "y700_turnipmetal/test_usb_route.py", "y700_turnipmetal/test_usb_route.cpp", "y700_turnipmetal/test_texture.py",
+    "y700_turnipmetal/test_texture.mm", "y700_turnipmetal/test_texture_bundle.py", "y700_turnipmetal/texture_bundle.py",
+]
+"tm03.media" = [
+    "y700_turnipmetal/tm03.py", "y700_turnipmetal/test_vpu.py", "y700_turnipmetal/test_thermal.py",
+    "y700_turnipmetal/test_thermal.cpp", "y700_turnipmetal/test_bandwidth.cpp", "y700_turnipmetal/test_shot.cpp",
+    "y700_turnipmetal/test_shot_client.c", "y700_turnipmetal/test_governor.cpp", "y700_turnipmetal/test_governor.py",
+]
+"tm03.open-gop" = ["y700_turnipmetal/media_tests/", "y700_turnipmetal/tm03.py"]
+"tm03.gpu" = ["y700_turnipmetal/test_frame.cpp", "y700_turnipmetal/lab.py"]
+"tm03.display" = [
+    "y700_turnipmetal/display.py", "y700_turnipmetal/panel.py", "y700_turnipmetal/external.py",
+    "y700_turnipmetal/test_panel.cpp", "y700_turnipmetal/test_boot_reply.cpp", "y700_turnipmetal/test_windows.cpp",
+    "y700_turnipmetal/test_readout.cpp", "y700_turnipmetal/test_external.cpp", "y700_turnipmetal/test_dp_stop.py",
+    "y700_turnipmetal/test_bands.cpp", "y700_turnipmetal/test_bands.py", "y700_turnipmetal/test_cursor_queue.py",
+    "y700_turnipmetal/test_cursor_queue.cpp", "y700_turnipmetal/test_cursor_dirty.py", "y700_turnipmetal/test_cursor_dirty.cpp",
+    "y700_dp/test_worker.cpp", "y700_dp/test_wide.py", "y700_dp/test_dock_sleep.cpp",
+]
+"candidates.wifi-tx" = ["y700-macos/drivers/soc/wifi/", "y700_perf/wifi/"]

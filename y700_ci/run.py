@@ -17,6 +17,7 @@ import time
 import tomllib
 
 import elden
+import inventory
 from evidence import ROOT, baseline, git, verify
 
 SOURCES = {
@@ -89,7 +90,7 @@ def exercise(name, cwd, out, env, log, *, recipe=None, script=None, timeout=180)
     row["run"] = phase(run, cwd, env, log, timeout)
     if row["run"] == "pass":
         output = log.read_text(errors="replace")
-        skipped = re.search(r"^(?:SKIP(?:PED)?\b|Ran 0 tests\b|OK \(skipped=).*$", output, re.M | re.I)
+        skipped = re.search(r"^[ \t]*(?:SKIP(?:PED)?\b|Ran 0 tests\b|OK \(skipped=|.*\b[1-9]\d* skipped\b).*$", output, re.M | re.I)
         if skipped:
             row["run"] = "skipped: "+skipped[0][:250]
         elif script and not output.strip():
@@ -126,6 +127,11 @@ def plan(suites):
     names = [group+"."+name for group, name, _ in jobs]
     if len(names) != len(set(names)) or not all(re.fullmatch(r"[\w.-]+", n) for n in names):
         raise ValueError("invalid suite names")
+    for part in ("a830", "sensors", "portable", "inventory"):
+        command = "python3 -B y700_ci/test_inventory.py" if part == "inventory" else "python3 -Bu y700_ci/host_models.py "+part
+        if suites["groups"]["gates"].get(part) != command:
+            raise ValueError("missing or mismatched inventory job: "+part)
+    inventory.preserve(suites, tomllib.loads(git("show", f"{inventory.BASE}:{inventory.MANIFEST}")))
     return names, jobs
 
 
@@ -147,6 +153,7 @@ def child_environment():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="new report directory outside the checkout")
+    parser.add_argument("--base", default=inventory.BASE, help="ancestor for the touched-test report")
     args = parser.parse_args()
     dest = args.output.resolve()
     if not __debug__ or sys.version_info < (3, 11) or ROOT in dest.parents:
@@ -160,7 +167,13 @@ def main():
     meta = baseline()
     verify(meta, (ROOT/"README.md").read_text())
     source = (ROOT/"y700_ci/suites.toml").read_bytes()
-    names, jobs = plan(tomllib.loads(source.decode()))
+    suites = tomllib.loads(source.decode())
+    names, jobs = plan(suites)
+    report["inventory"] = inventory.audit(ROOT, suites, args.base)
+    # Prioritize affected suites once at HEAD. The complete public plan remains mandatory.
+    affected = set(report["inventory"]["touched"])
+    order = sorted(range(len(names)), key=lambda i: names[i] not in affected)
+    names, jobs = [names[i] for i in order], [jobs[i] for i in order]
     report.update(planned=names, manifest_sha256=hashlib.sha256(source).hexdigest(),
                   pins={k: meta[k] for k in SOURCES}, baseline=meta["stable_source"],
                   python=sys.version, platform=platform.platform(),

@@ -1,0 +1,132 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Origin: https://github.com/yzddmr6/onepluspad-2pro-macos/commit/3213977a85d078ef8819d921ff31def797700940 (yzddmr6, 2026-12-25)
+# Origin: https://github.com/yzddmr6/onepluspad-2pro-macos/commit/3d963573ff2093f5356cd13b143eb20bcc6b243b (cyq1017, 2026-12-25)
+# Origin: https://github.com/yzddmr6/onepluspad-2pro-macos/commit/c0b539dbd839021e67d613a0dc8cab2a8d4d36b1 (cyq1017, 2026-12-25)
+# Origin: https://github.com/yzddmr6/onepluspad-2pro-macos/commit/b2ad6650c3c1c73d5b7a715417c39cb24130b139 (cyq1017, 2026-12-25)
+
+diff --git a/drivers/soc/audio/tests/output_volume.cpp b/drivers/soc/audio/tests/output_volume.cpp
+index 3575c54..0642886 100644
+--- a/drivers/soc/audio/tests/output_volume.cpp
++++ b/drivers/soc/audio/tests/output_volume.cpp
+@@ -1,5 +1,6 @@
+ /* SPDX-License-Identifier: BSD-2-Clause-Patent */
+ #include "OutputVolume.h"
++#include "Sm8750Audio/AudioLevelDictionary.h"
+
+ #include <cmath>
+ #include <cstdio>
+@@ -158,6 +159,25 @@ int main()
+     delete map;
+     dict->release();
+
++    /* The microphone's level: one range whose top stays at or below 0 dB in the HAL's Float32. */
++    for (uint32_t channels : {1U, 2U}) {
++        dict = Dictionary::withCapacity(16);
++        CHECK((sm8750_audio_level_dictionary<Dictionary, Array>(dict, 60U, setNumber, channels)));
++        CHECK(dict->numbers["minimum value"] == 0 && dict->numbers["maximum value"] == 100);
++        CHECK(dict->numbers["left value"] == 60 && dict->numbers["right value"] == 60);
++        CHECK(dict->numbers["left channel"] == 1 && dict->numbers["right channel"] == channels);
++        map = dict->arrays["range map"];
++        CHECK(map != nullptr && map->items.size() == 1);
++        range = map->items[0];
++        CHECK(range->numbers["start int value"] == 0 && range->numbers["integer steps"] == 100);
++        const double first = decodeFixed64(range->numbers["start db value"]);
++        const float last = float(first + 100 * decodeFixed64(range->numbers["db per step"]));
++        CHECK(first == -36.0 && last <= 0.0f && last > -5e-6f);
++        delete range;
++        delete map;
++        dict->release();
++    }
++
+     std::printf("audio output volume host: %u checks (floor -60 dB, 101-entry table, HAL/DSP match)\n", gChecks);
+     return 0;
+ }
+diff --git a/drivers/soc/wifi/Sm8750Wifi/tests/wifi_host.cpp b/drivers/soc/wifi/Sm8750Wifi/tests/wifi_host.cpp
+index 696b179..08510fb 100644
+--- a/drivers/soc/wifi/Sm8750Wifi/tests/wifi_host.cpp
++++ b/drivers/soc/wifi/Sm8750Wifi/tests/wifi_host.cpp
+@@ -6,7 +6,6 @@
+ //   - the reads when everything runs: the PCI Express capability walk, the link decode, the PHY status;
+ //   - the TLMM decode, the SMMU stream scan, the cmd-db lookup;
+ //   - the PMIC survey over an SPMI arbiter model: the LDO page choice, and no store other than the observer read commands.
+-//   c++ -std=c++20 -Wall -Wextra -Werror -I.. wifi_host.cpp -o /tmp/wifi_host && /tmp/wifi_host
+ #include "WifiSurvey.h"
+ #include <cstdio>
+ #include <cstring>
+@@ -340,10 +339,10 @@ static void testPmic()
+   CHECK(s.rails[0].chosen == 0 && s.rails[0].reg()->read && s.rails[0].reg()->millivolts() == 1800);
+   CHECK(s.rails[0].reg()->enabled() && s.rails[0].reg()->ready());
+   CHECK(s.rails[1].chosen == 1 && s.rails[1].reg()->ppid == 0x541 && s.rails[1].reg()->millivolts() == 1200 && !s.rails[1].reg()->enabled());
+-  CHECK(s.rails[3].chosen == 0 && s.rails[3].reg()->ppid == 0x3a4 && s.rails[3].reg()->millivolts() == 500);
++  CHECK(s.rails[2].chosen == 0 && s.rails[2].reg()->ppid == 0x3a4 && s.rails[2].reg()->millivolts() == 500);
+   CHECK(s.rails[4].chosen == -1 && s.rails[4].primary.present && s.rails[4].primary.type == 0x09 && !s.rails[4].reg());
+-  CHECK(s.rails[2].chosen == -1 && !s.rails[2].primary.present);
+-  CHECK(s.pins[0].read && (s.pins[0].regs40[6] & 0x80) && !s.pins[1].present);
++  CHECK(s.rails[3].chosen == -1 && !s.rails[3].primary.present);
++  CHECK(kPmicPinCount == 1 && s.pins[0].read && (s.pins[0].regs40[6] & 0x80));
+   CHECK(m.otherWrites == 0 && m.commands == s.commands);   // the only stores are observer read commands
+   Arb old;
+   old.core[0] = 0x50000000;
+@@ -373,7 +372,7 @@ static void testPmicGlitch()
+         s.rails[0].reg()->millivolts() == 1800 && !s.rails[0].unexpected());
+   CHECK(s.rails[4].chosen == 0 && s.rails[4].reg()->ppid == 0x8ad && s.rails[4].reg()->type == 0x1c &&
+         s.rails[4].reg()->millivolts() == 1312);
+-  CHECK(s.rails[2].chosen == 0 && s.rails[2].reg()->ppid == 0x5a7);
++  CHECK(s.rails[3].chosen == 0 && s.rails[3].reg()->ppid == 0x5a7);
+   CHECK(s.typeUnstable == 2 && s.typeRetries == 1);
+   CHECK(m.otherWrites == 0 && m.commands == s.commands);
+   // A TYPE that alternates forever: no regulator, and the rail counts as one to survey again.
+diff --git a/tests/build/test_prebuilt.py b/tests/build/test_prebuilt.py
+index 68f902e..8395a8e 100644
+--- a/tests/build/test_prebuilt.py
++++ b/tests/build/test_prebuilt.py
+@@ -136,7 +136,7 @@ class PrebuiltTests(unittest.TestCase):
+
+     def test_pack_verify_and_hydrate_roundtrip(self):
+         with tempfile.TemporaryDirectory() as tmp:
+-            root = Path(tmp)
++            root = Path(tmp).resolve()
+             src_out, inputs, dist = self._pack_fresh(root)
+             manifest = self.prebuilt['verify_clean_prebuilt'](dist)
+             self.assertEqual(manifest['version'], (REPO / 'VERSION').read_text().strip())
+diff --git a/tests/host-tests.toml b/tests/host-tests.toml
+index eb80f99..14e38ad 100644
+--- a/tests/host-tests.toml
++++ b/tests/host-tests.toml
+@@ -1145,7 +1145,11 @@ paths = ["userland/bench/", "drivers/soc/frametrace/"]
+ run = '''
+ cc -std=c11 -O1 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all userland/bench/tests/test_bench_host.c -lm -o "$OUT/test_bench_host"
+ "$OUT/test_bench_host"
+-cc -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all -pthread userland/bench/erhai-bench.c -o "$OUT/erhai-bench"
++bench_libs=()
++if [ "$(uname -s)" = Darwin ]; then
++  bench_libs=(-framework CoreFoundation -framework CoreGraphics -framework IOKit)
++fi
++cc -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all -pthread userland/bench/erhai-bench.c "${bench_libs[@]}" -o "$OUT/erhai-bench"
+ "$OUT/erhai-bench" cpu 0.1 2
+ "$OUT/erhai-bench" wakeup 0.2 1000 0
+ "$OUT/erhai-bench" wakeup 0.2 1000 2
+diff --git a/tests/installer/test_network.py b/tests/installer/test_network.py
+index efe9285..41b0365 100755
+--- a/tests/installer/test_network.py
++++ b/tests/installer/test_network.py
+@@ -3,6 +3,7 @@
+ """The HTTP proxy typed on the Wi-Fi screen: the server's checks of it, and every request of the session through it
+ (erhai-net's clock, the release's assets, Apple's members and FCS key). A network that fails while Apple's FCS key or a
+ release asset is fetched, and the environment's own image among those."""
++import errno
+ import gzip
+ import hashlib
+ import http.client
+@@ -75,6 +76,10 @@ class Proxy(threading.Thread):
+     def stop(self):
+         # Closing alone leaves accept() blocked on a descriptor number the next test's socket may take over:
+         # shutdown wakes it, and the join keeps this proxy from accepting that socket's connections.
+-        self.socket.shutdown(socket.SHUT_RDWR)
++        try:
++            self.socket.shutdown(socket.SHUT_RDWR)
++        except OSError as error:
++            if error.errno != errno.ENOTCONN:
++                raise
+         self.socket.close()
+         self.join()

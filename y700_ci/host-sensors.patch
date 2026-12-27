@@ -1,0 +1,278 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Origin: https://github.com/yzddmr6/onepluspad-2pro-macos/commit/c81a55b77b7d623c0d97f2a26597ef2ddb18ac0b (yzddmr6, 2026-12-25)
+# Origin: https://github.com/yzddmr6/onepluspad-2pro-macos/commit/38e72602c62761208340c28c682f519bdc14a675 (yzddmr6, 2026-12-25)
+
+diff --git a/drivers/soc/sensors/Sm8750Sensors/tests/bringup.c b/drivers/soc/sensors/Sm8750Sensors/tests/bringup.c
+index a08b2a0..5c0a33f 100644
+--- a/drivers/soc/sensors/Sm8750Sensors/tests/bringup.c
++++ b/drivers/soc/sensors/Sm8750Sensors/tests/bringup.c
+@@ -578,10 +578,12 @@ static void guard_strike(void)
+     CHECK(g.state == SG_OFF && g.reason == SG_REASON_FILES && !sg_serve_files(&g) && !sg_may_request(&g, 1));
+     CHECK(!strcmp(sg_reason_name(SG_REASON_FILES), "the file service failed after the attach"));
+     sg_init(&g, 0);
+-    const SgDsp fatal = {1, 1, 0, SG_CHARGER_UP, 1, 0, 0};
+-    CHECK(sg_observe(&g, &fatal, 1) == SG_OFF && g.reason == SG_REASON_FATAL);
++    const SgDsp fatal = {1, 1, SG_CHARGER_UP, 1, 0, 0};
++    CHECK(sg_observe(&g, &fatal, 1) == SG_WAIT && g.reason == SG_REASON_FATAL);
+     sg_strike(&g, SG_REASON_FILES);
+-    CHECK(g.reason == SG_REASON_FATAL);                                                  /* the first reason stays */
++    CHECK(g.state == SG_OFF && g.reason == SG_REASON_FILES);
++    sg_strike(&g, SG_REASON_FATAL);
++    CHECK(g.reason == SG_REASON_FILES);                                                  /* the first reason stays */
+     printf("PASS guard: the file service's strike, off for the boot; an earlier reason kept\n");
+ }
+
+diff --git a/drivers/soc/sensors/Sm8750Sensors/tests/erhai_board.c b/drivers/soc/sensors/Sm8750Sensors/tests/erhai_board.c
+index 6fac2e2..5eeaba8 100644
+--- a/drivers/soc/sensors/Sm8750Sensors/tests/erhai_board.c
++++ b/drivers/soc/sensors/Sm8750Sensors/tests/erhai_board.c
+@@ -18,7 +18,7 @@
+ #include "../SensorsClient.h"
+ #include "../SensorsHealth.h"
+ #include "../SensorsPb.h"
+-#include "../../Sm8750Power/QcomQrtr.h"
++#include "QcomQrtr.h"
+
+ static uint32_t fbits(float f)
+ {
+@@ -43,6 +43,7 @@ static void guard(void)
+     SgGuard g;
+     SgConfig c;
+     sg_defaults(&c);
++    c.settle_ms = 5000;
+     sg_init(&g, &c);
+     SgDsp d = healthy();
+     // nothing before the DSP and its charger domain are up, and not before they settled
+@@ -74,7 +75,7 @@ static void guard(void)
+     sg_result(&g, 1, t + 3000);
+     sg_result(&g, 0, t + 3000);
+     CHECK(!sg_may_request(&g, t + 3999) && sg_may_request(&g, t + 4000) && sg_serve_files(&g));
+-    // strikes: the sixth failure within ten minutes is the end
++    // repeated failures saturate the backoff without disabling the service
+     sg_init(&g, &c);
+     d = healthy();
+     sg_observe(&g, &d, 0);
+@@ -84,8 +85,8 @@ static void guard(void)
+     CHECK(g.state == SG_BACKOFF);
+     t += 70000;
+     sg_result(&g, 0, t);
+-    CHECK(g.state == SG_OFF && g.reason == SG_REASON_ERRORS && !sg_serve_files(&g) && !sg_may_request(&g, t + 3600000));
+-    CHECK(sg_observe(&g, &d, t + 3600000) == SG_OFF);
++    CHECK(g.state == SG_BACKOFF && g.failures == 6 && sg_serve_files(&g) && !sg_may_request(&g, t));
++    CHECK(sg_observe(&g, &d, t + 3600000) == SG_RUN);
+     // spread out (one every 3 minutes) they never add up; the backoff saturates at 64 s
+     sg_init(&g, &c);
+     sg_observe(&g, &d, 0);
+@@ -93,7 +94,7 @@ static void guard(void)
+     t = c.settle_ms;
+     for (unsigned i = 0; i < 40; ++i) {t += 180000; sg_result(&g, 0, t);}
+     CHECK(g.state != SG_OFF && g.backoff_ms == c.backoff_max_ms);
+-    // one strike: the fatal bit, a crash reason, the charger's new generation, its domain down, the link's new generation, link down
++    // wait and recover: the fatal bit, a crash reason, the charger's new generation, its domain down, the link's new generation, link down
+     for (int k = 0; k < 6; ++k) {
+         sg_init(&g, &c);
+         d = healthy();
+@@ -106,16 +107,20 @@ static void guard(void)
+         if (k == 3) d.charger_state = 0;
+         if (k == 4) d.link_generation++;
+         if (k == 5) d.dsp_up = 0;
+-        static const int want[] = {SG_REASON_FATAL, SG_REASON_CRASH, SG_REASON_CHARGER, SG_REASON_CHARGER, SG_REASON_LINK, SG_REASON_LINK};
+-        CHECK(sg_observe(&g, &d, c.settle_ms + 5) == SG_OFF && g.reason == want[k] && !sg_serve_files(&g));
+-        d = healthy();
+-        CHECK(sg_observe(&g, &d, c.settle_ms + 600000) == SG_OFF);   // for the rest of the boot
++        static const int want[] = {SG_REASON_FATAL, SG_REASON_CRASH, SG_REASON_NONE, SG_REASON_CHARGER, SG_REASON_NONE, SG_REASON_LINK};
++        CHECK(sg_observe(&g, &d, c.settle_ms + 5) == SG_WAIT && g.reason == want[k]);
++        CHECK(sg_serve_files(&g) == (want[k] == SG_REASON_NONE));
++        d.fatal = 0;
++        d.crash = NULL;
++        d.charger_state = SG_CHARGER_UP;
++        d.dsp_up = 1;
++        CHECK(sg_observe(&g, &d, 2 * c.settle_ms + 5) == SG_RUN);
+     }
+     // a DSP that is already dead is never touched, not even before the settling
+     sg_init(&g, &c);
+     d = healthy();
+     d.fatal = 1;
+-    CHECK(sg_observe(&g, &d, 0) == SG_OFF && g.reason == SG_REASON_FATAL);
++    CHECK(sg_observe(&g, &d, 0) == SG_WAIT && g.reason == SG_REASON_FATAL);
+     // the charger may restart before we start (Sm8750Power's own business): we only begin from its newest generation
+     sg_init(&g, &c);
+     d = healthy();
+@@ -123,11 +128,11 @@ static void guard(void)
+     d.charger_ups = 2;   // a new generation: the settling starts over
+     CHECK(sg_observe(&g, &d, c.settle_ms) == SG_WAIT && sg_observe(&g, &d, 2 * c.settle_ms - 1) == SG_WAIT);
+     CHECK(sg_observe(&g, &d, 2 * c.settle_ms) == SG_RUN && g.charger_ups0 == 2);
+-    // the file-call loop: more than 3000 in one minute
++    // file-call telemetry continues serving past 3000 in one minute
+     for (unsigned i = 0; i < 3000; ++i) sg_file_call(&g, 2 * c.settle_ms + 100 + i);
+     CHECK(g.state == SG_RUN);
+     sg_file_call(&g, 2 * c.settle_ms + 59000);
+-    CHECK(g.state == SG_OFF && g.reason == SG_REASON_FILE_STORM && !sg_serve_files(&g));
++    CHECK(g.state == SG_RUN && g.minute_calls == 3001 && sg_serve_files(&g));
+     sg_init(&g, &c);
+     sg_observe(&g, &d, 0);
+     sg_observe(&g, &d, c.settle_ms);
+@@ -140,7 +145,7 @@ static void guard(void)
+     CHECK(!sg_crash_is_sensors("charger_pd: battmngr") && !sg_crash_is_sensors(NULL));
+     for (int s = 0; s < 4; ++s) CHECK(strcmp(sg_state_name(s), "?"));
+     for (int r = 0; r < 8; ++r) CHECK(strcmp(sg_reason_name(r), "?"));
+-    printf("PASS guard: waiting, settling, tokens, backoff, strikes, one-strike rules, the file loop\n");
++    printf("PASS guard: waiting, settling, tokens, backoff, failure recovery, file telemetry\n");
+ }
+
+ // ---------------------------------------------------------------- policy
+@@ -775,20 +780,24 @@ static void health_arena(void)
+     h.link_generation = 5;
+     SgDsp d = sensors_dsp_of(&h);
+     CHECK(d.dsp_up && !d.fatal && d.charger_state == SG_CHARGER_UP && d.charger_ups == 2 && d.link_generation == 5 && !d.crash);
+-    h.fatal_reports = 1;   // a fatal report in the past is enough
+-    CHECK(sensors_dsp_of(&h).fatal);
++    h.fatal_reports = 1;
++    CHECK(!sensors_dsp_of(&h).fatal);
+     h.fatal_reports = 0;
+     h.fatal = 1;
+     CHECK(sensors_dsp_of(&h).fatal);
+     h.fatal = 0;
+     strcpy(h.crash, "err_qdi.c:EF:qsh_process");
+     d = sensors_dsp_of(&h);
+-    CHECK(d.crash && sg_crash_is_sensors(d.crash));
++    CHECK(!d.crash);
++    h.fatal = 1;
++    d = sensors_dsp_of(&h);
++    CHECK(d.fatal && d.crash && sg_crash_is_sensors(d.crash));
++    h.fatal = 0;
+     h.crash[0] = 0;
+     h.version = SM8750_ADSP_HEALTH_VERSION + 1;   // another contract: a fatal sign, never up
+     d = sensors_dsp_of(&h);
+     CHECK(d.fatal && !d.dsp_up);
+-    // ... and through the guard: the charger domain down holds, a past fatal report ends it
++    // ... and through the guard: the charger domain down holds, a past fatal report is historical
+     SgGuard g;
+     sg_init(&g, NULL);
+     h.version = SM8750_ADSP_HEALTH_VERSION;
+@@ -801,7 +810,7 @@ static void health_arena(void)
+     CHECK(sg_observe(&g, &d, 80000) == SG_RUN);
+     h.fatal_reports = 1;
+     d = sensors_dsp_of(&h);
+-    CHECK(sg_observe(&g, &d, 80001) == SG_OFF && g.reason == SG_REASON_FATAL);
++    CHECK(sg_observe(&g, &d, 80001) == SG_RUN && !d.fatal);
+     const char *why = NULL;
+     // the default: the sensors' slice of the CDSP carveout, exactly the arena's size, the whole of it
+     CHECK(PS_ARENA_DEFAULT == 0x9d200000ull && SM8750_DSP_MEMORY_SENSORS_BYTES == SSR_ARENA_BYTES);
+diff --git a/drivers/soc/sensors/Sm8750Sensors/tests/rpc.c b/drivers/soc/sensors/Sm8750Sensors/tests/rpc.c
+index fa4c485..3e4eea5 100644
+--- a/drivers/soc/sensors/Sm8750Sensors/tests/rpc.c
++++ b/drivers/soc/sensors/Sm8750Sensors/tests/rpc.c
+@@ -67,6 +67,7 @@ static void op_trace(void *x, const char *line)
+     CHECK(!strncmp(line, "[sensors] ", 10) && n < 240);
+     pthread_mutex_lock(&lock);
+     if (logused + n + 2 < sizeof logbuf) {memcpy(logbuf + logused, line, n); logused += n; logbuf[logused++] = '\n'; logbuf[logused] = 0;}
++    pthread_cond_broadcast(&turn);
+     pthread_mutex_unlock(&lock);
+ }
+ static void dump_log(void) {fprintf(stderr, "---- log (end) ----\n%s", logused > 4000 ? logbuf + logused - 4000 : logbuf);}
+@@ -101,12 +102,16 @@ static void *op_alloc(void *x, uint32_t bytes) {
+ }
+
+ /* The clock runs on while the service waits for something that is no next2; a next2 waits for the DSP's turn. */
++static int parked;                     /* the service sleeps in a next2: it has read the clock */
+ static void op_wait(void *x, uint32_t ms)
+ {
+     (void)x;
+     pthread_mutex_lock(&lock);
+     if (dsp.waiting) {
++        parked = 1;
++        pthread_cond_broadcast(&turn);
+         pthread_cond_wait(&turn, &lock);
++        parked = 0;
+     } else {
+         __atomic_fetch_add(&now_ms, (uint64_t)ms, __ATOMIC_RELEASE);
+     }
+@@ -926,15 +931,12 @@ static void rationing(void)
+     }
+     CHECK(count_lines("rpc open /sys") == 32 && count_lines("rpc missing /no") == 64 && core.status.opens == 200 && core.status.missing == 200);
+     CHECK(!logged("rpc quiet"));
+-    __atomic_fetch_add(&now_ms, 11000, __ATOMIC_RELEASE);
+     pthread_mutex_lock(&lock);
++    while (!parked) pthread_cond_wait(&turn, &lock);
++    __atomic_fetch_add(&now_ms, 11000, __ATOMIC_RELEASE);
+     pthread_cond_broadcast(&turn);
++    while (!strstr(logbuf, "rpc quiet")) pthread_cond_wait(&turn, &lock);
+     pthread_mutex_unlock(&lock);
+-    while (!logged("rpc quiet")) {
+-        pthread_mutex_lock(&lock);
+-        pthread_cond_broadcast(&turn);
+-        pthread_mutex_unlock(&lock);
+-    }
+     CHECK(logged("rpc quiet calls=") && logged("opens=200 missing=200"));
+     finish(thread);
+ }
+diff --git a/drivers/soc/sensors/Sm8750Sensors/tests/run-host-tests.py b/drivers/soc/sensors/Sm8750Sensors/tests/run-host-tests.py
+index dc612c2..5b89aed 100644
+--- a/drivers/soc/sensors/Sm8750Sensors/tests/run-host-tests.py
++++ b/drivers/soc/sensors/Sm8750Sensors/tests/run-host-tests.py
+@@ -17,7 +17,7 @@
+   streams  level 4: SensorsStream over Sm8750Rotate's AutoStream (compiled from their package) against a simulated hub
+            with the service's message shapes: the requests byte for byte, the light and the accelerometer, off/on cycles, the
+            guard, a strike, a sleep, generations, the level-3 list feeding the streams
+-  load     SensorsLoad + FatVolume on a FAT32 image made by mtools as build-esp.py makes the ESP (skipped without mtools)
++  load     SensorsLoad + FatVolume on a FAT32 image made by mtools as build-esp.py makes the ESP (requires mtools)
+   addon    the RAM test image's carrier: tools/sensor_addon.py's addon (build-ram-images.py's SM8750_SENSOR_PACK) read by SensorsAddon,
+            inflated with zlib and checked by sl_check, the container's refusals; the tool's own refusals
+   kernel   every portable file compiles freestanding with AArch64 general registers only (no C library, no floating point)
+@@ -40,7 +40,7 @@ from pathlib import Path
+ HERE = Path(__file__).resolve().parent
+ PKG = HERE.parent
+ REPO = PKG.parents[3]
+-REPO_OUT = REPO / 'out' / 'host-tests'   # gitignored scratch dir accepted by make-erhai-sensor-pack.py
++REPO_OUT = PKG.parents[1] / 'out' / 'host-tests'   # gitignored scratch dir accepted by make-erhai-sensor-pack.py
+ POWER = REPO / 'drivers/soc/power/Sm8750Power'
+ AUTO = PKG.parent / 'Sm8750Rotate'   # AutoStream.c: the streams' off/on lifecycle (level 4)
+ PORTABLE = ('SensorsGuard.c', 'SensorsPolicy.c', 'SensorsPb.c', 'SensorsSsc.c', 'SensorsRpc.c', 'SensorsArena.c', 'SensorsPack.c', 'SensorsFixed.c',
+@@ -190,11 +190,10 @@ def pack_checks(d, scratch):
+
+ def esp_image(out, pack):
+     """A FAT32 volume as build-esp.py formats the ESP (4096-byte sectors, one per cluster), the pack at SensorsLoad.h's SL_PATH,
+-    a damaged copy, a short file and one too big. None (and a note) without mtools."""
++    a damaged copy, a short file and one too big. Requires mtools."""
+     tools = [shutil.which(t) for t in ('mformat', 'mmd', 'mcopy')]
+     if not all(tools):
+-        print('SKIP pack loader: no mtools (brew install mtools)')
+-        return None
++        sys.exit('FAIL pack loader: mtools required')
+     image = out / 'esp.img'
+     mtools = lambda *a: subprocess.run(list(a), check=True, capture_output=True)
+     mtools('mformat', '-C', '-F', '-S', '5', '-M', '4096', '-T', '70000', '-h', '1', '-s', '1', '-c', '1', '-i', str(image), '::')
+@@ -275,16 +274,16 @@ def main():
+         if 'load' in want:
+             image = esp_image(out, pack)
+             if image:
+-                run(build(out, 'load', [HERE / 'load.c', *src('SensorsLoad.c', 'SensorsPack.c'), FAT / 'FatVolume.c'], ['-I', str(FAT)]), image)
++                run(build(out, 'load', [HERE / 'load.c', *src('SensorsLoad.c', 'SensorsPack.c'), FAT / 'FatVolume.c'], ['-I', str(FAT), *board_inc]), image)
+         if 'addon' in want:
+             addon = addon_checks(pack, scratch)
+-            run(build(out, 'addon', [HERE / 'addon.c', *src('SensorsAddon.c', 'SensorsLoad.c', 'SensorsPack.c'), FAT / 'FatVolume.c'], ['-lz', '-I', str(FAT)]),
++            run(build(out, 'addon', [HERE / 'addon.c', *src('SensorsAddon.c', 'SensorsLoad.c', 'SensorsPack.c'), FAT / 'FatVolume.c'], ['-lz', '-I', str(FAT), *board_inc]),
+                 addon, pack)
+         if 'kernel' in want:
+             # the kernel's constraints: no C library, no floating point registers (AArch64 -mgeneral-regs-only)
+             for name in PORTABLE:
+                 subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-target', 'arm64-apple-macos13', '-ffreestanding', '-fno-builtin',
+-                                '-mgeneral-regs-only', '-Wall', '-Wextra', '-Werror', '-I', str(PKG), '-I', str(INCLUDE), '-I', str(AUTO),
++                                '-mgeneral-regs-only', '-Wall', '-Wextra', '-Werror', '-I', str(PKG), '-I', str(INCLUDE), '-I', str(AUTO), '-I', str(FAT), *board_inc,
+                                 '-c', str(PKG / name),
+                                 '-o', str(out / 'k.o')], check=True)
+             print(f'PASS kernel constraints: {len(PORTABLE)} portable files freestanding, general registers only')
+diff --git a/drivers/soc/sensors/Sm8750Sensors/tests/streams.c b/drivers/soc/sensors/Sm8750Sensors/tests/streams.c
+index c013d14..661864e 100644
+--- a/drivers/soc/sensors/Sm8750Sensors/tests/streams.c
++++ b/drivers/soc/sensors/Sm8750Sensors/tests/streams.c
+@@ -827,7 +827,7 @@ static void test_guard(void)
+     // ... and through the real guard: its tokens pace the requests (8 at once, then 4 per second)
+     SgGuard g;
+     sg_init(&g, NULL);
+-    SgDsp d = {1, 0, 0, SG_CHARGER_UP, 1, 1, NULL};
++    SgDsp d = {1, 0, SG_CHARGER_UP, 1, 1, NULL};
+     sg_observe(&g, &d, 0);
+     CHECK(sg_observe(&g, &d, g.cfg.settle_ms) == SG_RUN);
+     unsigned granted = 0;

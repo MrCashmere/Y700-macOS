@@ -22,6 +22,11 @@ Y700 fork, R3 licensing update
   The GPU boot argument host test exercises the same revision's board
   readers (BSD-2-Clause-Patent) and Adreno830Board.h, A830Idle.h and
   A830Suspend.h (MIT) directly from the independent checkout.
+  y700_ci/host-*.patch adapts host tests only from
+  yzddmr6/onepluspad-2pro-macos, copyright (c) 2026 yzddmr6 and
+  contributors, including Leo Zhang and cyq1017. The Adreno830 unit
+  tests are MIT. The audio, Wi-Fi, sensor, benchmark and Python tests
+  are BSD-2-Clause-Patent. The patch headers record the Origin commits.
   The original upstream notice follows.
 
 onepluspad-2pro-macos: native macOS on the OnePlus Pad 2 Pro
