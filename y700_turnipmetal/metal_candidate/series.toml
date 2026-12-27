@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 # Verified source layers over c5dee36. Kept separate from the release seals.
-sources = "137301e54ae17ef821734b216b6d53e7fdbcb950f1e5b5af5399bb183528afe6"
-prepared = "3182f497c147f210058a42b53eb8b68d82f5d5a35b48dd0e75ce72bc6865398a"
+sources = "2c2fd1d1e631bb5745c5feaf6aefc6939e11ede7811dc7e898dfd1c54afeed21"
+prepared = "cb3e062073809ef85f57aaffaad1ea28dcd05d5abfc1d83c5e229887e653e016"
 shaders = "c011d2175fd110bda16652c62a0cbe058800eefaf444d1667049aea8574d1f90"
-compiler = "da33a802fdc9292173d54dcb0e28ab50db4943b5869ef5b1e91fb732538122b6"
-driver = "6386cc4e0fc6922228137400a1758078975bdd64cdc03586ce1d503d546e38e1"
-identity = "a5a9bda0e0ffb1ef2e71e6e70ccc1814fefb136b8a4c57ad790727cfad0c3377"
+compiler = "7170ae9f93ebb7a03e587abaa885a54f970ee0312dd0b7d7d743d29edc9054f8"
+driver = "723786dc10d353721a5c37a0b571a29a8b3a77bf5b0e4570eacd9e5daa5515df"
+identity = "43bb6f968ce26d8730eaa9783c90a0414cdd93a9bb682c12c6013a8227784f7d"
 
 steps = [
     { file = "darwin-lab.patch", sha256 = "0dfd447a94d6943afcb3f8e17b1e60ce020e3ac929b42126356b2d3b8805a020" },
@@ -59,6 +59,8 @@ steps = [
     { file = "9fd31a6-host.patch", sha256 = "c47d0639fed4b61576bde6d9859aaf4767a9b0ba11bcaa639594cf8e2a4f2301" },
     { file = "af204ca0.patch", sha256 = "a91fb6bd9a24794c5d9f54a1270bd1df197788822f4f01a69569f8eb542da99a" },
     { file = "9fd31a65.patch", sha256 = "ca5fcedf94c302c4a31715674a3d42e06117aaace0aa7f9b9a99a0973b3401b7" },
+    { file = "wait-host.patch", sha256 = "4b9f54b69ecd6d9a84f03e4d9cc15aac8365acade5951d8329a656ba2f0385fa" },
+    { file = "0024-tu-Let-the-CP-leave-a-dispatch-that-follows-a-barrie.patch", mesa = true, sha256 = "429bc45db76e06e010559e3fcc72b0b7e259f7f8c5b880c4b18400265547f376" },
     { file = "0025-nir-deref-Read-a-word-of-a-vector-of-three-halves.patch", mesa = true, sha256 = "d16a6ea1d660e4e14aaa8a21e257357f03498bd1b93e82fc62172acb3acd115d" },
     { file = "varyings.patch", sha256 = "3a34029a70a26e7889a1bfa8c09768440768a92163dec981910cd4a858953f7c" },
     { file = "afe4b5ab.patch", sha256 = "15f97c37c615b00c4684e14937db4261e92b0b4caf8bfc5c158ca9f92d152e1f" },

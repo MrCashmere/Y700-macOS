@@ -44,6 +44,9 @@ def mesa_patch(file, digest):
     # The repository has no trailing whitespace. Restore git-format-patch
     # context markers and verify the original bytes before calling prepare().
     body = file.read_bytes()
+    # The mail signature in 0024 ends with a space, like a blank context line.
+    if file.name.startswith('0024-') and body.endswith(b'\n--\n2.43.0\n'):
+        body = body.removesuffix(b'--\n2.43.0\n') + b'-- \n2.43.0\n'
     preamble, separator, changes = body.partition(b'\n@@ ')
     check(separator and not file.is_symlink(), 'bad Mesa patch')
     lines = [b' \n' if line == b'\n' else line for line in changes.splitlines(keepends=True)]

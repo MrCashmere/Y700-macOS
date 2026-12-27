@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Origin: Y700 check of yzddmr6/onepluspad-2pro-macos 827b3bfd2414ef8d0d15516428094ef0024d497c
+# Copyright (c) 2026 yzddmr6 and contributors. Retain the source file notices.
+
+diff --git a/tests/metal/backend/backend_test.cpp b/tests/metal/backend/backend_test.cpp
+--- a/tests/metal/backend/backend_test.cpp
++++ b/tests/metal/backend/backend_test.cpp
+@@ -874,6 +874,45 @@
+
+ static uint32_t field(uint32_t value, unsigned low, unsigned bits) { return value >> low & ((1u << bits) - 1); }
+
++// A command buffer and a dependency are both boundaries for CP read-ahead.
++// Reading the actual IB also checks that the new wait follows the idle wait.
++static void computeDispatchBoundaries(Queue *queue) {
++    VkPipeline pipeline = compute("anysize");
++    const VkMemoryBarrier2 dependency = {
++        .sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,
++        .srcStageMask = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, .srcAccessMask = VK_ACCESS_2_SHADER_WRITE_BIT,
++        .dstStageMask = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, .dstAccessMask = VK_ACCESS_2_SHADER_READ_BIT};
++    const VkDependencyInfo barrier = {
++        .sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .memoryBarrierCount = 1, .pMemoryBarriers = &dependency};
++    for (unsigned base : {1u, 11u}) {
++        VkCommandBuffer buffer = commands();
++        vkCmdBindPipeline(buffer, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline);
++        for (unsigned i = 0; i < 4; ++i) {
++            if (i == 2) vkCmdPipelineBarrier2(buffer, &barrier);
++            dispatch(buffer, {.threadsPerThreadgroup = {32, 1, 1}, .threadgroups = {base + i, 1, 1}});
++        }
++        CHECK(run(queue, buffer));
++        unsigned next = 0, sequence = 0, idle = 0, me = 0;
++        Streams stream([&](const Packet &packet) {
++            ++sequence;
++            if (packet.opcode == CP_WAIT_FOR_IDLE) idle = sequence;
++            if (packet.opcode == CP_WAIT_FOR_ME) me = sequence;
++            if (packet.opcode != CP_EXEC_CS) return;
++            CHECK(packet.payload.size() == 4 && packet.payload[1] == base + next);
++            if (next == 0 || next == 2)
++                CHECK(idle && me > idle && me < sequence);
++            else
++                CHECK(!idle && !me);
++            ++next;
++            idle = me = 0;
++        });
++        stream.run(fake::jobs.back());
++        CHECK(next == 4);
++        recycle(device, buffer);
++    }
++    vkDestroyPipeline(device->handle, pipeline, nullptr);
++}
++
+ static void theDispatchSetsTheThreadgroup(Queue *queue) {
+     VkPipeline pipeline = compute("anysize");
+     auto last = [](const Launch &l) { return l.registers.at(REG_A7XX_SP_CS_NDRANGE_7); };
+@@ -1177,6 +1216,7 @@
+     aLargerStencilKeepsItsEdges(queue);
+     memorylessStencilTakesNoMemory(queue);
+     aCompressedSurfaceIsDrawnAsTheDisplayReadsIt(queue);
++    computeDispatchBoundaries(queue);
+     theDispatchSetsTheThreadgroup(queue);
+     theShaderSeesTheThreadgroup(queue);
+     conversionsCoverEveryTexel(queue);
