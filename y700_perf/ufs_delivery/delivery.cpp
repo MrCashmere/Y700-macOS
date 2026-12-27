@@ -86,6 +86,62 @@ void reenter () {
   assert (!f.engine.drainCompletions ());
 }
 
+// A new recovery can finish after the previous one unlocked but before its
+// last failed callback returns. Neither batch may borrow the other's storage.
+void overlappingRecoveries () {
+  Fixture f;
+  auto &engine = f.engine;
+  gOrder.clear ();
+  CompletionRecord last { 1 }, ready { 4 };
+  CompletionRecord next[kUfsMaxSlots] {};
+  std::function<void ()> first = [&] {
+    assert (f.port.irqOwner.load () != std::this_thread::get_id ());
+    assert (!engine.isRecovering () && !engine.isDown () && !last.called);
+    const auto &wake = f.port.directWakes[2];
+    assert (wake.woken && wake.status == kUfsAsyncFatal && wake.ocs == kUfsOcsInvalid && !wake.live);
+    assert (f.mmio.db == (1U << 3) && f.port.prepared[3] == 1);
+    std::thread other ([&] {
+      assert (engine.submit (0, 0, 200, recordCb, &next[0]));
+      assert (engine.checkTimeouts (200) == 0 && engine.isRecovering ());
+      // Leave slots 1, 2 and 4 with their original owners. Only 0 and 3
+      // have rung in this batch, so only their DMA may still be live.
+      for (unsigned i = 5; i < kUfsMaxSlots - 1; ++i)
+        assert (engine.submit (i, i, 500, recordCb, &next[i]));
+      assert (engine.finishRecovery (false, false) == 0 && engine.isDown ());
+    });
+    other.join ();
+    assert (!last.called && !ready.called);
+  };
+  auto callback = [] (void *ctx, int status, uint32_t ocs, bool live) {
+    assert (status == kUfsAsyncFatal && ocs == kUfsOcsInvalid && !live);
+    (*static_cast<std::function<void ()> *> (ctx)) ();
+  };
+  assert (engine.submit (0, 0, 500, callback, &first));
+  assert (engine.submit (1, 1, 500, recordCb, &last));
+  assert (engine.submitDirect (2, 2, 500));
+  for (unsigned i = 0; i < kUfsRequeueMax; ++i) {
+    assert (engine.startRecovery ());
+    f.mmio.db = 0;
+    assert (engine.finishRecovery (true, true) == 3 && gOrder.empty ());
+  }
+  assert (engine.submit (3, 3, 500, recordCb, &next[3]));
+  assert (engine.submit (4, 4, 500, recordCb, &ready));
+  f.mmio.db &= ~(1U << 4);
+  assert (engine.startRecovery () && !ready.called);
+  f.mmio.db = 0;
+  assert (engine.finishRecovery (true, true) == 1);
+  assert (last.called && last.status == kUfsAsyncFatal && last.ocs == kUfsOcsInvalid && !last.live);
+  assert (gOrder.back () == last.id && !ready.called && f.port.deliveryScheduled == 1);
+  for (unsigned i = 0; i < kUfsMaxSlots - 1; ++i) {
+    if (i == 1 || i == 2 || i == 4) continue;
+    const bool rung = i == 0 || i == 3;
+    assert (next[i].called && next[i].ocs == kUfsOcsInvalid && next[i].live == rung);
+    assert (next[i].status == (rung ? kUfsAsyncTimeout : kUfsAsyncFatal));
+  }
+  assert (engine.drainCompletions () == 1 && ready.called && ready.status == kUfsAsyncOk && !ready.live);
+  assert (!engine.drainCompletions () && !engine.outstandingMask () && !engine.startRecovery ());
+}
+
 void concurrent () {
   Fixture f;
   constexpr unsigned workers = 4;
@@ -129,6 +185,7 @@ int main () {
   measure (1);
   measure (16);
   reenter ();
+  overlappingRecoveries ();
   concurrent ();
-  std::puts ("PASS UFS host delivery, ring wrap, nested drain and four workers");
+  std::puts ("PASS UFS host delivery, ring wrap, nested drain, overlapping recoveries and four workers");
 }

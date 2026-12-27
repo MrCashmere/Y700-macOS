@@ -40,7 +40,7 @@ def with_empty_hint(source):
 
 def run():
     source = (SOURCE / "UfsAsyncQueue.h").read_bytes()
-    if sha256(source).hexdigest() != "e68d64b9aaabbb2440cfec139540d6262c1a63f76887ddb08d4727c930c228a7":
+    if sha256(source).hexdigest() != "826942a4307d0fcdd959e8f83f983bc20229f3f95bba294050e5f7662e1a9ee3":
         raise ValueError("review the changed UfsAsyncQueue.h before staging")
     for hint in (0, 1):
         with tempfile.TemporaryDirectory() as tmp:
@@ -55,6 +55,14 @@ def run():
                             "-I", out, f"-DUSE_HINT={hint}", HERE / "delivery.cpp", "-o", out / "test"],
                            check=True, timeout=60)
             subprocess.run([out / "test"], check=True, timeout=30)
+
+    # Keep the sanitizer builds above independent of the stack measurement.
+    with tempfile.TemporaryDirectory() as tmp:
+        # Same host compile and run budgets as the delivery tests above (e43bd75).
+        probe = Path(tmp) / "stack"
+        subprocess.run(["clang++", "-std=c++17", "-O2", "-fno-inline", "-pthread", "-Wall", "-Wextra", "-Werror",
+                        "-I", SOURCE, HERE / "test_stack.cpp", "-o", probe], check=True, timeout=60)
+        subprocess.run([probe], check=True, timeout=30)
 
 
 if __name__ == "__main__":

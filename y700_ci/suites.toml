@@ -147,3 +147,5 @@ wifi-tx = "python3 -B y700_perf/wifi/test.py"
     "y700_dp/test_worker.cpp", "y700_dp/test_wide.py", "y700_dp/test_dock_sleep.cpp",
 ]
 "candidates.wifi-tx" = ["y700-macos/drivers/soc/wifi/", "y700_perf/wifi/"]
+"ports.ufs" = ["y700_ufs/", "y700-macos/drivers/soc/ufs/"]
+"candidates.ufs-delivery" = ["y700_perf/ufs_delivery/", "y700_perf/ufs_delivery/test_stack.cpp", "y700-macos/drivers/soc/ufs/UfsAsyncQueue.h"]
