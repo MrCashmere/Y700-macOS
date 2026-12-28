@@ -5,6 +5,8 @@
 
 本次实跑的命令、逐项结论、未通过的基线及剩余阻塞见 **[验证报告](VERIFICATION.md)**；机器可读的 [结果和摘要](verification.json) 可直接比对。
 
+**续作：** [FC 实际显示/UFS/按钮/Metal4/目标对象第二轮报告](CONTINUATION.md)。
+
 ## 固定输入与运行
 
 在独立目录取得公开 Git 检出；把三者分别切换到 [inputs.toml](inputs.toml) 的完整提交。需要 Python ≥3.12、Git、Bash、C11/C++23、ASan/UBSan。推荐 Clang；上游官方配方使用 PATH 里的 cc、c++。相对路径从仓库根目录计算。省略 --mesa 时不会编译真实 shader_abi.h，不计作该项通过。

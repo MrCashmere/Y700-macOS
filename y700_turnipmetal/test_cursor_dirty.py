@@ -43,7 +43,7 @@ def build(out, source):
     return false;
 ''')
     exe = out/'cursor-dirty'
-    sp.run(['/usr/bin/clang++', '-std=c++20', '-Wall', '-Wextra', '-Werror', '-O1',
+    sp.run([os.environ.get('Y700_HOST_CXX','/usr/bin/clang++'), '-std=c++20', '-Wall', '-Wextra', '-Werror', '-O1',
             '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
             '-I', out, '-I', HERE, '-I', panel.I, '-I', panel.I/'tests',
             '-I', ROOT/'y700-macos'/GOP.parent, '-I', refresh,

@@ -203,11 +203,11 @@ static unsigned releases, late;
     (work/'drain.cpp').write_text(head+'#include "test_drain.inc"\n}\n')
     events = work/'events.o'
     port, = (ROOT/'y700-macos/drivers/soc/power').glob('*/PortEvents.h')
-    sp.run(['/usr/bin/clang', '-std=c11', '-O1', '-Wall', '-Wextra', '-Werror',
+    sp.run([os.environ.get('Y700_HOST_CC','/usr/bin/clang'), '-std=c11', '-O1', '-Wall', '-Wextra', '-Werror',
             '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-I', ROOT/'y700-macos/drivers/common/include',
             '-I', port.parent, '-c', ROOT/'y700_dual/Y700Events.c', '-o', events], check=True)
     for variant in ([], ['-DY700_DOCK_SLEEP']):
-        sp.run(['/usr/bin/clang++', *flags, '-Wall', '-Wextra', '-Werror', *variant, '-DPORT_MODEL', '-I', ROOT/'y700_dual',
+        sp.run([os.environ.get('Y700_HOST_CXX','/usr/bin/clang++'), *flags, '-Wall', '-Wextra', '-Werror', *variant, '-DPORT_MODEL', '-I', ROOT/'y700_dual',
                 '-I', port.parent, work/'drain.cpp', ROOT/'y700_peripherals/ports.cpp',
                 events, '-o', work/'drain'], check=True)
         guard = (['guard-producer','guard-hub','guard-usb','guard-conflict','guard-commit',

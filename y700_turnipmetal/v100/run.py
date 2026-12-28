@@ -138,6 +138,8 @@ def stage(args, folder):
     haptic_chip,haptic_unit=haptic.stage(ROOT,HERE,folder/'y700_haptics')
     import fc_radio
     bt=fc_radio.stage(ROOT,folder/'fc_bluetooth')
+    import storage
+    ufs=storage.stage(ROOT,s,folder/'fc_ufs')
     # Preserve third-party provenance even in isolated source directories.
     notices=folder/'provenance'; notices.mkdir()
     for n in ('LICENSE','NOTICE'):
@@ -147,7 +149,7 @@ def stage(args, folder):
     if args.mesa: extract(args.mesa,'mesa',folder/'mesa',('include','docs/license.rst'))
     (folder/'candidate.json').write_text(json.dumps({
         'status':'source-only; not bootable or device validated',
-        'inputs':PINS,'metal4_candidate':{p.relative_to(t).as_posix():digest(p) for p in metal4_units},'gpu_abi_sha256':digest(t/'gpu_abi.h'),
+        'inputs':PINS,'fc_ufs_queue_sha256':digest(ufs/'UfsAsyncQueue.h'),'fc_ufs_driver_sha256':digest(ufs/'NativeUfs.cpp'),'fc_ufs_lease_sha256':digest(ufs/'StorageVote.h'),'metal4_candidate':{p.relative_to(t).as_posix():digest(p) for p in metal4_units},'gpu_abi_sha256':digest(t/'gpu_abi.h'),
         'shader_abi_sha256':digest(t/'shader_abi.h'),
         'mesa_patch_sha256':digest(t/'mesa'/patch),'fake_kernel_sha256':digest(fake),'gpu_lab_sha256':digest(gpu_lab),'host_rig_sha256':digest(rig),'mesa_recipe_sha256':digest(backend),'board_glue_sha256':digest(glue),'five_slot_header_sha256':digest(vote_header),
         'fc_bluetooth_driver_sha256':digest(bt/'Sm8750Bluetooth.cpp'),'fc_bluetooth_uart_sha256':digest(bt/'BtBringup.h'),'fc_bluetooth_tx_policy_sha256':digest(bt/'H4TxPolicy.h'),'haptic_pair_sha256':digest(haptic_chip),'haptic_pulse_sha256':digest(haptic_unit),'fc_k1_sha256':digest(key_unit),'fc_usb_sleep_sha256':digest(usb_unit),'display_adapter_sha256':digest(display/'v100/SplitScanout.h')},indent=2)+'\n')
@@ -191,6 +193,10 @@ def check(args,d):
     metal4.exercise(t,d,cxx)
     import radio
     radio.check(ROOT/'y700-macos',s,d,cxx,d/'fc_bluetooth/y700-macos/drivers/soc/bluetooth')
+    import storage
+    storage.exercise(d/'fc_ufs/y700-macos/drivers/soc/ufs',d,cxx)
+    import board_input
+    board_input.test(ROOT,d/'fc-buttons',cxx)
     import media
     for flavor,code in [('fc',ROOT/'y700-macos'),('oneplus',s)]:
         media.exercise(code/'drivers/soc/video',d/('video-'+flavor),HERE/'receipt.inc',cxx)
@@ -224,6 +230,15 @@ def main():
     ap.add_argument('--turnipmetal',type=Path,required=True)
     ap.add_argument('--mesa',type=Path,help='exact locked Mesa for a real shader ABI compile')
     mode=ap.add_mutually_exclusive_group()
+    mode.add_argument('--storage-out',type=Path,help='new full FC UFS sources and timeout/queue/lease regression')
+    mode.add_argument('--buttons-out',type=Path,help='corrected FC physical-button reference and actual exhaustive decode test')
+    mode.add_argument('--display-out',type=Path,help='stage and test complete FC display source against new GPU contract')
+    ap.add_argument('--legacy',type=Path,help='FC display source anchor v0.15.0')
+    ap.add_argument('--elden',type=Path,help='fixed FC board table source')
+    mode.add_argument('--driver-objects-out',type=Path,help='compile all fixed target metal Objective-C++ translation units with an authorized SDK')
+    ap.add_argument('--sdk',type=Path,help='user-supplied authorized MacOSX26.1.sdk')
+    ap.add_argument('--sdk-settings-sha256',help='independent SHA-256 of SDKSettings.json')
+    ap.add_argument('--target-clang',help='Clang++ 21.1.8 path')
     mode.add_argument('--metal4-out',type=Path,help='new source tree and executable host tests for FC Metal4 policy')
     mode.add_argument('--radio-out',type=Path,help='new directory for staged FC radio source and targeted tests')
     mode.add_argument('--objects-out',type=Path,help='new directory for real offline ARM64e GPU primitive objects and archive')
@@ -233,8 +248,12 @@ def main():
     mode.add_argument('--stage',type=Path,help='new source-only output directory instead of tests')
     ap.add_argument('--report-dir',type=Path,help='new directory to retain independent host suite logs/JSON')
     args=ap.parse_args()
+    if (args.legacy or args.elden) and not args.display_out: ap.error('--legacy/--elden belong to --display-out')
+    if args.display_out and not (args.legacy and args.elden): ap.error('--display-out requires fixed --legacy and --elden')
+    if any([args.sdk,args.sdk_settings_sha256,args.target_clang]) and not args.driver_objects_out: ap.error('SDK arguments belong to --driver-objects-out')
+    if args.driver_objects_out and not all([args.sdk,args.sdk_settings_sha256,args.target_clang,args.mesa]): ap.error('--driver-objects-out needs --sdk, --sdk-settings-sha256, --target-clang, and --mesa')
     if args.llvm and not args.compiler_out: ap.error('--llvm belongs to --compiler-out')
-    if args.report_dir and (args.stage or args.backend_out or args.compiler_out or args.objects_out or args.radio_out or args.metal4_out): ap.error('--report-dir belongs to the paired host suite')
+    if args.report_dir and (args.stage or args.backend_out or args.compiler_out or args.objects_out or args.radio_out or args.metal4_out or args.driver_objects_out or args.display_out or args.buttons_out or args.storage_out): ap.error('--report-dir belongs to the paired host suite')
     if args.stage:
         dest=args.stage.absolute()
         if dest.exists() or dest.is_symlink(): fail('stage destination already exists')
@@ -246,6 +265,27 @@ def main():
             stage(args,tree)
             if dest.exists() or dest.is_symlink(): fail('stage destination appeared during export')
             tree.rename(dest)
+    elif args.storage_out:
+        import storage
+        out=args.storage_out.resolve();out.mkdir(parents=True,exist_ok=False)
+        source=out/'candidate';source.mkdir()
+        stage(args,source)
+        storage.exercise(source/'fc_ufs/y700-macos/drivers/soc/ufs',out,os.environ.get('CXX','c++'))
+    elif args.buttons_out:
+        import board_input
+        board_input.test(ROOT,args.buttons_out,os.environ.get('CXX','c++'))
+    elif args.display_out:
+        import display_candidate
+        with tempfile.TemporaryDirectory(prefix='y700-v100-display-') as tmp:
+            s,t=stage(args,Path(tmp)); out=args.display_out.resolve()
+            display_candidate.stage(s,t,args.system.resolve(),args.legacy.resolve(),args.elden.resolve(),out)
+            display_candidate.exercise(out)
+    elif args.driver_objects_out:
+        import driver_objects
+        driver_objects.preflight(args.sdk.resolve(),args.sdk_settings_sha256)
+        with tempfile.TemporaryDirectory(prefix='y700-v100-driver-') as tmp:
+            root=Path(tmp); _,t=stage(args,root)
+            driver_objects.compile_all(t,root/'mesa',args.sdk,args.sdk_settings_sha256,args.target_clang,args.driver_objects_out.resolve())
     elif args.metal4_out:
         import metal4
         out=args.metal4_out.resolve()
@@ -281,7 +321,7 @@ def main():
                      LLVM=str(llvm),PATH=str(llvm/'bin')+os.pathsep+os.environ['PATH'],PYTHONDONTWRITEBYTECODE='1')
             result={}
             for part,argv in [('build',['python3','-B',t/'tests/compiler/build.py',args.mesa.resolve(),llvm,lab]),
-                              ('air',['python3','-B','-m','unittest','discover','-s','tests/compiler'])]:
+                              ('air',['python3','-B','-m','unittest','discover','-v','-s','tests/compiler'])]:
                 result[part]=strictlog.execute(argv,out/(part+'.log'),env=env,cwd=t)
                 (out/'compiler-result.json').write_text(json.dumps(result,indent=2)+'\n')
                 if result[part]['status']!='PASS': fail('AIR '+part+' failed, see compiler-result.json')

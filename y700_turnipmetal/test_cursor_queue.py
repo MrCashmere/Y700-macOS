@@ -42,7 +42,7 @@ def build(work, source, sanitizer='address,undefined'):
     (work/'Notify.inc').write_text(notify[notify.index('    finishSwap(swapID);'):notify.index('#if NATIVE_GOP_IOMFB_ABI')])
     inc = ROOT/'y700-macos'/GOP.parent
     exe = work/'cursor-model'
-    sp.run(['/usr/bin/clang++', '-std=c++20', '-O1', '-Wall', '-Wextra', '-Werror',
+    sp.run([os.environ.get('Y700_HOST_CXX','/usr/bin/clang++'), '-std=c++20', '-O1', '-Wall', '-Wextra', '-Werror',
             '-fno-sanitize-recover=all', '-fsanitize='+sanitizer, '-DNATIVE_GOP_IOMFB_ABI=2', '-DY700_TM03=1',
             '-I', work, '-I', inc, '-I', inc.parent, HERE/'test_cursor_queue.cpp', '-o', exe], check=True)
     return exe

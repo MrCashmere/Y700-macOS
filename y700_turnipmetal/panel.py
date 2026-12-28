@@ -644,7 +644,7 @@ def test(out):
         (out/'ScanoutRead.inc').write_text(section(body, 'IOReturn scanoutRead(', '// The flip and slice workers'))
         tests.append('test_readout')
     for name in tests:
-        sp.run(['/usr/bin/clang++', '-std=c++20', '-Wall', '-Wextra', '-Werror', '-fsanitize=address,undefined',
+        sp.run([os.environ.get('Y700_HOST_CXX','/usr/bin/clang++'), '-std=c++20', '-Wall', '-Wextra', '-Werror', '-fsanitize=address,undefined',
                 '-fno-sanitize-recover=all', '-I', out, '-I', HERE, '-I', I, '-I', I/'tests',
                 '-I', I.parent/'NativeGopDisplay', '-I', ROOT.parent/'turnip-upstream-015/drivers/soc/gpu',
                 HERE/(name+'.cpp'), '-o', out/name], check=True)

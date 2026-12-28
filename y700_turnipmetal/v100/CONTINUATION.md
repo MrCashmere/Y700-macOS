@@ -1,0 +1,25 @@
+<!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
+# FC 1.0 持续适配 · 第二轮验证
+
+正式基准仍为 OnePlus 1.0.0 `4c19514fc7847b5dd0d81e6828c0347e28923fb3`、其正式 TurnipMetal `ccfdb6065efaf92800ea349ca9f4d16937202f92`、Mesa `410402205e4a54f6b596f30afbfa48903b2a574b`。重新查询上游时独立项目开发头为 `49d06f611eed34d90c8dc7c4fb2e54381579f38f`，不是发行 pin。旧 [五层验收结果](VERIFICATION.md) 是历史基线，下面是独立续作，不能把两份结果重复加总当实机验收。上下游 BSD/MIT 原文件许可与 NOTICE 均保留；本地新增策略、核验和工具遵循本仓许可，不将上游代码改称独立原创。
+
+下面 `lab` 指 `python3 -B y700_turnipmetal/lab.py --tm100 --system /S --turnipmetal /T --mesa /M`。所有输出路径必须是全新目录。
+
+| 功能 | 实际候选实施 | 已实跑结果 | 尚未覆盖 |
+|---|---|---|---|
+| FC 蓝牙 | `--radio-out NEW`，全量 FC 源目录的 `pump()` 和 `BtBringup.h` 迁移本地 H4TxPolicy | FIFO 阻塞、已发首字后 50µs 停顿、1000ms 硬超时、park 保留/重试、原 setup 可取消、时钟票与 Wi-Fi DTIM，ASan/UBSan 通过 | HFP、射频、真机休眠、目标 kext |
+| Metal4 | `--metal4-out NEW`，真实 ViewPool、CounterHeap、三种 timestamp 调用进本地共享范围组件 | 90,000 组 overlap/copy、overflow、空区间、非法区间通过；默认能力声明没有改为乐观 YES | 全部 API 仍需 SDK、driver contract 和真实 Metal 运行 |
+| GPU 目标对象 | `--objects-out NEW` | 九个真实 arm64e MH_OBJECT：三 ArmSmmu4K、AdrenoPM4、AossQmp、GpuPower、Rpmh、SocInfo、Tsens；两份新目录同一 51,688 B SHA256 `dbb429b7750f9cd5a39d2f96af000298c169b94f8802c3a62e26cd157dbb1c60` | 不是完整 kext，缺 Apple headers、目标平台链接、FC 固件 |
+| 内屏/DP | `--display-out NEW --legacy /L --elden /E`，完整 FC DpuFlip / GOP / DP source stage；实际 DpuFlip 选择五槽符号 | panel、dp、cursor、color、bands 五组均 PASS（退出0，ASan/UBSan诊断0）；保留双 VIG、UBWC、ShowDirty、60–165Hz、DP 3840 上限、先停后 drain、SMMU、DSC、跨失败回滚。旧 GPU Frame/SurfacePixels 与 1.0 精确同一且四个 IOSurface 声明同一。 | CoreFoundation/IOKit 人格读回 fixture 需合法 macOS SDK/runtime；144Hz 的模型并非默认档或硬件实测。未取得完整 FC PHY 材料。 |
+| UFS | `--storage-out NEW`，实际 FC UfsAsyncQueue / NativeUfs 源码，先收已完成 doorbell 再恢复，重试位图与 noinline，原 FC 的 empty-hint 变为候选实装。保持 FC 3ms sparse tail；只在现有链路快照证明 HS-G5 B×2 后发该 profile 的 storage 带宽/CPU boost，未知不发。 | 原 suite + 3 个延迟IRQ回归、原 FC 回调复用/四线程/锁计数，128×1对应128次锁、128×16对应2048次锁；lease 获取/缺件/释放/异常模式通过。 | 完整 XNU+GPU+thermal/NativeUfs 目标链接；FC 实际 gear/IOPS/能耗未测。 |
+| 物理键 | `--buttons-out NEW`，固定 FC input board + 原驱动 | FC 原参考测试两处反用了 OnePlus 音量方向。固定表核对 RESIN=下、GPIO6=上，纠正模型并穷举65,536种原始采样；旧去抖/PMIC/HID断言全部保留并通过。 | 真机键行为与休眠唤醒 |
+| 全目标 Metal/Metal4 对象 | `--driver-objects-out NEW --sdk /authorized/MacOSX26.1.sdk --sdk-settings-sha256 SHA256 --target-clang /llvm21/bin/clang++` | 51个实际 `driver/**/*.mm` TU 的严格编译入口，目标 arm64e、Clang21.1.8、固定 Mesa Vulkan includes、实际依赖逐摘要、真实 Mach-O 类型、逐单元失败报告。缺失/错 SDK、错摘要3种反例拒绝。 | 本机无合法匹配 SDK；未跑目标 Objective-C++ 编译，未链接 driver/bundle。公开 LLVM 构建不是 Apple SDK。 |
+| 核心 | `--report-dir NEW` | 云重连后重新取得公开依赖，用 Clang19.1.7 重跑13/13（exit0，sanitizer0）；其余全部定向检查也通过。 | 未通过真实设备、泄漏检查（ptrace 禁止 LSan）、SDK/KC/FC OEM 授权和设备启动。 |
+
+### 完整的显示与上游对照边界
+
+`/L` 是 v0.15.0 `c5dee36fa8637bc6b558168fc0609f5ae8750547`，只给**原 FC 显示算法**的固定源码；`/E` 是 `chenyuhao0628/legion-y700-gen4-macos@7852d821cf7c3cbd8ce0e70f8d89fdf22c5aaf76`，原 board/gop SHA 校验继续启用；没有从另一型号直接移植面板。Linux x86_64 测试的私有 RAM MMIO fixture 使用真实主机最强序列栅栏，ARM 生产 DSB SY 未动。初次运行暴露的 printf ABI、缺 <cstring>、ARM 指令、macOS SDK 依赖及缺 mformat 分别修正或记录阻塞；不去掉断言、Werror、ASan/UBSan。
+
+参考对照命令：`python3 -B y700_turnipmetal/v100/reference.py --system /S --out NEW --jobs 3`。程序独立记录 **217 个 OnePlus + 236 个 FC vendored 的条目**，不是 453 个已移植功能；只执行明确审核的纯软件模拟套件。第一轮 PASS171、FAIL2；第二轮补键盘、笔、背光、充电状态、ADSP、CPU/深睡/LLCC，以及重跑已安装 mtools 的 sensor core：PASS47、FAIL0。两轮合计不同条目 PASS217；原 FC input-buttons 基线1失败（上表单独候选验65,536样本成功），NOT_RUN235。所有其余条目均另列状态，不将原版参考测试冒充候选验证。此处不运行启动授权、签名、安全机制或连接设备的测试。后续功能矩阵会独立记录每个源测试、Metal API case 和具体层次。
+
+目标 driver-contract 必须读取合法匹配的系统 shared cache 和此次链接的未裁剪 Metal 驱动；完整 26C62/26C91 的目标 KC、FC OEM 合法输入与实际设备仍缺。保留既有主线默认、无实体设备操作、没有 9008/发布镜像；不得声称完成全部真实功能。

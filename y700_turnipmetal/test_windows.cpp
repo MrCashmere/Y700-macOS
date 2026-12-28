@@ -163,7 +163,7 @@ static void exercise(bool second) {
         CHECK(!producer.refs && !producer.uses && !f.dpPinned() && r.ram.coherent());
         CHECK(std::equal(previous.begin(),previous.end(),r.ram.cpu.begin()));
         printf("PASS DP S%u %ux%u row %u flags %llu pair %llu bytes, %u pages/slot + guard, panel unchanged\n",
-               second?2:1,width,height,image.pitch,image.flagsBytes,n*8192ull,n);
+               second?2:1,width,height,image.pitch,(unsigned long long)image.flagsBytes,n*8192ull,n);
     }
     auto &cb=r.smmu.regs;
     const auto root=r.smmu.cb()+sm::kTtbr0Lo, smr=sm::smrOffset(f.plan.group);

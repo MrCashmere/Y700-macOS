@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Compile the generated streaming path with RAM-backed MMIO and a mock DPU."""
 from pathlib import Path
+import os
 import subprocess
 import sys
 
@@ -166,7 +167,7 @@ if turnip:
     test = test.replace(old, new, 1)
 source = out / 'wide.cpp'
 source.write_text(test)
-subprocess.run(['xcrun', 'clang++', '-std=c++20', '-Wall', '-Wextra', '-Werror', '-O1',
+subprocess.run([*([os.environ['Y700_HOST_CXX']] if 'Y700_HOST_CXX' in os.environ else ['xcrun','clang++']), '-std=c++20', '-Wall', '-Wextra', '-Werror', '-O1',
                 '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
                 '-I', dp, '-I', dp.parent / 'display/NativeGopDisplay',
                 '-I', drivers / 'common/include', '-I', drivers / 'soc/usb/Sm8750Dwc3',

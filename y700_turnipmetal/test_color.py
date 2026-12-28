@@ -29,7 +29,7 @@ def test(out):
     for name, src, paths in (("power", HERE/"test_panel_power.cpp", [out]),
                              ("legacy", dpu/"tests/dpu_pcc_host.cpp", [dpu, out]),
                              ("direct", HERE/"test_color.cpp", [out, dpu])):
-        sp.run(["/usr/bin/clang++", "-std=c++20", "-Wall", "-Wextra", "-Werror",
+        sp.run([os.environ.get('Y700_HOST_CXX','/usr/bin/clang++'), "-std=c++20", "-Wall", "-Wextra", "-Werror",
                 "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
                 *["-I"+str(p) for p in [*paths, dpu/"tests"]], src, "-o", out/name], check=True)
         sp.run([out/name], check=True)
@@ -47,7 +47,7 @@ def frames(work):
     for descriptor, personality in ((internal, panel), (external, port)):
         assert descriptor["vtable"]["class"] == personality["IOClass"]
     exe = work/"panel_frames"
-    sp.run(["/usr/bin/clang", "-std=c11", "-O1", "-Wall", "-Wextra", "-Werror",
+    sp.run([os.environ.get('Y700_HOST_CC','/usr/bin/clang'), "-std=c11", "-O1", "-Wall", "-Wextra", "-Werror",
             "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-pthread", HERE/"test_panel_frames.c",
             "-framework", "CoreFoundation", "-framework", "CoreGraphics", "-framework", "IOKit", "-o", exe], check=True)
     sp.run([exe, panel["IOClass"], port["IOClass"], internal["vtable"]["base"]], check=True)

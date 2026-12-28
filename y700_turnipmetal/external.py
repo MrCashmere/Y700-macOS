@@ -608,6 +608,15 @@ extern "C" bool y700_bw_dp(uint32_t width, uint32_t vt, uint32_t hz) {
     return true;
 }
 '''
+    # The model uses RAM-backed operations. On a non-ARM host use its real
+    # strongest memory fence, only in the test's private include; the staged
+    # production Dma.inc retains the actual device DSB SY.
+    import platform
+    if platform.machine() not in ('arm64','aarch64'):
+        dma=once((HERE/'Dma.inc').read_text(), '__asm__ volatile("dsb sy" ::: "memory");',
+                 '__atomic_thread_fence(__ATOMIC_SEQ_CST);')
+        (work/'DmaHost.inc').write_text(dma)
+        body=once(body,'#include "Dma.inc"','#include "DmaHost.inc"')
     (work/'dp_model.inc').write_text(stubs+body)
     common = ROOT/'y700-macos/drivers'
     flags = ['-std=c++20', '-O1', '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
@@ -616,7 +625,7 @@ extern "C" bool y700_bw_dp(uint32_t width, uint32_t vt, uint32_t hz) {
              '-I', ROOT/'y700_usb3/coexist', '-I', ROOT/'y700_usb3', '-I', ROOT/'y700_usb3/dp_audio',
              '-I', ROOT/'y700_dp']
     test_dp_stop.workers(work, dp, flags)
-    sp.run(['/usr/bin/clang++', *flags, '-Wall', '-Wextra', '-Werror',
+    sp.run([os.environ.get('Y700_HOST_CXX','/usr/bin/clang++'), *flags, '-Wall', '-Wextra', '-Werror',
             '-I', common/'common/policy/Sm8750Policy', ROOT/'y700_dp/test_dock_sleep.cpp',
             '-o', work/'test_dock_sleep'], check=True)
     sp.run([work/'test_dock_sleep'], check=True)
@@ -632,7 +641,7 @@ extern "C" bool y700_bw_dp(uint32_t width, uint32_t vt, uint32_t hz) {
     shutil.copyfile(HERE/'SplitPlanTm03.h', wide/'drivers/soc/dp/SplitPlan.h')
     sp.run([sys.executable, '-B', ROOT/'y700_dp/test_wide.py', wide, '--turnip'], check=True)
     for variant in ([], ['-DY700_DOCK_SLEEP']):
-        sp.run(['/usr/bin/clang++', *flags, *variant, HERE/'test_external.cpp', '-o', work/'test_dp'], check=True)
+        sp.run([os.environ.get('Y700_HOST_CXX','/usr/bin/clang++'), *flags, *variant, HERE/'test_external.cpp', '-o', work/'test_dp'], check=True)
         sp.run([work/'test_dp'], check=True)
 
 

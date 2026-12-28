@@ -28,7 +28,8 @@ static void testPanelScale() {
         const auto current = p.f.current;
         const auto result = p.f.request(q,complete);
         if (result != reason) std::printf("source %ux%u at %u,%u in %llux%llu row %llu returned %u, expected %u\n",
-            q.sourceWidth,q.sourceHeight,q.sourceX,q.sourceY,q.width,q.height,q.rowBytes,result,reason);
+            q.sourceWidth,q.sourceHeight,q.sourceX,q.sourceY,
+            (unsigned long long)q.width,(unsigned long long)q.height,(unsigned long long)q.rowBytes,result,reason);
         CHECK(result == reason && !q.latched);
         CHECK(p.dpu.writes.size() == writes && p.smmu.writes.size() == maps);
         CHECK(sameTarget(p.f.current,current) && p.f.slots.shown == shown && p.f.slots.pending < 0 && !p.f.unlatched);
