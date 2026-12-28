@@ -100,4 +100,4 @@ python3 -B y700_sdhc/make_y700_sensor_pack.py \
 
 ## TB322FC / TurnipMetal 1.0 独立候选
 
-默认 26C62/TM03 构建方式不变。1.0 的固定依赖、源码导出、图形/板级联测和只读产物配对见 [Y700 TM100](y700_turnipmetal/v100/README.md)。从 `python3 -B y700_turnipmetal/lab.py --tm100 --help` 进入；它不是制作或刷写系统的命令。
+默认**源码**选择为 TM100 1.0.0：`python3 -B y700_turnipmetal/lab.py` 仅显示提示；固定公开输入必须由调用者明确提供。1.0 的固定依赖、源码导出、图形/板级联测和只读产物配对见 [Y700 TM100](y700_turnipmetal/v100/README.md)。提供 TM100 源码参数时可省略 `--tm100`。`--tm03`、既有 `--host-only` 回归和原有镜像制作/回读的参数仍走旧解析器；26C62/TM03 的历史构建方式未变。这不是制作或刷写 1.0.0 系统的命令。

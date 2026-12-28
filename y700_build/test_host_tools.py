@@ -556,5 +556,47 @@ class DiskWriter(unittest.TestCase):
             self.assertFalse(any(folder.iterdir()))
 
 
+class SourceRoutingTests(unittest.TestCase):
+    @staticmethod
+    def cli(*args):
+        return sp.run([sys.executable, '-B', REPO.parent/'y700_turnipmetal/lab.py', *args],
+                      cwd=REPO.parent, capture_output=True, text=True, timeout=20)
+
+    def test_source_help_default(self):
+        implicit = self.cli('--help')
+        explicit = self.cli('--tm100', '--help')
+        self.assertEqual(implicit.returncode, 0, implicit.stderr)
+        self.assertEqual(explicit.returncode, 0, explicit.stderr)
+        self.assertEqual(implicit.stdout, explicit.stdout)
+        self.assertIn('source-only 1.0 FC GPU candidate', implicit.stdout)
+        self.assertIn('--system SYSTEM', implicit.stdout)
+
+    def test_bare_command_shows_only_source_help(self):
+        bare = self.cli()
+        explicit = self.cli('--tm100', '--help')
+        self.assertEqual(bare.returncode, 0, bare.stderr)
+        self.assertEqual(bare.stdout, explicit.stdout)
+        self.assertEqual(bare.stderr, '')
+
+    def test_missing_public_source_argument(self):
+        implicit = self.cli('--system')
+        explicit = self.cli('--tm100', '--system')
+        self.assertEqual(implicit.returncode, 2)
+        self.assertEqual(explicit.returncode, 2)
+        self.assertEqual(implicit.stderr, explicit.stderr)
+        self.assertIn('argument --system: expected one argument', implicit.stderr)
+        missing_pair = self.cli('--system', 'not-provided')
+        self.assertEqual(missing_pair.returncode, 2)
+        self.assertIn('required: --turnipmetal', missing_pair.stderr)
+
+    def test_old_host_help_preserved(self):
+        explicit = self.cli('--tm03', '--help')
+        legacy = self.cli('--host-only', '--help')
+        self.assertEqual(explicit.returncode, 0, explicit.stderr)
+        self.assertEqual(legacy.returncode, 0, legacy.stderr)
+        self.assertEqual(legacy.stdout, explicit.stdout)
+        self.assertIn('Check I + v0.15 graphics', explicit.stdout)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -430,9 +430,24 @@ def main():
             print('PASS offline link only, no EFI written')
 
 
+def source_arguments(argv):
+    # A bare command or ordinary TM100 source flags use the source-only
+    # namespace. Keep explicit historical options in their original parser,
+    # including the CI's standalone --host-only TM02 invocation.
+    if argv[:1] == ['--tm100']:
+        return argv[1:] or ['--help']
+    legacy = {
+        '--tm03', '--host-only', '--tools', '--boot', '--verify',
+        '--rebuilt-i', '--ports', '--powerkit', '--panel-144',
+        '--touch-dma-burst', '--touch-gpio-control',
+    }
+    if any(arg.partition('=')[0] in legacy for arg in argv):
+        return None
+    return argv or ['--help']
+
+
 if __name__ == '__main__':
-    # Separate argument namespace: a TM100 candidate never reaches the
-    # production image/boot/verify parser, or vice versa.
-    if sys.argv[1:2] == ['--tm100']:
-        raise SystemExit(sp.call([sys.executable, '-B', str(HERE/'v100/run.py'), *sys.argv[2:]]))
+    source = source_arguments(sys.argv[1:])
+    if source is not None:
+        raise SystemExit(sp.call([sys.executable, '-B', str(HERE/'v100/run.py'), *source]))
     main()

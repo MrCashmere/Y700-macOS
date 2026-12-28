@@ -1,12 +1,12 @@
 # TB322FC 的 TurnipMetal 合并实验
 
-[项目源码版本](../VERSION)为 1.0.0，默认板级候选为 [v0.17.1](../CANDIDATE_VERSION)。手工流程使用的历史输入基线为 [Y700 I v0.14.9](https://github.com/MrCashmere/Y700-macOS/commit/5ec89c0fac51f32ab9265ff08a7682025e01b318)，图形栈固定到[一加 v0.15.0 预览版](https://github.com/yzddmr6/onepluspad-2pro-macos/releases/tag/v0.15.0) 的 [c5dee36](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/c5dee36fa8637bc6b558168fc0609f5ae8750547)。
+[项目源码版本](../VERSION)及默认源码图形栈为 [1.0.0 / TM100](v100/README.md)，旧板级镜像/包匹配版本为 [v0.17.1](../CANDIDATE_VERSION)。手工流程使用的历史输入基线为 [Y700 I v0.14.9](https://github.com/MrCashmere/Y700-macOS/commit/5ec89c0fac51f32ab9265ff08a7682025e01b318)，图形栈固定到[一加 v0.15.0 预览版](https://github.com/yzddmr6/onepluspad-2pro-macos/releases/tag/v0.15.0) 的 [c5dee36](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/c5dee36fa8637bc6b558168fc0609f5ae8750547)。
 
 **内屏刷新率**　TB322FC 可在两路 `COUNT_EN` 同时读零时继续扫描。切档入口按 `DpuSlices.h` 的计数采样规则，在现有 50 ms 上限内确认两侧扫描行变化、帧各推进至少两次且差值不超过一帧。两路使能读数必须在事务内保持一致。带宽申请后的安全窗口和锁存后的双路时序回读仍须通过。该检查不改写计数使能寄存器。
 
 **v0.17.1**保留 26C62、原 GPU 帧等待及既有的驱动签名和缓存校验。新[编译器配对验证](metal_candidate/README.md)和[调度模型](scheduler/README.md)独立运行。默认安装流程没有改用它们。外屏 L3 分配与内屏表分开，失败时不向外屏发布无效映射。主机回放不能证明实机性能、应用兼容性、色彩或插拔表现。
 
-**TurnipMetal 02 曾在 TB322FC 上进入桌面，机主确认内屏画面和触摸正常。** TurnipMetal 02 已记录内屏首个 UBWC 压缩帧。DP 720p、1080p、QHD 和 UHD 的压缩路径目前只通过主机模拟，QHD / UHD 直扫默认关闭。脚本不连接平板，默认只做离线链接，显式指定 `--boot` 才生成本地候选文件。主线打包仍要求原来的 NativeAdrenoMetal。[仅用公开源码复验](#仅用公开源码复验) · [本地构建和回读](#本地构建和回读启动候选文件) · [来源与许可](#来源与许可)
+**TurnipMetal 02 曾在 TB322FC 上进入桌面，机主确认内屏画面和触摸正常。** TurnipMetal 02 已记录内屏首个 UBWC 压缩帧。DP 720p、1080p、QHD 和 UHD 的压缩路径目前只通过主机模拟，QHD / UHD 直扫默认关闭。历史本地构建参数仍进入原有流程，脚本不连接平板，显式指定 `--boot` 才生成本地候选文件。主线打包仍要求原来的 NativeAdrenoMetal。[仅用公开源码复验](#仅用公开源码复验) · [本地构建和回读](#本地构建和回读启动候选文件) · [来源与许可](#来源与许可)
 
 **深睡、充电与机内更新**　[PowerKit 候选和验证步骤](../y700_powerkit/README.md) 使用独立的 `--powerkit` 入口，提供 safe、charge、panel 和 full 四种配置。完成离线回读后仍需实机验收。原来的 `--ports` 继续用于单独的外设试链接。
 
@@ -16,7 +16,7 @@
 
 [第六轮核查与镜像摘要](RECOVERY-03.md#第六轮复验) · [第五轮恢复测试（528b914）](RECOVERY-03.md#第五轮复验) · [第四轮恢复测试（5acf9e8）](RECOVERY-03.md#第四轮复验) · [第三轮恢复测试（01fad44）](RECOVERY-03.md#第三轮复验) · [第二轮恢复测试（bf876fc）](RECOVERY-03.md#第二轮复验) · [首轮故障核查（ff12e92）](AUDIT-03.md) · [首版 03 验收记录（51f245e）](VALIDATION-03.md)
 
-本版基于 PowerKit 05 提交 `a6a9498`，上游固定在 v0.15.0 的 `c5dee36`。先校验 I 的内核和 Project，再在临时目录替换组件。直接运行 [lab.py](lab.py) 时显式传 `--tm03`，省略此参数保留 02 路径。[从空目录构建](../y700_build/README.md) 的 `pipeline.py` 默认选 03。
+本版基于 PowerKit 05 提交 `a6a9498`，上游固定在 v0.15.0 的 `c5dee36`。先校验 I 的内核和 Project，再在临时目录替换组件。不带参数的 [lab.py](lab.py) 现在只显示默认 TM100 源码帮助；进入历史 03 路径仍显式传 `--tm03`，旧的独立 `--host-only` 仍保留 02 回归路径。[从空目录构建](../y700_build/README.md) 的 `pipeline.py` 默认选 03。
 
 | 项目 | 实现与检查 |
 | --- | --- |

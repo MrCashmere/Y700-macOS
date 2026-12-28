@@ -298,7 +298,7 @@ def check(args,d):
 
 
 def main():
-    ap=argparse.ArgumentParser(description=__doc__)
+    ap=argparse.ArgumentParser(description=__doc__, epilog='Default source selection in lab.py; fixed public source inputs are required. For the historical TM03 namespace, see lab.py --tm03 --help.')
     ap.add_argument('--system',type=Path,required=True)
     ap.add_argument('--turnipmetal',type=Path,required=True)
     ap.add_argument('--mesa',type=Path,help='exact locked Mesa for a real shader ABI compile')

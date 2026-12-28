@@ -7,7 +7,7 @@
 
 > 2026-12-28 独立复核：[Metal4 绑定、整树源码收据、对象平台与 FC UFS 五槽](AUDIT_20261228.md)。新增的是定向红绿证据，不是全栈或目标机验收。
 
-仓库[源码版本](../../VERSION)现为 1.0.0，不是已发布的 Y700 1.0 系统或可刷镜像。原来的 v0.17.1 / 26C62 / TM03 默认路径不变。这里编译成对的真实源码，使用模拟寄存器、总线和主机内存；不连接设备，不取系统镜像、固件或密钥。
+仓库[源码版本](../../VERSION)现为 1.0.0，不是已发布的 Y700 1.0 系统或可刷镜像。默认源码入口已切换到 TM100，原来的 v0.17.1 / 26C62 / TM03 历史镜像制作和打包匹配路径不变。这里编译成对的真实源码，使用模拟寄存器、总线和主机内存；不连接设备，不取系统镜像、固件或密钥。
 
 本次实跑的命令、逐项结论、未通过的基线及剩余阻塞见 **[验证报告](VERIFICATION.md)**；机器可读的 [结果和摘要](verification.json) 可直接比对。
 
@@ -37,7 +37,7 @@
 
 源码出处：yzddmr6/onepluspad-2pro-macos v1.0.0、yzddmr6/TurnipMetal 正式 pin、Mesa 固定版本，原有逐文件 SPDX、LICENSE、NOTICE 随原树保留。本地适配遵循仓库的 LicenseRef-MITNC-1.0。
 
-常用入口：`python3 -B y700_turnipmetal/lab.py --tm100 --system /path/system --turnipmetal /path/turnipmetal --mesa /path/mesa`。它不会进入原有的系统制作/刷机流程。加 `--backend-out NEW_DIR` 可单独编译 pin 的 Mesa/Turnip 宿主编译器、后端并实际运行 fake-kernel 集成测试，需要上游声明的 Meson/Ninja/C/C++/Python 依赖和时间；不是 Apple Metal dylib 或真机 GPU 测试。
+常用入口：`python3 -B y700_turnipmetal/lab.py --system /path/system --turnipmetal /path/turnipmetal --mesa /path/mesa`；亦可显式加 `--tm100`。只运行 `lab.py` 显示此源码帮助，不开始构建；必须显式传入固定公开源码参数。它不会进入原有的系统制作/刷机流程。加 `--backend-out NEW_DIR` 可单独编译 pin 的 Mesa/Turnip 宿主编译器、后端并实际运行 fake-kernel 集成测试，需要上游声明的 Meson/Ninja/C/C++/Python 依赖和时间；不是 Apple Metal dylib 或真机 GPU 测试。
 
 候选的五槽投票使用独立 C 链接名，不为旧三个槽保留别名。两个方向各有成功与失败链接对照，确保不可能用候选的入口悄悄链接旧 CPU 对象。另把固定版的真实 UFS hold/release、thermal setFrequency 与 FC 显示并在同一个真实 provider 测试，并对授权等待、双路退订、CPU 槽及失败回滚独立观察。完整 kext 间可见性仍需目标 KC 链接证明。板上原有 Frame/Layout 与固定 SurfacePixels/GpuFrame 同编，包含两个横竖 raster、线性尾像素、UBWC 临界值、base/cursor、超时及空帧。
 

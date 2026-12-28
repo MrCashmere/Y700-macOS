@@ -25,18 +25,20 @@ py -3 -B -m unitoolkit --help
 
 ### 识别 TM100 实验性源码候选及主机报告（只读）
 
-工具自身版本为 **0.17.2**；默认打包匹配与现有候选预检仍为 **0.17.1 / TM03**。新增加的
-`candidate-status` 只区分该版本和独立的 **TM100 1.0.0 实验性源码候选**。
+工具自身版本为 **0.17.2**；只读 `candidate-status` 默认显示 **TM100 1.0.0 实验性源码候选**，显式 `--version 0.17.1` 显示历史候选。既有打包匹配与候选预检仍为 **0.17.1 / TM03**。
 它不把 1.0.0 当作已经验证的系统版本，不读取设备，也不生成或安装任何包。
 
 **先看手里的工具来自哪里。** [已发布的 v0.17.1 ZIP](https://github.com/MrCashmere/Y700-macOS/releases/tag/v0.17.1)（提交 `7fd1e81`）没有 `candidate-status`。主线提交 `f80aa81` 已含该命令，但当时仍自报 0.17.1。此分支的工具改报 **0.17.2**，包名与旧版不同；旧归档不替换、不改名。
 
 ```sh
 python3 -B -m unitoolkit candidate-status
-python3 -B -m unitoolkit candidate-status --version 1.0.0 --json
+python3 -B -m unitoolkit candidate-status --json
+python3 -B -m unitoolkit candidate-status --version 0.17.1 --json
 python3 -B -m unitoolkit candidate-status --version 1.0.0 \
   --display-report /path/to/display-verification.json --expected-sha256 "$REPORT_SHA256"
 ```
+
+JSON 中 `default_source_version` / `default_source_graphics` 表示默认源码（1.0.0 / TM100），`selected_source_version` / `selected_source_graphics` 表示本次查询，`default_package_version` / `default_package_graphics` 表示仍保留的历史打包匹配（0.17.1 / TurnipMetal 03）；旧字段 `default_graphics` 保留为打包图形栈兼容别名。
 
 最后一条命令只读取从可信源码运行 `lab.py --tm100 ... --display-out` 所产生的
 `display-verification.json`，摘要需从可信的独立记录取得。核对 panel、DP、cursor、

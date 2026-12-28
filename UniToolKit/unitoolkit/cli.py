@@ -309,7 +309,10 @@ def cmd_candidate_status(args) -> int:
         raise ValueError("--display-report 仅识别实验性 TM100 1.0.0 测试报告")
     data = {
         "toolkit_version": __version__, "selected_source_version": args.version,
-        "default_package_version": DEFAULT_PACKAGE_VERSION, "default_graphics": "TurnipMetal 03",
+        "default_source_version": PROJECT_SOURCE_VERSION, "default_source_graphics": "TM100",
+        "selected_source_graphics": "TM100" if experimental else "TurnipMetal 03",
+        "default_package_version": DEFAULT_PACKAGE_VERSION, "default_package_graphics": "TurnipMetal 03",
+        "default_graphics": "TurnipMetal 03",  # Compatibility alias for package graphics.
         "candidate_kind": "experimental-source" if experimental else "default-package-preflight",
         "display_report": None,
         "scope": "local host display report structure and digest only",
@@ -320,7 +323,8 @@ def cmd_candidate_status(args) -> int:
     if args.json:
         _print_json(data)
     else:
-        print(f"UniToolKit {__version__}；默认打包匹配版本 {DEFAULT_PACKAGE_VERSION} / TurnipMetal 03")
+        print(f"UniToolKit {__version__}；默认源码版本 {PROJECT_SOURCE_VERSION} / TM100")
+        print(f"既有打包匹配版本 {DEFAULT_PACKAGE_VERSION} / TurnipMetal 03（不升级为 1.0.0）")
         print("TM100 1.0.0：实验性独立源码候选" if experimental else "0.17.1：现有打包预检路径")
         if data["display_report"] is not None:
             report = data["display_report"]
@@ -439,9 +443,9 @@ def build_parser() -> argparse.ArgumentParser:
     candidate.add_argument("--version", default=DEFAULT_PACKAGE_VERSION, help="预期候选版本，历史候选需明确指定")
     candidate.set_defaults(func=cmd_verify_candidate)
 
-    status = sub.add_parser("candidate-status", help="只读显示默认版本与 TM100 实验性显示测试报告状态")
-    status.add_argument("--version", default=DEFAULT_PACKAGE_VERSION, choices=(DEFAULT_PACKAGE_VERSION, PROJECT_SOURCE_VERSION),
-                        help="显式选择待说明的源码版本；不改变默认打包匹配")
+    status = sub.add_parser("candidate-status", help="只读显示默认 TM100 源码版本与历史候选预检状态")
+    status.add_argument("--version", default=PROJECT_SOURCE_VERSION, choices=(DEFAULT_PACKAGE_VERSION, PROJECT_SOURCE_VERSION),
+                        help="选择待说明的源码版本（默认 %(default)s）；不改变既有打包匹配")
     status.add_argument("--display-report", type=Path, help="TM100 --display-out 生成的 display-verification.json")
     status.add_argument("--expected-sha256", help="独立记录的显示报告 SHA-256")
     status.add_argument("--json", action="store_true")

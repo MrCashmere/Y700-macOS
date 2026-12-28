@@ -1342,21 +1342,32 @@ class CandidateStatusTests(unittest.TestCase):
     def test_default_and_experimental_status(self):
         default = self._run("--json")
         self.assertEqual(default.returncode, 0, default.stderr)
-        stable = json.loads(default.stdout)
-        self.assertEqual(stable["toolkit_version"], "0.17.2")
+        candidate = json.loads(default.stdout)
+        self.assertEqual(candidate["toolkit_version"], "0.17.2")
+        self.assertEqual(candidate["default_source_version"], "1.0.0")
+        self.assertEqual(candidate["default_source_graphics"], "TM100")
+        self.assertEqual(candidate["default_package_version"], "0.17.1")
+        self.assertEqual(candidate["default_package_graphics"], "TurnipMetal 03")
+        self.assertEqual(candidate["selected_source_version"], "1.0.0")
+        self.assertEqual(candidate["candidate_kind"], "experimental-source")
+        explicit = self._run("--version", "1.0.0", "--json")
+        self.assertEqual(explicit.returncode, 0, explicit.stderr)
+        self.assertEqual(candidate, json.loads(explicit.stdout))
+        legacy = self._run("--version", "0.17.1", "--json")
+        self.assertEqual(legacy.returncode, 0, legacy.stderr)
+        stable = json.loads(legacy.stdout)
+        self.assertEqual(stable["default_source_version"], "1.0.0")
         self.assertEqual(stable["default_package_version"], "0.17.1")
         self.assertEqual(stable["selected_source_version"], "0.17.1")
-        self.assertEqual(stable["default_graphics"], "TurnipMetal 03")
+        self.assertEqual(stable["default_graphics"], "TurnipMetal 03")  # existing package alias
+        self.assertEqual(stable["selected_source_graphics"], "TurnipMetal 03")
         self.assertEqual(stable["candidate_kind"], "default-package-preflight")
-        experimental = self._run("--version", "1.0.0", "--json")
-        self.assertEqual(experimental.returncode, 0, experimental.stderr)
-        candidate = json.loads(experimental.stdout)
-        self.assertEqual(candidate["candidate_kind"], "experimental-source")
-        self.assertEqual(candidate["selected_source_version"], "1.0.0")
-        self.assertEqual(candidate["default_package_version"], "0.17.1")
+        self.assertEqual(candidate["selected_source_graphics"], "TM100")
         self.assertIsNone(candidate["display_report"])
         self.assertFalse(candidate["target_runtime_validated"])
         self.assertFalse(candidate["installation_validated"])
+        self.assertFalse(stable["target_runtime_validated"])
+        self.assertFalse(stable["installation_validated"])
         self.assertNotEqual(self._run("--version", "1.0.1").returncode, 0)
 
     def test_display_report_and_read_only(self):
@@ -1378,6 +1389,9 @@ class CandidateStatusTests(unittest.TestCase):
                 self.assertEqual(path.read_bytes(), raw)
                 self.assertEqual(list(Path(directory).iterdir()), [path])
                 self.assertIn(expected, self._run(*args).stdout)
+                implicit = self._run(*args[2:], "--json")
+                self.assertEqual(implicit.returncode, 0, implicit.stderr)
+                self.assertEqual(result, json.loads(implicit.stdout))
                 report["panel-frame-personalities"] = report["panel"].copy()
 
     def test_invalid_reports_stop(self):
@@ -1417,7 +1431,7 @@ class CandidateStatusTests(unittest.TestCase):
             digest = sha256(path.read_bytes())
             for args in (("--version", "1.0.0", "--display-report", str(path)),
                          ("--version", "1.0.0", "--expected-sha256", digest),
-                         ("--display-report", str(path), "--expected-sha256", digest),
+                         ("--version", "0.17.1", "--display-report", str(path), "--expected-sha256", digest),
                          ("--version", "1.0.0", "--display-report", str(path),
                           "--expected-sha256", "0" * 64),
                          ("--version", "1.0.0", "--display-report", str(path),

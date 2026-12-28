@@ -1,10 +1,10 @@
 # macOS on Lenovo Legion Y700 Gen 4
 
-联想拯救者 Y700 第四代（elden / Snapdragon 8 Elite）的实验性 macOS 移植，目标机型为国行 TB322FC。项目[源码版本为 1.0.0](VERSION)，[默认系统候选仍为 I 系列 v0.17.1](CANDIDATE_VERSION)，默认图形栈为 [TurnipMetal 03](y700_turnipmetal/README.md#turnipmetal-03)。[UniToolKit v0.17.2](UniToolKit/README.md) 提供 Windows、macOS 和 Linux 本地采集与打包工具。
+联想拯救者 Y700 第四代（elden / Snapdragon 8 Elite）的实验性 macOS 移植，目标机型为国行 TB322FC。项目[源码版本为 1.0.0](VERSION)，默认源码图形栈为 [TM100（1.0.0）](y700_turnipmetal/v100/README.md)，[已有系统候选匹配版本 I 系列 v0.17.1](CANDIDATE_VERSION) 与 [TurnipMetal 03](y700_turnipmetal/README.md#turnipmetal-03) 保留。[UniToolKit v0.17.2](UniToolKit/README.md) 提供 Windows、macOS 和 Linux 本地采集与打包工具。
 
-## 两条源码路径：默认 TM03 与实验性 TM100
+## 两条源码路径：默认 TM100（1.0.0）与历史 TM03
 
-**正常构建仍走 v0.17.1 / 26C62 / TurnipMetal 03。** 本仓库另有对照上游 **1.0.0** 的 [TB322FC / TurnipMetal 实验源码](y700_turnipmetal/v100/README.md)，只通过显式 `lab.py --tm100` 进入。这里的「1.0.0」是本仓库的源码版本，也是本实验所对照的上游基准；它不是新的 Y700 安装包、UniToolKit 正式版本或真机支持声明。FC 16+512 是候选板型；不能外推 TB322FU 或另外五种容量。两条路径均未因这次源码集成而新增可刷镜像。
+**默认源码选择为 1.0.0 / TM100。** 不带参数运行 `python3 -B y700_turnipmetal/lab.py` 只显示默认 TM100 源码帮助，不自动获取输入或开始构建。传入固定公开源码参数时不再需要 `--tm100`；原显式 `--tm100` 仍有效。历史 `--tm03`、`--host-only`（单独使用的 TM02 回归）及既有镜像制作、回读命令仍进入原有参数解析和核验流程。现有镜像制作/打包匹配仍保持 v0.17.1 / 26C62 / TM03（非 1.0.0），并不宣称完成 TM100 安装验证。这里的「1.0.0」是本仓库的源码版本，也是本实验所对照的上游基准；它不是新的 Y700 安装包、UniToolKit 正式版本或真机支持声明。FC 16+512 是候选板型；不能外推 TB322FU 或另外五种容量。两条路径均未因这次源码集成而新增可刷镜像。
 
 | 轮次 | 具体变化 | 离线证据及边界 |
 | --- | --- | --- |
@@ -14,9 +14,9 @@
 | 4 · [AVC/HEVC 原生竖幅](y700_turnipmetal/v100/PORTRAIT_ENCODING.md) | 让 1904×3040 录屏帧通过已有 DCI 4K 范围，保留 256 MiB 限额。 | 216 项判断旧 48 个不符、新 0 个；12 组 Y/UV 平面按字节比较，未测硬件录屏。 |
 | 5 · [外屏切档恢复](y700_turnipmetal/v100/DP_MODE_RESTORE.md) | 同一显示器新档失败先还原上个已确认档；同一编号对应新的时序时允许重新选择。 | 真实生成的 FC worker/GOP 在两种编译配置下共 100 个判断，旧 16 个不符、新 0 个；显示五组通过。没接物理显示器，不能据此宣称外屏已无黑屏。 |
 
-**复现与使用：** [完整功能清单](y700_turnipmetal/v100/FEATURES.md) · [四个固定源码输入与第五轮命令](y700_turnipmetal/v100/DP_MODE_RESTORE.md#如何复现) · [UniToolKit 只读识别](UniToolKit/README.md)。在仓库根目录运行 `PYTHONPATH=UniToolKit python3 -B -m unitoolkit candidate-status --version 1.0.0` 可查看候选性质；不读取设备，也不更改打包版本。此命令随本仓库源码提供，[已发布的 v0.17.1 工具 ZIP](https://github.com/MrCashmere/Y700-macOS/releases/tag/v0.17.1) 不含该子命令。真实 SDK/KDK 与配套系统输入、完整目标驱动和系统链接、FC 真机与显示器仍待单独验证。[具体缺件与验收层级](y700_turnipmetal/v100/TARGET_REQUIREMENTS.md)
+**复现与使用：** [完整功能清单](y700_turnipmetal/v100/FEATURES.md) · [四个固定源码输入与第五轮命令](y700_turnipmetal/v100/DP_MODE_RESTORE.md#如何复现) · [UniToolKit 只读识别](UniToolKit/README.md)。在仓库根目录运行 `PYTHONPATH=UniToolKit python3 -B -m unitoolkit candidate-status` 默认查看 1.0.0 候选，`--version 0.17.1` 查看历史候选；不读取设备，也不更改打包版本。此命令随本仓库源码提供，[已发布的 v0.17.1 工具 ZIP](https://github.com/MrCashmere/Y700-macOS/releases/tag/v0.17.1) 不含该子命令。真实 SDK/KDK 与配套系统输入、完整目标驱动和系统链接、FC 真机与显示器仍待单独验证。[具体缺件与验收层级](y700_turnipmetal/v100/TARGET_REQUIREMENTS.md)
 
-**第七轮只更新源码版本，未创建标签或 GitHub Release。** 工具、默认系统候选分别维护版本；离线工具验证不覆盖全项目 CI，既有的 5 个未登记测试仍是独立问题。见[更新历史](UPDATE_HISTORY.md)。
+**第七轮只更新源码版本与默认源码入口，未创建标签或 GitHub Release。** 工具、默认系统候选分别维护版本；离线工具验证不覆盖全项目 CI，既有的 5 个未登记测试仍是独立问题。见[更新历史](UPDATE_HISTORY.md)。
 
 ## v0.17.1 内屏启动修复
 
@@ -26,7 +26,7 @@
 
 ## v0.17.1 的验证范围
 
-Y700 默认候选仍为 0.17.1；UniToolKit 源码工具独立编号为 0.17.2，不改变默认候选。系统仍按 macOS 27.3（26C62）准备，TM03 仍从固定的 v0.15.0 源码及经核验的对象开始构建。
+历史 Y700 镜像/包匹配版本仍为 0.17.1；UniToolKit 工具独立编号为 0.17.2，默认只读源码查询为 1.0.0，而非提升包匹配版本。系统仍按 macOS 27.3（26C62）准备，TM03 仍从固定的 v0.15.0 源码及经核验的对象开始构建。
 
 | 路径 | 变更与证据 |
 | --- | --- |
