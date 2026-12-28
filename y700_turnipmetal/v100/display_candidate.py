@@ -66,6 +66,8 @@ def stage(s,t,sysref,legacy,elden,out):
     # Only the ordinary worker uses the new settle policy. DpHotplug::hpd
     # and FC's existing confirmed stop/drain/DSC transaction stay unchanged.
     dp_relock(dp)
+    import dp_mode_restore
+    dp_mode_restore.prepare(dp)
     from panel_color import prepare_color
     prepare_color(out/"color", legacy, sysref)
     # Full generated driver source inventory; keep original licensing files.
@@ -139,6 +141,8 @@ def test(lane,out):
     elif lane=='dp':
         external.test(dp)
         relock_test(dp)
+        import dp_mode_restore
+        dp_mode_restore.exercise(dp)
     elif lane=='cursor':
         test_cursor_queue.test(dp,(dp/'Internal.cpp').read_text())
         test_cursor_dirty.test(flip,(dp/'Internal.cpp').read_text())
