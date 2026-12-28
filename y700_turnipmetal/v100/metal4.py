@@ -66,7 +66,34 @@ def stage(t):
                     'atIndex:(NSUInteger)index {\n    AdrenoCounterHeap *heap = (AdrenoCounterHeap *)counterHeap;\n'
                     '    if (!heap || ![heap has:NSMakeRange(index, 1)]) return [self refuse:_cmd];')
         p.write_text(text)
-    return [d/n for n in ('MetalRange.h','TextureViewPool.mm','CounterHeap.mm',
+    # Check both descriptor sizes and the actual StageArguments array extents.
+    # This is the Metal 4 admission layer; leave Metal 3 callers unchanged.
+    args = t/'driver/Arguments.h'
+    body = edit(args.read_text(), 'class StageArguments {\npublic:', '''class StageArguments {
+public:
+    enum : size_t { bufferCapacity=31, textureCapacity=128, samplerCapacity=16 };''')
+    for array, ceiling in (('_buffers[31]', 'bufferCapacity'), ('_textures[128]', 'textureCapacity'),
+                           ('_samplers[16]', 'samplerCapacity')):
+        body = edit(body, array+' = {};', array.split('[')[0]+'['+ceiling+'] = {};')
+    args.write_text(body)
+    tab = d/'ArgumentTable.mm'
+    body = edit(tab.read_text(), '#import "ArgumentTable.h"', '#import "ArgumentTable.h"\n#include "MetalRange.h"')
+    body = edit(body, '    NSUInteger _bufferCount;', '    y700::metal4::Bindings _limits;')
+    body = edit(body, '    if (!(self = [super initWithDescriptor:descriptor device:device])) return nil;', '''    const y700::metal4::Bindings limits{descriptor.maxBufferBindCount, descriptor.maxTextureBindCount,
+                                       descriptor.maxSamplerStateBindCount};
+    if (!descriptor || !limits.fits(StageArguments::bufferCapacity, StageArguments::textureCapacity,
+                                    StageArguments::samplerCapacity)) return nil;
+    if (!(self = [super initWithDescriptor:descriptor device:device])) return nil;''')
+    body = edit(body, '    _bufferCount = descriptor.maxBufferBindCount;', '    _limits = limits;')
+    for marker, kind in [('    _arguments.setAddress(address, UINT32_MAX, index, stride);','buffer'),
+                         ('    AdrenoTexture *special = [_device specialTextureAt:texture];','texture')]:
+        body = edit(body, marker, '    if (!_limits.'+kind+'(index)) { logRefusal(@"a '+kind+' outside the argument table"); return; }\n'+marker)
+    marker='_arguments.setSampler(uint32_t(sampler._impl), index);'
+    body = edit(body, marker, 'if (!_limits.sampler(index)) { logRefusal(@"a sampler outside the argument table"); return; } '+marker)
+    body = edit(body, 'return _bufferCount;', 'return _limits.buffers;')
+    body = edit(body, 'i < _bufferCount ?', '_limits.buffer(i) ?')
+    tab.write_text(body)
+    return [args,tab]+[d/n for n in ('MetalRange.h','TextureViewPool.mm','CounterHeap.mm',
                          'CommandBuffer4.mm','ComputeEncoder4.mm','RenderEncoder4.mm')]
 
 
@@ -75,3 +102,5 @@ def exercise(t,out,cxx):
     sp.run([cxx,'-std=c++20','-O2','-Wall','-Wextra','-Werror','-fsanitize=address,undefined',
             '-fno-sanitize-recover=all','-I',t/'driver/metal4',HERE/'metal4-range.cpp','-o',test],check=True)
     sp.run([test],check=True)
+    from metal4_binding_replay import replay
+    replay(t, out, cxx)

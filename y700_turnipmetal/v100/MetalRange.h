@@ -10,6 +10,17 @@ constexpr bool contains(size_t extent, size_t first, size_t count)
     return first <= extent && count <= extent - first;
 }
 
+// Descriptor ceilings are independent per table, not just physical array sizes.
+struct Bindings {
+    size_t buffers=0, textures=0, samplers=0;
+    constexpr bool fits(size_t b, size_t t, size_t s) const {
+        return buffers<=b && textures<=t && samplers<=s;
+    }
+    constexpr bool buffer(size_t i) const { return i<buffers; }
+    constexpr bool texture(size_t i) const { return i<textures; }
+    constexpr bool sampler(size_t i) const { return i<samplers; }
+};
+
 struct CopyPlan {
     bool allowed;
     bool reverse;
