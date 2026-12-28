@@ -326,8 +326,11 @@ def main():
         with tempfile.TemporaryDirectory(dir=dest.parent,prefix='.tm100-stage-') as tmp:
             tree=Path(tmp)/'source'; tree.mkdir()
             stage(args,tree)
+            import stage_inventory
+            receipt, count = stage_inventory.seal(tree)
             if dest.exists() or dest.is_symlink(): fail('stage destination appeared during export')
             tree.rename(dest)
+            print(f'FC source inventory: {count} regular files; receipt SHA-256 {receipt}')
     elif args.video_out:
         import video_candidate
         out=args.video_out.resolve();out.mkdir(parents=True,exist_ok=False)
