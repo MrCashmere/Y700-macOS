@@ -21,7 +21,7 @@ A = G / 'Sm8750Gpu/adreno830'
 B = Path('drivers/board/erhai/gpu')
 SYSTEM = ('LICENSE', 'LICENSES', 'NOTICE', 'pins/turnipmetal.lock.toml', 'tests/host-tests.toml',
           'tools/build-support/turnipmetal.py', str(G), 'drivers/common/include',
-          'drivers/common/rpmh', str(B))
+          'drivers/common/rpmh', 'drivers/soc/thermal', 'drivers/soc/ufs', str(B))
 TOK = ('kernel','page-tables','hazards','retirement','notifications','pipeline-variants','build-trees')
 
 
@@ -61,6 +61,14 @@ def stage(args, folder):
         if tomllib.loads(lock.read_text())['source'] != PINS[key]:
             fail('inconsistent transitive pin: '+str(lock))
     # These are source headers (including only names/lengths/digests), not FW.
+    # Mesa otherwise discovers the host's optional SPIRV-Tools library and
+    # leaves disassembler symbols in libturnip.a. Upstream's explicit final
+    # link does not link that optional library. This does not disable SPIR-V.
+    backend=t/'tools/metal_backend.py'
+    needle="'display-info=disabled xlib-lease=disabled default_library=static'"
+    text=backend.read_text()
+    if text.count(needle)!=1: fail('unexpected Mesa build recipe')
+    backend.write_text(text.replace(needle,"'spirv-tools=disabled display-info=disabled xlib-lease=disabled default_library=static'"))
     board = PINS['board']
     for name,key in [('ErhaiGpuInputs.h','gpu_tables'),('StockFirmware.h','stock_firmware_header')]:
         p=ROOT/'y700-macos/drivers/soc/gpu/erhai'/name
@@ -81,12 +89,22 @@ def stage(args, folder):
     # Explicit opt-in inside the candidate; old TM03 always retains three slots.
     inc=display/'Bandwidth.inc'
     inc.write_text('#define Y700_TM100_SPLIT_VOTES 1\n'+inc.read_text())
+    # No old prelinked client may submit CPU traffic as external or storage.
+    # The symbol names are private to this candidate. Every importing client
+    # must rebuild; do not alias these back to unversioned 3-slot exports.
+    vote_header=s/'drivers/common/include/Sm8750Bandwidth.h'
+    guard='#define SM8750_BANDWIDTH_H'
+    raw=vote_header.read_text()
+    if raw.count(guard)!=1: fail('changed bandwidth ABI header')
+    vote_header.write_text(raw.replace(guard,guard+'\n#define sm8750_bandwidth y700_tm100_bandwidth5_vote\n#define sm8750_bandwidth_settle y700_tm100_bandwidth5_settle'))
+    for n in ('Frame.h','Layout.h'):
+        shutil.copyfile(HERE.parent/n,display/n)
     if args.mesa: extract(args.mesa,'mesa',folder/'mesa',('include','docs/license.rst'))
     (folder/'candidate.json').write_text(json.dumps({
         'status':'source-only; not bootable or device validated',
         'inputs':PINS,'gpu_abi_sha256':digest(t/'gpu_abi.h'),
         'shader_abi_sha256':digest(t/'shader_abi.h'),
-        'board_glue_sha256':digest(glue),
+        'mesa_recipe_sha256':digest(backend),'board_glue_sha256':digest(glue),'five_slot_header_sha256':digest(vote_header),
         'display_adapter_sha256':digest(display/'v100/SplitScanout.h')},indent=2)+'\n')
     return s,t
 
@@ -105,16 +123,24 @@ def check(args,d):
     run(cxx,'-std=c++23',*flags,*extra,HERE/'abi.cpp','-o',d/'abi')
     run(d/'abi')
     run(cc,'-std=c11',*flags,'-c',p/'Sm8750Rpmh.c','-o',d/'rpmh.o')
-    run(cxx,'-std=c++23',*flags,'-pthread',HERE/'board-test.cpp',HERE/'provider-test.cpp',
+    import vote_clients
+    peers=vote_clients.make(s,d)
+    vote_clients.guard(cxx,s,d)
+    run(cxx,'-std=c++23',*flags,'-pthread','-I',s/'drivers/soc/thermal',*peers,HERE/'board-test.cpp',HERE/'provider-test.cpp',
         p/'Sm8750BandwidthVotes.cpp',d/'rpmh.o','-o',d/'votes')
     run(d/'votes')
+    # The FC frame classifier and compositor fixture use the independently
+    # pinned SurfacePixels and SoC GpuFrame, never copied 0.15 headers.
+    run(cxx,'-std=c++20',*flags,'-I',s/G,HERE.parent/'test_frame.cpp','-o',d/'frames')
+    run(d/'frames')
+    run('python3','-B',HERE/'test_bundle.py',args.turnipmetal)
     env=dict(os.environ,TURNIPMETAL_DIR=str(t),PYTHONDONTWRITEBYTECODE='1')
     def suite(root,name):
         recipe,=[x['run'] for x in tomllib.loads((root/'tests/host-tests.toml').read_text())['test'] if x['name']==name]
         out=d/('test-'+name); out.mkdir()
         print('RUN',name,flush=True)
         run('bash','-eo','pipefail','-c',recipe,cwd=root,env=dict(env,OUT=str(out)))
-    for name in ('gpu-device','gpu-bandwidth-votes','gpu-sm8750-power','gpu-sm8750-rpmh'):
+    for name in ('gpu-device','gpu-bandwidth-votes','gpu-sm8750-power','gpu-sm8750-rpmh','thermal-envelope-governor'):
         suite(s,name)
     for name in TOK:
         suite(t,name)
@@ -125,11 +151,23 @@ def main():
     ap.add_argument('--system',type=Path,required=True)
     ap.add_argument('--turnipmetal',type=Path,required=True)
     ap.add_argument('--mesa',type=Path,help='exact locked Mesa for a real shader ABI compile')
-    ap.add_argument('--stage',type=Path,help='new source-only output directory instead of tests')
+    mode=ap.add_mutually_exclusive_group()
+    mode.add_argument('--backend-out',type=Path,help='new directory for the full pinned Mesa/Turnip host backend build and execution')
+    mode.add_argument('--stage',type=Path,help='new source-only output directory instead of tests')
     args=ap.parse_args()
     if args.stage:
         args.stage.mkdir(parents=True,exist_ok=False)
         stage(args,args.stage.resolve())
+    elif args.backend_out:
+        if not args.mesa: ap.error('--backend-out needs --mesa')
+        if git(args.mesa,'rev-parse','HEAD').decode().strip()!=PINS['mesa']['commit']: fail('wrong Mesa checkout')
+        out=args.backend_out.resolve()
+        out.mkdir(parents=True,exist_ok=False)
+        with tempfile.TemporaryDirectory(prefix='y700-v100-backend-') as tmp:
+            _,t=stage(args,Path(tmp))
+            env=dict(os.environ,OUT=str(out),METAL_MESA_SOURCE=str(args.mesa.resolve()),PYTHONDONTWRITEBYTECODE='1')
+            run('python3','-B',t/'tests/backend/run.py',env=env,timeout=7200)
+        print('PASS pinned native backend/host compiler, fake kernel; not the macOS bundle')
     else:
         with tempfile.TemporaryDirectory(prefix='y700-v100-') as tmp: check(args,Path(tmp))
         print('PASS paired FC host candidate; backend, SDK/build and hardware NOT certified')

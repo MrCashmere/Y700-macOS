@@ -24,3 +24,13 @@
 未提供或认证配套的 Apple SDK/KDK、dyld shared cache、独立实物 GPU 固件/板级镜像；没有构建内核集合、Metal bundle 或 BOOT.BIN，也没有证明完整 Display/USB/PM 对象可在 26C62 或 26C91 互换。GPU 资源保留在真机上、显示双链路扫描、真实稀疏纹理渲染、睡眠唤醒都仍要独立评估。完整 Mesa 后端及编译器构建不由这些小型测试替代。不存在刷机/解锁/设备写入口。
 
 源码出处：yzddmr6/onepluspad-2pro-macos v1.0.0、yzddmr6/TurnipMetal 正式 pin、Mesa 固定版本，原有逐文件 SPDX、LICENSE、NOTICE 随原树保留。本地适配遵循仓库的 LicenseRef-MITNC-1.0。
+
+常用入口：`python3 -B y700_turnipmetal/lab.py --tm100 --system /path/system --turnipmetal /path/turnipmetal --mesa /path/mesa`。它不会进入原有的系统制作/刷机流程。加 `--backend-out NEW_DIR` 可单独编译 pin 的 Mesa/Turnip 宿主编译器、后端并实际运行 fake-kernel 集成测试，需要上游声明的 Meson/Ninja/C/C++/Python 依赖和时间；不是 Apple Metal dylib 或真机 GPU 测试。
+
+候选的五槽投票使用独立 C 链接名，不为旧三个槽保留别名。两个方向各有成功与失败链接对照，确保不可能用候选的入口悄悄链接旧 CPU 对象。另把固定版的真实 UFS hold/release、thermal setFrequency 与 FC 显示并在同一个真实 provider 测试，并对授权等待、双路退订、CPU 槽及失败回滚独立观察。完整 kext 间可见性仍需目标 KC 链接证明。板上原有 Frame/Layout 与固定 SurfacePixels/GpuFrame 同编，包含两个横竖 raster、线性尾像素、UBWC 临界值、base/cursor、超时及空帧。
+
+### 现成 bundle 的只读核对（不制作、不签名、不安装）
+
+使用 `python3 -B y700_turnipmetal/v100/bundle.py --help`。需供应合法构建产生的 TurnipMetal.bundle、同次 TurnipMetal.json、未签名前的编译器文件、MacOSX26.1.sdk 的 SDKSettings.json、独立可信记录中的 manifest SHA256 和容器 image ID。上游的 compiler.identity 用**未签名**编译器和 shader_abi.h 生成，不能对打包后已签名 dylib 直接计算。校验器核对记录中的每一个文件、芯片、GPU ABI、LLVM、SDK、镜像，以及缓存 identity；不会放行额外文件或符号链接。通过只表示配对，**不表示厂商授权、代码签名、API/真机验证**，不应把自己现算的清单哈希充当来源证明。开发树使用其他芯片、不同 Metal pin、Mesa 或缓存时不混搭。
+
+Mesa 宿主环境如已安装 SPIRV-Tools，原工具可能让 Meson 自动发现可选反汇编库，但最终静态链接没有带上它。候选把该可选项固定为 disabled；SPIR-V→NIR 的正常编译路径和 ASan/UBSan 保持开启。宿主后端与目标 macOS arm64e 编译器/Metal bundle 分开记录。

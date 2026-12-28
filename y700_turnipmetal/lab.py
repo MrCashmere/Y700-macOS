@@ -431,4 +431,8 @@ def main():
 
 
 if __name__ == '__main__':
+    # Separate argument namespace: a TM100 candidate never reaches the
+    # production image/boot/verify parser, or vice versa.
+    if sys.argv[1:2] == ['--tm100']:
+        raise SystemExit(sp.call([sys.executable, '-B', str(HERE/'v100/run.py'), *sys.argv[2:]]))
     main()
