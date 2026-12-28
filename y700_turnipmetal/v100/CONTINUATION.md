@@ -70,3 +70,10 @@
 | WiFi QRTR | 1 | 6,688 | 1 |
 
 共259,272 B。原31源 SPDX BSD-2-Clause-Patent及来源保持，10个FC差异源码未盲替换。实际全部对象、逐源SHA、每个archive SHA、工具chain、本地固定源码/板表头摘要、未链接符号与双次结果证明见 `coverage/peripheral-target-objects.json`。独立使用 `--peripheral-objects-out`，不和9个GPU叶归档假装合成整核，SDK依赖的kernel glue/固件读取、Apple目标Metal、动态目标与真实硬件均待独立验证。
+
+## FC 相机与 USB 运行时实际源优化
+
+* `--camera-out NEW` 编译执行完整原 FC camera、camera-extension-isp（138.171s/1.071s，exit0，ASan/UBSan0）。在真实 `CameraStream::streamLive`，只有原路径已经对当前 CPU-owned RAW whole payload invalidate、且 liveFrame 仅以 const RAW 复制而未重新arm，AE才复用此前同步；原检查另一个 DMA target、guard 扫描、未交付帧的 selective rows/tail 不变。前、后模拟各14次全帧同步且3次AE采样，重复行同步0；AE-only保留256行同步。rear AE cap 与原sensor偶数曝光约束一致；不替换 FC CCI、标定、AF 或 ISP板表。真实相机和目标 kext 未验。
+* `--usb-out NEW` 将正式1.0 reader长gap处理接入原 FC `Sm8750Dwc3` 现有 cursor+bounded ring size 调用，保留三参 sleep policy、双端口所有权和原授权。2s reader gap之后允许真实forward cursor；只有 full ring + 尚未观察满环才确认至少一圈，不伪造其它不可辨识圈数；时间倒退重新 settle，不提前读。原 writer乱序、settle/overrun、resume、session 测试与新增gap/同index歧义/clock retreat，以及真实pending-off方法全部通过。未读取实体设备或实际console日志，目标USB/休眠仍待验。
+
+逐组真实日志 SHA256 及实际候选源摘要见 [coverage/results.json](coverage/results.json)。本轮不重复计算旧参考计数。

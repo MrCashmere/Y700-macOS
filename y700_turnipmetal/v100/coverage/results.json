@@ -1046,5 +1046,71 @@
     "FC_preserved_or_different": 10,
     "manifest_a_sha256": "71733ceb706c9c862e2a5cc832677f057fbf170f7bd4ef00f86065ffb6401466",
     "manifest_b_sha256": "71733ceb706c9c862e2a5cc832677f057fbf170f7bd4ef00f86065ffb6401466"
+  },
+  "fc_camera_cpu_owned_raw": {
+    "status": "PASS actual FC source ASan/UBSan; real ISP, sensors and target driver pending",
+    "source_base": "7fd1e81b41c9795f7cb82776fdac843db0c66813",
+    "command": "lab.py --tm100 --system /S --turnipmetal /T --camera-out NEW",
+    "actual_candidate_sha256": "67c3b569705a475003ba263a7a9700a191cc85530d82ff2c6d5eafbaf5db03a8",
+    "suites": {
+      "camera": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 138.171,
+        "log_sha256": "e78495446cf2f90e68c429a83a01d88690d125105067b5dafbb47d991c7094e9"
+      },
+      "camera-extension-isp": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 1.071,
+        "log_sha256": "c9a6c3a66b635f26f2f9108208dc70f3014a5edc0150e6e5b573bf7116a265df"
+      }
+    },
+    "front": {
+      "full_sync": 14,
+      "AE_samples": 3,
+      "duplicate_row_sync": 0
+    },
+    "rear": {
+      "full_sync": 14,
+      "AE_samples": 3,
+      "duplicate_row_sync": 0
+    },
+    "ae_only_row_sync": 256
+  },
+  "fc_usb_console_gap": {
+    "status": "PASS actual existing source models; no physical USB or log disclosure",
+    "command": "lab.py --tm100 --system /S --turnipmetal /T --usb-out NEW",
+    "actual_candidate_hashes": {
+      "LogCursor.h": "0e9f1ad1146fb015f5cd85f218ce24086305bcda2e7fc2613a5bb552eda704c7",
+      "Sm8750Dwc3.cpp": "e6c48cadb83be86b53f7dcbf16c2a2b55503464a418e64f99bf46a41fe939edb"
+    },
+    "suites": {
+      "sleep-ask": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.008,
+        "log_sha256": "5bfb76e765c94035530f95c0f12b9df47c185f4c679f174b4462f0d7da14cbba"
+      },
+      "log-cursor": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.032,
+        "log_sha256": "5fef17e2dbfed09d11a475e94e4a11d9193908076881e353113304f6a537b6ad"
+      }
+    },
+    "coverage": [
+      "long gap",
+      "only infer full lap when proven",
+      "unchanged index ambiguous",
+      "resume",
+      "clock retreat settles before read",
+      "old lock-free writer race",
+      "actual pending-off method canceled before worker"
+    ]
   }
 }

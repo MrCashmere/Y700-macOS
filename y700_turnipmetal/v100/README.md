@@ -114,3 +114,7 @@ python3 -B y700_turnipmetal/v100/reference_legacy_metal.py --translator FIXED_OL
 ### 公开外围目标对象（已有真实构建）
 
 `python3 -B y700_turnipmetal/lab.py --tm100 --system S --turnipmetal T --peripheral-objects-out NEW` 编译31个固定FC真实C target叶对象，不需要Apple SDK或任何设备固件，使用Clang自带freestanding头。两次独立出产六静态库/所有对象逐字节一致，源、目标参数、原license和未链接符号详见 [收据](coverage/peripheral-target-objects.json)。与先前9个GPU公开primitive组保持独立，绝非完整kext/Metal bundle/KC。
+
+### FC 相机 / USB 当前源
+
+`--camera-out NEW` 完整原 FC camera 及 camera-extension-isp 候选入口：同一已完成全帧同步的CPU-owned RAW不再重复逐行invalidate，AE-only原同步保留。两套真实source模型ASan/UBSan通过；不宣称目标相机/AF或ISP实机通过。 `--usb-out NEW` 独立运行完整FC旧ring writer/settle/resume和新增长gap/时钟回退，以及真实pending-off函数，保留原授权和双port。两组实际源输出均有独立收据，正常 `--tm100` aggregate 同样选择这些候选。
