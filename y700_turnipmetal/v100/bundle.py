@@ -57,8 +57,10 @@ def verify(a):
     abi=int(re.search(rb'GpuAbiVersion = ([0-9]+)',gpu)[1])
     chips=re.findall(r'\b0x44\w+',shader.decode())
     check((abi,chips)==(2,['0x44050001']),'unexpected pin family')
+    sdk_hash=digest(a.sdk_settings)
+    check(sdk_hash==PINS['target']['settings_sha256'],'SDKSettings differs from the exact official pin')
     expected={'turnipmetal':PINS['turnipmetal']['commit'],'mesa':PINS['mesa']['commit'],'llvm':llvm,'gpu_abi':abi,
-              'chips':chips,'sdk':digest(a.sdk_settings),'image':a.image_id}
+              'chips':chips,'sdk':sdk_hash,'image':a.image_id}
     check(re.fullmatch('sha256:[0-9a-f]{64}',a.image_id) is not None,'expected immutable container image ID')
     check(json.loads(a.sdk_settings.read_bytes(),object_pairs_hook=unique).get('Version')=='26.1','SDK must be 26.1')
     for key,value in expected.items(): check(type(r.get(key)) is type(value) and r[key]==value,'wrong '+key)

@@ -92,3 +92,8 @@ R05/R07/R08 的边界：FC 带宽接口拒绝 3841 和 5120 像素宽的提交�
 ### 第五轮：DP 现板 relock
 
 完整固定 `--display-out` 入口将本地有界 relock 加到实际FC worker/bridge；严格保持当前代际、路由、拓扑与既有DSC健康/stop确认。新真实AUX D0测试和原完整DP模型整组通过；不声明物理4K/DSC性能或5K支持。[第五轮报告](CONTINUATION.md#第五轮-fc-外屏-worker稳定重新锁定不改变原-dsc分辨率)。
+
+
+### 真实目标合同的合法输入
+
+[固定 Apple SDK/KDK/部署 KC 及真实 driver-contract 入口](TARGET_REQUIREMENTS.md) 列出各自具体身份（KDK工具25F84 不等于 desktop26C91），只在提供真实授权匹配文件时运行。bundle生产内容门强制官方SDKSettings pin；独立 cache manifest 及真实arm64e链接驱动拒绝错版本/漏项，仍非动态运行或签名/启动证明。

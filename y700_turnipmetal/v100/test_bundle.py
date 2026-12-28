@@ -6,6 +6,7 @@ from pathlib import Path
 import tempfile
 import sys
 import bundle as b
+from unittest.mock import patch
 
 
 def exercise(src,root):
@@ -20,21 +21,27 @@ def exercise(src,root):
     write=lambda: rec.write_text(json.dumps(r,sort_keys=True))
     write()
     a=argparse.Namespace(bundle=tree,record=rec,record_sha256=b.digest(rec),turnipmetal=src,sdk_settings=sdk,image_id=image,unsigned_compiler=u)
-    assert b.verify(a)['file_count']==4
     def reject():
         try: b.verify(a)
         except ValueError: return
         raise AssertionError('mixed candidate accepted')
-    for key,val in [('turnipmetal','49d06f6'),('mesa','bad'),('llvm','19'),('gpu_abi',True),('chips',[]),('sdk','decoy'),('image','latest')]:
-        old=r[key];r[key]=val;write();a.record_sha256=b.digest(rec);reject();r[key]=old
-    write();a.record_sha256=b.digest(rec)
-    for leaf in [b.C,b.K,b.D]:
-        p=tree/leaf;old=p.read_bytes();p.write_bytes(b'other');reject();p.write_bytes(old)
-    u.write_bytes(b'unrelated old compiler');reject();u.write_bytes(b'compiler input fixture')
-    p=tree/'extra';p.symlink_to(u);reject();p.unlink()
-    p.write_text('not in inventory');reject();p.unlink()
-    a.record_sha256='00'*32;reject()
-    print('PASS synthetic paired manifest and 14 rejection paths; no signed binary or Apple SDK used')
+    # The real production gate refuses even internally consistent fake 26.1.
+    reject()
+    # Positive/rejection fixture checks exercise only the record/content
+    # algorithm with a *private unit-test* substituted expected hash. The CLI
+    # has no such option and always uses the official pin.
+    with patch.dict(b.PINS['target'],{'settings_sha256':b.digest(sdk)}):
+        assert b.verify(a)['file_count']==4
+        for key,val in [('turnipmetal','49d06f6'),('mesa','bad'),('llvm','19'),('gpu_abi',True),('chips',[]),('sdk','decoy'),('image','latest')]:
+            old=r[key];r[key]=val;write();a.record_sha256=b.digest(rec);reject();r[key]=old
+        write();a.record_sha256=b.digest(rec)
+        for leaf in [b.C,b.K,b.D]:
+            p=tree/leaf;old=p.read_bytes();p.write_bytes(b'other');reject();p.write_bytes(old)
+        u.write_bytes(b'unrelated old compiler');reject();u.write_bytes(b'compiler input fixture')
+        p=tree/'extra';p.symlink_to(u);reject();p.unlink()
+        p.write_text('not in inventory');reject();p.unlink()
+        a.record_sha256='00'*32;reject()
+    print('PASS synthetic paired manifest and 15 rejection paths (including exact production SDK pin); no signed binary or Apple SDK used')
 
 
 if __name__=='__main__':

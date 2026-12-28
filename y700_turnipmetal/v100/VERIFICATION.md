@@ -30,3 +30,6 @@
 | R11–R12 | 对照双方真实 PCM 回调，保留 FC 板路由。HAL 真机、色温/笔协议、相机、144/30Hz、LLCC 不凭上游型号解锁。目标 SDK/KDK、系统/板级合法输入及适配后的完整对象链未齐；FC 真实固件/标定、FU 和各容量、BL/dual-system 需分别独立验证。 |
 
 回退是留在原 main/TM03，或不选择这个实验命令；候选分支没有刷写入口。不应把真实的目标对象、Linux 静态库或候选源码树当成 9008 安装包。
+
+
+后续新增严格正式 `driver_contract_gate.py` 只读入口见 [TARGET_REQUIREMENTS.md](TARGET_REQUIREMENTS.md)。生产 bundle SDK pin拒绝内部一致的假26.1、可信cache清单10个synthetic拒绝；这是合成前置检查，不是目标静态或动态ABI执行。真实授权 SDK / 26C91 cache / 实际完成链接的driver缺失，第四层仍BLOCKED。
