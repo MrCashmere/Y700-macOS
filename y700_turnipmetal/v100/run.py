@@ -155,6 +155,8 @@ def stage(args, folder):
     touch=touch_candidate.stage(ROOT,args.system,folder/'fc_touch')
     import pen_charger_candidate
     pen_charger=pen_charger_candidate.stage(ROOT,args.system,folder/'fc_pen_charger')
+    import sensor_candidate
+    sensor=sensor_candidate.stage(ROOT,args.system,folder/'fc_sensor')
     # Preserve third-party provenance even in isolated source directories.
     notices=folder/'provenance'; notices.mkdir()
     for n in ('LICENSE','NOTICE'):
@@ -164,7 +166,7 @@ def stage(args, folder):
     if args.mesa: extract(args.mesa,'mesa',folder/'mesa',('include','docs/license.rst'))
     (folder/'candidate.json').write_text(json.dumps({
         'status':'source-only; not bootable or device validated',
-        'inputs':PINS,'fc_video_decoder_sha256':digest(vpu/'VideoSession.h'),'fc_video_vt_sha256':digest(vpu/'vt/Sm8750VideoVTHost.cpp'),'fc_video_spare_policy_sha256':digest(vpu/'vt/SpareSurfaceCredits.h'),'fc_audio_volume_sha256':digest(audio/'OutputVolume.h'),'fc_audio_amplifier_sha256':digest(audio/'Aw88261.cpp'),'fc_camera_stream_sha256':digest(camera/'CameraStream.h'),'fc_touch_driver_sha256':digest(touch),'fc_touch_pen_deadline_sha256':digest(touch.parent/'FcPenRange.h'),'fc_pen_charger_sha256':digest(pen_charger/'PenChargerSession.h'),'fc_wifi_driver_sha256':digest(wifi/'Sm8750Wifi/Sm8750Wifi.cpp'),'fc_ufs_queue_sha256':digest(ufs/'UfsAsyncQueue.h'),'fc_ufs_driver_sha256':digest(ufs/'NativeUfs.cpp'),'fc_ufs_lease_sha256':digest(ufs/'StorageVote.h'),'metal4_candidate':{p.relative_to(t).as_posix():digest(p) for p in metal4_units},'gpu_abi_sha256':digest(t/'gpu_abi.h'),
+        'inputs':PINS,'fc_video_decoder_sha256':digest(vpu/'VideoSession.h'),'fc_video_vt_sha256':digest(vpu/'vt/Sm8750VideoVTHost.cpp'),'fc_video_spare_policy_sha256':digest(vpu/'vt/SpareSurfaceCredits.h'),'fc_audio_volume_sha256':digest(audio/'OutputVolume.h'),'fc_audio_amplifier_sha256':digest(audio/'Aw88261.cpp'),'fc_camera_stream_sha256':digest(camera/'CameraStream.h'),'fc_touch_driver_sha256':digest(touch),'fc_touch_pen_deadline_sha256':digest(touch.parent/'FcPenRange.h'),'fc_pen_charger_sha256':digest(pen_charger/'PenChargerSession.h'),'fc_sensor_watch_sha256':digest(sensor),'fc_sensor_wake_sha256':digest(sensor.parent/'FcSensorWake.h'),'fc_wifi_driver_sha256':digest(wifi/'Sm8750Wifi/Sm8750Wifi.cpp'),'fc_ufs_queue_sha256':digest(ufs/'UfsAsyncQueue.h'),'fc_ufs_driver_sha256':digest(ufs/'NativeUfs.cpp'),'fc_ufs_lease_sha256':digest(ufs/'StorageVote.h'),'metal4_candidate':{p.relative_to(t).as_posix():digest(p) for p in metal4_units},'gpu_abi_sha256':digest(t/'gpu_abi.h'),
         'shader_abi_sha256':digest(t/'shader_abi.h'),
         'mesa_patch_sha256':digest(t/'mesa'/patch),'fake_kernel_sha256':digest(fake),'gpu_lab_sha256':digest(gpu_lab),'host_rig_sha256':digest(rig),'mesa_recipe_sha256':digest(backend),'board_glue_sha256':digest(glue),'five_slot_header_sha256':digest(vote_header),
         'fc_bluetooth_driver_sha256':digest(bt/'Sm8750Bluetooth.cpp'),'fc_bluetooth_uart_sha256':digest(bt/'BtBringup.h'),'fc_bluetooth_tx_policy_sha256':digest(bt/'H4TxPolicy.h'),'fc_bluetooth_hci_sha256':digest(bt/'ErhaiBtHciShim.h'),'fc_bluetooth_scan_policy_sha256':digest(bt/'LeScanPolicy.h'),'haptic_pair_sha256':digest(haptic_chip),'haptic_pulse_sha256':digest(haptic_unit),'fc_k1_sha256':digest(key_unit),'fc_usb_sleep_sha256':digest(usb_unit),'fc_usb_log_sha256':digest(usb_unit.parent/'LogCursor.h'),'display_adapter_sha256':digest(display/'v100/SplitScanout.h')},indent=2)+'\n')
@@ -175,6 +177,7 @@ def check(args,d):
     s,t=stage(args,d)
     report=args.report_dir.resolve() if args.report_dir else d/'logs'
     report.mkdir(parents=True,exist_ok=False)
+    shutil.copyfile(d/'candidate.json',report/'candidate.json')
     def retain(src,name):
         # Persist the per-feature receipts even when the candidate's temporary
         # build directory is removed (including a failing independent lane).
@@ -240,6 +243,10 @@ def check(args,d):
     pen_charger_out=d/'fc-pen-charger-tests';pen_charger_out.mkdir()
     try:pen_charger_candidate.exercise(d/'fc_pen_charger/y700-macos/drivers/board/erhai/pen-charger',pen_charger_out)
     finally:retain(pen_charger_out,'fc-pen-charger')
+    import sensor_candidate
+    sensor_out=d/'fc-sensor-tests';sensor_out.mkdir()
+    try:sensor_candidate.exercise(d/'fc_sensor/y700-macos/drivers/soc/sensors',sensor_out,cxx)
+    finally:retain(sensor_out,'fc-sensor')
     import wifi_candidate
     wifi_candidate.exercise(d/'fc_wifi/y700-macos/drivers/soc/wifi',d,cxx)
     import storage
@@ -278,6 +285,7 @@ def main():
     ap.add_argument('--mesa',type=Path,help='exact locked Mesa for a real shader ABI compile')
     mode=ap.add_mutually_exclusive_group()
     mode.add_argument('--usb-out',type=Path,help='FC actual DWC3 pending-off and console ring gap model')
+    mode.add_argument('--sensor-out',type=Path,help='FC sensor notification discovery, guarded original lifecycle and ALS/rotate path')
     mode.add_argument('--pen-charger-out',type=Path,help='actual FC pen charger suspend with init boost in flight')
     mode.add_argument('--touch-out',type=Path,help='actual FC touch/pen worker and original native IRQ/wake/stylus suites')
     mode.add_argument('--camera-out',type=Path,help='actual FC camera streaming/AE reuse and full original source tests')
@@ -308,7 +316,7 @@ def main():
     if any([args.sdk,args.sdk_settings_sha256,args.target_clang]) and not args.driver_objects_out: ap.error('SDK arguments belong to --driver-objects-out')
     if args.driver_objects_out and not all([args.sdk,args.sdk_settings_sha256,args.target_clang,args.mesa]): ap.error('--driver-objects-out needs --sdk, --sdk-settings-sha256, --target-clang, and --mesa')
     if args.llvm and not args.compiler_out: ap.error('--llvm belongs to --compiler-out')
-    if args.report_dir and (args.stage or args.backend_out or args.compiler_out or args.objects_out or args.radio_out or args.metal4_out or args.driver_objects_out or args.display_out or args.buttons_out or args.storage_out or args.wifi_out or args.video_out or args.audio_out or args.peripheral_objects_out or args.camera_out or args.usb_out or args.touch_out or args.pen_charger_out): ap.error('--report-dir belongs to the paired host suite')
+    if args.report_dir and (args.stage or args.backend_out or args.compiler_out or args.objects_out or args.radio_out or args.metal4_out or args.driver_objects_out or args.display_out or args.buttons_out or args.storage_out or args.wifi_out or args.video_out or args.audio_out or args.peripheral_objects_out or args.camera_out or args.usb_out or args.touch_out or args.pen_charger_out or args.sensor_out): ap.error('--report-dir belongs to the paired host suite')
     if args.stage:
         dest=args.stage.absolute()
         if dest.exists() or dest.is_symlink(): fail('stage destination already exists')
@@ -367,6 +375,12 @@ def main():
         src=out/'candidate';src.mkdir();s,_=stage(args,src)
         usb.exercise(ROOT,s,src/'y700_dwc3',out,os.environ.get('CXX','c++'))
         print('PASS FC DWC3 source models; no physical USB/log access')
+    elif args.sensor_out:
+        import sensor_candidate
+        out=args.sensor_out.resolve();out.mkdir(parents=True,exist_ok=False)
+        src=out/'candidate';src.mkdir();stage(args,src)
+        sensor_candidate.exercise(src/'fc_sensor/y700-macos/drivers/soc/sensors',out,os.environ.get('CXX','c++'))
+        print('PASS FC sensor source models; actual sensor calibration and target driver pending')
     elif args.pen_charger_out:
         import pen_charger_candidate
         out=args.pen_charger_out.resolve();out.mkdir(parents=True,exist_ok=False)

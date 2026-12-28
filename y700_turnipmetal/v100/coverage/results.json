@@ -1210,5 +1210,67 @@
       "no stale code=0 request to changed PD",
       "no voltage calibration changes"
     ]
+  },
+  "fc_sensor_notification_discovery": {
+    "status": "PASS actual FC callback/discovery source + original guarded C pipeline; target IOKit and sensor HW pending",
+    "command": "lab.py --tm100 --system /S --turnipmetal /T --sensor-out NEW",
+    "actual_source_hashes": {
+      "Sm8750Sensors.cpp": "f2ef3e4e68f014d2cb1da6cc29de04f8af477dfbde843bd61a87f45edfe66478",
+      "FcSensorWake.h": "b41a2618e843c783b34ea66c1aa04044d94586fbf065175fa9c428070b45d30d",
+      "SensorsGuard.c": "8f2e4d88410f013a69f754a30048ff70585e72031159edf2c618027ab00f656c",
+      "SensorsStream.c": "72418ef04e791a4744fe3fdcd782be048c3aa1a992725ad241645bd6a919f097",
+      "SensorsLoad.c": "98131e1fc54096cffefb488d55c228617e242ccaa4379eea1d09d119a2c3b561",
+      "SensorsPack.c": "92359204eafd700e1110ccd6864bbecb389f153fa59b222e37ba29e278ab7964"
+    },
+    "actual_callback_sha256": "5c82d84bb4d4681804e7f248fe4b09469d5705f8a013e3df5d41bb074059b735",
+    "upstream_host_fixture_sha256": "5d8adffd8f6c84e25a7c619e169b3aa6eb060dd2f41232a18d1c9e63efd54b30",
+    "suites": {
+      "sensors-lifecycle": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 2.074,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "sensors-als-stream": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 1.921,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "sensors-rotate-host": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 1.117,
+        "log_sha256": "bc38227ccf72ab51f91a8e468fd42683942fbffad5a597ab817621822630ed61"
+      },
+      "sensors-core-host": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 2.576,
+        "log_sha256": "f07111844abc9b9357e91912eaadddb5c5dafb38ce40635eca56d97ccf70beb7"
+      },
+      "sensor-notify-discovery": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.008,
+        "log_sha256": "e91388f5a3f1619d1505807e30c52f134e56d6a56b41eb393b24501f2c5c5ad6"
+      }
+    },
+    "fallback_deadlines": 61,
+    "original_rotate_checks": 4917,
+    "original_wire_checks": 240009,
+    "original_fixed_checks": 1205161,
+    "original_orient_checks": 7591,
+    "preserved": [
+      "FC scalar ALS/guard/SG_OFF/pack validation",
+      "250ms/1000ms worker guard polling",
+      "class/provider fallback and retained services",
+      "reads real CoverConnected, no synthetic RGB readings"
+    ]
   }
 }

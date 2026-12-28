@@ -122,3 +122,7 @@ python3 -B y700_turnipmetal/v100/reference_legacy_metal.py --translator FIXED_OL
 ### FC 触控笔丢帧与笔充电休眠竞态
 
 `--touch-out NEW` 使用原FC Nt36536 worker内实际 accept/release/deadline 成员与原5套触控回归，针对丢失release加入100ms bounded deadline；实际FC坐标和scan/IRQ/sleep路径保留。 `--pen-charger-out NEW` 修复同一ADSP charger PD的初次非零boost尚未确认时过早ack休眠，等待原串行队列的零请求；不改变FC电路开关顺序和电压规则，不向新的PD发送旧释放。ASan/UBSan均通过；真实笔、充电器、目标kext未验。
+
+### FC 传感器发现
+
+`--sensor-out NEW` 仅在实际FC原guarded worker加入服务发布唤醒提前lookup，并保留原class/provider、2s/30s发现fallback及250/1000ms原安全轮询。键盘hall事件不再唤醒不读取lid的worker，真实attached/通用事件保留。原四套sensor C模型和真实生成通知函数的IOKit fixture均经过ASan/UBSan；FC标定与标量ALS不变，未知RGB、True Tone和目标kext均不宣称支持。
