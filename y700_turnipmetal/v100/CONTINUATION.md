@@ -29,3 +29,12 @@
 - `--wifi-out NEW`：在**实际** FC `sm8750_wifi_net_send_mbuf` 中实装本仓原 A/B TX 优化，头部完全位于第一段时借只读 view，否则按原方式复制；真实 `offerFrame` / 用户 gate / classifier / payload copy 完全不改。ASan/UBSan 5041 对实际源码调用全部通过。1500B 连续帧的 copy 调用 2→1、复制字节 1522→1500；原测试会销毁 caller mbuf 再验 queue、检查截断链、校验既有过滤、控制槽、压力和重试。不声称已提高实机吞吐。
 - `--video-out NEW`：固定完整 FC VPU 树上的 `VideoSession.h` 缩减生产流不必要的 phase/STOP/CLOSE/release 成功日志，保持资格专用日志、FC 既有 OPB/output START 证明、first-error 诊断、二进制 history、所有权和错误处理。真实原 VPU bringup 模型加正常流/资格流/首错验证，exit0、sanitizer0。**不**顺手复制上游损坏帧/overflow 的“继续送零输出”语义：该项与 VT spare surfaces、token/错误回执完全成对，原 FC 的 heldReply/cleanupPlan 是不同且重要的合同；未完成这一整组之前保留 FC 原失败语义。
 - 新一轮 `reference.py` 对照在完全独立的旧 Mesa `5595ee94083734fd7d065b17fe5495110f9cbfe1` 与旧 translator `46e7cc96a284150bdf19b4a6a7890b0a8bc0ef71` 上可选执行安全纯软件参考，并显式拒绝错 pin。正式新 Mesa 仍为 `41040220`。不能把 FC 旧 Apple Metal SPI 参考测试当新驱动支持结果。
+
+
+## 第三轮 FC BLE 与扬声器（实际整源候选）
+
+固定 FC 基线中已经有第二次电源开启的 `0xfe29` 与 feature37 抑制，以及 tty owner 分离；不替换成另一型号的会话重置或 SCO 线路。实际 shim 只增加 LE Connection Update Complete 在订阅连接完成事件时保留（睡眠掩码 0x61a7b→0x61a7f），修正 SRS 04/39 多核参数共用重复过滤位[3]而非 priority[13]。本地 LeScanPolicy.h 接入原驱动函数，256 掩码及1024独立字段组合，8/8完整原 FC Bluetooth 测试/0 sanitizer。现有 park、重启、RX/TX代际、命令credit 和 HFP命令保持。任何真实射频或外围设备仍未验证。
+
+现有 FC 扬声器 -60..0dB 原 Q15 表和最大增益完全保留，实际 OutputVolume.h 用有界对称 nearest PCM16 舍入、异常增益静音/限制到unity，HAL transfer metadata 采用原上游5（真实用户界面仍待验证）。AW88261.cpp 真实六路 probe 新 epoch 先清 stale count，避免重复成功后索引超界。不改 OEM 标定/放大器电流/温控/耳机优先或音频权限。实际 6,750,555 断言、其中6,619,136 音量×PCM16和131,072极端gain组合；实际 probe 函数体对299失败位置/先前状态及299立即重试，mock I2C/MMIO 边界；11个原 audio-* suite、probe模型均PASS。目标音频 kext、实际扬声器与24bit DP仍未构建或在设备验证。
+
+`lab.py --tm100 --system ../oneplus --turnipmetal ../turnip --audio-out NEW` 为独立新音频入口；`--radio-out NEW` 现在执行所有8套真实候选Bluetooth源。正常 `--tm100 --report-dir NEW` 除原13个配对核心外，新增实际候选的完整 Bluetooth/audio/FC VPU bringup；每组原始日志、JSON留在 report 下。全量复验13/13套+独立组件PASS，sanitizer 0。详见 `coverage/results.json` 的 additional_fc_radio_audio，不把这些测试计入原始453参考统计或实体设备验证。

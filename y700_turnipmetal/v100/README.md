@@ -77,3 +77,8 @@ R05/R07/R08 的边界：FC 带宽接口拒绝 3841 和 5120 像素宽的提交�
 `lab.py --tm100 --system ../oneplus --turnipmetal ../turnip --metal4-out NEW` 将 [MetalRange.h](MetalRange.h) 接入固定的 TextureViewPool / CounterHeap / CommandBuffer4 / ComputeEncoder4 / RenderEncoder4 实际用户态驱动源码，而非声明模拟。Pool 复制先完整核对两边容量和设备身份、使用单个锁覆盖整次复制、重叠按正确顺序；计数器读/写/清空使用同一不溢出的范围判定，并阻止无效 timestamp、空范围与部分复制。ASan/UBSan 真实共享头验证 90,000 组复制、重叠、空范围、极限值与非法长度；不使用硬件、不虚报 Objective-C++ 全部已构建，后者仍要配套 SDK 和共享缓存。未改变上游公开能力声明或把“软件模型通过”当作可用的 Metal4 系统驱动，BSD 原文件头和独立来源保留。
 
 `--objects-out` 扩展为 9 个真实 arm64e 单元：除 ArmSmmu4K 三单元、AdrenoPM4 和 Sm8750Rpmh 外新增 Sm8750AossQmp、Sm8750GpuPower、Sm8750SocInfo、Sm8750Tsens。两份新目录的归档逐字节相同，51,688 B，SHA-256 `dbb429b7750f9cd5a39d2f96af000298c169b94f8802c3a62e26cd157dbb1c60`，工具链 Clang 19.1.7。此前报告的五单元结果仍是上一阶段的历史记录。
+
+
+### 第三轮 FC BLE / 音频整源入口
+
+`--radio-out NEW` 除 H4 park 外验证 FC 原始全部8个蓝牙suite和1280个新mask、SRS字段组合；`--audio-out NEW` 编译并验证真实FC扬声器gain计算、AW88261 probe函数与原11个audio suite。完整 `--report-dir NEW` 在候选13套核心之外保留各组的实际日志与JSON。更新保持原硬件标定与安全边界。[第三轮报告](CONTINUATION.md#第三轮-fc-ble-与扬声器实际整源候选)。

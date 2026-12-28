@@ -147,6 +147,8 @@ def stage(args, folder):
     wifi=wifi_candidate.stage(ROOT,folder/'fc_wifi')
     import video_candidate
     vpu=video_candidate.stage(ROOT,folder/'fc_video')
+    import audio_candidate
+    audio=audio_candidate.stage(ROOT,folder/'fc_audio')
     # Preserve third-party provenance even in isolated source directories.
     notices=folder/'provenance'; notices.mkdir()
     for n in ('LICENSE','NOTICE'):
@@ -156,15 +158,23 @@ def stage(args, folder):
     if args.mesa: extract(args.mesa,'mesa',folder/'mesa',('include','docs/license.rst'))
     (folder/'candidate.json').write_text(json.dumps({
         'status':'source-only; not bootable or device validated',
-        'inputs':PINS,'fc_video_decoder_sha256':digest(vpu/'VideoSession.h'),'fc_wifi_driver_sha256':digest(wifi/'Sm8750Wifi/Sm8750Wifi.cpp'),'fc_ufs_queue_sha256':digest(ufs/'UfsAsyncQueue.h'),'fc_ufs_driver_sha256':digest(ufs/'NativeUfs.cpp'),'fc_ufs_lease_sha256':digest(ufs/'StorageVote.h'),'metal4_candidate':{p.relative_to(t).as_posix():digest(p) for p in metal4_units},'gpu_abi_sha256':digest(t/'gpu_abi.h'),
+        'inputs':PINS,'fc_video_decoder_sha256':digest(vpu/'VideoSession.h'),'fc_audio_volume_sha256':digest(audio/'OutputVolume.h'),'fc_audio_amplifier_sha256':digest(audio/'Aw88261.cpp'),'fc_wifi_driver_sha256':digest(wifi/'Sm8750Wifi/Sm8750Wifi.cpp'),'fc_ufs_queue_sha256':digest(ufs/'UfsAsyncQueue.h'),'fc_ufs_driver_sha256':digest(ufs/'NativeUfs.cpp'),'fc_ufs_lease_sha256':digest(ufs/'StorageVote.h'),'metal4_candidate':{p.relative_to(t).as_posix():digest(p) for p in metal4_units},'gpu_abi_sha256':digest(t/'gpu_abi.h'),
         'shader_abi_sha256':digest(t/'shader_abi.h'),
         'mesa_patch_sha256':digest(t/'mesa'/patch),'fake_kernel_sha256':digest(fake),'gpu_lab_sha256':digest(gpu_lab),'host_rig_sha256':digest(rig),'mesa_recipe_sha256':digest(backend),'board_glue_sha256':digest(glue),'five_slot_header_sha256':digest(vote_header),
-        'fc_bluetooth_driver_sha256':digest(bt/'Sm8750Bluetooth.cpp'),'fc_bluetooth_uart_sha256':digest(bt/'BtBringup.h'),'fc_bluetooth_tx_policy_sha256':digest(bt/'H4TxPolicy.h'),'haptic_pair_sha256':digest(haptic_chip),'haptic_pulse_sha256':digest(haptic_unit),'fc_k1_sha256':digest(key_unit),'fc_usb_sleep_sha256':digest(usb_unit),'display_adapter_sha256':digest(display/'v100/SplitScanout.h')},indent=2)+'\n')
+        'fc_bluetooth_driver_sha256':digest(bt/'Sm8750Bluetooth.cpp'),'fc_bluetooth_uart_sha256':digest(bt/'BtBringup.h'),'fc_bluetooth_tx_policy_sha256':digest(bt/'H4TxPolicy.h'),'fc_bluetooth_hci_sha256':digest(bt/'ErhaiBtHciShim.h'),'fc_bluetooth_scan_policy_sha256':digest(bt/'LeScanPolicy.h'),'haptic_pair_sha256':digest(haptic_chip),'haptic_pulse_sha256':digest(haptic_unit),'fc_k1_sha256':digest(key_unit),'fc_usb_sleep_sha256':digest(usb_unit),'display_adapter_sha256':digest(display/'v100/SplitScanout.h')},indent=2)+'\n')
     return s,t
 
 
 def check(args,d):
     s,t=stage(args,d)
+    report=args.report_dir.resolve() if args.report_dir else d/'logs'
+    report.mkdir(parents=True,exist_ok=False)
+    def retain(src,name):
+        # Persist the per-feature receipts even when the candidate's temporary
+        # build directory is removed (including a failing independent lane).
+        dest=report/name;dest.mkdir()
+        for pattern in ('*.log','*.json'):
+            for item in src.glob(pattern):shutil.copyfile(item,dest/item.name)
     h=d/'host'; h.mkdir(); (h/'IOKit').mkdir()
     (h/'IOKit/IOTypes.h').write_text('#include "GpuHost.h"\n')
     p=s/A/'platform/sm8750'
@@ -199,7 +209,17 @@ def check(args,d):
     import metal4
     metal4.exercise(t,d,cxx)
     import radio
-    radio.check(ROOT/'y700-macos',s,d,cxx,d/'fc_bluetooth/y700-macos/drivers/soc/bluetooth')
+    radio_out=d/'fc-radio-tests';radio_out.mkdir()
+    try:radio.check(ROOT/'y700-macos',s,radio_out,cxx,d/'fc_bluetooth/y700-macos/drivers/soc/bluetooth')
+    finally:retain(radio_out,'fc-radio')
+    import audio_candidate
+    audio_out=d/'fc-audio-tests';audio_out.mkdir()
+    try:audio_candidate.exercise(d/'fc_audio/y700-macos/drivers/soc/audio',audio_out)
+    finally:retain(audio_out,'fc-audio')
+    import video_candidate
+    video_out=d/'fc-video-tests';video_out.mkdir()
+    try:video_candidate.exercise(d/'fc_video/y700-macos/drivers/soc/video',video_out)
+    finally:retain(video_out,'fc-video')
     import wifi_candidate
     wifi_candidate.exercise(d/'fc_wifi/y700-macos/drivers/soc/wifi',d,cxx)
     import storage
@@ -222,8 +242,6 @@ def check(args,d):
         results[name]=strictlog.execute(['bash','-eo','pipefail','-c',recipe],log,cwd=root,env=dict(env,OUT=str(out)),timeout=600)
         print(name,results[name],flush=True)
         (report/'suites.json').write_text(json.dumps(results,indent=2)+'\n')
-    report=args.report_dir.resolve() if args.report_dir else d/'logs'
-    report.mkdir(parents=True,exist_ok=False)
     results={}
     for name in ('gpu-device','gpu-bandwidth-votes','gpu-sm8750-power','gpu-sm8750-rpmh','thermal-envelope-governor'):
         suite(s,name)
@@ -239,6 +257,7 @@ def main():
     ap.add_argument('--turnipmetal',type=Path,required=True)
     ap.add_argument('--mesa',type=Path,help='exact locked Mesa for a real shader ABI compile')
     mode=ap.add_mutually_exclusive_group()
+    mode.add_argument('--audio-out',type=Path,help='actual FC speaker gain and six-amp reprobe regressions')
     mode.add_argument('--video-out',type=Path,help='real FC VPU decoder logging fast path and complete bring-up model')
     mode.add_argument('--wifi-out',type=Path,help='actual FC Wi-Fi TX copy optimization and classifier/ownership regression')
     mode.add_argument('--storage-out',type=Path,help='new full FC UFS sources and timeout/queue/lease regression')
@@ -264,7 +283,7 @@ def main():
     if any([args.sdk,args.sdk_settings_sha256,args.target_clang]) and not args.driver_objects_out: ap.error('SDK arguments belong to --driver-objects-out')
     if args.driver_objects_out and not all([args.sdk,args.sdk_settings_sha256,args.target_clang,args.mesa]): ap.error('--driver-objects-out needs --sdk, --sdk-settings-sha256, --target-clang, and --mesa')
     if args.llvm and not args.compiler_out: ap.error('--llvm belongs to --compiler-out')
-    if args.report_dir and (args.stage or args.backend_out or args.compiler_out or args.objects_out or args.radio_out or args.metal4_out or args.driver_objects_out or args.display_out or args.buttons_out or args.storage_out or args.wifi_out or args.video_out): ap.error('--report-dir belongs to the paired host suite')
+    if args.report_dir and (args.stage or args.backend_out or args.compiler_out or args.objects_out or args.radio_out or args.metal4_out or args.driver_objects_out or args.display_out or args.buttons_out or args.storage_out or args.wifi_out or args.video_out or args.audio_out): ap.error('--report-dir belongs to the paired host suite')
     if args.stage:
         dest=args.stage.absolute()
         if dest.exists() or dest.is_symlink(): fail('stage destination already exists')
@@ -317,6 +336,12 @@ def main():
         _,t=stage(args,source)
         metal4.exercise(t,out,os.environ.get('CXX','c++'))
         print('PASS FC Metal4 shared range policy; target Objective-C++ driver needs the authorized SDK')
+    elif args.audio_out:
+        import audio_candidate
+        out=args.audio_out.resolve();out.mkdir(parents=True,exist_ok=False)
+        src=out/'candidate';src.mkdir();stage(args,src)
+        audio_candidate.exercise(src/'fc_audio/y700-macos/drivers/soc/audio',out)
+        print('PASS FC audio; host models, no physical amplification')
     elif args.radio_out:
         import radio
         out=args.radio_out.resolve()

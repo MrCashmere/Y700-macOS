@@ -380,5 +380,260 @@
     "first_fetch_sha256": "d4e8f22b8098f41c5482100faeeb282b2bd726cbab595d4843c95d75aa551d1c",
     "status": "PASS",
     "tests_passed": 12
+  },
+  "additional_fc_radio_audio": {
+    "bluetooth_candidate": {
+      "bluetooth-hci-shim": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 11.35,
+        "log_sha256": "ac3860d5e66602a89b0088fcd5e103d918c95a5080a0951a363af96fed60c2b3"
+      },
+      "bluetooth-h4-att-mtu-replay": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 3.473,
+        "log_sha256": "855aecd2f77ab0345068a04f580d1d8ab0feed658879751407aa8d24b8cb7c17"
+      },
+      "bluetooth-h4-decoder-replay": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 1.372,
+        "log_sha256": "0b45c9648797da163a20c0dc0770625a6cdeb9ddf9d14ad7329f5e23d9ef9b65"
+      },
+      "bluetooth-uart-irq": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.215,
+        "log_sha256": "6b8e7ddceba8e3170324e6cfcf149681633c012afa1a9ed3a3c3a5916cfe8b43"
+      },
+      "bluetooth-nvm": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.215,
+        "log_sha256": "7abcfd76a5850456d26c83222889d30c61e05d8275fe035a3ece43109e3aa968"
+      },
+      "bluetooth-host": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 3.727,
+        "log_sha256": "295699dc97c1c35cef6ea9f9b45127bdfe86d743569b201e54e488cce19f9b14"
+      },
+      "bluetooth-sleep-resume": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 5.485,
+        "log_sha256": "911436c12552ab04f6ed0ee7f0da615de076cd4a84c150b4b27b844e224e466f"
+      },
+      "bluetooth-bringup": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 43.577,
+        "log_sha256": "9cff70bca13966e6f441987ea0b452ba261cb0d0ec098aa44c1536c633a20b6b"
+      }
+    },
+    "audio_candidate": {
+      "amp-probe": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.004,
+        "body_sha256": "dc78be89fe1d0c538e47993cc67e17ee7476c2128b45b2d43f2399c1e4f2f39b",
+        "log_sha256": "667a0104a69118876d3cadd71eb6266ac19f91a0df7bb337197cab3c8d6b2659"
+      },
+      "audio-data-source": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.667,
+        "log_sha256": "25defd0233001b2dc5d8ab5aaf87925fcc82c0dab5f369f662df2e58ee73c45a"
+      },
+      "audio-output-volume": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.866,
+        "log_sha256": "24e203e3004a753e688b150b9d8eef753e8490699cfc69a835488ed844b07df3"
+      },
+      "audio-driver-host": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.215,
+        "log_sha256": "ce4a27ec2669b3f5f7654235a2df647ec16987bc84fd82abff201224b654fc79"
+      },
+      "audio-device-controls": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.265,
+        "log_sha256": "eeece33f559018950d14647d24456c8c46696d953bf641ef249506b4435c94b9"
+      },
+      "audio-gpr": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.215,
+        "log_sha256": "330090daa910861ad524e80d9c434a0a34d71667f5fac088ab82ffd6875e0431"
+      },
+      "audio-audioreach": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.415,
+        "log_sha256": "ced52200ec06fbbbea35eb0a269afc83501f52129a97b2085a7814677c5beb87"
+      },
+      "audio-sequence": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.415,
+        "log_sha256": "4129d49ae191f063ee0552d32bd7a8f0ee8fe54a819214ae786076dc2e4939ba"
+      },
+      "audio-control-wire": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.165,
+        "log_sha256": "7ea1a1d202c1463c1365d0602c441989ceea6f667761299c632c744adf481090"
+      },
+      "audio-device-timing": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.566,
+        "log_sha256": "3d89360cae757d1a91d1f0867cf9d97bf458b5a2d344c546921bc9c01306e1b7"
+      },
+      "audio-aw88261-sysst": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.165,
+        "log_sha256": "1646f8acd06a1f8f86c83cf62e38ac0fbea9ee75a009d01c856251e237f5885c"
+      },
+      "audio-recovery": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.416,
+        "log_sha256": "6af88eb410e1623d800eafb039f0a0c587e40032a11ff9d7e773ae0b57d79e26"
+      }
+    },
+    "original_vpu_candidate": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 14.962
+    },
+    "scan_masks": 256,
+    "scan_filter_priority": 1024,
+    "pcm16_gain_pairs": 6619136,
+    "pcm16_invalid_gain_pairs": 131072,
+    "pcm16_total_assertions": 6750555,
+    "amp_initial_failure_cases": 299,
+    "amp_immediate_retry_cases": 299,
+    "core_suites": {
+      "gpu-device": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 39.305,
+        "log_sha256": "d3b609dda0fddb0309db7c65c92888a702b04b52961394cd7738a1a1ad548266"
+      },
+      "gpu-bandwidth-votes": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 3.836,
+        "log_sha256": "4f8dbc57b5aa917442209ec25b746eb406acb7652cda35d7a6de2f43e40703e7"
+      },
+      "gpu-sm8750-power": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.669,
+        "log_sha256": "414d92d9eb86fba5d785f93159258b08950409efb6a085261489d13058d71853"
+      },
+      "gpu-sm8750-rpmh": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 1.32,
+        "log_sha256": "a82e2cf628b8255bbe17a5ac0e1bc4384004fb6156ab75aca75fa01bc4ed67e5"
+      },
+      "thermal-envelope-governor": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 5.856,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "kernel": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 24.912,
+        "log_sha256": "1d442654a724447fc1d91db3de54fb32e6cfea1762361f487f4f2200698cd383"
+      },
+      "page-tables": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.722,
+        "log_sha256": "3e30921557626bf87c90ee51dfd603e61cb2dfaec8f8357bc81d5ec8dc7a7178"
+      },
+      "hazards": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 1.124,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "retirement": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 2.126,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "notifications": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 2.228,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "pipeline-variants": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.617,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "conformance": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 8.212,
+        "log_sha256": "89b3db0a73e71af0464c16d826df047ae64ed48fed2dff9ac4faf09ea32cadca"
+      },
+      "build-trees": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.165,
+        "log_sha256": "c3a83593d26384c7ba197fc59d784f63c97d392d7d404bd5e99e5f1e4a48395d"
+      }
+    },
+    "aggregate_log_sha256": "a4a141d750df226825e8033493224ff0b61fb87a8b0c3093b92d147e77426903",
+    "target_hardware": "DEVICE_PENDING; all above public source model / mock HAL/owner"
   }
 }

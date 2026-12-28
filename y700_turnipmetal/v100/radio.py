@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Ordinary station power transitions and BT TX/power timing. No firmware/association/authentication operations on a device."""
 from pathlib import Path
+import json
+import os
+import tomllib
+import strictlog
 import subprocess as sp
 import fc_radio
 
@@ -45,3 +49,19 @@ puts("PASS identical fixed Wi-Fi power path: DTIM stick, inactivity then PS on; 
     sp.run(['python3','-B',fc/'drivers/soc/wifi/board-header.py',fc/'boards/erhai/board.toml',out/'ErhaiWifiBoard.h'],check=True)
     sp.run([cxx,*flags,'-I',out,'-I',bt,'-I',bt/'tests',out/'bt-fc.cpp','-o',out/'bt-fc'],check=True)
     sp.run([out/'bt-fc'],check=True)
+
+    # Every original FC Bluetooth suite, but against the staged candidate
+    # source. No call to an actual controller, user device or firmware image.
+    root=bt.parents[2]
+    manifest=tomllib.loads((root/'tests/host-tests.toml').read_text())['test']
+    names=['bluetooth-hci-shim','bluetooth-h4-att-mtu-replay','bluetooth-h4-decoder-replay',
+           'bluetooth-uart-irq','bluetooth-nvm','bluetooth-host','bluetooth-sleep-resume','bluetooth-bringup']
+    results={}
+    for name in names:
+        recipe,=[x['run'] for x in manifest if x['name']==name]
+        target=out/name;target.mkdir()
+        results[name]=strictlog.execute(['bash','-eo','pipefail','-c',recipe],out/(name+'.log'),cwd=root,
+            env=dict(os.environ,OUT=str(target),PYTHONDONTWRITEBYTECODE='1'),timeout=300)
+        print(name,results[name],flush=True)
+        (out/'bluetooth-suites.json').write_text(json.dumps(results,indent=2)+'\n')
+    if any(x['status']!='PASS' for x in results.values()):raise RuntimeError('FC Bluetooth suite failed')

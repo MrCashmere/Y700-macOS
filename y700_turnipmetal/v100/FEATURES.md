@@ -39,10 +39,10 @@
 | 内屏双 VIG、UBWC、60/90/120/165 Hz、ShowDirty | `display_candidate.py` 真正重建 FC DpuFlip/GOP，五槽符号；旧算法 anchor 已核对 1.0 GpuFrame/SurfacePixels/四声明 | panel，cursor，color，bands，DP 独立5组全过；真实模型 20 phases×5档含144测试、panel顺序和错误恢复 | 144/30Hz、真实亮度色温/刷新率不是已启用或实机成功 |
 | DP 2K/4K / DSC / drain | 原 FC `external.py, DpDrain.inc, SplitPlanTm03.h` 与实际候选 | QHD240/DSC、4K60模型、SMMU窗口、各种 late latch、拆拔；上游 DSC C++ 参数常量错误修好后原模型3084检查通过 | 5K/外屏音频 PHY/真机未启用；stock_phy 合法原始表缺 |
 | USB | FC 实际 Sm8750Dwc3 pending-off 修正，保留双端口所有权 | usb-sleep、host-session、notification、dock power 等独立 host、纯 PTY relay；DP 模型已验恢复 | 目标 KC 等时提交/PHY/USB3实际速率未验 |
-| 蓝牙 | FC 实际 H4TxPolicy / pump / BtBringup 运行时保帧，原 setup 即时取消与会话 credit 保留 | 模拟首字/CTS/1000ms timeout/wake、H4、NVM/host/Tty/IRQ各原测试 | 无直接复制对方 SRS/语音/AWDL板级接口，真实 BLE/A2DP/HFP未验 |
+| 蓝牙 | FC 实际 H4TxPolicy / pump / BtBringup 运行时保帧和 LeScanPolicy，睡眠连接更新 bit2、多核重复过滤字段，原 setup 即时取消与会话 credit 保留 | 模拟首字/CTS/1000ms timeout/wake、256 掩码及1024过滤/优先级组合；候选实际8套原始完整HCI/H4/NVM/host/Tty/IRQ/bringup | 无直接复制对方 SRS/语音/AWDL板级接口，真实 BLE/A2DP/HFP未验 |
 | Wi-Fi | FC 实际 header view TX，原 DTIM、授权/分类、owned payload不改 | 5041 TX 对照，分段/回压/生命周期；两源 DTIM一致，另有 wifi-datapath、PCIe sleep、SAE/AWDL ABI 的参考行为 | 不宣称吞吐、160MHz、AWDL、roaming新移植；WCN授权原始固件未取得 |
 | VPU AVC/HEVC/VP9/AV1、编解码 | FC 实际 VideoSession 正常流减日志，原第一错误/OPB/credits/heldReply保留 | 完整 FC bringup、参考 video-encode/zerocopy/IRQ 两套；旧会话重复 token/独立 owner回执；公开日志正常/资格模式对照 | 真正 corrupt/overflow continued 和新 spare surfaces/VT 错误回执必须成对另验，不部分引入；无硬解/相机实测 |
-| 音频/DP/扬声器/耳机 | 保持 FC route；GPR 源同一；不把 OnePlus Playback 新图直接替换本地 | 独立 GPR/AudioReach/序列/控制/恢复/参考播放；两侧 PCM callback 16/32 位容器协议模型 | 真机 HAL、24bit DP、耳机优先与板级 amp 校准未验 |
+| 音频/DP/扬声器/耳机 | 保持 FC route；GPR 源同一；实际六路重探计数及 PCM16 gain 曲线精确舍入、不把 OnePlus Playback 新图直接替换本地 | 候选11套原始音频+真实 amp probe body，6,619,136 PCM pairs、131,072越界gain、598重探行为；两侧PCM 16/32位容器协议 | 真机 HAL、24bit DP、耳机优先与板级 amp 校准未验 |
 | 相机/ISP/对焦 | 保持 FC 传感器/姿态/板接口；OnePlus 新 AF 不直接作为FC | 两参考 camera/camera-extension-isp；上游 focus 参考通过 | 原 FC 镜头模块、厂商 OTP、AF 实机与接口适配仍要验 |
 | 传感器/True Tone/旋转 | SensorsPack.c 两侧完全同一；保留 FC guard/真实传感器 pack 边界 | sensor lifecycle/ALS stream/rotate/core；mtools 依赖补齐后单独运行通过 | 不生成/伪造 FC 私有校准包；True Tone真实温度/光传感未验 |
 | 触控/笔/输入法/K1 | 保持 FC Nt36536、DMA与映射；实际 K1 owner generation；FC物理键原表 | 65536物理键原始采样、原 debounce/HID；32 K1 combos/真实ObjC对象；参考 touch IRQ/native/wake/pen/OSK | 真实笔压/倾角/橡皮/掌拒、FC传感器与输入响应未验 |
