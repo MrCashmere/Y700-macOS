@@ -1,0 +1,167 @@
+{
+  "code_commit": "2fe51574556b795887d1ee4582f2e2716e4b82e4",
+  "code_tree": "1aad056813dc75696e81e0ab2d10321bce74bcec",
+  "parent": "4ee6f9913e39e420458d27e82e0a1f9f7284b5ba",
+  "board_base": "7fd1e81b41c9795f7cb82776fdac843db0c66813",
+  "turnipmetal": "ccfdb6065efaf92800ea349ca9f4d16937202f92",
+  "upstream": {
+    "pin": "4c19514fc7847b5dd0d81e6828c0347e28923fb3",
+    "geometry_header_sha256": "589fac5490f80d2d44a52fed7da21595254393a3da3dd559090f43033b43357b",
+    "checks": 16,
+    "rows": [
+      {
+        "width": 3040,
+        "height": 1904,
+        "eight": 1,
+        "ten": 1
+      },
+      {
+        "width": 1904,
+        "height": 3040,
+        "eight": 1,
+        "ten": 1
+      },
+      {
+        "width": 2160,
+        "height": 4096,
+        "eight": 1,
+        "ten": 1
+      },
+      {
+        "width": 4096,
+        "height": 2160,
+        "eight": 1,
+        "ten": 1
+      },
+      {
+        "width": 4096,
+        "height": 2176,
+        "eight": 1,
+        "ten": 1
+      },
+      {
+        "width": 4096,
+        "height": 2304,
+        "eight": 1,
+        "ten": 0
+      },
+      {
+        "width": 7680,
+        "height": 4320,
+        "eight": 1,
+        "ten": 0
+      },
+      {
+        "width": 3040,
+        "height": 1903,
+        "eight": 0,
+        "ten": 0
+      }
+    ]
+  },
+  "fc_paired": {
+    "prior": {
+      "geometry_cases": 54,
+      "surface_cases": 108,
+      "protocol_cases": 54,
+      "active_plane_pairs_copied": 6,
+      "accepted_layouts": 15,
+      "geometry_mismatches": 12,
+      "surface_mismatches": 24,
+      "protocol_mismatches": 12,
+      "other_mismatches": 0,
+      "exit": 1,
+      "sanitizer_lines": 0,
+      "fixture_sha256": "aae21c195cd3b9e9b78e79a1dd4f7d019c3eb808a270c4577ca5ccb035d0be0a",
+      "session_sha256": "0f56a888a1a5e02c25e3438b8809a70c443ce7c297985b02cd7c3763141b6220",
+      "log_sha256": "f35e83a7cae8eadb1a25bede93ab9d0fab83ec774702c213fd4e02e9479c0e69"
+    },
+    "current": {
+      "geometry_cases": 54,
+      "surface_cases": 108,
+      "protocol_cases": 54,
+      "active_plane_pairs_copied": 12,
+      "accepted_layouts": 27,
+      "geometry_mismatches": 0,
+      "surface_mismatches": 0,
+      "protocol_mismatches": 0,
+      "other_mismatches": 0,
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "fixture_sha256": "aae21c195cd3b9e9b78e79a1dd4f7d019c3eb808a270c4577ca5ccb035d0be0a",
+      "session_sha256": "1221a55d8e11a8f83be0c8077502313bf116dde2e4ccfd5e42ffd4b330e2dd79",
+      "log_sha256": "bcd0e24b990fe1f166aaa31656c9bfb57d0af13962cf302be62bda48a1c4e9ad"
+    }
+  },
+  "native_panel_1904x3040": [
+    {
+      "mode": "AVC8",
+      "stride": 1920,
+      "scanlines": 3040,
+      "uv_offset": 5836800,
+      "raw_bytes": 8757248,
+      "arena_bytes": 155189248
+    },
+    {
+      "mode": "HEVC8",
+      "stride": 1920,
+      "scanlines": 3040,
+      "uv_offset": 5836800,
+      "raw_bytes": 8757248,
+      "arena_bytes": 153092096
+    },
+    {
+      "mode": "HEVC10",
+      "stride": 3840,
+      "scanlines": 3040,
+      "uv_offset": 11673600,
+      "raw_bytes": 17510400,
+      "arena_bytes": 167772160
+    }
+  ],
+  "official_video_out_exit": 0,
+  "official_video_out": {
+    "video-bringup": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 17.614,
+      "log_sha256": "dae81e9d43600f9dec8f2c19b5a80d3897a0e5b85dda5732937c20e864f21f1a"
+    },
+    "video-zerocopy": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 94.735,
+      "log_sha256": "93a889ef0b40ab25a0b969c509524dbef6e46ca8e8e3e2de18bc8f874778c86d"
+    },
+    "video-encode": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 15.922,
+      "log_sha256": "98a4009d3959ee65ae8bb8cd31858a47b28701388cfcc956c3b35d392a3dbe03"
+    },
+    "video-irq": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 0.316,
+      "log_sha256": "235663afb1b4e7487262360780681e9c86a5114be9e13526812e4041add28f1d"
+    },
+    "video-spares": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 0.008,
+      "log_sha256": "71384e6886cbf57f4a46a84739a339de3bdedd6bcfeee66f4083fde2146d9296"
+    }
+  },
+  "environment": "Debian x86_64 / GCC 14.2.0 / ASan and UBSan, LSan not tested",
+  "not_tested": [
+    "Apple frameworks on target",
+    "linked target driver",
+    "hardware encoding, recorded file, fps, A/V sync, power",
+    "project-wide aggregate"
+  ]
+}
