@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
 # 续作失效闭环与不可替代的验证门
 
+> 2026-12-28 独立复核：[Metal4 绑定、整树源码收据、对象平台与 FC UFS 五槽](AUDIT_20261228.md)。新增的是定向红绿证据，不是全栈或目标机验收。
+
 最后一次固定配对 Linux `lab.py --tm100 --system /S --turnipmetal /T --mesa /M --report-dir NEW` 的13/13套和同入口的 FC Wi-Fi TX/UFS/USB/按钮/Metal4/伴随媒体模型已通过；完整 FC 显示5组以及 VPU bringup 的独立入口亦通过。此处不把原始参考结果覆盖为候选结果。
 
 原始 453 条：386 PASS、13 FAIL、54 NOT_RUN。以下每一项都是原始独立源测试名；修正另记，原始失败历史保持。

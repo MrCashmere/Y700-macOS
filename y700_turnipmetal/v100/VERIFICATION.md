@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
 # Y700 FC · 1.0 关系与验证（2026-12-28）
 
+> 2026-12-28 独立复核：[Metal4 绑定、整树源码收据、对象平台与 FC UFS 五槽](AUDIT_20261228.md)。新增的是定向红绿证据，不是全栈或目标机验收。
+
 **结论：可提交、可独立构建的公开源码候选，不是可刷系统。** 以本仓 `7fd1e81` 为基线，上游 OnePlus 系统 `4c19514` 锁定独立 TurnipMetal `ccfdb606`，后者锁定 Mesa `41040220`。没有改 main、release/tag、26C62/TM03 默认组装、授权、签名或防回滚策略。开发主线的另一个 commit 不是正式 pin。所有 SHA 的完整值、二进制长度/摘要与测试结果见 [verification.json](verification.json)，本分支只提交源码、测试和证据索引。
 
 ## 五层证据

@@ -1,0 +1,593 @@
+{
+  "binding": {
+    "after_failing_rows": 0,
+    "before_failing_rows": 15,
+    "checks": 53,
+    "range_model_cases": 90000
+  },
+  "fc_ufs_votes": {
+    "hex_source_sha256": "9998ec7d28b08544d16cff08f723ad7af4b5025f5e3574601bc0906a6bda63f9",
+    "negative_log_sha256": "bfff544dd7f7c19052efaff284c3ea047bd1477d85c39f7411052f8f6f6be2b6",
+    "qualified_link_and_handle_combinations": 6,
+    "wrong_slot_control": "only an isolated host test fixture; exits 1 at both expected assertions"
+  },
+  "full_54_suites_rerun": false,
+  "hardware": "DEVICE_PENDING",
+  "review_from": "559409523f74ee3b61e704908edf61409b16db98",
+  "reviewed_changes": [
+    "54a67338d6448539f2be2c6cdd66a12d7efcabbc",
+    "675424a388e4a752e47a874e16766044db17327c",
+    "8822cb7bec74bd39ec8c8ca1cc15a9859767b81f",
+    "cd10eae3b7c12b6f050d6e1e8ae990f526a26b87"
+  ],
+  "scope": "Fresh independent staged-source and freestanding-object review only; no target app, kext, SDK, install or device acceptance",
+  "sdk_driver_objects": "BLOCKED_NO_AUTHORIZED_TARGET_INPUT",
+  "source_inventory": {
+    "independent_exports": 2,
+    "optional_mesa_includes": false,
+    "regular_files": 1369,
+    "sha256": "e55180a7b0583c30eb4bffe9796b9a07e3b1749774479f97c6c1d058a1084d98"
+  },
+  "target_object_checks": {
+    "actual_objects": [
+      {
+        "bytes": 1376,
+        "group": "gpu",
+        "object": "AdrenoPM4.o",
+        "sha256": "39f837084b63b45649c7937baec270dbf207f0633290ada034c1de0d9d013f68",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 1992,
+        "group": "gpu",
+        "object": "ArmSmmu4KContext.o",
+        "sha256": "053dd826a9612a3d6697c1ce6fb9bb79a8ace59f8cb0c931a3e04900f1bbe458",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 14464,
+        "group": "gpu",
+        "object": "ArmSmmu4KPaged.o",
+        "sha256": "7289542ed29d6ca75f1bf6f16cbfda91b7c5d16b478c5986e87db1683c64c819",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 1168,
+        "group": "gpu",
+        "object": "ArmSmmu4KProgram.o",
+        "sha256": "1a2233719a66966208411b0286d870ab54fb67cb4a5fcf54271f1e91a6bf5317",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 3296,
+        "group": "gpu",
+        "object": "Sm8750AossQmp.o",
+        "sha256": "208712a1c0219a142a2716628f1e3845cb4ef4984bbb878c5e7c485b955914d2",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 9272,
+        "group": "gpu",
+        "object": "Sm8750GpuPower.o",
+        "sha256": "efbb7aa548cb4162e3e52730ba8c8e61fd2fb771aaef4fef584795c279c6f878",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 10912,
+        "group": "gpu",
+        "object": "Sm8750Rpmh.o",
+        "sha256": "dd8f02e490312c3b14dd41f1b3c81b56743e5d1a7aa4e2210c78616f5d07114c",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 4712,
+        "group": "gpu",
+        "object": "Sm8750SocInfo.o",
+        "sha256": "73c70add86ea76a31ddcc35d8a07ac3588e8d66b5755c7cec891a47d81ee5b62",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 1536,
+        "group": "gpu",
+        "object": "Sm8750Tsens.o",
+        "sha256": "f066a1238e98d4e8d08c52ed878b3cecb80ce3604bd4cf3dabf9ee44120fcd2e",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 15456,
+        "group": "audio",
+        "sha256": "fb604182ed12cb8bd15c59363c71f1461c990a24723c5700e47b941b10add4e5",
+        "source": "soc/audio/Sm8750Audio/AudioSequence.c",
+        "source_sha256": "f6a0528f231f179c5be9cf75b400ed05072ad4b543eb74046e0e0e32519d31c6",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 38128,
+        "group": "audio",
+        "sha256": "a54b79e698d9437d610f6ae4285454c6004d89eecc77099dc2b5460c012c36b9",
+        "source": "soc/audio/Sm8750Audio/Sm8750AudioReach.c",
+        "source_sha256": "2e314a2a9087f16842bd9df34e82bbacb60b31f667b0b38cf1e81429135cbf83",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 1592,
+        "group": "audio",
+        "sha256": "a28c4d0baf34d66200af2630fc586e36d41fcce3582ceef5af24ce7e0c7337c4",
+        "source": "soc/audio/Sm8750Audio/Sm8750Gpr.c",
+        "source_sha256": "0fa15a92318b6297bcfd368bd5197aebcf28c24ecba7228a9e2e316ca59211b9",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 4816,
+        "group": "common-readonly",
+        "sha256": "0c1709f8515cbf8b177db347263464a8d6f57ca3121941b3d30646d81f13edb4",
+        "source": "common/fat/FatVolume.c",
+        "source_sha256": "a078920a1da5b073dad36817838cda66c7b1176399db48fb904776a5bd271932",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 2832,
+        "group": "common-readonly",
+        "sha256": "6093886dbef245103fa3db4856b8e76fadf6ccfbf01d08a3a2c58a70e21f2910",
+        "source": "common/mdt/QcomMdt.c",
+        "source_sha256": "706f4a86624d119282683287bf408ae679275368f9bcc28d6f4ba652d3ad377a",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 1640,
+        "group": "power-protocol",
+        "sha256": "c72282b606fe7e5b584710e938f604174da667c50a39bf7349a4a87e8bd107e1",
+        "source": "soc/power/Sm8750Power/PortEvents.c",
+        "source_sha256": "067f62f4fdcc0b38b3ad3255312e6a6ce68ed34b036ce2e47fe8dae5b13b7530",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 15312,
+        "group": "power-protocol",
+        "sha256": "d411030d8248ecf7a15205e26a9e1d6689b9ffd78c55af989f25d2713eb14cc2",
+        "source": "soc/power/Sm8750Power/QcomGlink.c",
+        "source_sha256": "d0b3c4924788890523cc52085c08a18a9f679d27530d3c4d31fd444197a98d61",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 1888,
+        "group": "power-protocol",
+        "sha256": "8055d8207b7be16d2601f4e4dca65b60baa43b6e295318c7a8748083b216b985",
+        "source": "soc/power/Sm8750Power/QcomQmp.c",
+        "source_sha256": "6d5dd2e0ebf1f425f7fc929555edb275b8d499cfaa1f9c887bfcb68f09785249",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 5360,
+        "group": "power-protocol",
+        "sha256": "1190365393b34e0c8e2571205ee360cd758c436d2abe229a891814f1cbb03093",
+        "source": "soc/power/Sm8750Power/QcomQrtr.c",
+        "source_sha256": "bcb01e33f0af67124f538a5e1c56614543956a56e5efc16a85173a5b480363dc",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 2008,
+        "group": "power-protocol",
+        "sha256": "88485a6ec40138b677e762dc2586cf91ba682146c17acd9f25ac35f7229d3063",
+        "source": "soc/power/Sm8750Power/QcomRpmh.c",
+        "source_sha256": "679a55467e6ed4c7e75a8191f1d6da48637377088ef5e27879b1c99bc4a62314",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 1744,
+        "group": "power-protocol",
+        "sha256": "47e0476cc11568d254d962253af95f2eaee2e48d9d35a54c62db13a4999abcb9",
+        "source": "soc/power/Sm8750Power/QcomSmem.c",
+        "source_sha256": "4e9eb0ee22458dad30e1fcb7edb74a9d762222aff0623a6d5b85fb4a6e08bd03",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 1912,
+        "group": "power-protocol",
+        "sha256": "8d35f0cd24a02ea68fdc217707bde934c18a28ac1bd90f75dec12ce40a251ed5",
+        "source": "soc/power/Sm8750Power/QcomSmp2p.c",
+        "source_sha256": "f91c38e60fe86c5a55cbf9e822e0486997f7104d564ea90d6afe6ab40ac9d60b",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 1624,
+        "group": "power-protocol",
+        "sha256": "ce68c81959819d0889c1334f3088129104e316dec8cdff76cd8e19376318228c",
+        "source": "soc/power/Sm8750Power/QrtrPorts.c",
+        "source_sha256": "7e38ea759b0bd007b8da171697ba70cbe2a468c9befad7117a35daac8b6a165b",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 3904,
+        "group": "power-protocol",
+        "sha256": "575007458afc0032a0414f023a4b7572c69597e9a743ea4021bfb7d2c6d54cc2",
+        "source": "soc/power/protocol/BatteryBattmgr.c",
+        "source_sha256": "17cb26948cc9e2157d351362c1f1768e0434c1ae8cd87a114ee2913bf1dfa297",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 4280,
+        "group": "sensor-pipeline",
+        "sha256": "31c2b91e60d3735d54618756bbac7e86f71872099dfdd92b63536fffb5850c6b",
+        "source": "soc/sensors/Sm8750Rotate/AutoRotate.c",
+        "source_sha256": "77ed4a55f580092d1dd73948ed0331b79f21b58694d7eb846a5eecdf10519501",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 2560,
+        "group": "sensor-pipeline",
+        "sha256": "c6062e6f7118fee4e1f18e70137792003a1159944b3f8a764ee6c5b6b4b44905",
+        "source": "soc/sensors/Sm8750Rotate/AutoStream.c",
+        "source_sha256": "e5a7f617f0eb6f940865b98a9bcae4fe6d58a38401a337e1694fc7ce0eabe2c9",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 1480,
+        "group": "sensor-pipeline",
+        "sha256": "991b091a99d4696f729b3ea89bf00ed4b7f626c501a2ad5713c3ea72214b5313",
+        "source": "soc/sensors/Sm8750Sensors/SensorsAddon.c",
+        "source_sha256": "cd89802cbf09c2d4634dd5504366e5e9da808182aad03670bcbb7a5456b29cf0",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 1824,
+        "group": "sensor-pipeline",
+        "sha256": "c23d545fe8c3117231e022ccb016d183fedf4802730121e82d4acc4599168196",
+        "source": "soc/sensors/Sm8750Sensors/SensorsArena.c",
+        "source_sha256": "5225618bd8ce24b8884a40b2fb0acc88af0172f22125880613373ef1bbe254ee",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 9192,
+        "group": "sensor-pipeline",
+        "sha256": "362fb8f83dc4d4e7bce6e21a9b4c9219abab38e7c35b179a9399ccdfc5a79b7d",
+        "source": "soc/sensors/Sm8750Sensors/SensorsClient.c",
+        "source_sha256": "f97b5199711f205440f2041b529b649cfdb274f96d09f435b95387184b57fadb",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 3576,
+        "group": "sensor-pipeline",
+        "sha256": "03f1d070c97f9179fcf1effa945edec30ac8ed4fdc0feef1ebaed708d6f35b4e",
+        "source": "soc/sensors/Sm8750Sensors/SensorsFixed.c",
+        "source_sha256": "dba273ef2b9bc3fb8e01089612e7800bedcf5a75bd77dd36353db748915b8d15",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 3528,
+        "group": "sensor-pipeline",
+        "sha256": "6e1ea53fd8b266673d094bc55fa99b526e3d866caa573e6bc443340c125e87b4",
+        "source": "soc/sensors/Sm8750Sensors/SensorsGuard.c",
+        "source_sha256": "8f2e4d88410f013a69f754a30048ff70585e72031159edf2c618027ab00f656c",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 2400,
+        "group": "sensor-pipeline",
+        "sha256": "8f3de0336e6dd5b2a05bdb2d4ead5dbd1c186ed0e2b9d87bcac832615d2a59e6",
+        "source": "soc/sensors/Sm8750Sensors/SensorsLoad.c",
+        "source_sha256": "98131e1fc54096cffefb488d55c228617e242ccaa4379eea1d09d119a2c3b561",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 760,
+        "group": "sensor-pipeline",
+        "sha256": "e9fc50eeb53ee21aa07b406b11a68abac854183ce38a0da5e8a7535552d629e2",
+        "source": "soc/sensors/Sm8750Sensors/SensorsOrient.c",
+        "source_sha256": "6f65dd1610942d138632388099aadfe59a0de5d46858dbc966530f18a02ca66f",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 3616,
+        "group": "sensor-pipeline",
+        "sha256": "a638ff6399228b79fc04c7b21d0d09bbc8e0a63e861891c444fb1c886542e1ee",
+        "source": "soc/sensors/Sm8750Sensors/SensorsPack.c",
+        "source_sha256": "92359204eafd700e1110ccd6864bbecb389f153fa59b222e37ba29e278ab7964",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 5376,
+        "group": "sensor-pipeline",
+        "sha256": "a6200836407697b808ffa9f3a5f11a0c9ff782cc8ec07f12c7db8ed0990f1fcc",
+        "source": "soc/sensors/Sm8750Sensors/SensorsPb.c",
+        "source_sha256": "fb20086114de8fb2c48399c2082f2f1f3d65cc5640d9129baff15146490f7dda",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 5808,
+        "group": "sensor-pipeline",
+        "sha256": "c9816863f8b66d945ea714da9614a453738e6a79782bd450b8fa62e3e6409102",
+        "source": "soc/sensors/Sm8750Sensors/SensorsPolicy.c",
+        "source_sha256": "800ed0058b169944936b6252cf2ae5dae42ed4cb74463de028f1e1993b4aec25",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 40504,
+        "group": "sensor-pipeline",
+        "sha256": "2b3c673d43dbb488d5039d1ebaa0b177ae2222a184f58891cf8fd49bc6b26196",
+        "source": "soc/sensors/Sm8750Sensors/SensorsRpc.c",
+        "source_sha256": "46457e11a68ee2cf0bd0bf8ce9ddff83d488078f4ad73497b36774e44b5d9ce7",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 8944,
+        "group": "sensor-pipeline",
+        "sha256": "97d3f1c570f11d0f872a7b8951fba7a5103cef8fab6d0f2cbc7bf7beee6a8be8",
+        "source": "soc/sensors/Sm8750Sensors/SensorsSsc.c",
+        "source_sha256": "0e7e2e60532463fcdfa9b37fa194f8e4ad76ca3964c0c2e38d726f82b7c8fd47",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 45896,
+        "group": "sensor-pipeline",
+        "sha256": "53de89f559533edaf4b0a1319b938d02b9c6a999d5478206ffb57c6fd96bc1df",
+        "source": "soc/sensors/Sm8750Sensors/SensorsStream.c",
+        "source_sha256": "72418ef04e791a4744fe3fdcd782be048c3aa1a992725ad241645bd6a919f097",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 4816,
+        "group": "usb-firmware-parser",
+        "sha256": "8c43e56ff9aa00b8321705157e9faa7755d7b0b1b8c3afb74adbae77d7848097",
+        "source": "soc/usb/host/common/Sm8750FirmwareCore.c",
+        "source_sha256": "dc81eabce889cad1ebed5437e5c9c55edbceccfcfb80ebc1f31120090364c557",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      },
+      {
+        "bytes": 6104,
+        "group": "wifi-qrtr",
+        "sha256": "8d02aa4c83a7a962c5d4d123eb575c51c77f164f13ce32e76c4d45b192eed43b",
+        "source": "soc/wifi/Sm8750Wifi/WifiQrtr.c",
+        "source_sha256": "733d3e61469163c17e65c79ab84c76edb5cb8f2396229e189e34a6a194e49b38",
+        "target": {
+          "arch": "arm64e",
+          "kind": "MH_OBJECT",
+          "minos": "26.0.0",
+          "platform": "macos",
+          "sdk": null
+        }
+      }
+    ],
+    "archive": {
+      "bytes": 51688,
+      "sha256": "dbb429b7750f9cd5a39d2f96af000298c169b94f8802c3a62e26cd157dbb1c60"
+    },
+    "raw_gpu_receipt_sha256": "15079162515b8986da44734ff9c32920f557dd656e65b4c47a6937bc53f5b3dd",
+    "raw_non_gpu_receipt_sha256": "638a4c3d82e77f90e9b47498545ee12a1269da04887de00f00cb49687e63ee54",
+    "target_compiler": "Debian clang version 19.1.7 (3+b1)"
+  }
+}

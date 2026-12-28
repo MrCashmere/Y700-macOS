@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
 # FC 1.0 功能与覆盖清单
 
+> 2026-12-28 独立复核：[Metal4 绑定、整树源码收据、对象平台与 FC UFS 五槽](AUDIT_20261228.md)。新增的是定向红绿证据，不是全栈或目标机验收。
+
 该表面向持续集成，不是“已支持所有功能”的宣传表。正式独立 pin `ccfdb606` 配 OnePlus 1.0 `4c19514`；源码、硬件核心、软件编译器、用户态目标驱动、真机是五个不同证据层。原 README 的支持表晚于或早于源码时，以该 pin 的明确返回值和目标 runtime 测试为准。上游自己声明 Metal4 仍有部分未支持，FC 禁止把 NO 改为 YES 来填表。
 
 **独立实测**：[核心与修正结果 JSON](coverage/results.json)，[逐项覆盖汇总](coverage/summary.json)，[第二轮实际适配](CONTINUATION.md)，[第一轮构建与完整性](VERIFICATION.md)，[最后54组及USB独立修复证实](coverage/final-aggregate.json)，[目标准入/下一阶段逐项矩阵](NEXT_TARGET.md)。
