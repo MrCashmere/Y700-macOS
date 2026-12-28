@@ -13,9 +13,9 @@ def sha(p):
 def build(s,t,out,manifest):
     gpu=s/'drivers/soc/gpu/Sm8750Gpu'
     pm4=gpu/'kits/AdrenoPM4';rpmh=gpu/'adreno830/platform/sm8750'
-    sources=[*sorted((t/'kernel/ArmSmmu4K').glob('*.c')),pm4/'AdrenoPM4.c',rpmh/'Sm8750Rpmh.c']
+    sources=[*sorted((t/'kernel/ArmSmmu4K').glob('*.c')),pm4/'AdrenoPM4.c',*sorted(rpmh.glob('*.c'))]
     names={p.stem for p in sources}
-    if names!={'ArmSmmu4KContext','ArmSmmu4KPaged','ArmSmmu4KProgram','AdrenoPM4','Sm8750Rpmh'}:raise ValueError('target set changed')
+    if names!={'ArmSmmu4KContext','ArmSmmu4KPaged','ArmSmmu4KProgram','AdrenoPM4','Sm8750Rpmh','Sm8750GpuPower','Sm8750AossQmp','Sm8750SocInfo','Sm8750Tsens'}:raise ValueError('target set changed')
     out.mkdir(parents=True,exist_ok=False)
     clang=os.environ.get('CLANG','clang'); ar=os.environ.get('LLVM_AR','llvm-ar'); nm=os.environ.get('LLVM_NM','llvm-nm')
     flags=['-target','arm64e-apple-macos26.0','-std=c11','-ffreestanding','-fno-builtin','-fno-common',
@@ -37,4 +37,4 @@ def build(s,t,out,manifest):
        'status':'target primitives only; not an Apple driver, kext, image, or device result','source_pins':manifest['inputs'],
        'compiler':sp.check_output([clang,'--version'],text=True).splitlines()[0],'flags':flags,
        'files':{p.name:{'bytes':p.stat().st_size,'sha256':sha(p)} for p in [*objects,library]}},indent=2)+'\n')
-    print('PASS 5 real target arm64e objects, deterministic archive',sha(library),library.stat().st_size,flush=True)
+    print('PASS 9 real target arm64e objects, deterministic archive',sha(library),library.stat().st_size,flush=True)

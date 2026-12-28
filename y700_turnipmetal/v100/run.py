@@ -98,6 +98,8 @@ def stage(args, folder):
     rig.write_text(body.replace(init,'        CHECK(!current()); current()=this;').replace(fini,
         '    ~Rig() {rings.stop();while(HostRunCalls(true)) {} surfaces().clear(); '
         'while(HostRunCalls(true)) {} HostShutdown(); CHECK(current()==this); current()=nullptr;}'))
+    import metal4
+    metal4_units=metal4.stage(t)
     board = PINS['board']
     for name,key in [('ErhaiGpuInputs.h','gpu_tables'),('StockFirmware.h','stock_firmware_header')]:
         p=ROOT/'y700-macos/drivers/soc/gpu/erhai'/name
@@ -145,7 +147,7 @@ def stage(args, folder):
     if args.mesa: extract(args.mesa,'mesa',folder/'mesa',('include','docs/license.rst'))
     (folder/'candidate.json').write_text(json.dumps({
         'status':'source-only; not bootable or device validated',
-        'inputs':PINS,'gpu_abi_sha256':digest(t/'gpu_abi.h'),
+        'inputs':PINS,'metal4_candidate':{p.relative_to(t).as_posix():digest(p) for p in metal4_units},'gpu_abi_sha256':digest(t/'gpu_abi.h'),
         'shader_abi_sha256':digest(t/'shader_abi.h'),
         'mesa_patch_sha256':digest(t/'mesa'/patch),'fake_kernel_sha256':digest(fake),'gpu_lab_sha256':digest(gpu_lab),'host_rig_sha256':digest(rig),'mesa_recipe_sha256':digest(backend),'board_glue_sha256':digest(glue),'five_slot_header_sha256':digest(vote_header),
         'fc_bluetooth_driver_sha256':digest(bt/'Sm8750Bluetooth.cpp'),'fc_bluetooth_uart_sha256':digest(bt/'BtBringup.h'),'fc_bluetooth_tx_policy_sha256':digest(bt/'H4TxPolicy.h'),'haptic_pair_sha256':digest(haptic_chip),'haptic_pulse_sha256':digest(haptic_unit),'fc_k1_sha256':digest(key_unit),'fc_usb_sleep_sha256':digest(usb_unit),'display_adapter_sha256':digest(display/'v100/SplitScanout.h')},indent=2)+'\n')
@@ -185,6 +187,8 @@ def check(args,d):
     run(os.environ.get('CLANGXX','clang++'),'-target','arm64e-apple-macos26','-std=c++17','-O2','-ffreestanding',
         '-fno-rtti','-fno-exceptions','-Wall','-Wextra','-Werror','-I',d/'y700_haptics','-c',
         HERE/'haptic-pair.cpp','-o',d/'haptic-pair.o')
+    import metal4
+    metal4.exercise(t,d,cxx)
     import radio
     radio.check(ROOT/'y700-macos',s,d,cxx,d/'fc_bluetooth/y700-macos/drivers/soc/bluetooth')
     import media
@@ -220,6 +224,7 @@ def main():
     ap.add_argument('--turnipmetal',type=Path,required=True)
     ap.add_argument('--mesa',type=Path,help='exact locked Mesa for a real shader ABI compile')
     mode=ap.add_mutually_exclusive_group()
+    mode.add_argument('--metal4-out',type=Path,help='new source tree and executable host tests for FC Metal4 policy')
     mode.add_argument('--radio-out',type=Path,help='new directory for staged FC radio source and targeted tests')
     mode.add_argument('--objects-out',type=Path,help='new directory for real offline ARM64e GPU primitive objects and archive')
     mode.add_argument('--compiler-out',type=Path,help='new directory for the separately pinned AIR -> software Vulkan/lavapipe lab')
@@ -229,7 +234,7 @@ def main():
     ap.add_argument('--report-dir',type=Path,help='new directory to retain independent host suite logs/JSON')
     args=ap.parse_args()
     if args.llvm and not args.compiler_out: ap.error('--llvm belongs to --compiler-out')
-    if args.report_dir and (args.stage or args.backend_out or args.compiler_out or args.objects_out or args.radio_out): ap.error('--report-dir belongs to the paired host suite')
+    if args.report_dir and (args.stage or args.backend_out or args.compiler_out or args.objects_out or args.radio_out or args.metal4_out): ap.error('--report-dir belongs to the paired host suite')
     if args.stage:
         dest=args.stage.absolute()
         if dest.exists() or dest.is_symlink(): fail('stage destination already exists')
@@ -241,6 +246,14 @@ def main():
             stage(args,tree)
             if dest.exists() or dest.is_symlink(): fail('stage destination appeared during export')
             tree.rename(dest)
+    elif args.metal4_out:
+        import metal4
+        out=args.metal4_out.resolve()
+        out.mkdir(parents=True,exist_ok=False)
+        source=out/'candidate'; source.mkdir()
+        _,t=stage(args,source)
+        metal4.exercise(t,out,os.environ.get('CXX','c++'))
+        print('PASS FC Metal4 shared range policy; target Objective-C++ driver needs the authorized SDK')
     elif args.radio_out:
         import radio
         out=args.radio_out.resolve()
