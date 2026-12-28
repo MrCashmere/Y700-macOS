@@ -14,7 +14,7 @@
 | 4 · [AVC/HEVC 原生竖幅](y700_turnipmetal/v100/PORTRAIT_ENCODING.md) | 让 1904×3040 录屏帧通过已有 DCI 4K 范围，保留 256 MiB 限额。 | 216 项判断旧 48 个不符、新 0 个；12 组 Y/UV 平面按字节比较，未测硬件录屏。 |
 | 5 · [外屏切档恢复](y700_turnipmetal/v100/DP_MODE_RESTORE.md) | 同一显示器新档失败先还原上个已确认档；同一编号对应新的时序时允许重新选择。 | 真实生成的 FC worker/GOP 在两种编译配置下共 100 个判断，旧 16 个不符、新 0 个；显示五组通过。没接物理显示器，不能据此宣称外屏已无黑屏。 |
 
-**复现与使用：** [完整功能清单](y700_turnipmetal/v100/FEATURES.md) · [四个固定源码输入与第五轮命令](y700_turnipmetal/v100/DP_MODE_RESTORE.md#如何复现) · [UniToolKit 只读识别](UniToolKit/README.md)。在仓库根目录运行 `PYTHONPATH=UniToolKit python3 -B -m unitoolkit candidate-status --version 1.0.0` 可查看候选性质；不读取设备，也不更改打包版本。真实 SDK/KDK 与配套系统输入、完整目标驱动和系统链接、FC 真机与显示器仍待单独验证。[具体缺件与验收层级](y700_turnipmetal/v100/TARGET_REQUIREMENTS.md)
+**复现与使用：** [完整功能清单](y700_turnipmetal/v100/FEATURES.md) · [四个固定源码输入与第五轮命令](y700_turnipmetal/v100/DP_MODE_RESTORE.md#如何复现) · [UniToolKit 只读识别](UniToolKit/README.md)。在仓库根目录运行 `PYTHONPATH=UniToolKit python3 -B -m unitoolkit candidate-status --version 1.0.0` 可查看候选性质；不读取设备，也不更改打包版本。此命令随本仓库源码提供，[已发布的 v0.17.1 工具 ZIP](https://github.com/MrCashmere/Y700-macOS/releases/tag/v0.17.1) 不含该子命令。真实 SDK/KDK 与配套系统输入、完整目标驱动和系统链接、FC 真机与显示器仍待单独验证。[具体缺件与验收层级](y700_turnipmetal/v100/TARGET_REQUIREMENTS.md)
 
 ## v0.17.1 内屏启动修复
 

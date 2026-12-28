@@ -1,0 +1,390 @@
+{
+  "schema": 1,
+  "tested_commit": "f80aa81bc4c47f194dcb4f5e5d540b5fc73696e2",
+  "host": "Linux x86_64, Python 3.12.16, GCC 14.2; Clang 19.1.7 for selected TM03 controls",
+  "source_pins": {
+    "system": "4c19514fc7847b5dd0d81e6828c0347e28923fb3",
+    "turnip": "ccfdb6065efaf92800ea349ca9f4d16937202f92",
+    "legacy": "c5dee36fa8637bc6b558168fc0609f5ae8750547",
+    "elden": "7852d821cf7c3cbd8ce0e70f8d89fdf22c5aaf76"
+  },
+  "newly_run": {
+    "display": {
+      "report_sha256": "0e52c8056b63c6158c3fafbfb425b1b514b92d17bbdac1a6a05832bd07531840",
+      "groups": {
+        "panel": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 19.448
+        },
+        "dp": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 26.522
+        },
+        "cursor": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 9.597
+        },
+        "color": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 3.587
+        },
+        "bands": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 8.098
+        },
+        "panel-frame-personalities": {
+          "status": "BLOCKED",
+          "reason": "requires legitimate Apple SDK and framework runtime; no substitute"
+        }
+      }
+    },
+    "video": {
+      "report_sha256": "9c05451ae8d617d0414bcde7850f8587419b5be7fcf97f9640255e1b3baace5d",
+      "groups": {
+        "video-bringup": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 15.707
+        },
+        "video-zerocopy": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 78.412
+        },
+        "video-encode": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 16.681
+        },
+        "video-irq": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 0.367
+        },
+        "video-spares": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 0.008
+        }
+      }
+    },
+    "audio": {
+      "report_sha256": "96e27cd6cf44d2a83dd49e3c28766dddb183e176d8cf8f263f8c17ebe7b1ecc8",
+      "groups": {
+        "amp-probe": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 0.008,
+          "body_sha256": "dc78be89fe1d0c538e47993cc67e17ee7476c2128b45b2d43f2399c1e4f2f39b"
+        },
+        "audio-data-source": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 0.716
+        },
+        "audio-output-volume": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 0.967
+        },
+        "audio-driver-host": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 0.115
+        },
+        "audio-device-controls": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 0.115
+        },
+        "audio-gpr": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 0.315
+        },
+        "audio-audioreach": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 0.466
+        },
+        "audio-sequence": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 0.669
+        },
+        "audio-control-wire": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 0.115
+        },
+        "audio-device-timing": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 0.466
+        },
+        "audio-aw88261-sysst": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 0.114
+        },
+        "audio-recovery": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 0.566
+        }
+      }
+    },
+    "camera": {
+      "report_sha256": "d19c393c21844b118a423628359d60dd804bb05a94b98663b7dd84aa74fbf6d7",
+      "groups": {
+        "camera": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 169.931
+        },
+        "camera-extension-isp": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 1.123
+        }
+      }
+    },
+    "touch": {
+      "report_sha256": "5e3ead71ffed28a7aa24b11d4f2e08ab0e9ee5d4187362c9640a58aa531aef3c",
+      "groups": {
+        "touch-stylus": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 0.316
+        },
+        "touch-native": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 2.335
+        },
+        "touch-irq": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 0.164
+        },
+        "touch-wake": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 0.168
+        },
+        "touch-spi-timing": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 0.164
+        },
+        "touch-pen-deadline": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 0.008
+        }
+      }
+    },
+    "sensor": {
+      "report_sha256": "20507192cee44f7abeb1aa9f37115982e8953a556598dfec76721b898c1ab796",
+      "groups": {
+        "sensors-lifecycle": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 1.475
+        },
+        "sensors-als-stream": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 1.826
+        },
+        "sensors-rotate-host": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 0.918
+        },
+        "sensors-core-host": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 2.228
+        },
+        "sensor-notify-discovery": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 0.008
+        }
+      }
+    },
+    "pen-charger": {
+      "report_sha256": "194597e5e3cfd3dfb07f8fe54699b54cd8aa6359f5a21e0fb8738ffee9cd1329",
+      "groups": {
+        "erhai-pen-charger": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 1.319
+        }
+      }
+    },
+    "tm100-usb": {
+      "report_sha256": "97707813cb70da6ee158f3f645d13fb4527d39ab7ad147e4580fd1b635a9dac4",
+      "groups": {
+        "sleep-ask": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 0.008
+        },
+        "log-cursor": {
+          "status": "PASS",
+          "exit": 0,
+          "sanitizer_lines": 0,
+          "seconds": 0.042
+        }
+      }
+    },
+    "metal4": {
+      "exit": 0,
+      "outcome_excerpt": [
+        "PASS Metal4 FC range plans: 90000 copy combinations, overflow and empty cases",
+        "Metal4 staged bind guards: 53 checks, 0 failing rows; backing 31/128/16",
+        "Metal4 production descriptor replay: 1784 valid transfers; 80 self-identities; 0 aliased memcpy attempts; 0 failing rows",
+        "PASS FC Metal4 shared range policy; target Objective-C++ driver needs the authorized SDK"
+      ]
+    },
+    "tm100-buttons": {
+      "exit": 0,
+      "outcome_excerpt": [
+        "buttons_host: all passed",
+        "PASS FC physical key decode model: all 65536 raw key samples; original debounce/HID tests preserved"
+      ]
+    },
+    "tm100-wifi": {
+      "exit": 0,
+      "outcome_excerpt": [
+        "TX 1500 B contiguous, calls 2 -> 1, copied bytes 1522 -> 1500",
+        "PASS 5041 TX pairs, segmentation, filtering, ownership, stalls and retry"
+      ]
+    },
+    "wifi": {
+      "exit": 0,
+      "outcome_excerpt": [
+        "user_control_host: all passed",
+        "awdl_radio_host: WMI TSF/flush, AWDL SNAP/RFC1042, AWDL receive, A-MSDU, and deterministic peer lifecycle PASS",
+        "awdl_bridge_host: bringup, TSF/2048B MIF stamping, peer WMI data TX/retry, A-MSDU RX, RX filter retry, timeouts, audit guards, and teardown PASS",
+        "qmi_host: all passed"
+      ]
+    },
+    "touch-native": {
+      "exit": 0,
+      "outcome_excerpt": [
+        "touch native host PASS (descriptor 609 bytes, report 49 bytes, 8 slots, panel 1904x3040 118.0x190.0 mm)"
+      ]
+    }
+  },
+  "device_tested": false,
+  "installation_validated": false,
+  "product_runtime_validated": false,
+  "github_ci_rerun": false,
+  "tm03_ci": {
+    "exit": 1,
+    "result": "FAIL_INVENTORY",
+    "first_unregistered": "y700_turnipmetal/v100/test_bundle.py",
+    "completed_jobs": 0,
+    "remote_failure_reason_not_inferred": true
+  },
+  "tm03_media": {
+    "status": "BLOCKED",
+    "reason": "hard-coded /usr/bin/clang not installed on this Linux host"
+  },
+  "tm03_display": {
+    "status": "BLOCKED",
+    "reason": "CoreFoundation / CoreGraphics / IOKit unavailable",
+    "partial_pass_lines": 60
+  },
+  "toolkit": {
+    "tests_run": 55,
+    "status": "PASS",
+    "old": {
+      "source": "7fd1e81b41c9795f7cb82776fdac843db0c66813",
+      "file": "UniToolKit-0.17.1.zip",
+      "bytes": 83362,
+      "sha256": "9b4dfcabf3417b82f694e597f0657a7f7d6d84e656394ea438209aba8efddd15"
+    },
+    "main": {
+      "source": "f80aa81bc4c47f194dcb4f5e5d540b5fc73696e2",
+      "file": "UniToolKit-0.17.1.zip",
+      "bytes": 86780,
+      "sha256": "e5edadfb91be8b1cbbf77ea783b7c87a1f387e640a465ca1a034c741c794a63b"
+    },
+    "main_verified_files": {
+      "RELEASE_NOTES.md": "ea2852482b11928192774a07642b360d56c14127f92fbe0b0307007ab5567b58",
+      "SHA256SUMS": "2d01e8b574f88959fd87b17209f4868bfe3352c8f573b05cf84fb20ca6dc0a0c",
+      "UniToolKit-0.17.1.zip": "e5edadfb91be8b1cbbf77ea783b7c87a1f387e640a465ca1a034c741c794a63b",
+      "UniToolKit-0.17.1.zip.sha256": "e6aca069b156ad5b23233b31e26af29e58bd1bda47b47fb8deb86bdf861c88ae"
+    },
+    "legacy_candidate_status_exit": 2,
+    "unbumped_0_17_2_release_exit": 1
+  },
+  "candidate_status": {
+    "candidate_kind": "experimental-source",
+    "default_graphics": "TurnipMetal 03",
+    "default_package_version": "0.17.1",
+    "display_report": {
+      "groups": {
+        "bands": "PASS",
+        "color": "PASS",
+        "cursor": "PASS",
+        "dp": "PASS",
+        "panel": "PASS",
+        "panel-frame-personalities": "BLOCKED"
+      },
+      "sha256": "0e52c8056b63c6158c3fafbfb425b1b514b92d17bbdac1a6a05832bd07531840",
+      "status": "HOST_PASS_WITH_BLOCKED"
+    },
+    "installation_validated": false,
+    "scope": "local host display report structure and digest only",
+    "selected_source_version": "1.0.0",
+    "target_runtime_validated": false,
+    "toolkit_version": "0.17.1"
+  }
+}

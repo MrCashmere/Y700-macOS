@@ -29,6 +29,8 @@ py -3 -B -m unitoolkit --help
 `candidate-status` 只区分该版本和独立的 **TM100 1.0.0 实验性源码候选**。
 它不把 1.0.0 当作已经验证的系统版本，不读取设备，也不生成或安装任何包。
 
+**先看手里的工具来自哪里。** [已发布的 v0.17.1 ZIP](https://github.com/MrCashmere/Y700-macOS/releases/tag/v0.17.1)（提交 `7fd1e81`）没有 `candidate-status`。本节命令请从[含该子命令的仓库源码](https://github.com/MrCashmere/Y700-macOS/tree/f80aa81bc4c47f194dcb4f5e5d540b5fc73696e2)进入 `UniToolKit/` 后运行。两份工具都显示 `0.17.1`；请用 `python3 -B -m unitoolkit --help`（Windows：`py -3 -B -m unitoolkit --help`）检查命令列表，不能只看版本号。
+
 ```sh
 python3 -B -m unitoolkit candidate-status
 python3 -B -m unitoolkit candidate-status --version 1.0.0 --json
