@@ -1,0 +1,87 @@
+{
+  "remote_code_commit": "bb169e3d9248e8f87b4fdc1d39e6194c8127b452",
+  "test_code_git_tree": "f1ebd15791870fdbb8a2c4d0d8041c26a349fa5c",
+  "parent": "a547543aa126faad348ea7118e0a1a49b342d937",
+  "system": "4c19514fc7847b5dd0d81e6828c0347e28923fb3",
+  "turnipmetal": "ccfdb6065efaf92800ea349ca9f4d16937202f92",
+  "legacy": "c5dee36fa8637bc6b558168fc0609f5ae8750547",
+  "elden": "7852d821cf7c3cbd8ce0e70f8d89fdf22c5aaf76",
+  "host": "Debian GNU/Linux 13 x86_64; g++ 14.2.0; ASan+UBSan; LSan not tested",
+  "comparison": {
+    "prior": {
+      "checks": 721379,
+      "mismatches": 458490,
+      "worker_cases": 133,
+      "half_blue_q15": "0x4000",
+      "exit": 1,
+      "sanitizer_lines": 0,
+      "worker_sha256": "ae37683f3c80c27dbc642f49a11bdae089538f8866ad2d39483d4e56f3237ba1",
+      "whitepoint_sha256": "484d860855f162bfc429258d7a5f29d226d14f178de41bd12acb97dd4af04c2d",
+      "log_sha256": "db75dd6d4556cd542c48ef1847b74206cd8d4a64f3226e1d0ef05404dcc968ae"
+    },
+    "current": {
+      "checks": 721379,
+      "mismatches": 0,
+      "worker_cases": 133,
+      "half_blue_q15": "0x5d68",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "worker_sha256": "ae37683f3c80c27dbc642f49a11bdae089538f8866ad2d39483d4e56f3237ba1",
+      "whitepoint_sha256": "bff82e7f70036dddcbbcac4264800064d8a480d2a36a6c1cbbce6cf762336084",
+      "log_sha256": "706ddeb71af364f676d4729a95efea02f8d9be417aabcbe9c1fc5f5bb50474f2"
+    }
+  },
+  "display": {
+    "panel": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 22.87,
+      "log_sha256": "f35b191fe5bd8456f37f86c3c188b1eaf51494642d388706eb2ff52eb5d1d6fd"
+    },
+    "dp": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 22.508,
+      "log_sha256": "6ff9391661ef693ff648605d311b5e538823fba7e8e44fae7ac5d6ffbfea0c24"
+    },
+    "cursor": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 10.203,
+      "log_sha256": "f2f72e0507f6a4c7fe90ed333d9283bf4f4837799d4bb646ed10593bc30311ac"
+    },
+    "color": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 3.829,
+      "log_sha256": "706ddeb71af364f676d4729a95efea02f8d9be417aabcbe9c1fc5f5bb50474f2"
+    },
+    "bands": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 8.063,
+      "log_sha256": "a74967b2145ae722cc87e9a9c0d3b12744ae3e4ba0ee81eea0fcd7e2d3e1f93b"
+    },
+    "panel-frame-personalities": {
+      "status": "BLOCKED",
+      "reason": "requires legitimate Apple SDK and framework runtime; no substitute"
+    }
+  },
+  "refresh_table": {
+    "test": "y700_turnipmetal/test_refresh_table.py",
+    "tests": 4,
+    "exit": 0
+  },
+  "tested": "host sources and register models only",
+  "not_tested": [
+    "physical panel colour/refresh/True Tone",
+    "target display driver build, link or load",
+    "Apple framework panel-frame-personalities",
+    "full-project aggregate"
+  ]
+}

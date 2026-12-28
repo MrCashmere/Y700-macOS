@@ -38,6 +38,7 @@
 
 | 功能 | 实际候选/对照 | 独立证据 | 保留的边界 |
 |---|---|---|---|
+| 内屏夜览白点（编码像素域） | [FC 颜色工作函数和固定上游转换](PANEL_COLOR.md)；先编码白点，再按 DSPP0/1 各自校准、最后调暗 | 同一 721,379 个断言：旧路径 458,490 项不符→新候选 0；133 次双半屏工作回放 | 不是色度仪测量、目标驱动加载或传感器 True Tone 验收 |
 | 内屏双 VIG、UBWC、60/90/120/165 Hz、ShowDirty | `display_candidate.py` 真正重建 FC DpuFlip/GOP，五槽符号；旧算法 anchor 已核对 1.0 GpuFrame/SurfacePixels/四声明 | panel，cursor，color，bands，DP 独立5组全过；真实模型 20 phases×5档含144测试、panel顺序和错误恢复 | 144/30Hz、真实亮度色温/刷新率不是已启用或实机成功 |
 | DP 2K/4K / DSC / drain | 原FC `external.py, DpDrain.inc, SplitPlanTm03.h` 与实际worker有界relock | QHD240/DSC、4K60模型、SMMU窗口、各种 late latch、拆拔；上游 DSC C++ 参数常量错误修好后原模型3084检查通过；新FC完整DP独立lane通过，200/1500ms relock/gone现源边界及代际/拓扑拒绝 | 5K/外屏音频 PHY/真机未启用；stock_phy 合法原始表缺 |
 | USB | FC 实际 Sm8750Dwc3 pending-off 修正和 LogCursor reader 长gap/时钟回退，保留双端口所有权和原访问权限 | usb-sleep、host-session、notification、dock power 等独立 host、纯 PTY relay；严格新旧 ring writer race/settle/overrun/resume/clock retreat；二次独立审查实证修复长gap下未满环倒退/撕裂header、满环旧partial拒绝；满环估计不冒充准确圈数；DP 模型已验恢复 | 目标 KC 等时提交/PHY/USB3实际速率未验 |
