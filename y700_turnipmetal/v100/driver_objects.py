@@ -9,11 +9,13 @@ from pathlib import Path
 import re
 import shlex
 import struct
+import tomllib
 import subprocess as sp
 
 EXPECTED_UNITS=51
 DEPLOYMENT='26.0'
 VERSION='26.1'
+PINNED_SETTINGS=tomllib.loads(Path(__file__).with_name('inputs.toml').read_text())['target']['settings_sha256']
 REQUIRED_HEADERS=(
     'System/Library/Frameworks/Foundation.framework/Headers/Foundation.h',
     'System/Library/Frameworks/Metal.framework/Headers/Metal.h',
@@ -30,6 +32,8 @@ def digest(p):
 def preflight(sdk,expected_settings):
     if not sdk.is_dir() or not re.fullmatch('[0-9a-f]{64}',expected_settings or ''):
         raise ValueError('provide a locally authorized SDK and independent SDKSettings.json SHA-256')
+    if expected_settings!=PINNED_SETTINGS:
+        raise ValueError('SDKSettings identity is not the matching upstream/FC pin')
     settings=sdk/'SDKSettings.json'
     if not settings.is_file() or digest(settings)!=expected_settings:
         raise ValueError('SDKSettings missing or mismatched')

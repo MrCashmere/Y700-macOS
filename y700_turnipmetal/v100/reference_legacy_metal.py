@@ -7,6 +7,7 @@ import hashlib
 import io
 import json
 import os
+import shutil
 from pathlib import Path
 import subprocess as sp
 import tarfile
@@ -26,6 +27,7 @@ def main():
     p.add_argument('--translator',type=Path,required=True)
     p.add_argument('--icd',type=Path,required=True)
     p.add_argument('--out',type=Path,required=True)
+    p.add_argument('--cargo-lock',type=Path,default=Path(__file__).parent/'coverage/legacy-Cargo.lock',help='public dependency ledger from the first run')
     a=p.parse_args()
     t=a.translator.resolve();out=a.out.resolve();icd=a.icd.resolve()
     if sp.check_output(['git','-C',t,'rev-parse','HEAD'],text=True).strip()!=PIN:raise ValueError('wrong FC translator pin')
@@ -50,9 +52,15 @@ def main():
     record()
     # Exact upstream source does not track Cargo.lock. Resolve/fetch the
     # public dependencies once, record the resulting lock and then test offline.
-    r=strictlog.execute(['cargo','+'+NIGHTLY,'generate-lockfile'],out/'lock.log',env=env,cwd=src,timeout=300)
-    report['lanes']['dependency-lock']=r;record()
-    if r['status']!='PASS':raise RuntimeError('legacy lock resolution failure')
+    if a.cargo_lock.is_file():
+        expected='fa01689836917662082669042077c32c4fc46f2d57d04593fd13794005cc095e'
+        if digest(a.cargo_lock)!=expected:raise ValueError('different locked legacy Cargo dependencies')
+        shutil.copyfile(a.cargo_lock,src/'Cargo.lock')
+        report['lanes']['dependency-lock']={'status':'PASS','reason':'exact recorded public lock'}
+    else:
+        r=strictlog.execute(['cargo','+'+NIGHTLY,'generate-lockfile'],out/'lock.log',env=env,cwd=src,timeout=300)
+        report['lanes']['dependency-lock']=r;record()
+        if r['status']!='PASS':raise RuntimeError('legacy lock resolution failure')
     report['cargo_lock_sha256']=digest(src/'Cargo.lock')
     r=strictlog.execute(['cargo','+'+NIGHTLY,'fetch','--locked','--target','x86_64-unknown-linux-gnu'],
                         out/'fetch.log',env=env,cwd=src,timeout=900)

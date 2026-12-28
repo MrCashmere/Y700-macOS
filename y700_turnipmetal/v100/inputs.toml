@@ -14,3 +14,7 @@ profile = "I-16+512"
 ws_reserve_mib = 1536
 gpu_tables = "b675d38b78f4aa4317cb40521a06f7dc69ce4e57b967275feb671f0fb5b92191"
 stock_firmware_header = "b1ae2662c1555268b6fa50603e23ac27871664c36d28f52674d44b65a69abf5a"
+
+[target]
+mac_sdk = "MacOSX26.1.sdk"
+settings_sha256 = "5129596158c8ed65953feb9f40eac98e74c8e4fcf5acb5629a0642f3f65663ff"

@@ -305,5 +305,19 @@
     "driver_contract": "blocked shared cache and real linked Metal binary",
     "kc": "blocked matched KDK, source/build integration and authorized board data",
     "hardware": "not run by user constraint"
-  }
+  },
+  "legacy_production_regression": {
+    "check.sh": {
+      "exit": 0,
+      "log_sha256": "1af06c187233d1e3700263775b1cf815a25d335b75648b52caef1c8434210b2"
+    },
+    "tm03-host-only": {
+      "status": "BASELINE_AND_BRANCH_IDENTICAL_ENV_BLOCK",
+      "error": "/usr/bin/clang++ missing in unchanged refresh.py",
+      "refresh_sha256": "89a84865795d133416ca2f7a5785d18c2eaa8997e18e67f6c036fc50d42b1cd8"
+    }
+  },
+  "core_final_log_sha256": "8a3e46ae8202ee1d1ceaa9ab5344e6620eccc1d662cd13f1a72dc5f323e98832",
+  "target_sdk_settings_exact": "5129596158c8ed65953feb9f40eac98e74c8e4fcf5acb5629a0642f3f65663ff",
+  "legacy_public_cargo_lock_sha256": "fa01689836917662082669042077c32c4fc46f2d57d04593fd13794005cc095e"
 }

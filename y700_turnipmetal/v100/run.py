@@ -20,7 +20,7 @@ PINS = tomllib.loads((HERE / 'inputs.toml').read_text())
 G = Path('drivers/soc/gpu')
 A = G / 'Sm8750Gpu/adreno830'
 B = Path('drivers/board/erhai/gpu')
-SYSTEM = ('LICENSE', 'LICENSES', 'NOTICE', 'pins/turnipmetal.lock.toml', 'tests/host-tests.toml',
+SYSTEM = ('LICENSE', 'LICENSES', 'NOTICE', 'pins/turnipmetal.lock.toml', 'pins/kernel-build.lock.toml', 'tests/host-tests.toml',
           'tools/build-support/turnipmetal.py', str(G), 'drivers/common/include',
           'drivers/common/rpmh', 'drivers/soc/thermal', 'drivers/soc/ufs', 'drivers/soc/video/VideoLoad.h','drivers/soc/video/VideoSession.h','drivers/soc/video/VideoEncSession.h','drivers/soc/video/Sm8750Video.cpp','drivers/soc/video/LICENSE','drivers/soc/audio/Sm8750Audio/AudioPcm.h','drivers/soc/video/VideoStreamState.h','drivers/soc/wifi/Sm8750Wifi/Sm8750Wifi.cpp','drivers/soc/bluetooth/tests/sleep_resume_host.cpp', 'drivers/soc/usb/Sm8750Dwc3/Sm8750Dwc3.cpp','drivers/soc/usb/Sm8750Dwc3/tests/usb_sleep_ask_host.cpp', str(B))
 TOK = ('kernel','page-tables','hazards','retirement','notifications','pipeline-variants','conformance','build-trees')
@@ -61,6 +61,9 @@ def stage(args, folder):
     for lock,key in [(s/'pins/turnipmetal.lock.toml','turnipmetal'),(t/'pins/mesa.lock.toml','mesa')]:
         if tomllib.loads(lock.read_text())['source'] != PINS[key]:
             fail('inconsistent transitive pin: '+str(lock))
+    sdk=tomllib.loads((s/'pins/kernel-build.lock.toml').read_text())['mac_sdk']
+    if (sdk['directory'],sdk['settings_sha256'])!=(PINS['target']['mac_sdk'],PINS['target']['settings_sha256']):
+        fail('changed source SDK pin')
     # These are source headers (including only names/lengths/digests), not FW.
     # Mesa otherwise discovers the host's optional SPIRV-Tools library and
     # leaves disassembler symbols in libturnip.a. Upstream's explicit final
