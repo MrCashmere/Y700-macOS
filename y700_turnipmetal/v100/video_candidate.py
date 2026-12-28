@@ -115,6 +115,9 @@ def stage(root,out):
 int main()
 {
   testFcQualificationTrace();'''))
+    import portrait_encode
+    portrait_encode.apply(v)
+    portrait_encode.tests(v)
     return v
 
 
