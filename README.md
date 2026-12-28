@@ -2,6 +2,20 @@
 
 联想拯救者 Y700 第四代（elden / Snapdragon 8 Elite）的实验性 macOS 移植，目标机型为国行 TB322FC。本分支为 **[I 系列 v0.17.1](VERSION) 源码候选**，默认图形栈为 [TurnipMetal 03](y700_turnipmetal/README.md#turnipmetal-03)。[UniToolKit v0.17.1](UniToolKit/README.md) 提供 Windows、macOS 和 Linux 本地采集与打包工具。
 
+## 两条源码路径：默认 TM03 与实验性 TM100
+
+**正常构建仍走 v0.17.1 / 26C62 / TurnipMetal 03。** 本仓库另有对照上游 **1.0.0** 的 [TB322FC / TurnipMetal 实验源码](y700_turnipmetal/v100/README.md)，只通过显式 `lab.py --tm100` 进入。这里的「1.0.0」是上游源码基准，不是新的 Y700 安装包、UniToolKit 正式版本或真机支持声明。FC 16+512 是候选板型；不能外推 TB322FU 或另外五种容量。两条路径均未因这次源码集成而新增可刷镜像。
+
+| 轮次 | 具体变化 | 离线证据及边界 |
+| --- | --- | --- |
+| 1 · [Metal4 绑定与 FC 来源核验](y700_turnipmetal/v100/AUDIT_20261228.md) | 绑定按每张参数表声明的资源槽数处理；整树清单与 UFS 五槽投票加入独立对照。 | 53 项绑定回放旧 15 项不符、新 0 项；9 个 GPU 和 31 个外设叶对象核实平台，不等于整套驱动已链接。 |
+| 2 · [完整源码到对象的对应关系](y700_turnipmetal/v100/FC_CHAIN.md) | 显示和公共源树一起封存；实际资源视图描述符原地自复制保留原值。 | 当轮 1,686 个普通文件；21 项反例拒绝错误的对象或链接输入。51 单元的该组收据是合成回放，不是真实目标构建。 |
+| 3 · [内屏 Night Shift](y700_turnipmetal/v100/PANEL_COLOR.md) | 先把白点转换到编码域，再分别应用左右半屏原有校准。 | 721,379 个判断：旧 458,490 个不符、新 0 个；未做色度仪测量。 |
+| 4 · [AVC/HEVC 原生竖幅](y700_turnipmetal/v100/PORTRAIT_ENCODING.md) | 让 1904×3040 录屏帧通过已有 DCI 4K 范围，保留 256 MiB 限额。 | 216 项判断旧 48 个不符、新 0 个；12 组 Y/UV 平面按字节比较，未测硬件录屏。 |
+| 5 · [外屏切档恢复](y700_turnipmetal/v100/DP_MODE_RESTORE.md) | 同一显示器新档失败先还原上个已确认档；同一编号对应新的时序时允许重新选择。 | 真实生成的 FC worker/GOP 在两种编译配置下共 100 个判断，旧 16 个不符、新 0 个；显示五组通过。没接物理显示器，不能据此宣称外屏已无黑屏。 |
+
+**复现与使用：** [完整功能清单](y700_turnipmetal/v100/FEATURES.md) · [四个固定源码输入与第五轮命令](y700_turnipmetal/v100/DP_MODE_RESTORE.md#如何复现) · [UniToolKit 只读识别](UniToolKit/README.md)。在仓库根目录运行 `PYTHONPATH=UniToolKit python3 -B -m unitoolkit candidate-status --version 1.0.0` 可查看候选性质；不读取设备，也不更改打包版本。真实 SDK/KDK 与配套系统输入、完整目标驱动和系统链接、FC 真机与显示器仍待单独验证。[具体缺件与验收层级](y700_turnipmetal/v100/TARGET_REQUIREMENTS.md)
+
 ## v0.17.1 内屏启动修复
 
 部分 TB322FC 在首次启动时会从 120 Hz 切换到 165 Hz。v0.17.0 在两路计数使能寄存器都读到零时拒绝切换，导致 WindowServer 退出。v0.17.1 会先确认两路帧计数和扫描行都在推进，再按原流程校验带宽、锁存和时序。默认保留 60、90、120、165 Hz。

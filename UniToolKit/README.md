@@ -23,6 +23,29 @@ py -3 -B -m unitoolkit --help
 
 需要 Python 3.11+，仅用标准库。版本命令应输出 `UniToolKit 0.17.1`。需要重新打包工具本身时见[发布归档](#4-打包-unitoolkit-发布归档)。
 
+### 识别 TM100 实验性源码候选及主机报告（只读）
+
+本工具的版本、默认打包匹配与现有预检仍为 **0.17.1 / TM03**。新增加的
+`candidate-status` 只区分该版本和独立的 **TM100 1.0.0 实验性源码候选**。
+它不把 1.0.0 当作已经验证的系统版本，不读取设备，也不生成或安装任何包。
+
+```sh
+python3 -B -m unitoolkit candidate-status
+python3 -B -m unitoolkit candidate-status --version 1.0.0 --json
+python3 -B -m unitoolkit candidate-status --version 1.0.0 \
+  --display-report /path/to/display-verification.json --expected-sha256 "$REPORT_SHA256"
+```
+
+最后一条命令只读取从可信源码运行 `lab.py --tm100 ... --display-out` 所产生的
+`display-verification.json`，摘要需从可信的独立记录取得。核对 panel、DP、cursor、
+color、bands 五组成功退出且无 sanitizer 报告，并明确保留
+`panel-frame-personalities` 的 Apple SDK/框架运行时阻塞状态；不认识的字段、
+缺组、失败、摘要不符或不合理用时均停止。报告内容与摘要一致不代表测试过程、
+源码出处或真机结果已独立验证。没有提供报告时仅显示版本状态。
+`--json` 供本地工具读取，明确标记目标运行和安装未验证。
+旧版工具归档继续使用原有的版本、摘要及清单核验。参见
+[TM100 证据和范围](https://github.com/MrCashmere/Y700-macOS/tree/main/y700_turnipmetal/v100)。
+
 ### 离线核验下载的工具
 
 在执行下载的代码之前，先从可信发布记录独立取得 ZIP 的 SHA-256。将 ZIP、同名 `.zip.sha256` 和外部 `SHA256SUMS` 放在同一目录。从已有的可信仓库根目录运行下列命令，`EXPECTED_SHA256` 是独立取得的 64 位十六进制摘要。

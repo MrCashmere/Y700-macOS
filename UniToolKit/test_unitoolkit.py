@@ -1312,5 +1312,108 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("pack", run.stdout)
 
 
+class CandidateStatusTests(unittest.TestCase):
+    def _run(self, *args):
+        return subprocess.run([sys.executable, "-B", "-m", "unitoolkit", "candidate-status",
+                               *args], cwd=HERE, capture_output=True, text=True,
+                              encoding="utf-8")
+
+    def _good(self):
+        row = dict(status="PASS", exit=0, sanitizer_lines=0, seconds=1.25)
+        return {**{name: row.copy() for name in ("panel", "dp", "cursor", "color", "bands")},
+                "panel-frame-personalities": dict(status="BLOCKED",
+                    reason="requires legitimate Apple SDK and framework runtime; no substitute")}
+
+    def test_default_and_experimental_status(self):
+        default = self._run("--json")
+        self.assertEqual(default.returncode, 0, default.stderr)
+        stable = json.loads(default.stdout)
+        self.assertEqual(stable["toolkit_version"], "0.17.1")
+        self.assertEqual(stable["default_package_version"], "0.17.1")
+        self.assertEqual(stable["selected_source_version"], "0.17.1")
+        self.assertEqual(stable["default_graphics"], "TurnipMetal 03")
+        self.assertEqual(stable["candidate_kind"], "default-package-preflight")
+        experimental = self._run("--version", "1.0.0", "--json")
+        self.assertEqual(experimental.returncode, 0, experimental.stderr)
+        candidate = json.loads(experimental.stdout)
+        self.assertEqual(candidate["candidate_kind"], "experimental-source")
+        self.assertEqual(candidate["selected_source_version"], "1.0.0")
+        self.assertEqual(candidate["default_package_version"], "0.17.1")
+        self.assertIsNone(candidate["display_report"])
+        self.assertFalse(candidate["target_runtime_validated"])
+        self.assertFalse(candidate["installation_validated"])
+        self.assertNotEqual(self._run("--version", "1.0.1").returncode, 0)
+
+    def test_display_report_and_read_only(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "display-verification.json"
+            report = self._good()
+            for expected in ("HOST_PASS_WITH_BLOCKED", "HOST_PASS"):
+                raw = json.dumps(report).encode()
+                path.write_bytes(raw)
+                args = ("--version", "1.0.0", "--display-report", str(path),
+                        "--expected-sha256", sha256(raw))
+                response = self._run(*args, "--json")
+                self.assertEqual(response.returncode, 0, response.stderr)
+                result = json.loads(response.stdout)
+                self.assertEqual(result["display_report"]["status"], expected)
+                self.assertEqual(result["display_report"]["sha256"], sha256(raw))
+                self.assertFalse(result["installation_validated"])
+                self.assertFalse(result["target_runtime_validated"])
+                self.assertEqual(path.read_bytes(), raw)
+                self.assertEqual(list(Path(directory).iterdir()), [path])
+                self.assertIn(expected, self._run(*args).stdout)
+                report["panel-frame-personalities"] = report["panel"].copy()
+
+    def test_invalid_reports_stop(self):
+        reports = []
+        for lane in ("dp", "panel-frame-personalities"):
+            row = self._good()
+            del row[lane]
+            reports.append(row)
+        row = self._good()
+        row["unknown"] = row["panel"]
+        reports.append(row)
+        for field, invalid in (("status", "FAIL"), ("status", "BLOCKED"), ("exit", 1),
+                               ("exit", False), ("sanitizer_lines", 1), ("seconds", -1),
+                               ("seconds", True), ("seconds", float("nan")),
+                               ("seconds", float("inf")), ("seconds", 10**400),
+                               ("other", 1)):
+            row = self._good()
+            row["dp"][field] = invalid
+            reports.append(row)
+        row = self._good()
+        row["panel-frame-personalities"]["reason"] = "unknown"
+        reports.append(row)
+        encoded = [json.dumps(row).encode() for row in reports]
+        encoded += [b"{bad", b"[]", b'{"panel":1,"panel":2}', b" " * 65537,
+                    b"[" * 1500 + b"]" * 1500]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "report.json"
+            for raw in encoded:
+                with self.subTest(report=raw[:100]):
+                    path.write_bytes(raw)
+                    result = self._run("--version", "1.0.0", "--display-report", str(path),
+                                       "--expected-sha256", sha256(raw), "--json")
+                    self.assertEqual(result.returncode, 1, result.stderr)
+                    self.assertIn("STOP:", result.stderr)
+                    self.assertFalse(result.stdout)
+            path.write_bytes(json.dumps(self._good()).encode())
+            digest = sha256(path.read_bytes())
+            for args in (("--version", "1.0.0", "--display-report", str(path)),
+                         ("--version", "1.0.0", "--expected-sha256", digest),
+                         ("--display-report", str(path), "--expected-sha256", digest),
+                         ("--version", "1.0.0", "--display-report", str(path),
+                          "--expected-sha256", "0" * 64),
+                         ("--version", "1.0.0", "--display-report", str(path),
+                          "--expected-sha256", "invalid"),
+                         ("--version", "1.0.0", "--display-report", str(path) + ".missing",
+                          "--expected-sha256", digest)):
+                result = self._run(*args)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn("STOP:", result.stderr)
+                self.assertFalse(result.stdout)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

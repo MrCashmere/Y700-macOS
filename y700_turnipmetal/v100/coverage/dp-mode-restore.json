@@ -1,0 +1,164 @@
+{
+  "scope": "FC TM100 ordinary external mode restoration; host model; no device, no target binary",
+  "code_commit": "2d5ebc9a7df8b77c9d897802e2b590f99c592554",
+  "code_tree": "56748e06041809053d3cc7294cb4f4fb0b6d4db9",
+  "parent": "85fe0040a39412ebd3729b21d607e0c6700b29ac",
+  "comparison_donor": "cba307b31f660bbefa077d39fbe3c3f6905bf491",
+  "system": "4c19514fc7847b5dd0d81e6828c0347e28923fb3",
+  "turnipmetal": "ccfdb6065efaf92800ea349ca9f4d16937202f92",
+  "legacy": "c5dee36fa8637bc6b558168fc0609f5ae8750547",
+  "elden": "7852d821cf7c3cbd8ce0e70f8d89fdf22c5aaf76",
+  "host": "Debian Linux x86_64; g++ 14.2.0; ASan+UBSan; leak checking disabled",
+  "builds": [
+    "ordinary",
+    "Y700_DOCK_SLEEP"
+  ],
+  "rows_per_build": {
+    "direct": {
+      "assertions": 8,
+      "prior_mismatches": 2,
+      "current_mismatches": 0
+    },
+    "delayed": {
+      "assertions": 14,
+      "prior_mismatches": 2,
+      "current_mismatches": 0
+    },
+    "both-fail": {
+      "assertions": 8,
+      "prior_mismatches": 1,
+      "current_mismatches": 0
+    },
+    "reattach": {
+      "assertions": 12,
+      "prior_mismatches": 0,
+      "current_mismatches": 0
+    },
+    "reuse-id": {
+      "assertions": 8,
+      "prior_mismatches": 3,
+      "current_mismatches": 0
+    }
+  },
+  "paired_explicit_assertions_per_side": 100,
+  "prior_mismatches": 16,
+  "current_mismatches": 0,
+  "prior_log_sha256": "1f9a445cb65a71173e9de3509a72fefaad8fb1650764ef2282dc1f1e234db343",
+  "test_fixture_sha256": "93c63b617788b1aee7ad55f4fb3022b161e8a06febe6217bb409d0fdb15f87d0",
+  "test_runner_sha256": "ad6abc0fc25b23e3b9b8cd7143e62927bf1205e2b36fc0bd7ac982cb85781ea0",
+  "prior": {
+    "display_groups": {
+      "panel": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 19.991
+      },
+      "dp": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 21.09
+      },
+      "cursor": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 9.793
+      },
+      "color": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 3.728
+      },
+      "bands": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 7.741
+      },
+      "panel-frame-personalities": {
+        "status": "BLOCKED",
+        "reason": "requires legitimate Apple SDK and framework runtime; no substitute"
+      }
+    },
+    "report_sha256": "b5c483d57292fad665521d2b9b48b86055859abe5e5e3a62df9d3e7f2e8150bd",
+    "dp_log_sha256": "6ff9391661ef693ff648605d311b5e538823fba7e8e44fae7ac5d6ffbfea0c24",
+    "source_manifest_sha256": "c5996cb9edef2225729afba70e8fc32359776b06bd2efb39023ff01736cd0fd0",
+    "source_manifest_entries": 168,
+    "selected_sources": {
+      "dp/drivers/soc/display/NativeGopDisplay/NativeGopDisplay.cpp": "045d33c1be3c188ad921af5bf10c7c58b4a2f1d95379a1e50c6fe6b637aadfc0",
+      "dp/drivers/soc/dp/DpRelock.h": "cb915f0d3a54ca5a944b899dc4c72b83e3bcced2199eb1aeaff85f3ef04b6808",
+      "dp/drivers/soc/dp/Sm8750Dp.cpp": "07363b1d2d3b3502adfee341d1012f9c2b77b4ed16f5cad0bddf647eb99a4b30",
+      "dp/drivers/soc/dp/Y700Dp.h": "c549e2e58997ff5f8c6df9a70bcb25044488eab9e11260314ab43b399571bb61"
+    }
+  },
+  "current": {
+    "display_groups": {
+      "panel": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 21.052
+      },
+      "dp": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 26.131
+      },
+      "cursor": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 10.567
+      },
+      "color": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 4.178
+      },
+      "bands": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 6.835
+      },
+      "panel-frame-personalities": {
+        "status": "BLOCKED",
+        "reason": "requires legitimate Apple SDK and framework runtime; no substitute"
+      }
+    },
+    "report_sha256": "56340a65c3202bcef91ba45bef38ceaf33624507253b86890eede60d8e9bbada",
+    "dp_log_sha256": "78cfce1047aad20302524ca4df21e28ce89dcda982697420c3f8508cf5491974",
+    "source_manifest_sha256": "35540bd61378666f7f5079b26ac30910627334fc43daedebd375c0d7cc51b2f3",
+    "source_manifest_entries": 169,
+    "selected_sources": {
+      "dp/drivers/soc/display/NativeGopDisplay/NativeGopDisplay.cpp": "045d33c1be3c188ad921af5bf10c7c58b4a2f1d95379a1e50c6fe6b637aadfc0",
+      "dp/drivers/soc/dp/DpRelock.h": "cb915f0d3a54ca5a944b899dc4c72b83e3bcced2199eb1aeaff85f3ef04b6808",
+      "dp/drivers/soc/dp/FcModeDrain.inc": "fa6d7aa68415d7d353f84f9c1fd60da1c9df52a91f983a4e4e37ffb828b7bc4e",
+      "dp/drivers/soc/dp/Sm8750Dp.cpp": "4f428907d6a7282f7292f122091341e5cbbbe2dc12c210d2af07267a3dd8bf4a",
+      "dp/drivers/soc/dp/Y700Dp.h": "6ab2e97b1941fc6c75059b27fdc276e33c6b2146e4bb9a71ca1145bef06907fc"
+    }
+  },
+  "limits": [
+    "display link and sink modeled",
+    "Apple framework blocked",
+    "no physical HDMI/DP, device, hardware VSync, or continuous-presentation performance measured",
+    "persistent size-only guard not carried over"
+  ],
+  "general_check": {
+    "command": "bash check.sh",
+    "host": "Debian Clang 19.1.7 for clang, cc, c++; explicitly named GCC/G++ unchanged; ASAN_OPTIONS=detect_leaks=0",
+    "exit": 0,
+    "log_sha256": "fa54f383b8c149ed386df3aee59e6041601ef5a87757eb0a592b3872d842e9c2"
+  },
+  "toolkit": {
+    "independent_tests": 55,
+    "independent_log_sha256": "cbb41792a258bee1d103be3d5098224af34a9bc53d9611427b706f0b83ede46f",
+    "current_report_status": "HOST_PASS_WITH_BLOCKED",
+    "previous_0_17_1_archive_verified": true
+  }
+}

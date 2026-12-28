@@ -4,7 +4,10 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import math
+import re
 from pathlib import Path
 import sys
 import tempfile
@@ -242,6 +245,94 @@ def cmd_verify_candidate(args) -> int:
     return 0
 
 
+# This is a source-candidate report, not an extension of the package version set.
+_DISPLAY_LANES = ("panel", "dp", "cursor", "color", "bands")
+_FRAME_LANE = "panel-frame-personalities"
+
+
+def _unique_json_fields(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("显示报告包含重复字段: " + key)
+        result[key] = value
+    return result
+
+
+def _display_report(path: Path, expected_sha256: str) -> dict:
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", expected_sha256):
+        raise ValueError("报告预期 SHA-256 必须是 64 位十六进制字符串")
+    if not path.is_file():
+        raise ValueError("显示报告文件不存在")
+    with path.open("rb") as handle:
+        raw = handle.read(65537)
+    if len(raw) > 65536:
+        raise ValueError("显示报告过大（限 64 KiB）")
+    digest = hashlib.sha256(raw).hexdigest()
+    if digest != expected_sha256.lower():
+        raise ValueError("显示报告与预期 SHA-256 不一致")
+    try:
+        report = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_json_fields)
+    except RecursionError as error:
+        raise ValueError("显示报告嵌套层数过多") from error
+    if not isinstance(report, dict) or set(report) != {*_DISPLAY_LANES, _FRAME_LANE}:
+        raise ValueError("显示报告缺少或包含未知测试组")
+    results = {}
+    for lane in (*_DISPLAY_LANES, _FRAME_LANE):
+        row = report[lane]
+        if not isinstance(row, dict):
+            raise ValueError("测试组不是对象: " + lane)
+        if lane == _FRAME_LANE and row == {
+            "status": "BLOCKED",
+            "reason": "requires legitimate Apple SDK and framework runtime; no substitute",
+        }:
+            results[lane] = "BLOCKED"
+            continue
+        if (set(row) != {"status", "exit", "sanitizer_lines", "seconds"}
+            or row["status"] != "PASS"
+            or type(row["exit"]) is not int or row["exit"] != 0
+            or type(row["sanitizer_lines"]) is not int or row["sanitizer_lines"] != 0
+            or type(row["seconds"]) not in (int, float)
+            or not 0 <= row["seconds"] <= sys.float_info.max
+            or not math.isfinite(row["seconds"])):
+            raise ValueError("未知、未通过或异常的显示测试组: " + lane)
+        results[lane] = "PASS"
+    return {"sha256": digest, "groups": results,
+            "status": "HOST_PASS_WITH_BLOCKED" if "BLOCKED" in results.values() else "HOST_PASS"}
+
+
+def cmd_candidate_status(args) -> int:
+    experimental = args.version == "1.0.0"
+    if (args.display_report is None) != (args.expected_sha256 is None):
+        raise ValueError("--display-report 与 --expected-sha256 必须同时指定")
+    if args.display_report is not None and not experimental:
+        raise ValueError("--display-report 仅识别实验性 TM100 1.0.0 测试报告")
+    data = {
+        "toolkit_version": __version__, "selected_source_version": args.version,
+        "default_package_version": __version__, "default_graphics": "TurnipMetal 03",
+        "candidate_kind": "experimental-source" if experimental else "default-package-preflight",
+        "display_report": None,
+        "scope": "local host display report structure and digest only",
+        "target_runtime_validated": False, "installation_validated": False,
+    }
+    if args.display_report is not None:
+        data["display_report"] = _display_report(args.display_report, args.expected_sha256)
+    if args.json:
+        _print_json(data)
+    else:
+        print(f"UniToolKit {__version__}；默认打包匹配版本 {__version__} / TurnipMetal 03")
+        print("TM100 1.0.0：实验性独立源码候选" if experimental else "0.17.1：现有打包预检路径")
+        if data["display_report"] is not None:
+            report = data["display_report"]
+            print(f"{report['status']} 仅显示报告结构与摘要核对: {report['sha256']}")
+            for lane, status in report["groups"].items():
+                print(f"  {lane}: {status}")
+        else:
+            print("未读取主机测试报告。")
+        print("不验证目标运行、真机、完整镜像或安装；不改变打包匹配版本。")
+    return 0
+
+
 def cmd_version(_args) -> int:
     print(f"UniToolKit {__version__}")
     return 0
@@ -347,6 +438,14 @@ def build_parser() -> argparse.ArgumentParser:
     candidate.add_argument("--expected-sha256", required=True, help="独立可信来源的 BOOT.BIN SHA-256")
     candidate.add_argument("--version", default=__version__, help="预期候选版本，历史候选需明确指定")
     candidate.set_defaults(func=cmd_verify_candidate)
+
+    status = sub.add_parser("candidate-status", help="只读显示默认版本与 TM100 实验性显示测试报告状态")
+    status.add_argument("--version", default=__version__, choices=(__version__, "1.0.0"),
+                        help="显式选择待说明的源码版本；不改变默认打包匹配")
+    status.add_argument("--display-report", type=Path, help="TM100 --display-out 生成的 display-verification.json")
+    status.add_argument("--expected-sha256", help="独立记录的显示报告 SHA-256")
+    status.add_argument("--json", action="store_true")
+    status.set_defaults(func=cmd_candidate_status)
 
     ver = sub.add_parser("version", help="显示 UniToolKit 版本")
     ver.set_defaults(func=cmd_version)

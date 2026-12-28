@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
 # TB322FC：OnePlus 1.0 / TurnipMetal ABI 2 独立源码候选
 
+> 第五轮：[同屏切档失败后恢复上个已确认时序、精确去除失败模式](DP_MODE_RESTORE.md)，含可复现红绿测试与存疑项。
+
 > 第二轮：[FC 完整来源链与目标入口](FC_CHAIN.md)。`bundle.py` 仅作上游 reference；FC 候选使用明确绑定完整源树、对象收据、链接输入和实际 executable 的独立门。
 
 > 2026-12-28 独立复核：[Metal4 绑定、整树源码收据、对象平台与 FC UFS 五槽](AUDIT_20261228.md)。新增的是定向红绿证据，不是全栈或目标机验收。
