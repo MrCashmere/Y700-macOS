@@ -1,0 +1,26 @@
+<!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
+# TB322FC：OnePlus 1.0 / TurnipMetal ABI 2 独立源码候选
+
+这不是已发布的 Y700 1.0 系统或可刷镜像。原来的 v0.17.1 / 26C62 / TM03 默认路径不变。这里编译成对的真实源码，使用模拟寄存器、总线和主机内存；不连接设备，不取系统镜像、固件或密钥。
+
+## 固定输入与运行
+
+在独立目录取得公开 Git 检出；把三者分别切换到 [inputs.toml](inputs.toml) 的完整提交。需要 Python ≥3.12、Git、Bash、C11/C++23、ASan/UBSan。推荐 Clang；上游官方配方使用 PATH 里的 cc、c++。相对路径从仓库根目录计算。省略 --mesa 时不会编译真实 shader_abi.h，不计作该项通过。
+
+    python3 -B y700_turnipmetal/v100/run.py --system ../oneplus --turnipmetal ../turnip --mesa ../mesa
+    python3 -B y700_turnipmetal/v100/run.py --system ../oneplus --turnipmetal ../turnip --mesa ../mesa --stage ../fc-v100-src
+
+--stage 仅在新目录展开固定 Git 对象，并生成 candidate.json。未跟踪的文件及工作树修改不进入候选。目录中 soc/ 只是 GPU 集成所需的系统源码切片，绝不能作为完整 OnePlus 或 Lenovo 镜像组装目录。turnipmetal/ 的编译器、后端、内核 ABI、驱动源来自同一 pin；不使用 main 替代正式 pin。已编译的旧对象不能放入候选。
+
+## 已接入
+
+* 在 1.0 SoC glue 的实际 include 路径放入本地 I 档案的板级表和四个固件长度/摘要（不是固件字节）。本档案只接受原记录的 SoC 639 和 FC 固件身份，不导入一加的第二个 SoC 身份或不同的 ZAP 摘要。候选使用固定 WindowServer 1536 MiB 预留。本阶段不证明其他 SKU。
+* 1.0 的 GPU ABI 2、A830 四环、真实内存/调度器和稀疏映射合同成对编译。分别运行上游的 SoC 四环与独立核心模型。测到的硬件交互是模型，不是实机。
+* 新的显示适配将同一 FC mode / DP / sleep 事务分发到 DISPLAY 与 EXTERNAL 两个独立槽。由于 provider 取峰值的最大值而不是相加，两路并发时必须保留旧版双扫描所需的**总**峰值；失败的 prepare 恢复两路，不能清掉 STORAGE 或 CPU 的票。代码复用本地原有锁、准备、回滚和不确定锁存策略。默认 v0.15 仍只发一个 DISPLAY 槽。
+* ASan / UBSan 成对测试检验同一设备接口下的独立用途，包括 CPU/存储/两路扫描、半程失败恢复、休眠、事件、资源、页表及软件渲染队列。环境不支持 LeakSanitizer 时可独立报告，不得将此计作泄漏测试通过。
+
+## 不能从这一步推出什么
+
+未提供或认证配套的 Apple SDK/KDK、dyld shared cache、独立实物 GPU 固件/板级镜像；没有构建内核集合、Metal bundle 或 BOOT.BIN，也没有证明完整 Display/USB/PM 对象可在 26C62 或 26C91 互换。GPU 资源保留在真机上、显示双链路扫描、真实稀疏纹理渲染、睡眠唤醒都仍要独立评估。完整 Mesa 后端及编译器构建不由这些小型测试替代。不存在刷机/解锁/设备写入口。
+
+源码出处：yzddmr6/onepluspad-2pro-macos v1.0.0、yzddmr6/TurnipMetal 正式 pin、Mesa 固定版本，原有逐文件 SPDX、LICENSE、NOTICE 随原树保留。本地适配遵循仓库的 LicenseRef-MITNC-1.0。

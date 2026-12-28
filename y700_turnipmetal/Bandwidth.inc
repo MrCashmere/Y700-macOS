@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "Bandwidth.h"
 #include "Sm8750Bandwidth.h"
+#ifdef Y700_TM100_SPLIT_VOTES
+#include "v100/SplitScanout.h"
+#endif
 
 // Called only from sleepable mode-set and power workers. Serialize submission
 // through settlement without taking a display or DP lock in the reverse order.
@@ -8,6 +11,14 @@ namespace y700bw {
 static IOLock *guard;
 static State current;
 enum class Reason { publish, prepare, wake };
+static void publish(const State &s) {
+#ifdef Y700_TM100_SPLIT_VOTES
+    v100::send(s, sm8750_bandwidth);
+#else
+    const auto vote = s.vote();
+    sm8750_bandwidth(SM8750_BANDWIDTH_DISPLAY, vote.average, vote.peak);
+#endif
+}
 template<class Update>
 static bool submit(Update change, Reason reason) {
     IOLock *lock = __atomic_load_n(&guard, __ATOMIC_ACQUIRE);
@@ -22,14 +33,13 @@ static bool submit(Update change, Reason reason) {
     const State previous = current;
     change(current);
     const auto v = current.vote();
-    sm8750_bandwidth(SM8750_BANDWIDTH_DISPLAY, v.average, v.peak);
+    publish(current);
     const int status = reason == Reason::publish ? 0 : sm8750_bandwidth_settle();
     if (status && reason == Reason::prepare) {
         // No timing registers have been touched. Restore both clients in
         // the same critical section, including any prior uncertain latch.
         current = previous;
-        const auto old = previous.vote();
-        sm8750_bandwidth(SM8750_BANDWIDTH_DISPLAY, old.average, old.peak);
+        publish(current);
     }
     IOLockUnlock(lock);
     if (status) IOLog("Y700 TM03 bandwidth: RPMh status %d, avg %u peak %u\n", status, v.average, v.peak);
