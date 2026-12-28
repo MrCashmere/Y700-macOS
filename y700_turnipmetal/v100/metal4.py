@@ -104,3 +104,5 @@ def exercise(t,out,cxx):
     sp.run([test],check=True)
     from metal4_binding_replay import replay
     replay(t, out, cxx)
+    import metal4_descriptor_replay
+    metal4_descriptor_replay.exercise(t,out,cxx)

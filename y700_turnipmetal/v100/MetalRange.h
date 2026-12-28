@@ -43,6 +43,9 @@ bool copyViews(size_t sourceCount, size_t targetCount, size_t first,
 {
     const auto plan = transfer(sourceCount, targetCount, first, target, count, samePool);
     if (!plan.allowed) return false;
+    // Same pool + same range is already installed. Avoid copying a descriptor
+    // onto itself in backend copyTexture (memcpy requires disjoint ranges).
+    if (samePool && first == target) return true;
     for (size_t i = 0; i < count; ++i) {
         const size_t at = plan.reverse ? count - 1 - i : i;
         copy(first + at, target + at);

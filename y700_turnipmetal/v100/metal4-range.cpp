@@ -25,7 +25,7 @@ int main()
             assert(from<n && to<m);
             ++calls; target[to]=src[from];
         });
-        assert(ok==valid && target==expected && calls==(valid?len:0));
+        assert(ok==valid && target==expected && calls==(valid && !(same && i==j) ? len : 0));
         ++checks;
     }
     constexpr auto max=std::numeric_limits<size_t>::max();
