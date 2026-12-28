@@ -1,0 +1,612 @@
+{
+  "status": "PASS stage21 full source-model aggregate + separately PASS later exact USB-only source correction; target build/hardware BLOCKED",
+  "aggregate_remote_commit": "66afae01103b5a0ac47bbba247d6646e5ebda3fe",
+  "reviewed_usb_remote_commit": "6800945a63b913768b542ea329320a84d9c12780",
+  "command": "python3 -B -u y700_turnipmetal/lab.py --tm100 --system /S --turnipmetal /T --mesa /M --report-dir NEW",
+  "compiler": "Clang/Clang++ 19.1.7; ASan+UBSan with -fno-sanitize-recover=all; ASAN_OPTIONS=detect_leaks=0 (LSan unavailable ptrace restriction)",
+  "aggregate_exit": 0,
+  "aggregate_log_sha256": "961ce4312efcddc2b7a822dbc955bdf9349cf66a866d4f16fa5da8e3963f4a0e",
+  "named_suite_count": 54,
+  "core_count": 13,
+  "peripheral_count": 41,
+  "aggregate_groups": {
+    "fc-audio": {
+      "amp-probe": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.005,
+        "body_sha256": "dc78be89fe1d0c538e47993cc67e17ee7476c2128b45b2d43f2399c1e4f2f39b"
+      },
+      "audio-data-source": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.768
+      },
+      "audio-output-volume": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.868
+      },
+      "audio-driver-host": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.315
+      },
+      "audio-device-controls": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.215
+      },
+      "audio-gpr": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.266
+      },
+      "audio-audioreach": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.525
+      },
+      "audio-sequence": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.568
+      },
+      "audio-control-wire": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.217
+      },
+      "audio-device-timing": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.616
+      },
+      "audio-aw88261-sysst": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.369
+      },
+      "audio-recovery": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.871
+      }
+    },
+    "fc-camera": {
+      "camera": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 147.867
+      },
+      "camera-extension-isp": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.92
+      }
+    },
+    "fc-pen-charger": {
+      "erhai-pen-charger": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.667
+      }
+    },
+    "fc-radio": {
+      "bluetooth-hci-shim": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 12.417
+      },
+      "bluetooth-h4-att-mtu-replay": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 3.93
+      },
+      "bluetooth-h4-decoder-replay": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 1.471
+      },
+      "bluetooth-uart-irq": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.366
+      },
+      "bluetooth-nvm": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.27
+      },
+      "bluetooth-host": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 3.626
+      },
+      "bluetooth-sleep-resume": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 5.584
+      },
+      "bluetooth-bringup": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 45.552
+      }
+    },
+    "fc-sensor": {
+      "sensors-lifecycle": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 1.319
+      },
+      "sensors-als-stream": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 1.77
+      },
+      "sensors-rotate-host": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 1.069
+      },
+      "sensors-core-host": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 2.482
+      },
+      "sensor-notify-discovery": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.008
+      }
+    },
+    "fc-touch": {
+      "touch-stylus": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.316
+      },
+      "touch-native": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 1.326
+      },
+      "touch-irq": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.315
+      },
+      "touch-wake": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.215
+      },
+      "touch-spi-timing": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.215
+      },
+      "touch-pen-deadline": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.008
+      }
+    },
+    "fc-usb": {
+      "sleep-ask": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.008
+      },
+      "log-cursor": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.033
+      }
+    },
+    "fc-video": {
+      "video-bringup": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 15.888
+      },
+      "video-zerocopy": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 93.477
+      },
+      "video-encode": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 13.676
+      },
+      "video-irq": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.416
+      },
+      "video-spares": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.004
+      }
+    },
+    "core": {
+      "gpu-device": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 38.443
+      },
+      "gpu-bandwidth-votes": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 3.528
+      },
+      "gpu-sm8750-power": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.518
+      },
+      "gpu-sm8750-rpmh": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 1.472
+      },
+      "thermal-envelope-governor": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 6.201
+      },
+      "kernel": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 31.963
+      },
+      "page-tables": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.77
+      },
+      "hazards": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.867
+      },
+      "retirement": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 2.071
+      },
+      "notifications": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 1.669
+      },
+      "pipeline-variants": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.666
+      },
+      "conformance": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 9.228
+      },
+      "build-trees": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.115
+      }
+    }
+  },
+  "aggregate_individual_log_sha256": {
+    "build-trees.log": "8c48a33d2c359464395f74f0b2034ed8bf3608b2775d4035d227ae6fba0e0ce0",
+    "conformance.log": "89b3db0a73e71af0464c16d826df047ae64ed48fed2dff9ac4faf09ea32cadca",
+    "fc-audio/amp-probe.log": "667a0104a69118876d3cadd71eb6266ac19f91a0df7bb337197cab3c8d6b2659",
+    "fc-audio/audio-audioreach.log": "ced52200ec06fbbbea35eb0a269afc83501f52129a97b2085a7814677c5beb87",
+    "fc-audio/audio-aw88261-sysst.log": "1646f8acd06a1f8f86c83cf62e38ac0fbea9ee75a009d01c856251e237f5885c",
+    "fc-audio/audio-control-wire.log": "7ea1a1d202c1463c1365d0602c441989ceea6f667761299c632c744adf481090",
+    "fc-audio/audio-data-source.log": "25defd0233001b2dc5d8ab5aaf87925fcc82c0dab5f369f662df2e58ee73c45a",
+    "fc-audio/audio-device-controls.log": "eeece33f559018950d14647d24456c8c46696d953bf641ef249506b4435c94b9",
+    "fc-audio/audio-device-timing.log": "3d89360cae757d1a91d1f0867cf9d97bf458b5a2d344c546921bc9c01306e1b7",
+    "fc-audio/audio-driver-host.log": "ce4a27ec2669b3f5f7654235a2df647ec16987bc84fd82abff201224b654fc79",
+    "fc-audio/audio-gpr.log": "330090daa910861ad524e80d9c434a0a34d71667f5fac088ab82ffd6875e0431",
+    "fc-audio/audio-output-volume.log": "24e203e3004a753e688b150b9d8eef753e8490699cfc69a835488ed844b07df3",
+    "fc-audio/audio-recovery.log": "6af88eb410e1623d800eafb039f0a0c587e40032a11ff9d7e773ae0b57d79e26",
+    "fc-audio/audio-sequence.log": "4129d49ae191f063ee0552d32bd7a8f0ee8fe54a819214ae786076dc2e4939ba",
+    "fc-camera/camera-extension-isp.log": "c9a6c3a66b635f26f2f9108208dc70f3014a5edc0150e6e5b573bf7116a265df",
+    "fc-camera/camera.log": "e78495446cf2f90e68c429a83a01d88690d125105067b5dafbb47d991c7094e9",
+    "fc-pen-charger/erhai-pen-charger.log": "e563893ceea5ade4190c7b25b21a8006269de73edf715d8e36404c2e75058cb3",
+    "fc-radio/bluetooth-bringup.log": "9cff70bca13966e6f441987ea0b452ba261cb0d0ec098aa44c1536c633a20b6b",
+    "fc-radio/bluetooth-h4-att-mtu-replay.log": "855aecd2f77ab0345068a04f580d1d8ab0feed658879751407aa8d24b8cb7c17",
+    "fc-radio/bluetooth-h4-decoder-replay.log": "0b45c9648797da163a20c0dc0770625a6cdeb9ddf9d14ad7329f5e23d9ef9b65",
+    "fc-radio/bluetooth-hci-shim.log": "ac3860d5e66602a89b0088fcd5e103d918c95a5080a0951a363af96fed60c2b3",
+    "fc-radio/bluetooth-host.log": "295699dc97c1c35cef6ea9f9b45127bdfe86d743569b201e54e488cce19f9b14",
+    "fc-radio/bluetooth-nvm.log": "7abcfd76a5850456d26c83222889d30c61e05d8275fe035a3ece43109e3aa968",
+    "fc-radio/bluetooth-sleep-resume.log": "911436c12552ab04f6ed0ee7f0da615de076cd4a84c150b4b27b844e224e466f",
+    "fc-radio/bluetooth-uart-irq.log": "6b8e7ddceba8e3170324e6cfcf149681633c012afa1a9ed3a3c3a5916cfe8b43",
+    "fc-sensor/sensor-notify-discovery.log": "e91388f5a3f1619d1505807e30c52f134e56d6a56b41eb393b24501f2c5c5ad6",
+    "fc-sensor/sensor-wake-build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "fc-sensor/sensors-als-stream.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "fc-sensor/sensors-core-host.log": "f07111844abc9b9357e91912eaadddb5c5dafb38ce40635eca56d97ccf70beb7",
+    "fc-sensor/sensors-lifecycle.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "fc-sensor/sensors-rotate-host.log": "bc38227ccf72ab51f91a8e468fd42683942fbffad5a597ab817621822630ed61",
+    "fc-touch/touch-irq.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "fc-touch/touch-native.log": "35cf0f1b8590b075bd60ab6a16e5ebf3cf5ff66df721b05bb0a6971dd37d63f5",
+    "fc-touch/touch-pen-build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "fc-touch/touch-pen-deadline.log": "c5cda52d91450930369650304a23e7ba2e3fd65d208cbb81e45aa52c41f4088e",
+    "fc-touch/touch-spi-timing.log": "064a62615314ef0aacbcd1a51eb2a72279683424b67bdd9ffddc73c349c5ecd1",
+    "fc-touch/touch-stylus.log": "2eddd20ce4b1f9ce4384a4df8d45cd7bde2e8462a60f8023a9e7ab50ffcec4ec",
+    "fc-touch/touch-wake.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "fc-usb/usb-log-cursor.log": "5fef17e2dbfed09d11a475e94e4a11d9193908076881e353113304f6a537b6ad",
+    "fc-usb/usb-sleep-ask.log": "5bfb76e765c94035530f95c0f12b9df47c185f4c679f174b4462f0d7da14cbba",
+    "fc-video/video-bringup.log": "dae81e9d43600f9dec8f2c19b5a80d3897a0e5b85dda5732937c20e864f21f1a",
+    "fc-video/video-encode.log": "00bab6951759be67b93cea6a9bc2997b203b0a576094950e2912bfe153fb8425",
+    "fc-video/video-irq.log": "235663afb1b4e7487262360780681e9c86a5114be9e13526812e4041add28f1d",
+    "fc-video/video-spares.log": "71384e6886cbf57f4a46a84739a339de3bdedd6bcfeee66f4083fde2146d9296",
+    "fc-video/video-zerocopy.log": "0e434693fff315c48515238a3c83a09ff11865dbec584bac1c0eb27167a323e4",
+    "gpu-bandwidth-votes.log": "4f8dbc57b5aa917442209ec25b746eb406acb7652cda35d7a6de2f43e40703e7",
+    "gpu-device.log": "d3b609dda0fddb0309db7c65c92888a702b04b52961394cd7738a1a1ad548266",
+    "gpu-sm8750-power.log": "414d92d9eb86fba5d785f93159258b08950409efb6a085261489d13058d71853",
+    "gpu-sm8750-rpmh.log": "a82e2cf628b8255bbe17a5ac0e1bc4384004fb6156ab75aca75fa01bc4ed67e5",
+    "hazards.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "kernel.log": "1d442654a724447fc1d91db3de54fb32e6cfea1762361f487f4f2200698cd383",
+    "notifications.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "page-tables.log": "3e30921557626bf87c90ee51dfd603e61cb2dfaec8f8357bc81d5ec8dc7a7178",
+    "pipeline-variants.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retirement.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "thermal-envelope-governor.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "aggregate_candidate_manifest_sha256": "ffa632cc88ab24d912484455f21d88e3096b304aab56b4af84d98f4ee2c5382f",
+  "reviewed_source_manifest_sha256": "98e42bca14c126a129243ac5fb494112aa4cf516be2d395bed57c564f38ac499",
+  "source_manifest_difference": {
+    "fc_usb_log_sha256": {
+      "aggregate": "0e9f1ad1146fb015f5cd85f218ce24086305bcda2e7fc2613a5bb552eda704c7",
+      "reviewed": "31dc19913a87cd0e6b3cda4a91ce374dfec385fb8c7d566cba72d1fabc2186d1"
+    }
+  },
+  "the_actual_later_USB_tests": {
+    "sleep-ask": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 0.009,
+      "log_sha256": "5bfb76e765c94035530f95c0f12b9df47c185f4c679f174b4462f0d7da14cbba"
+    },
+    "log-cursor": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 0.033,
+      "log_sha256": "69fc5fb5a69a168ef1fdc70bf9a6a6783fa48c6cf5a5b7544a539178f16acbb6"
+    }
+  },
+  "usb_old_six_failures_receipt": "coverage/usb-review.json",
+  "effective_coverage": "52 unchanged named suites exercised in aggregate plus 2 exact corrected USB suites; not a second 54-suite aggregate, not 56 feature claims",
+  "direct_extra_checks": [
+    "paired GPU ABI / five-slot voting/client guard",
+    "FC surface/UBWC/scanout frame and rejection",
+    "K1 32 combos and real arm64 Objective-C TU",
+    "haptic 499/500ms and arm64e object",
+    "Metal4 90000 copy cases",
+    "real FC WiFi 5041 pairs",
+    "UFS callback/lease/queue/concurrent",
+    "buttons 65536 samples",
+    "two session receipts/PCM source FC & upstream",
+    "synthetic bundle 15 rejections",
+    "399 conformance shaders 0 problems"
+  ],
+  "old_production_check": {
+    "command": "bash check.sh",
+    "exit": 0,
+    "log_sha256": "7c7b124b4d3eade12878d8a441dc36191323e1aada331fd1ca055c6f0edf451d",
+    "note": "existing host fixtures, including synthetic old test OTA/full archive names; not actual boot/system images, device, authorization, signature or update certification. Prior exact legacy TM03 host-only environment blocker separately retained in RESIDUAL.md."
+  },
+  "main_snapshot_verified": "7fd1e81b41c9795f7cb82776fdac843db0c66813",
+  "not_this_run": [
+    "native Mesa full and LLVM AIR separately already verified",
+    "DP independent full lane already verified",
+    "actual 51 SDK-target objective-c++ units / linked driver contract",
+    "target KC and hardware",
+    "boot/install/real identity and authorization changes"
+  ],
+  "manifest_comparison_measured": {
+    "aggregate": {
+      "status": "source-only; not bootable or device validated",
+      "inputs": {
+        "system": {
+          "commit": "4c19514fc7847b5dd0d81e6828c0347e28923fb3",
+          "url": "https://github.com/yzddmr6/onepluspad-2pro-macos.git"
+        },
+        "turnipmetal": {
+          "commit": "ccfdb6065efaf92800ea349ca9f4d16937202f92",
+          "url": "https://github.com/yzddmr6/TurnipMetal.git"
+        },
+        "mesa": {
+          "commit": "410402205e4a54f6b596f30afbfa48903b2a574b",
+          "url": "https://gitlab.freedesktop.org/mesa/mesa.git"
+        },
+        "board": {
+          "name": "TB322FC",
+          "profile": "I-16+512",
+          "ws_reserve_mib": 1536,
+          "gpu_tables": "b675d38b78f4aa4317cb40521a06f7dc69ce4e57b967275feb671f0fb5b92191",
+          "stock_firmware_header": "b1ae2662c1555268b6fa50603e23ac27871664c36d28f52674d44b65a69abf5a"
+        },
+        "target": {
+          "mac_sdk": "MacOSX26.1.sdk",
+          "settings_sha256": "5129596158c8ed65953feb9f40eac98e74c8e4fcf5acb5629a0642f3f65663ff"
+        }
+      },
+      "fc_video_decoder_sha256": "38bcfb3e71b06499559910ce3450a58d2d0b895ca031349c35a3b310b8c92946",
+      "fc_video_vt_sha256": "6f271fe472d947d10b920bf74f0de0064861250c6b1a00a29ffe0b8d1975376a",
+      "fc_video_spare_policy_sha256": "4071d3809700586aa9810eaf00bf40c04be58450fcf789726e16e590e3ca8670",
+      "fc_audio_volume_sha256": "cea8e987554aee009c05dcab2ab8eecb2206bcaacf2bf737be6ee26101737234",
+      "fc_audio_amplifier_sha256": "1a3f101aaf1c750c377074248417910f8f06b4bb7a3df5748dfddc3787d30b85",
+      "fc_camera_stream_sha256": "67c3b569705a475003ba263a7a9700a191cc85530d82ff2c6d5eafbaf5db03a8",
+      "fc_touch_driver_sha256": "39873fe2095f049f1e121c43b8d4e89def71f26c2ebd063b821b89fa88e644d6",
+      "fc_touch_pen_deadline_sha256": "04d02a34ae80454b218363f01dc881f98e00c83a6913284fbb90f19625394e22",
+      "fc_pen_charger_sha256": "3fdaf4d10650380fbe8ab751d45490a9f76689f10d407ad473b7e5d5ac9409bc",
+      "fc_sensor_watch_sha256": "f2ef3e4e68f014d2cb1da6cc29de04f8af477dfbde843bd61a87f45edfe66478",
+      "fc_sensor_wake_sha256": "b41a2618e843c783b34ea66c1aa04044d94586fbf065175fa9c428070b45d30d",
+      "fc_wifi_driver_sha256": "e9842075e319d269c7b6f979e6ed2d5a301ca3e178df242575249c3d82eaf8b5",
+      "fc_ufs_queue_sha256": "753f64be707ec2bd91da069dc49e89219b67f3234f8c6d00f0be5601cacca3de",
+      "fc_ufs_driver_sha256": "9998ec7d28b08544d16cff08f723ad7af4b5025f5e3574601bc0906a6bda63f9",
+      "fc_ufs_lease_sha256": "40e1ad3f3282acb011bc3665c2a16a6d02627caf7f04cb427b24c8e5713907a3",
+      "metal4_candidate": {
+        "driver/metal4/MetalRange.h": "dc47308dc73d0bb61ccb21fa2b767ee50161c1bcd884a19f133bf1238c0f3589",
+        "driver/metal4/TextureViewPool.mm": "b859cbbf0cdb5269256dff634d136f25d3c131e49a76608dbc2f8f836528ec59",
+        "driver/metal4/CounterHeap.mm": "d71074514994b7a3a3bc34fdfb0eb49e85ad2dfc114ac281925a8bdaa26c19b3",
+        "driver/metal4/CommandBuffer4.mm": "413ba219355330157353033bfaeb00cd32891fd236a22e459812f4dcc41e8ea7",
+        "driver/metal4/ComputeEncoder4.mm": "e68f91d029c63e64c80aff3e220ddb4c60b9981359e505781c43f8fcf5b52841",
+        "driver/metal4/RenderEncoder4.mm": "c38b7205fab9f7a900f79276248b781bf8eeba1aca820de256feb17e2d2c648d"
+      },
+      "gpu_abi_sha256": "9b728dd731afaec5b3227cf357efe9eee04835a94e219fe732af1a2a4135f363",
+      "shader_abi_sha256": "8dc1f876544a8a1f8ebdd797eb4c9e22ef0210678874d245197a4fe775f34cfd",
+      "mesa_patch_sha256": "683097af33a62c54a1668505fafb4e2309e930db26e14c4ba998ee39c3ecb506",
+      "fake_kernel_sha256": "923ae5f3352ca9ab5ebaf6053ee931405c1fbdfbd2b82c6d1fd27c790cc9e378",
+      "gpu_lab_sha256": "7acd0b0e741d2afa55bd8d84e5e569c0aa7e1e0301ac5952efe64a4630e0f8b7",
+      "host_rig_sha256": "b6e58e150efe24c2236e73ba47aee53830b4e548eb51b78d0b4175ebd7328535",
+      "mesa_recipe_sha256": "be6bf9538dac7284835131197384921add18434d8d7cba7b163fe14ec48a0858",
+      "board_glue_sha256": "0dd75fcb09ff609c7897bb7e0b154e7fa79752092412061c936e071cc0a4275e",
+      "five_slot_header_sha256": "98ac39decf0213ab2a3f978dce35a4f00046ecd1fe86d8a52065d4495e3719b1",
+      "fc_bluetooth_driver_sha256": "b1c84ae2b2839b15e5cfae41dfde277fe8307c655a27fef1a07a86b204f5d854",
+      "fc_bluetooth_uart_sha256": "5cb23649e3d9813fa25858efd2e3fbe245641b088e0ff1381d59ea12a353f670",
+      "fc_bluetooth_tx_policy_sha256": "e0842e63483d46cc8c1e170d4d1cf6732851aed86c67650c4bc9c17c73534acb",
+      "fc_bluetooth_hci_sha256": "5dff2da33bc61bb721efbb443968f38717e0e6e7646af1ad0c1d1b531cf3e935",
+      "fc_bluetooth_scan_policy_sha256": "d0c8a02d660454b81f5a6f71473f88c99dadb51a837959b872d43f1264bd1146",
+      "haptic_pair_sha256": "a79ebddc0f5a4e95b9fbcd10d927a28db1df2254dd75af8f4e0b9cce3e0d940f",
+      "haptic_pulse_sha256": "39f59aedebcdd53ff446a5a7417a9ce272cd0286240be564cfdcd14acbc9b23c",
+      "fc_k1_sha256": "ddc42763fed4a2965872b298a28bf37ec4b2fde140178735a71124d60a4dc154",
+      "fc_usb_sleep_sha256": "e6c48cadb83be86b53f7dcbf16c2a2b55503464a418e64f99bf46a41fe939edb",
+      "fc_usb_log_sha256": "0e9f1ad1146fb015f5cd85f218ce24086305bcda2e7fc2613a5bb552eda704c7",
+      "display_adapter_sha256": "792ddaec6b505a2094ae3acb27c05769a3e5a8f8b0615d4b7aa1be3436cd1682"
+    },
+    "corrected": {
+      "status": "source-only; not bootable or device validated",
+      "inputs": {
+        "system": {
+          "commit": "4c19514fc7847b5dd0d81e6828c0347e28923fb3",
+          "url": "https://github.com/yzddmr6/onepluspad-2pro-macos.git"
+        },
+        "turnipmetal": {
+          "commit": "ccfdb6065efaf92800ea349ca9f4d16937202f92",
+          "url": "https://github.com/yzddmr6/TurnipMetal.git"
+        },
+        "mesa": {
+          "commit": "410402205e4a54f6b596f30afbfa48903b2a574b",
+          "url": "https://gitlab.freedesktop.org/mesa/mesa.git"
+        },
+        "board": {
+          "name": "TB322FC",
+          "profile": "I-16+512",
+          "ws_reserve_mib": 1536,
+          "gpu_tables": "b675d38b78f4aa4317cb40521a06f7dc69ce4e57b967275feb671f0fb5b92191",
+          "stock_firmware_header": "b1ae2662c1555268b6fa50603e23ac27871664c36d28f52674d44b65a69abf5a"
+        },
+        "target": {
+          "mac_sdk": "MacOSX26.1.sdk",
+          "settings_sha256": "5129596158c8ed65953feb9f40eac98e74c8e4fcf5acb5629a0642f3f65663ff"
+        }
+      },
+      "fc_video_decoder_sha256": "38bcfb3e71b06499559910ce3450a58d2d0b895ca031349c35a3b310b8c92946",
+      "fc_video_vt_sha256": "6f271fe472d947d10b920bf74f0de0064861250c6b1a00a29ffe0b8d1975376a",
+      "fc_video_spare_policy_sha256": "4071d3809700586aa9810eaf00bf40c04be58450fcf789726e16e590e3ca8670",
+      "fc_audio_volume_sha256": "cea8e987554aee009c05dcab2ab8eecb2206bcaacf2bf737be6ee26101737234",
+      "fc_audio_amplifier_sha256": "1a3f101aaf1c750c377074248417910f8f06b4bb7a3df5748dfddc3787d30b85",
+      "fc_camera_stream_sha256": "67c3b569705a475003ba263a7a9700a191cc85530d82ff2c6d5eafbaf5db03a8",
+      "fc_touch_driver_sha256": "39873fe2095f049f1e121c43b8d4e89def71f26c2ebd063b821b89fa88e644d6",
+      "fc_touch_pen_deadline_sha256": "04d02a34ae80454b218363f01dc881f98e00c83a6913284fbb90f19625394e22",
+      "fc_pen_charger_sha256": "3fdaf4d10650380fbe8ab751d45490a9f76689f10d407ad473b7e5d5ac9409bc",
+      "fc_sensor_watch_sha256": "f2ef3e4e68f014d2cb1da6cc29de04f8af477dfbde843bd61a87f45edfe66478",
+      "fc_sensor_wake_sha256": "b41a2618e843c783b34ea66c1aa04044d94586fbf065175fa9c428070b45d30d",
+      "fc_wifi_driver_sha256": "e9842075e319d269c7b6f979e6ed2d5a301ca3e178df242575249c3d82eaf8b5",
+      "fc_ufs_queue_sha256": "753f64be707ec2bd91da069dc49e89219b67f3234f8c6d00f0be5601cacca3de",
+      "fc_ufs_driver_sha256": "9998ec7d28b08544d16cff08f723ad7af4b5025f5e3574601bc0906a6bda63f9",
+      "fc_ufs_lease_sha256": "40e1ad3f3282acb011bc3665c2a16a6d02627caf7f04cb427b24c8e5713907a3",
+      "metal4_candidate": {
+        "driver/metal4/MetalRange.h": "dc47308dc73d0bb61ccb21fa2b767ee50161c1bcd884a19f133bf1238c0f3589",
+        "driver/metal4/TextureViewPool.mm": "b859cbbf0cdb5269256dff634d136f25d3c131e49a76608dbc2f8f836528ec59",
+        "driver/metal4/CounterHeap.mm": "d71074514994b7a3a3bc34fdfb0eb49e85ad2dfc114ac281925a8bdaa26c19b3",
+        "driver/metal4/CommandBuffer4.mm": "413ba219355330157353033bfaeb00cd32891fd236a22e459812f4dcc41e8ea7",
+        "driver/metal4/ComputeEncoder4.mm": "e68f91d029c63e64c80aff3e220ddb4c60b9981359e505781c43f8fcf5b52841",
+        "driver/metal4/RenderEncoder4.mm": "c38b7205fab9f7a900f79276248b781bf8eeba1aca820de256feb17e2d2c648d"
+      },
+      "gpu_abi_sha256": "9b728dd731afaec5b3227cf357efe9eee04835a94e219fe732af1a2a4135f363",
+      "shader_abi_sha256": "8dc1f876544a8a1f8ebdd797eb4c9e22ef0210678874d245197a4fe775f34cfd",
+      "mesa_patch_sha256": "683097af33a62c54a1668505fafb4e2309e930db26e14c4ba998ee39c3ecb506",
+      "fake_kernel_sha256": "923ae5f3352ca9ab5ebaf6053ee931405c1fbdfbd2b82c6d1fd27c790cc9e378",
+      "gpu_lab_sha256": "7acd0b0e741d2afa55bd8d84e5e569c0aa7e1e0301ac5952efe64a4630e0f8b7",
+      "host_rig_sha256": "b6e58e150efe24c2236e73ba47aee53830b4e548eb51b78d0b4175ebd7328535",
+      "mesa_recipe_sha256": "be6bf9538dac7284835131197384921add18434d8d7cba7b163fe14ec48a0858",
+      "board_glue_sha256": "0dd75fcb09ff609c7897bb7e0b154e7fa79752092412061c936e071cc0a4275e",
+      "five_slot_header_sha256": "98ac39decf0213ab2a3f978dce35a4f00046ecd1fe86d8a52065d4495e3719b1",
+      "fc_bluetooth_driver_sha256": "b1c84ae2b2839b15e5cfae41dfde277fe8307c655a27fef1a07a86b204f5d854",
+      "fc_bluetooth_uart_sha256": "5cb23649e3d9813fa25858efd2e3fbe245641b088e0ff1381d59ea12a353f670",
+      "fc_bluetooth_tx_policy_sha256": "e0842e63483d46cc8c1e170d4d1cf6732851aed86c67650c4bc9c17c73534acb",
+      "fc_bluetooth_hci_sha256": "5dff2da33bc61bb721efbb443968f38717e0e6e7646af1ad0c1d1b531cf3e935",
+      "fc_bluetooth_scan_policy_sha256": "d0c8a02d660454b81f5a6f71473f88c99dadb51a837959b872d43f1264bd1146",
+      "haptic_pair_sha256": "a79ebddc0f5a4e95b9fbcd10d927a28db1df2254dd75af8f4e0b9cce3e0d940f",
+      "haptic_pulse_sha256": "39f59aedebcdd53ff446a5a7417a9ce272cd0286240be564cfdcd14acbc9b23c",
+      "fc_k1_sha256": "ddc42763fed4a2965872b298a28bf37ec4b2fde140178735a71124d60a4dc154",
+      "fc_usb_sleep_sha256": "e6c48cadb83be86b53f7dcbf16c2a2b55503464a418e64f99bf46a41fe939edb",
+      "fc_usb_log_sha256": "31dc19913a87cd0e6b3cda4a91ce374dfec385fb8c7d566cba72d1fabc2186d1",
+      "display_adapter_sha256": "792ddaec6b505a2094ae3acb27c05769a3e5a8f8b0615d4b7aa1be3436cd1682"
+    }
+  }
+}

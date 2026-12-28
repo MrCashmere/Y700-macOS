@@ -3,7 +3,7 @@
 
 该表面向持续集成，不是“已支持所有功能”的宣传表。正式独立 pin `ccfdb606` 配 OnePlus 1.0 `4c19514`；源码、硬件核心、软件编译器、用户态目标驱动、真机是五个不同证据层。原 README 的支持表晚于或早于源码时，以该 pin 的明确返回值和目标 runtime 测试为准。上游自己声明 Metal4 仍有部分未支持，FC 禁止把 NO 改为 YES 来填表。
 
-**独立实测**：[核心与修正结果 JSON](coverage/results.json)，[逐项覆盖汇总](coverage/summary.json)，[第二轮实际适配](CONTINUATION.md)，[第一轮构建与完整性](VERIFICATION.md)。
+**独立实测**：[核心与修正结果 JSON](coverage/results.json)，[逐项覆盖汇总](coverage/summary.json)，[第二轮实际适配](CONTINUATION.md)，[第一轮构建与完整性](VERIFICATION.md)，[最后54组及USB独立修复证实](coverage/final-aggregate.json)，[目标准入/下一阶段逐项矩阵](NEXT_TARGET.md)。
 
 - [OnePlus 参考 217 条](coverage/oneplus-reference-1.tsv)：按固定 `tests/host-tests.toml` 顺序分为 5 个 TSV；[旧 FC 236 条](coverage/fc-vendored-reference-1.tsv) 亦分 5 个 TSV。实际参考结果含 source recipe SHA256、stdout 原始日志 SHA256、退出码、sanitizer 结果和失败/复验历史。这些不是本候选测试的合计。
 - [192 个独立 AIR 测试](coverage/air-compiler-1.tsv)（3个文件）全部本轮 verbose 复验 PASS。Clang/LLVM和公开 Mesa 完整真实编译，92.204秒不是 GPU 硬件速度。

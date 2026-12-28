@@ -37,3 +37,7 @@
 此前旧译器12项实际 direct bounded 测试全过，但复现入口原本先在线fetch，测试本体离线不等于整个默认命令离线。现拆为独立显式 `--prepare-cache` 公共依赖获取（非测试）和默认完全离线 replay；前者只在用户选择/授权时进行。固定 nightly 2026-09-05 的 Rust/Cargo/llvm-as 实际三工具SHA、FC基线patch及所有patch SHA、Cargo.lock、Debian CPU lavapipe原JSON/实际共享对象SHA（绝对路径绑定）；预置专用 `--cargo-home` 42个实际registry归档逐个核对Cargo.lock校验和，复制归档+索引到新目录，不采用原已解包源码、用户Cargo config或自动fetch。空cache与假ash归档均在导出任何源前明确拒绝、exit1；实际offline metadata PASS。
 
 新的默认两lane尝试保留原记录：并发阶段编译 runtime 被系统SIGKILL9、Cargo101、未进入原5项测试；另一lane在同一严格入口独立真实编译3m58s并执行5+2个确切原用例，全PASS/0 ignored。随后全部其它重编译结束，使用新目录、相同固定公开源/42归档及工具、`--lane unheld-colors` 串行完整构建4m55s，实际5个原用例全部PASS/0 ignored (0.47s)。故**两次独立严格复验合计12个原用例均通过**，第一默认两组同时跑的原FAIL不字面改绿，fresh单lane仅标PASS_SINGLE_LANE。逐项名称、真实log SHA、命令、metadata、原失败、未联网闭环在 `coverage/results.json` 的 legacy_replay_strict_offline。不是本候选新 AIR/Metal4 运行时的重复计数。合成接收记录解析5个错误反例只证明严格拒绝，不计真实shader测试。
+
+### 最后隔离候选的实际完整回归
+
+完整 stage21 aggregate（源清单和提交见 [final-aggregate.json](coverage/final-aggregate.json)）exit0、54具名suite（13 core + 41 FC外围）ASan/UBSan诊断0及额外直接模型 PASS，随后独立审查实际找出USB未满环逆向/不一致header的新6断言失败，stage22完整修正2个USB套件另实跑PASS。两个完整候选生成摘要只有 USB LogCursor 源hash变化，其余52组不重复跑；不是对52组新代码隐瞒，也不是声称同一执行已经含该改动。旧生产最后原样 `bash check.sh` exit0；仅合成旧fixture、非实机或真实系统镜像。LSan未启用；原TM03 host-only一致的云clang路径缺陷、13原始失败(7修正/6阻塞)、54原始未执行、362设备API保持各自状态。

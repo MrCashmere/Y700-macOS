@@ -128,3 +128,7 @@ python3 -B y700_turnipmetal/v100/reference_legacy_metal.py --translator FIXED_OL
 `--sensor-out NEW` 仅在实际FC原guarded worker加入服务发布唤醒提前lookup，并保留原class/provider、2s/30s发现fallback及250/1000ms原安全轮询。键盘hall事件不再唤醒不读取lid的worker，真实attached/通用事件保留。原四套sensor C模型和真实生成通知函数的IOKit fixture均经过ASan/UBSan；FC标定与标量ALS不变，未知RGB、True Tone和目标kext均不宣称支持。
 
 USB后续独立审查发现长gap未满环倒退会虚增写游标，实际旧测试6条FAIL。已修复partial size/index一致性及陈旧partial拒绝并在全新USB入口完整实测PASS。满环modulo只能估算，不宣称全部真实lap或lost-byte准确。见 [USB复验](coverage/usb-review.json)。
+
+### 最后源代码阶段验收
+
+[最终实际aggregate 与唯一USB后续源差异、逐组日志摘要](coverage/final-aggregate.json)；[目标构建准入与不能盲搬的逐功能矩阵](NEXT_TARGET.md)。stage21完整54组EXIT0，独立审查明确发现的USB旧回归在stage22独立修复（两组通过，源清单其余不变），保留原失败记录。原生产默认check.sh原样退出0。无目标SDK、driver-contract、可刷系统镜像或真机成功声明。
