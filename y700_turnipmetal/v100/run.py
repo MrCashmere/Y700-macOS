@@ -21,8 +21,8 @@ A = G / 'Sm8750Gpu/adreno830'
 B = Path('drivers/board/erhai/gpu')
 SYSTEM = ('LICENSE', 'LICENSES', 'NOTICE', 'pins/turnipmetal.lock.toml', 'tests/host-tests.toml',
           'tools/build-support/turnipmetal.py', str(G), 'drivers/common/include',
-          'drivers/common/rpmh', 'drivers/soc/thermal', 'drivers/soc/ufs', str(B))
-TOK = ('kernel','page-tables','hazards','retirement','notifications','pipeline-variants','build-trees')
+          'drivers/common/rpmh', 'drivers/soc/thermal', 'drivers/soc/ufs', 'drivers/soc/usb/Sm8750Dwc3/Sm8750Dwc3.cpp','drivers/soc/usb/Sm8750Dwc3/tests/usb_sleep_ask_host.cpp', str(B))
+TOK = ('kernel','page-tables','hazards','retirement','notifications','pipeline-variants','conformance','build-trees')
 
 
 def fail(msg):
@@ -99,13 +99,23 @@ def stage(args, folder):
     vote_header.write_text(raw.replace(guard,guard+'\n#define sm8750_bandwidth y700_tm100_bandwidth5_vote\n#define sm8750_bandwidth_settle y700_tm100_bandwidth5_settle'))
     for n in ('Frame.h','Layout.h'):
         shutil.copyfile(HERE.parent/n,display/n)
+    import usb
+    usb_unit=usb.stage(ROOT,s,folder/'y700_dwc3')
+    import keyboard
+    key_unit=keyboard.stage(ROOT,HERE,folder/'y700_k1')
+    # Preserve third-party provenance even in isolated source directories.
+    notices=folder/'provenance'; notices.mkdir()
+    for n in ('LICENSE','NOTICE'):
+        shutil.copyfile(ROOT/n,notices/n)
+    shutil.copytree(ROOT/'LICENSES',notices/'Y700-LICENSES')
+    (folder/'y700_dwc3/LICENSE').write_bytes(git(ROOT,'show',usb.HEAD+':y700-macos/drivers/soc/usb/Sm8750Dwc3/LICENSE'))
     if args.mesa: extract(args.mesa,'mesa',folder/'mesa',('include','docs/license.rst'))
     (folder/'candidate.json').write_text(json.dumps({
         'status':'source-only; not bootable or device validated',
         'inputs':PINS,'gpu_abi_sha256':digest(t/'gpu_abi.h'),
         'shader_abi_sha256':digest(t/'shader_abi.h'),
         'mesa_recipe_sha256':digest(backend),'board_glue_sha256':digest(glue),'five_slot_header_sha256':digest(vote_header),
-        'display_adapter_sha256':digest(display/'v100/SplitScanout.h')},indent=2)+'\n')
+        'fc_k1_sha256':digest(key_unit),'fc_usb_sleep_sha256':digest(usb_unit),'display_adapter_sha256':digest(display/'v100/SplitScanout.h')},indent=2)+'\n')
     return s,t
 
 
@@ -133,6 +143,10 @@ def check(args,d):
     # pinned SurfacePixels and SoC GpuFrame, never copied 0.15 headers.
     run(cxx,'-std=c++20',*flags,'-I',s/G,HERE.parent/'test_frame.cpp','-o',d/'frames')
     run(d/'frames')
+    import usb
+    usb.exercise(ROOT,s,d/'y700_dwc3',d,cxx)
+    import keyboard
+    keyboard.exercise(HERE,d/'y700_k1',d,cc)
     run('python3','-B',HERE/'test_bundle.py',args.turnipmetal)
     env=dict(os.environ,TURNIPMETAL_DIR=str(t),PYTHONDONTWRITEBYTECODE='1')
     def suite(root,name):
@@ -156,8 +170,16 @@ def main():
     mode.add_argument('--stage',type=Path,help='new source-only output directory instead of tests')
     args=ap.parse_args()
     if args.stage:
-        args.stage.mkdir(parents=True,exist_ok=False)
-        stage(args,args.stage.resolve())
+        dest=args.stage.absolute()
+        if dest.exists() or dest.is_symlink(): fail('stage destination already exists')
+        dest.parent.mkdir(parents=True,exist_ok=True)
+        # Keep invalid/unpaired trees private and do not leave anything that
+        # a subsequent offline build could treat as a successful stage.
+        with tempfile.TemporaryDirectory(dir=dest.parent,prefix='.tm100-stage-') as tmp:
+            tree=Path(tmp)/'source'; tree.mkdir()
+            stage(args,tree)
+            if dest.exists() or dest.is_symlink(): fail('stage destination appeared during export')
+            tree.rename(dest)
     elif args.backend_out:
         if not args.mesa: ap.error('--backend-out needs --mesa')
         if git(args.mesa,'rev-parse','HEAD').decode().strip()!=PINS['mesa']['commit']: fail('wrong Mesa checkout')

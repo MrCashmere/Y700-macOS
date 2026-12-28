@@ -97,3 +97,7 @@ python3 -B y700_sdhc/make_y700_sensor_pack.py \
 两条 VIG 管线各负责 952 × 3040 像素，共用 CTL0。原生尺寸下使用硬件垂直同步和多缓冲翻页，启动时检查图层布局、步幅和缓冲区。[刷新率时序表](y700_refresh/refresh_table.h) 定义各档的面板与 DPU 参数。[cgmodes.c](y700_refresh/cgmodes.c) 可在 macOS 上枚举显示模式，不带参数时只查询。
 
 [性能记录](y700_display/) 提供短时测试的原始统计。`measure.ps1` 仅适合已经开启 USB 调试 Shell 的测试机，运行前核对串口、图形用户与 UID。它会弹出临时移动窗口、短暂打开两项性能追踪并在采集结束后检查追踪状态。
+
+## TB322FC / TurnipMetal 1.0 独立候选
+
+默认 26C62/TM03 构建方式不变。1.0 的固定依赖、源码导出、图形/板级联测和只读产物配对见 [Y700 TM100](y700_turnipmetal/v100/README.md)。从 `python3 -B y700_turnipmetal/lab.py --tm100 --help` 进入；它不是制作或刷写系统的命令。

@@ -34,3 +34,10 @@
 使用 `python3 -B y700_turnipmetal/v100/bundle.py --help`。需供应合法构建产生的 TurnipMetal.bundle、同次 TurnipMetal.json、未签名前的编译器文件、MacOSX26.1.sdk 的 SDKSettings.json、独立可信记录中的 manifest SHA256 和容器 image ID。上游的 compiler.identity 用**未签名**编译器和 shader_abi.h 生成，不能对打包后已签名 dylib 直接计算。校验器核对记录中的每一个文件、芯片、GPU ABI、LLVM、SDK、镜像，以及缓存 identity；不会放行额外文件或符号链接。通过只表示配对，**不表示厂商授权、代码签名、API/真机验证**，不应把自己现算的清单哈希充当来源证明。开发树使用其他芯片、不同 Metal pin、Mesa 或缓存时不混搭。
 
 Mesa 宿主环境如已安装 SPIRV-Tools，原工具可能让 Meson 自动发现可选反汇编库，但最终静态链接没有带上它。候选把该可选项固定为 disabled；SPIR-V→NIR 的正常编译路径和 ASan/UBSan 保持开启。宿主后端与目标 macOS arm64e 编译器/Metal bundle 分开记录。
+
+### 板级保留与边界
+
+* USB 仅回移同一处行为：休眠请求尚在队列而 USB 线程仍醒着时，随后到达的 On 取消旧 Off。完整 FC 处理函数保留本机三参数 off、IRQ/configured、控制器借还及双口路由逻辑；测试使用 1.0 的真实函数夹具重放两种反转，不替换 OnePlus 的端口/PHY 调谐表。原始 PAN 模型可由 `bash y700_dual/test_pan.sh` 独立检查；完整 HostLoan 包装仍需要原本的 FC stock_phy.inc（不随候选提供）。
+* K1 浮动键盘仍为本机实现。延迟归还焦点的回调携带代数；视图隐藏、撤权、切换原生模式或接收者结束时取消，新窗口不会被旧回调恢复。没有读取目标编辑框、不读取用户键入文本，不执行 Apple 输入法或替换为 donor K2。测试编译完整 Keyboard.m→arm64 Mach-O 可重定位对象；未运行 macOS 图形会话、未证明只读输入框交互或中文输入法可用。
+* GPU 表固定的是 **Y700 基线所使用的源文件**，并不代表所有编目内容都来自 FC 实测。头文件本身注明 OPP 等历史上来自 OnePlus Android/Linux。仅 639 的 SoC ID 和四份模型级固件的长度/摘要通过源代码合同；未包含固件、未从本候选证明 FC 校准正确，更不推导 FU。
+* `--stage` 成功才公布新源目录，错误 pin 不留下可被误当作结果的半成品，已有目标目录拒绝覆盖。provenance/、soc/、turnipmetal/、mesa/docs/license.rst 和独立组件 LICENSE 保存来源与条款，文件原有 SPDX/归属继续有效。勿向仓库提交 SDK、系统/设备镜像、私有调谐和签名材料。
