@@ -2,7 +2,7 @@
 """Ordinary station power transitions and BT TX/power timing. No firmware/association/authentication operations on a device."""
 from pathlib import Path
 import subprocess as sp
-from keyboard import edit
+import fc_radio
 
 W=Path('drivers/soc/wifi/Sm8750Wifi')
 B=Path('drivers/soc/bluetooth')
@@ -13,7 +13,7 @@ def step(src):
     return t[i:t.index('\n  const ',i)]
 
 
-def check(fc,s,out,cxx):
+def check(fc,s,out,cxx,bt):
     # Keep FC's exact power-state logic if the pinned source already agrees.
     f=step(fc);u=step(s)
     if f!=u: raise ValueError('Wi-Fi station DTIM programming differs; review before porting')
@@ -39,14 +39,9 @@ puts("PASS identical fixed Wi-Fi power path: DTIM stick, inactivity then PS on; 
 ''')
     flags=['-std=c++20','-O1','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-fno-sanitize-recover=all']
     sp.run([cxx,*flags,src,'-o',out/'dtim'],check=True);sp.run([out/'dtim'],check=True)
-    # Add *only* the upstream started-frame invariant to FC's existing suite.
-    # FC's setup cancellation, timeout and low-power-mode assertions remain.
-    name='static void testFrameBegunBeforeSleepIsSentWhole()'
-    upstream=(s/B/'tests/sleep_resume_host.cpp').read_text();start=upstream.index(name)
-    case=upstream[start:upstream.index('\n}',start)+2]
-    local=(fc/B/'tests/sleep_resume_host.cpp').read_text()
-    local=edit(local,'int main()\n{',case+'\nint main()\n{\n  testFrameBegunBeforeSleepIsSentWhole();')
-    (out/'bt-fc.cpp').write_text(local)
+    # Both the actual FC runtime caller and actual portSend now use the same
+    # FC policy. A model compiled against the old header is not sufficient.
+    fc_radio.prepare_test(bt,out/'bt-fc.cpp',Path(__file__).with_name('bt-frame.inc'))
     sp.run(['python3','-B',fc/'drivers/soc/wifi/board-header.py',fc/'boards/erhai/board.toml',out/'ErhaiWifiBoard.h'],check=True)
-    sp.run([cxx,*flags,'-I',out,'-I',fc/B,'-I',fc/B/'tests',out/'bt-fc.cpp','-o',out/'bt-fc'],check=True)
+    sp.run([cxx,*flags,'-I',out,'-I',bt,'-I',bt/'tests',out/'bt-fc.cpp','-o',out/'bt-fc'],check=True)
     sp.run([out/'bt-fc'],check=True)

@@ -63,3 +63,7 @@ R05/R07/R08 的边界：FC 带宽接口拒绝 3841 和 5120 像素宽的提交�
 `lab.py --tm100 --system S --turnipmetal T --mesa M --objects-out NEW` 构建五个 arm64e Darwin MH_OBJECT，并用确定性归档生成 `libY700TM100Public.a`、逐文件 SHA-256 和目标参数（objects.json）；需要有 Darwin arm64e 目标的 clang、llvm-ar 与 llvm-nm，不要求 Apple 私有 SDK。只含 ArmSmmu4K 三个单元、PM4、RPMh 公共代码，不含测试桩，不是 KC、kext、Metal 插件或启动镜像。K1/haptic 的对象检查和宿主静态库均不混入这个归档。
 
 内置音频源接口的 `play` 保持 int16_t；FC 的 `pull` 为 int16_t*，1.0 改为 void*，真实设备的样本步长协议另行约定。两个独立翻译单元分别检查真实函数指针，运行 2/4 字节 mock 缓冲区边界及既有音量回调类型，不能当成 HDMI/DP/VAD、HAL 实际交付或 24-bit 音频就绪。色温/笔/144或30Hz/LLCC 保持原基线，不发布未经 FC 证明的属性。
+
+### FC 正常 H4 运行时（候选第二轮）
+
+`lab.py --tm100 --system ../oneplus --turnipmetal ../turnip --radio-out NEW` 生成完整的 FC 蓝牙目录（含对应 GENI 依赖）并运行模型，原版不变。实现与上游 1.0 的已开始帧完整性原则一致，但**不**直接替换 FC 的启动取消、扫描代际/TTY 会话或板级数据：常规运行时选择只在帧启动前响应 park，完整帧仍有 1000ms 超时；启动/固件阶段仍按原规则每轮轮询检查取消。候选实际 `pump()` 调用本地 H4TxPolicy，保留未发帧与提交计数，只有成功才消耗；失败沿用 FC 原 `tearDownRadio`。宿主测试真实 FIFO 写入、首字后停顿 50µs 再恢复、不清除取消标志、永久阻塞超时、唤醒重发、旧 setup 与时钟票测试均通过。Wi-Fi DTIM 原路径同样通过。Linux ptrace 环境设 `ASAN_OPTIONS=detect_leaks=0`（LSan 不可用），其余 ASan/UBSan 仍启用。不声称目标 kext 已链接、射频、HFP 或整体睡眠已在设备验证。

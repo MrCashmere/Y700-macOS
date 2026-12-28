@@ -134,6 +134,8 @@ def stage(args, folder):
     key_unit=keyboard.stage(ROOT,HERE,folder/'y700_k1')
     import haptic
     haptic_chip,haptic_unit=haptic.stage(ROOT,HERE,folder/'y700_haptics')
+    import fc_radio
+    bt=fc_radio.stage(ROOT,folder/'fc_bluetooth')
     # Preserve third-party provenance even in isolated source directories.
     notices=folder/'provenance'; notices.mkdir()
     for n in ('LICENSE','NOTICE'):
@@ -146,7 +148,7 @@ def stage(args, folder):
         'inputs':PINS,'gpu_abi_sha256':digest(t/'gpu_abi.h'),
         'shader_abi_sha256':digest(t/'shader_abi.h'),
         'mesa_patch_sha256':digest(t/'mesa'/patch),'fake_kernel_sha256':digest(fake),'gpu_lab_sha256':digest(gpu_lab),'host_rig_sha256':digest(rig),'mesa_recipe_sha256':digest(backend),'board_glue_sha256':digest(glue),'five_slot_header_sha256':digest(vote_header),
-        'haptic_pair_sha256':digest(haptic_chip),'haptic_pulse_sha256':digest(haptic_unit),'fc_k1_sha256':digest(key_unit),'fc_usb_sleep_sha256':digest(usb_unit),'display_adapter_sha256':digest(display/'v100/SplitScanout.h')},indent=2)+'\n')
+        'fc_bluetooth_driver_sha256':digest(bt/'Sm8750Bluetooth.cpp'),'fc_bluetooth_uart_sha256':digest(bt/'BtBringup.h'),'fc_bluetooth_tx_policy_sha256':digest(bt/'H4TxPolicy.h'),'haptic_pair_sha256':digest(haptic_chip),'haptic_pulse_sha256':digest(haptic_unit),'fc_k1_sha256':digest(key_unit),'fc_usb_sleep_sha256':digest(usb_unit),'display_adapter_sha256':digest(display/'v100/SplitScanout.h')},indent=2)+'\n')
     return s,t
 
 
@@ -184,7 +186,7 @@ def check(args,d):
         '-fno-rtti','-fno-exceptions','-Wall','-Wextra','-Werror','-I',d/'y700_haptics','-c',
         HERE/'haptic-pair.cpp','-o',d/'haptic-pair.o')
     import radio
-    radio.check(ROOT/'y700-macos',s,d,cxx)
+    radio.check(ROOT/'y700-macos',s,d,cxx,d/'fc_bluetooth/y700-macos/drivers/soc/bluetooth')
     import media
     for flavor,code in [('fc',ROOT/'y700-macos'),('oneplus',s)]:
         media.exercise(code/'drivers/soc/video',d/('video-'+flavor),HERE/'receipt.inc',cxx)
@@ -218,6 +220,7 @@ def main():
     ap.add_argument('--turnipmetal',type=Path,required=True)
     ap.add_argument('--mesa',type=Path,help='exact locked Mesa for a real shader ABI compile')
     mode=ap.add_mutually_exclusive_group()
+    mode.add_argument('--radio-out',type=Path,help='new directory for staged FC radio source and targeted tests')
     mode.add_argument('--objects-out',type=Path,help='new directory for real offline ARM64e GPU primitive objects and archive')
     mode.add_argument('--compiler-out',type=Path,help='new directory for the separately pinned AIR -> software Vulkan/lavapipe lab')
     ap.add_argument('--llvm',type=Path,help='LLVM 21.1.8 prefix with llvm-as, llvm-config, includes and static libraries')
@@ -226,7 +229,7 @@ def main():
     ap.add_argument('--report-dir',type=Path,help='new directory to retain independent host suite logs/JSON')
     args=ap.parse_args()
     if args.llvm and not args.compiler_out: ap.error('--llvm belongs to --compiler-out')
-    if args.report_dir and (args.stage or args.backend_out or args.compiler_out or args.objects_out): ap.error('--report-dir belongs to the paired host suite')
+    if args.report_dir and (args.stage or args.backend_out or args.compiler_out or args.objects_out or args.radio_out): ap.error('--report-dir belongs to the paired host suite')
     if args.stage:
         dest=args.stage.absolute()
         if dest.exists() or dest.is_symlink(): fail('stage destination already exists')
@@ -238,6 +241,14 @@ def main():
             stage(args,tree)
             if dest.exists() or dest.is_symlink(): fail('stage destination appeared during export')
             tree.rename(dest)
+    elif args.radio_out:
+        import radio
+        out=args.radio_out.resolve()
+        out.mkdir(parents=True,exist_ok=False)
+        source=out/'candidate';source.mkdir()
+        s,_=stage(args,source)
+        radio.check(ROOT/'y700-macos',s,out,os.environ.get('CXX','c++'),source/'fc_bluetooth/y700-macos/drivers/soc/bluetooth')
+        print('PASS FC runtime H4 and retained Wi-Fi power selection; no physical radios')
     elif args.objects_out:
         import objects
         with tempfile.TemporaryDirectory(prefix='y700-v100-objects-') as tmp:
