@@ -173,6 +173,31 @@ def stage(args, folder):
     return s,t
 
 
+def paired_votes(s,source,d,flags,cc,cxx,negative=False):
+    p=s/A/'platform/sm8750'
+    run(cc,'-std=c11',*flags,'-c',p/'Sm8750Rpmh.c','-o',d/'rpmh.o')
+    import vote_clients
+    fc_ufs=source/'fc_ufs/y700-macos/drivers/soc/ufs'
+    peers=(*vote_clients.make(s,d),vote_clients.fc_methods(fc_ufs,d))
+    vote_clients.guard(cxx,s,d)
+    def link(src,exe):
+        run(cxx,'-std=c++23',*flags,'-pthread','-I',fc_ufs,'-I',s/'drivers/soc/thermal',*src,HERE/'board-test.cpp',HERE/'provider-test.cpp',
+            p/'Sm8750BandwidthVotes.cpp',d/'rpmh.o','-o',exe)
+    link(peers,d/'votes');run(d/'votes')
+    if negative:
+        # A deliberately wrong *fixture* in the host output only. A normal
+        # source-level alias or a nonzero ASan exit alone is not a useful red.
+        text=peers[-1].read_text();old='sm8750_bandwidth(SM8750_BANDWIDTH_STORAGE, 0, peak)'
+        if text.count(old)!=1:fail('unexpected FC UFS call site for negative control')
+        bad=d/'wrong-slot-fixture.cpp';bad.write_text(text.replace(old,old.replace('STORAGE','EXTERNAL')))
+        link([*peers[:-1],bad],d/'wrong-slot-test')
+        test=sp.run([d/'wrong-slot-test'],stdout=sp.PIPE,stderr=sp.STDOUT)
+        (d/'wrong-slot-expected-rejection.log').write_bytes(test.stdout)
+        if test.returncode!=1 or b'v.needOf(SM8750_BANDWIDTH_STORAGE)==Rate{0,votes?5836800u:0u}' not in test.stdout or b'==externalBefore' not in test.stdout or strictlog.DIAG.search(test.stdout):
+            fail('wrong-slot control did not fail on the FC storage and external assertions')
+        print('PASS actual FC UFS: 6 link/handle combinations; wrong-slot fixture rejected by both independent assertions')
+
+
 def check(args,d):
     s,t=stage(args,d)
     report=args.report_dir.resolve() if args.report_dir else d/'logs'
@@ -195,13 +220,7 @@ def check(args,d):
     extra=['-DY700_CHECK_SHADER_ABI','-I',d/'mesa/include'] if args.mesa else []
     run(cxx,'-std=c++23',*flags,*extra,HERE/'abi.cpp','-o',d/'abi')
     run(d/'abi')
-    run(cc,'-std=c11',*flags,'-c',p/'Sm8750Rpmh.c','-o',d/'rpmh.o')
-    import vote_clients
-    peers=vote_clients.make(s,d)
-    vote_clients.guard(cxx,s,d)
-    run(cxx,'-std=c++23',*flags,'-pthread','-I',s/'drivers/soc/thermal',*peers,HERE/'board-test.cpp',HERE/'provider-test.cpp',
-        p/'Sm8750BandwidthVotes.cpp',d/'rpmh.o','-o',d/'votes')
-    run(d/'votes')
+    paired_votes(s,d,d,flags,cc,cxx)
     # The FC frame classifier and compositor fixture use the independently
     # pinned SurfacePixels and SoC GpuFrame, never copied 0.15 headers.
     run(cxx,'-std=c++20',*flags,'-I',s/G,HERE.parent/'test_frame.cpp','-o',d/'frames')
@@ -293,6 +312,7 @@ def main():
     mode.add_argument('--video-out',type=Path,help='actual FC VPU decoder frame recovery, spare RAW policy and all original VPU host tests')
     mode.add_argument('--wifi-out',type=Path,help='actual FC Wi-Fi TX copy optimization and classifier/ownership regression')
     mode.add_argument('--storage-out',type=Path,help='new full FC UFS sources and timeout/queue/lease regression')
+    mode.add_argument('--fc-votes-out',type=Path,help='stage and test actual FC storage and upstream CPU/storage clients with the paired five-slot provider')
     mode.add_argument('--buttons-out',type=Path,help='corrected FC physical-button reference and actual exhaustive decode test')
     mode.add_argument('--display-out',type=Path,help='stage and test complete FC display source against new GPU contract')
     ap.add_argument('--legacy',type=Path,help='FC display source anchor v0.15.0')
@@ -316,7 +336,7 @@ def main():
     if any([args.sdk,args.sdk_settings_sha256,args.target_clang]) and not args.driver_objects_out: ap.error('SDK arguments belong to --driver-objects-out')
     if args.driver_objects_out and not all([args.sdk,args.sdk_settings_sha256,args.target_clang,args.mesa]): ap.error('--driver-objects-out needs --sdk, --sdk-settings-sha256, --target-clang, and --mesa')
     if args.llvm and not args.compiler_out: ap.error('--llvm belongs to --compiler-out')
-    if args.report_dir and (args.stage or args.backend_out or args.compiler_out or args.objects_out or args.radio_out or args.metal4_out or args.driver_objects_out or args.display_out or args.buttons_out or args.storage_out or args.wifi_out or args.video_out or args.audio_out or args.peripheral_objects_out or args.camera_out or args.usb_out or args.touch_out or args.pen_charger_out or args.sensor_out): ap.error('--report-dir belongs to the paired host suite')
+    if args.report_dir and (args.fc_votes_out or args.stage or args.backend_out or args.compiler_out or args.objects_out or args.radio_out or args.metal4_out or args.driver_objects_out or args.display_out or args.buttons_out or args.storage_out or args.wifi_out or args.video_out or args.audio_out or args.peripheral_objects_out or args.camera_out or args.usb_out or args.touch_out or args.pen_charger_out or args.sensor_out): ap.error('--report-dir belongs to the paired host suite')
     if args.stage:
         dest=args.stage.absolute()
         if dest.exists() or dest.is_symlink(): fail('stage destination already exists')
@@ -331,6 +351,16 @@ def main():
             if dest.exists() or dest.is_symlink(): fail('stage destination appeared during export')
             tree.rename(dest)
             print(f'FC source inventory: {count} regular files; receipt SHA-256 {receipt}')
+    elif args.fc_votes_out:
+        d=args.fc_votes_out.resolve();d.mkdir(parents=True,exist_ok=False)
+        source=d/'candidate';source.mkdir();s,t=stage(args,source)
+        h=d/'host';(h/'IOKit').mkdir(parents=True);(h/'IOKit/IOTypes.h').write_text('#include "GpuHost.h"\n')
+        p=s/A/'platform/sm8750'
+        flags=['-O1','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-fno-sanitize-recover=all',
+               '-DGPU_HOST_TEST','-isystem',h,'-I',t/'tests/kernel','-I',t/'kernel','-isystem',t,
+               '-I',source/'y700_display','-I',s/'drivers/common/include','-I',s/'drivers/common/rpmh',
+               '-I',s/A,'-I',p,'-I',s/B,'-I',s/G/'tests']
+        paired_votes(s,source,d,flags,os.environ.get('CC','cc'),os.environ.get('CXX','c++'),negative=True)
     elif args.video_out:
         import video_candidate
         out=args.video_out.resolve();out.mkdir(parents=True,exist_ok=False)

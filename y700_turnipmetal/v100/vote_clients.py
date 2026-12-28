@@ -55,3 +55,26 @@ def guard(cxx,s,out):
                 if link.returncode==0 or not all(n in link.stderr for n in missing):
                     raise RuntimeError('mismatched vote provider not rejected for expected reason: '+link.stderr)
     print('PASS exact-link positive controls and both directions of legacy/v5 ABI mismatch',flush=True)
+
+def fc_methods(ufs,out):
+    # Keep both independent FC and reference UFS clients in the same test.
+    # Use the same actual FC relative include hierarchy as the staged driver.
+    text=(ufs/'NativeUfs.cpp').read_text()
+    first=between(text,'static uint32_t gQualifiedStoragePeak;', 'struct XnuCpuQosPort')
+    port=between(text,'  int hold (uint32_t limitUs)', '  bool wanted ()')
+    assign=[x.strip() for x in text.splitlines() if '__atomic_store_n(&gQualifiedStoragePeak,' in x]
+    if len(assign)!=1: raise ValueError('ambiguous FC UFS qualification publish site')
+    dst=out/'fc-production-ufs.cpp'
+    dst.write_text('\n'.join(text.splitlines()[:2])+'\n// Actual FC excerpts; original licensing retained in fc_ufs.\n' +
+        f'#include "{ufs.resolve()/"Sm8750Bandwidth.h"}"\n#include "{ufs.resolve()/"StorageVote.h"}"\n' +
+        'static int result, released=-1; static bool boosted;\n' +
+        'static int sm8750_cpuidle_latency_hold(uint32_t){return result;}\n' +
+        'static void sm8750_cpuidle_latency_release(int h){released=h;}\n' +
+        'static void sm8750_cpu_storage_boost(bool b){boosted=b;}\n' + first +
+        'struct Port {\n'+port+'};\n' +
+        'void fc_snapshot(unsigned gear){ufs_reset::Snapshot gLinkSnapshot{};gLinkSnapshot.taken=true;gLinkSnapshot.localOk=~0u;\n'+
+        'gLinkSnapshot.local[7]=gLinkSnapshot.local[8]=gear;gLinkSnapshot.local[9]=gLinkSnapshot.local[10]=2;\n'+
+        'gLinkSnapshot.local[13]=2;gLinkSnapshot.local[ufs_reset::kPwrModeAt]=0x11;\n'+assign[0]+'}\n'+
+        'int fc_take(int r){result=r;return Port{}.hold(129);}\n' +
+        'void fc_drop(int h){Port{}.release(h);}\nbool fc_boosted(){return boosted;}\nint fc_released(){return released;}\n')
+    return dst

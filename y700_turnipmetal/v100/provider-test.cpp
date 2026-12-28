@@ -10,6 +10,7 @@ int storage_take(int);
 void storage_drop(int);
 bool storage_boosted();
 unsigned storage_peak();
+void fc_snapshot(unsigned);int fc_take(int);void fc_drop(int);bool fc_boosted();int fc_released();
 int main() {
     auto &v = Sm8750Bandwidth();
     constexpr auto panel = y700bw::scanout(1904, 3120, 165);
@@ -47,6 +48,20 @@ int main() {
     storage_drop(0);
     CHECK(!storage_boosted() && v.needOf(SM8750_BANDWIDTH_STORAGE)==Rate{});
     CHECK(v.needOf(SM8750_BANDWIDTH_CPU0)==gold && v.needOf(SM8750_BANDWIDTH_CPU1)==prime);
+    // Independent FC generated caller. Counters and return values alone would
+    // miss a wrong slot number; read all five slots of the real provider.
+    const auto displayBefore=v.needOf(SM8750_BANDWIDTH_DISPLAY), externalBefore=v.needOf(SM8750_BANDWIDTH_EXTERNAL);
+    for (unsigned gear : {4u,5u}) for (int handle : {-1,0,17}) {
+        fc_snapshot(gear);
+        CHECK(fc_take(handle)==handle);
+        const bool votes=gear==5 && handle>=0;
+        CHECK(fc_boosted()==votes);
+        CHECK((v.needOf(SM8750_BANDWIDTH_STORAGE)==Rate{0,votes?5836800u:0u}));
+        CHECK(v.needOf(SM8750_BANDWIDTH_DISPLAY)==displayBefore && v.needOf(SM8750_BANDWIDTH_EXTERNAL)==externalBefore);
+        CHECK(v.needOf(SM8750_BANDWIDTH_CPU0)==gold && v.needOf(SM8750_BANDWIDTH_CPU1)==prime);
+        if(handle>=0){fc_drop(handle);CHECK(fc_released()==handle);}
+        CHECK(!fc_boosted() && v.needOf(SM8750_BANDWIDTH_STORAGE)==Rate{});
+    }
     board_finish();
     for(auto call:calls) delete call;
     if(failures) return 1;
