@@ -3,6 +3,8 @@
 
 这不是已发布的 Y700 1.0 系统或可刷镜像。原来的 v0.17.1 / 26C62 / TM03 默认路径不变。这里编译成对的真实源码，使用模拟寄存器、总线和主机内存；不连接设备，不取系统镜像、固件或密钥。
 
+本次实跑的命令、逐项结论、未通过的基线及剩余阻塞见 **[验证报告](VERIFICATION.md)**；机器可读的 [结果和摘要](verification.json) 可直接比对。
+
 ## 固定输入与运行
 
 在独立目录取得公开 Git 检出；把三者分别切换到 [inputs.toml](inputs.toml) 的完整提交。需要 Python ≥3.12、Git、Bash、C11/C++23、ASan/UBSan。推荐 Clang；上游官方配方使用 PATH 里的 cc、c++。相对路径从仓库根目录计算。省略 --mesa 时不会编译真实 shader_abi.h，不计作该项通过。
@@ -53,3 +55,11 @@ Mesa 宿主环境如已安装 SPIRV-Tools，原工具可能让 Meson 自动发�
 候选校正记录：原生测试曾 exit 0、自报 all passed，却产生 7 次 UBSan 诊断。构建门禁改为同时核对 exit 和 sanitizer 日志。候选 patch 固定正常情形下空 dynarray 的迭代、空 shader 的复制及非索引 draw 的有效位；fake-kernel 的普通 job 不再调用 sparse bind，真正 bind 仍完整验证。另将只为宿主服务的 Rig 所拥有的已注册调用、工作线程及全局 surface 注册在其拥有者销毁前收完；这不是设备内核修改。AIR/lavapipe 测试夹具的字节对齐显式使用无符号运算，避免 Clang 拒绝其 C++ 聚合初始化。原始失败记录不据后续单轮通过抹除。
 
 R10 独立候选保留 FC 寄存器、限幅与停机路径：单侧故障后，已观察到启动、已正常停机且该侧无故障的对端才可保留；调谐已失效、权限变化或归因不明时从严。失败侧 499ms 仍拒绝，500ms 后仅允许**新的显式请求**，不自动重放。宿主对计时/双侧组合、时钟回退做了测试，并将完整 FC 芯片模板编为 arm64e Mach-O 未链接对象。没有私有波形，没有完整链接 pulse.cpp，没有实际马达效果或强度证据。
+
+R05/R07/R08 的边界：FC 带宽接口拒绝 3841 和 5120 像素宽的提交，保持 3840 上限，不继承 OnePlus 的 5K60。VPU 取双方原本的 session 分配/查找与解码、编码出队函数，两实例共用 token 数值但各自只交付一次，关闭再用同槽不匹配旧 ID；未验证硬件中断到用户态整链或低延迟编码。Wi-Fi 已有的 DTIM→inactivity→PS-on 分派片段在两个 pin 字节相同，测试验证选择顺序，不重复移植；不据此宣称 AWDL/160MHz、GTK、实际固件或匹配对象可用。蓝牙把 1.0 “开始发送的 H4 帧遇到睡眠仍完整发送”用例合入 FC 现有测试，仍运行其 setup 取消、时钟票据超时及 resume 用例，不替换板级数据。
+
+### 目标对象与音频边界
+
+`lab.py --tm100 --system S --turnipmetal T --mesa M --objects-out NEW` 构建五个 arm64e Darwin MH_OBJECT，并用确定性归档生成 `libY700TM100Public.a`、逐文件 SHA-256 和目标参数（objects.json）；需要有 Darwin arm64e 目标的 clang、llvm-ar 与 llvm-nm，不要求 Apple 私有 SDK。只含 ArmSmmu4K 三个单元、PM4、RPMh 公共代码，不含测试桩，不是 KC、kext、Metal 插件或启动镜像。K1/haptic 的对象检查和宿主静态库均不混入这个归档。
+
+内置音频源接口的 `play` 保持 int16_t；FC 的 `pull` 为 int16_t*，1.0 改为 void*，真实设备的样本步长协议另行约定。两个独立翻译单元分别检查真实函数指针，运行 2/4 字节 mock 缓冲区边界及既有音量回调类型，不能当成 HDMI/DP/VAD、HAL 实际交付或 24-bit 音频就绪。色温/笔/144或30Hz/LLCC 保持原基线，不发布未经 FC 证明的属性。

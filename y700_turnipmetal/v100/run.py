@@ -22,7 +22,7 @@ A = G / 'Sm8750Gpu/adreno830'
 B = Path('drivers/board/erhai/gpu')
 SYSTEM = ('LICENSE', 'LICENSES', 'NOTICE', 'pins/turnipmetal.lock.toml', 'tests/host-tests.toml',
           'tools/build-support/turnipmetal.py', str(G), 'drivers/common/include',
-          'drivers/common/rpmh', 'drivers/soc/thermal', 'drivers/soc/ufs', 'drivers/soc/usb/Sm8750Dwc3/Sm8750Dwc3.cpp','drivers/soc/usb/Sm8750Dwc3/tests/usb_sleep_ask_host.cpp', str(B))
+          'drivers/common/rpmh', 'drivers/soc/thermal', 'drivers/soc/ufs', 'drivers/soc/video/VideoLoad.h','drivers/soc/video/VideoSession.h','drivers/soc/video/VideoEncSession.h','drivers/soc/video/Sm8750Video.cpp','drivers/soc/video/LICENSE','drivers/soc/audio/Sm8750Audio/AudioPcm.h','drivers/soc/video/VideoStreamState.h','drivers/soc/wifi/Sm8750Wifi/Sm8750Wifi.cpp','drivers/soc/bluetooth/tests/sleep_resume_host.cpp', 'drivers/soc/usb/Sm8750Dwc3/Sm8750Dwc3.cpp','drivers/soc/usb/Sm8750Dwc3/tests/usb_sleep_ask_host.cpp', str(B))
 TOK = ('kernel','page-tables','hazards','retirement','notifications','pipeline-variants','conformance','build-trees')
 
 
@@ -183,6 +183,14 @@ def check(args,d):
     run(os.environ.get('CLANGXX','clang++'),'-target','arm64e-apple-macos26','-std=c++17','-O2','-ffreestanding',
         '-fno-rtti','-fno-exceptions','-Wall','-Wextra','-Werror','-I',d/'y700_haptics','-c',
         HERE/'haptic-pair.cpp','-o',d/'haptic-pair.o')
+    import radio
+    radio.check(ROOT/'y700-macos',s,d,cxx)
+    import media
+    for flavor,code in [('fc',ROOT/'y700-macos'),('oneplus',s)]:
+        media.exercise(code/'drivers/soc/video',d/('video-'+flavor),HERE/'receipt.inc',cxx)
+        run(cxx,'-std=c++17',*flags,'-I',code/'drivers/soc/audio/Sm8750Audio','-DV100_AUDIO='+str(int(flavor=='oneplus')),
+            HERE/'audio-contract.cpp','-o',d/('audio-'+flavor))
+        run(d/('audio-'+flavor))
     run('python3','-B',HERE/'test_bundle.py',args.turnipmetal)
     env=dict(os.environ,TURNIPMETAL_DIR=str(t),PYTHONDONTWRITEBYTECODE='1')
     def suite(root,name):
@@ -210,6 +218,7 @@ def main():
     ap.add_argument('--turnipmetal',type=Path,required=True)
     ap.add_argument('--mesa',type=Path,help='exact locked Mesa for a real shader ABI compile')
     mode=ap.add_mutually_exclusive_group()
+    mode.add_argument('--objects-out',type=Path,help='new directory for real offline ARM64e GPU primitive objects and archive')
     mode.add_argument('--compiler-out',type=Path,help='new directory for the separately pinned AIR -> software Vulkan/lavapipe lab')
     ap.add_argument('--llvm',type=Path,help='LLVM 21.1.8 prefix with llvm-as, llvm-config, includes and static libraries')
     mode.add_argument('--backend-out',type=Path,help='new directory for the full pinned Mesa/Turnip host backend build and execution')
@@ -217,7 +226,7 @@ def main():
     ap.add_argument('--report-dir',type=Path,help='new directory to retain independent host suite logs/JSON')
     args=ap.parse_args()
     if args.llvm and not args.compiler_out: ap.error('--llvm belongs to --compiler-out')
-    if args.report_dir and (args.stage or args.backend_out or args.compiler_out): ap.error('--report-dir belongs to the paired host suite')
+    if args.report_dir and (args.stage or args.backend_out or args.compiler_out or args.objects_out): ap.error('--report-dir belongs to the paired host suite')
     if args.stage:
         dest=args.stage.absolute()
         if dest.exists() or dest.is_symlink(): fail('stage destination already exists')
@@ -229,6 +238,12 @@ def main():
             stage(args,tree)
             if dest.exists() or dest.is_symlink(): fail('stage destination appeared during export')
             tree.rename(dest)
+    elif args.objects_out:
+        import objects
+        with tempfile.TemporaryDirectory(prefix='y700-v100-objects-') as tmp:
+            folder=Path(tmp)
+            s,t=stage(args,folder)
+            objects.build(s,t,args.objects_out.resolve(),json.loads((folder/'candidate.json').read_text()))
     elif args.compiler_out:
         if not args.mesa or not args.llvm: ap.error('--compiler-out needs --mesa and --llvm')
         llvm=args.llvm.resolve(); out=args.compiler_out.resolve()

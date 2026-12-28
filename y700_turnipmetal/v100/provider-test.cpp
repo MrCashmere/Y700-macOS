@@ -41,7 +41,7 @@ int main() {
     CHECK((v.needOf(SM8750_BANDWIDTH_STORAGE)==Rate{0,storage_peak()}));
     CHECK(y700_bw_mode(3120,165,false)); y700_bw_abort_mode();
     CHECK(v.needOf(SM8750_BANDWIDTH_DISPLAY)==before);
-    CHECK(!y700_bw_dp(4000,1481,240) && v.needOf(SM8750_BANDWIDTH_EXTERNAL)==peer);
+    CHECK(!y700_bw_dp(3841,2160,60) && !y700_bw_dp(5120,2880,60) && v.needOf(SM8750_BANDWIDTH_EXTERNAL)==peer);
     CHECK(y700_bw_dp(0,0,0)); pass(Hold+1);
     CHECK(v.needOf(SM8750_BANDWIDTH_EXTERNAL).average==0 && v.needOf(SM8750_BANDWIDTH_DISPLAY).average==before.average);
     storage_drop(0);

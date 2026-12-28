@@ -1,0 +1,161 @@
+{
+  "date": "2026-12-28",
+  "scope": "public source-only host and freestanding target objects; no system redistribution/device connection",
+  "base": "7fd1e81b41c9795f7cb82776fdac843db0c66813",
+  "system": "4c19514fc7847b5dd0d81e6828c0347e28923fb3",
+  "turnipmetal": "ccfdb6065efaf92800ea349ca9f4d16937202f92",
+  "mesa": "410402205e4a54f6b596f30afbfa48903b2a574b",
+  "artifacts": {
+    "arm64e/libY700TM100Public.a": {
+      "bytes": 31728,
+      "sha256": "d1165d0e733ea00389d35248463b79ab6e75f0cf1adb51505c8681f48dafa2df"
+    },
+    "backend/host-compiler/libturnip.a": {
+      "bytes": 188068680,
+      "sha256": "ee5f1a6cce0c43efaa170d34f66b173f12fb8f454c1f1d30ea4e36e283c6fc76"
+    },
+    "backend/driver/libadreno.a": {
+      "bytes": 395775184,
+      "sha256": "12ec32f1c0c3d15d2184e4cd30d1b8bfd0bd083a43e7ea4d2eabe864bd51a9d3"
+    },
+    "backend/compile-shaders": {
+      "bytes": 48073896,
+      "sha256": "3f47b9d1d222e4b9bdc71f69b6f8eeae6b409041832a7f8ce7b51a4a1cd52035"
+    },
+    "backend/backend-test": {
+      "bytes": 107078008,
+      "sha256": "04b7ac52e90d11bffb0b1892c9720daba0171827dce04e7c61ec968c85551698"
+    },
+    "air/lab/compiler.so": {
+      "bytes": 70663488,
+      "sha256": "92fca5ca776db5178ba9ee4fe9840bd1e69216f5d631ea3d5038b9aebe7f7340"
+    },
+    "air/lab/gpu.so": {
+      "bytes": 57869960,
+      "sha256": "9f0062a22851062c20f956ef9f21de54e0d18c991887bafc315c8f69d3044c70"
+    }
+  },
+  "native_backend": {
+    "status": "PASS",
+    "exit": 0,
+    "sanitizer_lines": 0,
+    "seconds": 452.611
+  },
+  "air_lavapipe": {
+    "build": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 297.834
+    },
+    "air": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 95.077
+    }
+  },
+  "air_tests": 192,
+  "air_test_runtime_s": 94.653,
+  "generated_shaders": 17,
+  "same_arm64e_archive_two_clean_dirs": true,
+  "driver_contract": "BLOCKED: matching legal shared cache + unstripped linked Metal target",
+  "target_sdk_kc": "BLOCKED: authorized SDK/KDK + deployment-matched inputs, full branch-specific assembly and authorized FC assets",
+  "device": "NOT RUN: no device, no flash; no 9008, locked-BL, FU, multi-SKU or dual-system claims",
+  "historical": {
+    "base_main_push_ci": "failure; https://github.com/MrCashmere/Y700-macOS/actions/runs/52120009431; archived log unavailable, number of executed tests not inferred",
+    "baseline_backend": "suite exit zero but 7 UBSan diagnostics; strict audit counted 14 diagnostic/summary lines; FAIL",
+    "earlier_core": "gpu-device observed ASan fixture stack-use-after-scope after earlier green runs; kept FAIL for uncorrected run",
+    "baseline_compiler": "compiler.so linked; gpu.cpp rejected for standard C++ narrowing before gpu.so; not PASS"
+  },
+  "host_leak_check": "not claimed; inherited original gpu-device recipe and ptrace environment use detect_leaks=0; ASan+UBSan findings still fatal",
+  "paired_core_suites": {
+    "gpu-device": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 37.795
+    },
+    "gpu-bandwidth-votes": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 3.838
+    },
+    "gpu-sm8750-power": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 0.516
+    },
+    "gpu-sm8750-rpmh": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 1.422
+    },
+    "thermal-envelope-governor": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 6.047
+    },
+    "kernel": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 29.44
+    },
+    "page-tables": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 0.768
+    },
+    "hazards": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 0.867
+    },
+    "retirement": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 1.974
+    },
+    "notifications": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 1.571
+    },
+    "pipeline-variants": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 0.516
+    },
+    "conformance": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 8.425
+    },
+    "build-trees": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 0.115
+    }
+  },
+  "paired_core_summary": {
+    "passed": 13,
+    "reported_sanitizer_lines": 0,
+    "conformance_shaders_checked": 399,
+    "conformance_shaders_with_problems": 0,
+    "sm8750_power_checks": 505,
+    "additional_bundle_rejections": 14,
+    "additional_K1_combinations": 32
+  }
+}
