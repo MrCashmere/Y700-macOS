@@ -14,9 +14,9 @@ COMMON = ROOT/'y700-macos/drivers/common'
 DPU = ROOT/'y700-macos/drivers/soc/display/Sm8750Dpu'
 
 
-def restore_scale(out, body):
+def restore_scale(out, body, upstream_root=None):
     # Use the same layout and QSEED contracts as the TM03 producer.
-    upstream = ROOT.parent/'turnip-upstream-015/drivers'
+    upstream = (upstream_root if upstream_root is not None else ROOT.parent/'turnip-upstream-015')/'drivers'
     source = upstream/'soc/display'/DPU.name
     for name in ('DpuScale.h', 'DpuScaleLut.h', 'DpuUbwc.h'):
         shutil.copyfile(source/name, out/name)
@@ -101,7 +101,7 @@ def restore_scale(out, body):
     }''')
 
 
-def prepare(out):
+def prepare(out, *, upstream_root=None):
     out.mkdir()
     board = elden.panel(out)
     patch = elden.read('patches/v0.15.0-elden/02-display-dpu-backlight.patch')
@@ -118,7 +118,7 @@ def prepare(out):
     header.write_text(once(patch_display.capture(header.read_text()), 's = Snapshot();',
                            'static constexpr Snapshot clean{}; s = clean;'))
     if os.environ.get('Y700_TM03'):
-        header.write_text(restore_scale(out, header.read_text()))
+        header.write_text(restore_scale(out, header.read_text(), upstream_root))
     if os.environ.get('Y700_TM03_PANEL_144'):
         if not os.environ.get('Y700_TM03'):
             raise ValueError('144 Hz requires TM03')

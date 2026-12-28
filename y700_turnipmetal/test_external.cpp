@@ -141,7 +141,7 @@ struct NativeGopDisplay {
     bool extFlipPresent(Present,bool *retryCopy=nullptr);
     bool extCompressed(IOSurface *, IOSurface *,const gopcompose::Overlay &,Rect);
 };
-#include "ExtPresent.inc"
+#include "ExtPresentTest.inc"
 #include "test_stop.inc"
 
 int main() {

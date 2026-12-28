@@ -4,15 +4,19 @@ from pathlib import Path
 import os
 import subprocess as sp
 import tempfile
+import shutil
 
 import display
 from display import HERE
 from y700_powerkit import cold
 
 
-def test(out):
+def test(out, *, prepared=None, test_source=None):
     os.environ["Y700_TM03"] = "1"
-    cold.prepare(out)
+    if prepared is None:
+        cold.prepare(out)
+    else:
+        shutil.copytree(prepared, out)
     dpu = cold.DPU
     source = (out/"DpuSlices.cpp").read_text()
     start = source.index("void nightShiftUpdateLocked(bool replay, const char *why)\n{")
@@ -28,7 +32,7 @@ def test(out):
     (out/"PanelPower.inc").write_text(panel[start:panel.index("\n}\n", start)+3])
     for name, src, paths in (("power", HERE/"test_panel_power.cpp", [out]),
                              ("legacy", dpu/"tests/dpu_pcc_host.cpp", [dpu, out]),
-                             ("direct", HERE/"test_color.cpp", [out, dpu])):
+                             ("direct", test_source or HERE/"test_color.cpp", [out, dpu])):
         sp.run([os.environ.get('Y700_HOST_CXX','/usr/bin/clang++'), "-std=c++20", "-Wall", "-Wextra", "-Werror",
                 "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
                 *["-I"+str(p) for p in [*paths, dpu/"tests"]], src, "-o", out/name], check=True)

@@ -65,6 +65,7 @@ static void power(bool on) {
     assert(gDisplayOff != on && !gLock);
 }
 
+#ifndef Y700_COLOR_WORKER_FIXTURE_ONLY
 int main() {
     using namespace pcc;
     assert(!notify(true) && !gS.wake);
@@ -133,3 +134,4 @@ int main() {
     assert(composed.dspp[1].words.w[0][1] == 0x0400);
     std::puts("PASS TM03 location 9, first warm matrix, 32 step ramp, correction, both DSPPs, refusal and exact restore");
 }
+#endif

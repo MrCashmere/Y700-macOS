@@ -3,6 +3,7 @@
 from pathlib import Path
 import subprocess as sp
 import tempfile
+import os
 
 import display
 from display import GOP, HERE, ROOT
@@ -26,6 +27,9 @@ def test(work, source, sanitizer='address,undefined', *, external=False):
     finish = part('    if (aborted)   // no statistics', '    uint64_t ns;')
     done = part('    IOLockLock(fCopyLock);\n    fCopyThreadDone = true;', '\n}')
     stop = function('void NativeGopDisplay::stopCopies()')
+    # Same static_assert on Clang and GCC; only the host spelling differs.
+    worker = display.once(worker, '__is_trivially_destructible(BandPool)',
+                          'std::is_trivially_destructible_v<BandPool>')
     assert worker.count('__asm__ volatile("dsb sy" ::: "memory");') == 1
     worker = worker.replace('__asm__ volatile("dsb sy" ::: "memory");',
                             'std::atomic_thread_fence(std::memory_order_seq_cst);')
@@ -75,7 +79,7 @@ def test(work, source, sanitizer='address,undefined', *, external=False):
     (work/'Worker.inc').write_text(worker + stop)
     (work/'Dispatch.inc').write_text(geometry + copy + finish)
     exe = work/'test_bands'
-    sp.run(['clang++', '-std=c++20', '-O1', '-Wall', '-Wextra', '-Werror', '-pthread',
+    sp.run([os.environ.get('Y700_HOST_CXX','clang++'), '-std=c++20', '-O1', '-Wall', '-Wextra', '-Werror', '-pthread',
             '-fsanitize='+sanitizer, '-fno-sanitize-recover=all',
             '-I', work, '-I', I, *flags, HERE/'test_bands.cpp', '-o', exe], check=True)
     sp.run([exe], check=True, timeout=45)

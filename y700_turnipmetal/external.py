@@ -612,11 +612,17 @@ extern "C" bool y700_bw_dp(uint32_t width, uint32_t vt, uint32_t hz) {
     # strongest memory fence, only in the test's private include; the staged
     # production Dma.inc retains the actual device DSB SY.
     import platform
+    present=(HERE/'ExtPresent.inc').read_text()
     if platform.machine() not in ('arm64','aarch64'):
+        # The cached-cursor branch belongs to another included source. Keep
+        # its device fence in production; model the RAM boundary in the host fixture only.
+        present=once(present, '__asm__ volatile("dsb sy" ::: "memory");',
+                     '__atomic_thread_fence(__ATOMIC_SEQ_CST);')
         dma=once((HERE/'Dma.inc').read_text(), '__asm__ volatile("dsb sy" ::: "memory");',
                  '__atomic_thread_fence(__ATOMIC_SEQ_CST);')
         (work/'DmaHost.inc').write_text(dma)
         body=once(body,'#include "Dma.inc"','#include "DmaHost.inc"')
+    (work/'ExtPresentTest.inc').write_text(present)
     (work/'dp_model.inc').write_text(stubs+body)
     common = ROOT/'y700-macos/drivers'
     flags = ['-std=c++20', '-O1', '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
