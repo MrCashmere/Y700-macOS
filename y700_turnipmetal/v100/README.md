@@ -41,3 +41,15 @@ Mesa 宿主环境如已安装 SPIRV-Tools，原工具可能让 Meson 自动发�
 * K1 浮动键盘仍为本机实现。延迟归还焦点的回调携带代数；视图隐藏、撤权、切换原生模式或接收者结束时取消，新窗口不会被旧回调恢复。没有读取目标编辑框、不读取用户键入文本，不执行 Apple 输入法或替换为 donor K2。测试编译完整 Keyboard.m→arm64 Mach-O 可重定位对象；未运行 macOS 图形会话、未证明只读输入框交互或中文输入法可用。
 * GPU 表固定的是 **Y700 基线所使用的源文件**，并不代表所有编目内容都来自 FC 实测。头文件本身注明 OPP 等历史上来自 OnePlus Android/Linux。仅 639 的 SoC ID 和四份模型级固件的长度/摘要通过源代码合同；未包含固件、未从本候选证明 FC 校准正确，更不推导 FU。
 * `--stage` 成功才公布新源目录，错误 pin 不留下可被误当作结果的半成品，已有目标目录拒绝覆盖。provenance/、soc/、turnipmetal/、mesa/docs/license.rst 和独立组件 LICENSE 保存来源与条款，文件原有 SPDX/归属继续有效。勿向仓库提交 SDK、系统/设备镜像、私有调谐和签名材料。
+
+### 五层证据不可互换
+
+1. `lab.py --tm100 --system S --turnipmetal T --mesa M --report-dir NEW`：真实配对代码 / 真实板级调用点，模拟内存、总线及中断。子套件分别留日志及 suites.json；任一失败，整体失败。
+2. 同一入口改用 `--backend-out NEW`：编译固定 Mesa / Turnip Linux 本机构建，编译 shader，运行 C++ backend-test 与 fake kernel。原工具 exit=0 或 `all passed` 不能掩盖 ASan/UBSan。
+3. 同一入口改用 `--compiler-out NEW --llvm /path/to/llvm-21`：需 21.1.8 静态库、llvm-as 和 libdrm 等开源工具；构建 compiler.so 与同一 Mesa 的 lavapipe，再跑完整 AIR unittest。不是 Apple dylib。候选保留原始例程，其合法测试固定在本机软件 Vulkan。
+4. 运行系统的 Objective-C driver-contract：在固定 T 从 matched 27.x 获合法共享缓存和同次链接的未剥符号 Metal driver，再单独运行 `python3 tests/driver_contract.py SHARED_CACHE_DIRECTORY METAL_DRIVER`。bundle.py 不替代该测试。
+5. 26C62/26C91 的完整 kernel collection、实际系统组装及 FC/FU 设备验收独立。需要授权且版本相配的 SDK/KDK、系统与板级材料、物理设备验证；上述任一层都不能代替，不声称锁 BL/9008/双系统/多容量。
+
+候选校正记录：原生测试曾 exit 0、自报 all passed，却产生 7 次 UBSan 诊断。构建门禁改为同时核对 exit 和 sanitizer 日志。候选 patch 固定正常情形下空 dynarray 的迭代、空 shader 的复制及非索引 draw 的有效位；fake-kernel 的普通 job 不再调用 sparse bind，真正 bind 仍完整验证。另将只为宿主服务的 Rig 所拥有的已注册调用、工作线程及全局 surface 注册在其拥有者销毁前收完；这不是设备内核修改。AIR/lavapipe 测试夹具的字节对齐显式使用无符号运算，避免 Clang 拒绝其 C++ 聚合初始化。原始失败记录不据后续单轮通过抹除。
+
+R10 独立候选保留 FC 寄存器、限幅与停机路径：单侧故障后，已观察到启动、已正常停机且该侧无故障的对端才可保留；调谐已失效、权限变化或归因不明时从严。失败侧 499ms 仍拒绝，500ms 后仅允许**新的显式请求**，不自动重放。宿主对计时/双侧组合、时钟回退做了测试，并将完整 FC 芯片模板编为 arm64e Mach-O 未链接对象。没有私有波形，没有完整链接 pulse.cpp，没有实际马达效果或强度证据。

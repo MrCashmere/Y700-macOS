@@ -12,6 +12,7 @@ import subprocess as sp
 import tarfile
 import tempfile
 import tomllib
+import strictlog
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -69,6 +70,34 @@ def stage(args, folder):
     text=backend.read_text()
     if text.count(needle)!=1: fail('unexpected Mesa build recipe')
     backend.write_text(text.replace(needle,"'spirv-tools=disabled display-info=disabled xlib-lease=disabled default_library=static'"))
+    # Do not run the sparse-bind handler for ordinary non-bind jobs. Bind
+    # admission already rejects zero ranges. No skipping checks for bind jobs.
+    fake=t/'tests/backend/fake_kernel.cpp'
+    data=fake.read_text()
+    needle='        bind(job);'
+    if data.count(needle)!=1: fail('fake-kernel dispatch changed')
+    fake.write_text(data.replace(needle,'        if (!job.ranges.empty()) bind(job);'))
+    patch='9001-fc-empty-work.patch'
+    shutil.copyfile(HERE/patch,t/'mesa'/patch)
+    series=t/'mesa/series'
+    series.write_text(series.read_text().rstrip()+'\n'+patch+'\n')
+    # Clang correctly rejects implicit narrowing in a designated initializer.
+    # bit_size is unsigned; keep its byte-alignment calculation unsigned too.
+    gpu_lab=t/'tests/compiler/gpu.cpp'; body=gpu_lab.read_text()
+    expr='.align_mul = op->def.bit_size / 8)'
+    if body.count(expr)!=1: fail('software shader lab alignment site changed')
+    gpu_lab.write_text(body.replace(expr,'.align_mul = op->def.bit_size / 8u)'))
+    # The public Rig is a process-global singleton (surface registry and
+    # service callbacks), but its backing storage is per-test. Release that
+    # registry and join registered host workers before the owning scope ends.
+    # Never apply this fixture change to production kernel source.
+    rig=t/'tests/kernel/GpuRig.h'; body=rig.read_text()
+    init='        current()=this;'
+    fini='    ~Rig() {rings.stop();while(HostRunCalls(true)) {}}   /* no call comes later */'
+    if body.count(init)!=1 or body.count(fini)!=1: fail('unrecognized host fixture lifetime')
+    rig.write_text(body.replace(init,'        CHECK(!current()); current()=this;').replace(fini,
+        '    ~Rig() {rings.stop();while(HostRunCalls(true)) {} surfaces().clear(); '
+        'while(HostRunCalls(true)) {} HostShutdown(); CHECK(current()==this); current()=nullptr;}'))
     board = PINS['board']
     for name,key in [('ErhaiGpuInputs.h','gpu_tables'),('StockFirmware.h','stock_firmware_header')]:
         p=ROOT/'y700-macos/drivers/soc/gpu/erhai'/name
@@ -103,6 +132,8 @@ def stage(args, folder):
     usb_unit=usb.stage(ROOT,s,folder/'y700_dwc3')
     import keyboard
     key_unit=keyboard.stage(ROOT,HERE,folder/'y700_k1')
+    import haptic
+    haptic_chip,haptic_unit=haptic.stage(ROOT,HERE,folder/'y700_haptics')
     # Preserve third-party provenance even in isolated source directories.
     notices=folder/'provenance'; notices.mkdir()
     for n in ('LICENSE','NOTICE'):
@@ -114,8 +145,8 @@ def stage(args, folder):
         'status':'source-only; not bootable or device validated',
         'inputs':PINS,'gpu_abi_sha256':digest(t/'gpu_abi.h'),
         'shader_abi_sha256':digest(t/'shader_abi.h'),
-        'mesa_recipe_sha256':digest(backend),'board_glue_sha256':digest(glue),'five_slot_header_sha256':digest(vote_header),
-        'fc_k1_sha256':digest(key_unit),'fc_usb_sleep_sha256':digest(usb_unit),'display_adapter_sha256':digest(display/'v100/SplitScanout.h')},indent=2)+'\n')
+        'mesa_patch_sha256':digest(t/'mesa'/patch),'fake_kernel_sha256':digest(fake),'gpu_lab_sha256':digest(gpu_lab),'host_rig_sha256':digest(rig),'mesa_recipe_sha256':digest(backend),'board_glue_sha256':digest(glue),'five_slot_header_sha256':digest(vote_header),
+        'haptic_pair_sha256':digest(haptic_chip),'haptic_pulse_sha256':digest(haptic_unit),'fc_k1_sha256':digest(key_unit),'fc_usb_sleep_sha256':digest(usb_unit),'display_adapter_sha256':digest(display/'v100/SplitScanout.h')},indent=2)+'\n')
     return s,t
 
 
@@ -147,17 +178,30 @@ def check(args,d):
     usb.exercise(ROOT,s,d/'y700_dwc3',d,cxx)
     import keyboard
     keyboard.exercise(HERE,d/'y700_k1',d,cc)
+    run(cxx,'-std=c++17',*flags,HERE/'haptic-test.cpp','-o',d/'haptic-test')
+    run(d/'haptic-test')
+    run(os.environ.get('CLANGXX','clang++'),'-target','arm64e-apple-macos26','-std=c++17','-O2','-ffreestanding',
+        '-fno-rtti','-fno-exceptions','-Wall','-Wextra','-Werror','-I',d/'y700_haptics','-c',
+        HERE/'haptic-pair.cpp','-o',d/'haptic-pair.o')
     run('python3','-B',HERE/'test_bundle.py',args.turnipmetal)
     env=dict(os.environ,TURNIPMETAL_DIR=str(t),PYTHONDONTWRITEBYTECODE='1')
     def suite(root,name):
         recipe,=[x['run'] for x in tomllib.loads((root/'tests/host-tests.toml').read_text())['test'] if x['name']==name]
         out=d/('test-'+name); out.mkdir()
         print('RUN',name,flush=True)
-        run('bash','-eo','pipefail','-c',recipe,cwd=root,env=dict(env,OUT=str(out)))
+        log=report/(name+'.log')
+        results[name]=strictlog.execute(['bash','-eo','pipefail','-c',recipe],log,cwd=root,env=dict(env,OUT=str(out)),timeout=600)
+        print(name,results[name],flush=True)
+        (report/'suites.json').write_text(json.dumps(results,indent=2)+'\n')
+    report=args.report_dir.resolve() if args.report_dir else d/'logs'
+    report.mkdir(parents=True,exist_ok=False)
+    results={}
     for name in ('gpu-device','gpu-bandwidth-votes','gpu-sm8750-power','gpu-sm8750-rpmh','thermal-envelope-governor'):
         suite(s,name)
     for name in TOK:
         suite(t,name)
+    failed=[name for name,x in results.items() if x['status']!='PASS']
+    if failed: fail('host lanes failed: '+', '.join(failed)+' (use --report-dir NEW to retain every log)')
 
 
 def main():
@@ -166,9 +210,14 @@ def main():
     ap.add_argument('--turnipmetal',type=Path,required=True)
     ap.add_argument('--mesa',type=Path,help='exact locked Mesa for a real shader ABI compile')
     mode=ap.add_mutually_exclusive_group()
+    mode.add_argument('--compiler-out',type=Path,help='new directory for the separately pinned AIR -> software Vulkan/lavapipe lab')
+    ap.add_argument('--llvm',type=Path,help='LLVM 21.1.8 prefix with llvm-as, llvm-config, includes and static libraries')
     mode.add_argument('--backend-out',type=Path,help='new directory for the full pinned Mesa/Turnip host backend build and execution')
     mode.add_argument('--stage',type=Path,help='new source-only output directory instead of tests')
+    ap.add_argument('--report-dir',type=Path,help='new directory to retain independent host suite logs/JSON')
     args=ap.parse_args()
+    if args.llvm and not args.compiler_out: ap.error('--llvm belongs to --compiler-out')
+    if args.report_dir and (args.stage or args.backend_out or args.compiler_out): ap.error('--report-dir belongs to the paired host suite')
     if args.stage:
         dest=args.stage.absolute()
         if dest.exists() or dest.is_symlink(): fail('stage destination already exists')
@@ -180,6 +229,24 @@ def main():
             stage(args,tree)
             if dest.exists() or dest.is_symlink(): fail('stage destination appeared during export')
             tree.rename(dest)
+    elif args.compiler_out:
+        if not args.mesa or not args.llvm: ap.error('--compiler-out needs --mesa and --llvm')
+        llvm=args.llvm.resolve(); out=args.compiler_out.resolve()
+        version=sp.check_output([llvm/'bin/llvm-config','--version'],text=True).strip()
+        if version!='21.1.8' or not (llvm/'lib/libLLVMBitReader.a').is_file(): fail('LLVM 21.1.8 static toolchain required')
+        if git(args.mesa,'rev-parse','HEAD').decode().strip()!=PINS['mesa']['commit']: fail('wrong Mesa checkout')
+        out.mkdir(parents=True,exist_ok=False)
+        with tempfile.TemporaryDirectory(prefix='y700-v100-air-') as tmp:
+            _,t=stage(args,Path(tmp)); lab=out/'lab'
+            env=dict(os.environ,METAL_COMPILER_LAB=str(lab),LLVM_AS=str(llvm/'bin/llvm-as'),
+                     LLVM=str(llvm),PATH=str(llvm/'bin')+os.pathsep+os.environ['PATH'],PYTHONDONTWRITEBYTECODE='1')
+            result={}
+            for part,argv in [('build',['python3','-B',t/'tests/compiler/build.py',args.mesa.resolve(),llvm,lab]),
+                              ('air',['python3','-B','-m','unittest','discover','-s','tests/compiler'])]:
+                result[part]=strictlog.execute(argv,out/(part+'.log'),env=env,cwd=t)
+                (out/'compiler-result.json').write_text(json.dumps(result,indent=2)+'\n')
+                if result[part]['status']!='PASS': fail('AIR '+part+' failed, see compiler-result.json')
+        print('PASS AIR -> software Vulkan host lab; not an Apple Metal driver execution')
     elif args.backend_out:
         if not args.mesa: ap.error('--backend-out needs --mesa')
         if git(args.mesa,'rev-parse','HEAD').decode().strip()!=PINS['mesa']['commit']: fail('wrong Mesa checkout')
@@ -188,7 +255,9 @@ def main():
         with tempfile.TemporaryDirectory(prefix='y700-v100-backend-') as tmp:
             _,t=stage(args,Path(tmp))
             env=dict(os.environ,OUT=str(out),METAL_MESA_SOURCE=str(args.mesa.resolve()),PYTHONDONTWRITEBYTECODE='1')
-            run('python3','-B',t/'tests/backend/run.py',env=env,timeout=7200)
+            r=strictlog.execute(['python3','-B',t/'tests/backend/run.py'],out/'backend.log',env=env)
+            (out/'backend-result.json').write_text(json.dumps(r,indent=2)+'\n')
+            if r['status']!='PASS': fail('native backend failed exit/sanitizer gate; see backend-result.json and backend.log')
         print('PASS pinned native backend/host compiler, fake kernel; not the macOS bundle')
     else:
         with tempfile.TemporaryDirectory(prefix='y700-v100-') as tmp: check(args,Path(tmp))

@@ -1,0 +1,37 @@
+Subject: [FC public candidate] avoid operations on empty collections and unused draw fields
+Origin: pinned Mesa after the official TurnipMetal patch series.
+Files retain their original Mesa/Freedreno notices and licenses.
+--- a/src/util/u_dynarray.h
++++ b/src/util/u_dynarray.h
+@@ -260,7 +260,7 @@
+ 
+ #define util_dynarray_foreach(buf, type, elem) \
+    for (type *elem = (type *)(buf)->data; \
+-        elem < (type *)((char *)(buf)->data + (buf)->size); elem++)
++        elem != NULL && elem < (type *)((char *)(buf)->data + (buf)->size); elem++)
+ 
+ #define util_dynarray_foreach_reverse(buf, type, elem)          \
+    if ((buf)->size > 0)                                         \
+--- a/src/freedreno/vulkan/tu_shader.cc
++++ b/src/freedreno/vulkan/tu_shader.cc
+@@ -3275,7 +3275,8 @@
+    if (tu_cs_alloc(cs, variant->info.size / 4, 1, &memory) != VK_SUCCESS)
+       return 0;
+ 
+-   memcpy(memory.map, variant->bin, variant->info.size);
++   if (variant->info.size)
++      memcpy(memory.map, variant->bin, variant->info.size);
+    return memory.iova;
+ }
+ 
+--- a/src/freedreno/vulkan/tu_cmd_buffer.cc
++++ b/src/freedreno/vulkan/tu_cmd_buffer.cc
+@@ -9498,7 +9498,7 @@
+    uint32_t initiator =
+       CP_DRAW_INDX_OFFSET_0_PRIM_TYPE(primtype) |
+       CP_DRAW_INDX_OFFSET_0_SOURCE_SELECT(src_sel) |
+-      CP_DRAW_INDX_OFFSET_0_INDEX_SIZE(static_cast<enum a4xx_index_size>(cmd->state.index_size)) |
++      (src_sel == DI_SRC_SEL_DMA ? CP_DRAW_INDX_OFFSET_0_INDEX_SIZE(static_cast<enum a4xx_index_size>(cmd->state.index_size)) : 0) |
+       CP_DRAW_INDX_OFFSET_0_VIS_CULL(USE_VISIBILITY);
+ 
+    if (cmd->state.shaders[MESA_SHADER_GEOMETRY]->variant)
