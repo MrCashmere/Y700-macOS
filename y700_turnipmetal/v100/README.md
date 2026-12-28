@@ -97,3 +97,15 @@ R05/R07/R08 的边界：FC 带宽接口拒绝 3841 和 5120 像素宽的提交�
 ### 真实目标合同的合法输入
 
 [固定 Apple SDK/KDK/部署 KC 及真实 driver-contract 入口](TARGET_REQUIREMENTS.md) 列出各自具体身份（KDK工具25F84 不等于 desktop26C91），只在提供真实授权匹配文件时运行。bundle生产内容门强制官方SDKSettings pin；独立 cache manifest 及真实arm64e链接驱动拒绝错版本/漏项，仍非动态运行或签名/启动证明。
+
+
+### 旧译器完全离线重放（仅旧FC参考）
+
+```text
+# 显式可选的公共锁定依赖准备：单独目录、只获取公开依赖，不运行测试
+python3 -B y700_turnipmetal/v100/reference_legacy_metal.py --translator FIXED_OLD_TRANSLATOR --cargo-home DEDICATED_CACHE --prepare-cache --out NEW_PREPARE_REPORT
+# 默认严格离线：使用已预填缓存，故意为空/错归档立即拒绝
+python3 -B y700_turnipmetal/v100/reference_legacy_metal.py --translator FIXED_OLD_TRANSLATOR --cargo-home DEDICATED_CACHE --icd PINNED_LAVAPIPE_JSON --icd-library PINNED_LIBVULKAN_LVP_SO --out NEW_REPLAY_REPORT
+```
+
+原12项真实旧测试已由两个严格独立离线执行闭环；资源失败原记录保留，`--lane` 只用于失败独立lane的新目录重试、不宣称另一组跑过。具体工具与ICD SHA以及原日志见 [RESIDUAL](RESIDUAL.md)。

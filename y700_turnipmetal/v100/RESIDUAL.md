@@ -30,3 +30,10 @@
 在当前候选分支原样 **`bash check.sh` exit=0**，日志 SHA256 `1af06c187233d1e3700263775b1cf815a25d335b75648b52caef1c8434210b2`。原正常启动/系统镜像脚本、默认生产入口没有更换。另原样执行 `lab.py --tm03 --host-only`：**本分支与原7fd1e81独立 checkout 都报完全相同的 `/usr/bin/clang++` FileNotFoundError**，同一未改的 refresh.py SHA256 `89a84865795d133416ca2f7a5785d18c2eaa8997e18e67f6c036fc50d42b1cd8`。Linux 当前是隔离的 Clang 安装路径；没有篡改生产的 macOS 目标指令或隐藏该失败。真实 Mac 合法 SDK 环境仍需跑原完整 host-only 及之后的目标链接。本轮配对核心完整日志 SHA256 `8a3e46ae8202ee1d1ceaa9ab5344e6620eccc1d662cd13f1a72dc5f323e98832`。
 
 目标 Apple SDKSettings 锁为官方 OnePlus 与FC原库一致的 `5129596158c8ed65953feb9f40eac98e74c8e4fcf5acb5629a0642f3f65663ff`（Xcode 26.1 MacOSX26.1.sdk）；三项缺失/错误身份反例已拒绝。目标需要合法 Xcode SDK、与部署 build 匹配的 KDK/KC、系统 dyld cache、完整目标 Metal driver 和原厂 FC 输入。不存在以模型通过冒充这些材料的选项。
+
+
+### 严格独立默认离线复验的再次闭环
+
+此前旧译器12项实际 direct bounded 测试全过，但复现入口原本先在线fetch，测试本体离线不等于整个默认命令离线。现拆为独立显式 `--prepare-cache` 公共依赖获取（非测试）和默认完全离线 replay；前者只在用户选择/授权时进行。固定 nightly 2026-09-05 的 Rust/Cargo/llvm-as 实际三工具SHA、FC基线patch及所有patch SHA、Cargo.lock、Debian CPU lavapipe原JSON/实际共享对象SHA（绝对路径绑定）；预置专用 `--cargo-home` 42个实际registry归档逐个核对Cargo.lock校验和，复制归档+索引到新目录，不采用原已解包源码、用户Cargo config或自动fetch。空cache与假ash归档均在导出任何源前明确拒绝、exit1；实际offline metadata PASS。
+
+新的默认两lane尝试保留原记录：并发阶段编译 runtime 被系统SIGKILL9、Cargo101、未进入原5项测试；另一lane在同一严格入口独立真实编译3m58s并执行5+2个确切原用例，全PASS/0 ignored。随后全部其它重编译结束，使用新目录、相同固定公开源/42归档及工具、`--lane unheld-colors` 串行完整构建4m55s，实际5个原用例全部PASS/0 ignored (0.47s)。故**两次独立严格复验合计12个原用例均通过**，第一默认两组同时跑的原FAIL不字面改绿，fresh单lane仅标PASS_SINGLE_LANE。逐项名称、真实log SHA、命令、metadata、原失败、未联网闭环在 `coverage/results.json` 的 legacy_replay_strict_offline。不是本候选新 AIR/Metal4 运行时的重复计数。合成接收记录解析5个错误反例只证明严格拒绝，不计真实shader测试。

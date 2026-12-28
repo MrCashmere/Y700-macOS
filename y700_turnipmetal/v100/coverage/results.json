@@ -777,5 +777,237 @@
       "external_max_width": 3840,
       "topology_generation_changes": "fail closed via original confirmed drain; fixed FC QHD240 DSC unchanged"
     }
+  },
+  "legacy_replay_strict_offline": {
+    "status": "PASS both independent original lanes in separate strict executions; not one default all-pass attempt",
+    "exact_total": 12,
+    "pin": "46e7cc96a284150bdf19b4a6a7890b0a8bc0ef71",
+    "fc_patch_base": "7fd1e81b41c9795f7cb82776fdac843db0c66813",
+    "rust": "rustc 1.100.0-nightly (0ed41eb41 2026-09-04)",
+    "tools": {
+      "bin/rustc": "886720b1dcdfd45e9113265b4e884c9b2ca421b98d54582a2bad9bca387c955e",
+      "bin/cargo": "191f2281b92a06b259a1c74325b486fa081a9ce4fbc4d982c1326a3a5ede2268",
+      "lib/rustlib/x86_64-unknown-linux-gnu/bin/llvm-as": "57bdd9fdeea7f009c06423e06e50ebd47e25f2b8d8b42957e5067753672eda99"
+    },
+    "cargo_lock_sha256": "fa01689836917662082669042077c32c4fc46f2d57d04593fd13794005cc095e",
+    "patches": {
+      "main-optimizations-on-development-46e7cc96.patch": "2ad0466e8439254d435986056cf34466f5a6021648d5c4e1333b1965c517b7ce",
+      "rate-map-buffer-reflection.patch": "fa6c30b8398f7a8a1c489c8a03993c36a036e8621f1cab4efa28532b0fa2c227",
+      "opaque-indirect-pointer-reflection.patch": "334ded08ba78272a76b7832752d9086567b16e823e1fb10fa5d27d0f5feef5c7",
+      "identity-texture-swizzle.patch": "565a4d96449bf5ab5bb337c35f18795dd680dfaa3bbb8c04b5c0cc2b5f6d37a0",
+      "sixteen-mib-memory-blocks.patch": "995c80a6d0e1c2fa594ece0bd3af1c1871d139f190bd83fca85d525556fedc53",
+      "hold-back-and-trim-kept-memory.patch": "ed4281010da35381cce33fe5b2ce33d549c4dae90d946cd35f7ebb2ff0d285a0",
+      "skip-released-copies.patch": "e07fd696c623ce85ba907b031960844e3d385ee575e1ae0d782225feb5b85a4e",
+      "reimport-partly-held-pages-where-imports-pin-apart.patch": "fd9c678e946aa055fcbfca6de01f46c78fc5ffe46c3fafcd357ed850ec767df5",
+      "iosurface-alignment-is-what-the-runtime-takes.patch": "dbb4f022df7c4ec0155b31bc15358a825efcfbe7702ab61c15f45c8577359983",
+      "metal-runtime-worker-start.patch": "583d8a9784ad47e98d3b060357cbcd5c43bf4f8c99f9d12f8b0ee69492c39a02",
+      "metal-scheduled-on-submit.patch": "b4ffaf287fe30095f6d9ff332d3127fa4701f10c8f968b2a916c1966bcfaf658",
+      "metal-failed-cb-runtime.patch": "7845e953354351259591a10632b85ff994d32f044451311ea3e2b56cfb657edb",
+      "metal-submit-batch-bookkeeping.patch": "9e2e63e158a8f8662acd98af40e61606662dc46a136ffcdf56a2077c951766ea",
+      "texture-barrier-is-a-render-target-barrier.patch": "4967e89b74c471ad8969117a033880a79bad61b761c5d6a4f40ccec27d7cd164",
+      "indirect-argument-buffer-layout.patch": "05405cc8272efd385a9f62bdc68fa4da6528e63b4805f919f7af7f8e4d8a01b0",
+      "tighten-partial-pass-render-area.patch": "4c36e0a06b6d2555235634ee8624ae0bfdb9cf2b97e13d235886e0dded086f3c",
+      "simdgroup-matrix-shuffle-xor.patch": "8808f4727201b7aebbbdb7b25b1c1b0c942299085e8f425c9c20d50f07c39700",
+      "host-in-place-tile-store-bounds.patch": "891844399c8244c7d2fde9097ac8eacf966575a3ce9dfcb7edcc44645a9081d1",
+      "ycbcr-in-place-codes-and-read.patch": "1ec2e95f91a3b9c83118db8db9adc65787d5f10c04005f1349ba7ca904ebcb3e",
+      "reclaim-preallocated-and-ahead-blocks.patch": "39f61967e20f8732a500b28186331ee7c69e63305020b3c2a04788f652a4749d",
+      "metal-wake-room-waiter.patch": "3db6f286489eb0e62c626df511034816414e1cf2c08801c5f71bd70180bb517e",
+      "unheld-memoryless-colors-left-out.patch": "1766827f9b95d547f88ce2e603726a9d04e87482f47e5bde76e873086d1ddea3",
+      "adreno-830-dont-care-store.patch": "0628e579d92acb340faafcec2d3f4d072e5e14fa619ebd77eec09bf879391eab",
+      "metal-varyings-map-infinities.patch": "55b052a6d1c8bdd9d73b26792baf5df51bd3d666f5010c2ef478ad29db140714",
+      "metallib-format-2-2.patch": "8148817eafc6614518066b73eb10d85d2c5468a8b385bf0ce06b2695bb40e3e5",
+      "struct-array-reference.patch": "1b3d49da482078e81d6e08ef32fba11ad4639534a0189da81a9dd174ac974cd1",
+      "color-raster-order-groups-take-the-fetch-order.patch": "63b7432b8555d28876bf650a07d925e007216b391d7b7fde2f8f5dfbdb8dc8d8",
+      "slot-textures-through-argument-samplers.patch": "1bb54cd8bb0693aead0e9843ffef2f472795a76f02c20c05cd56adc10ff73ebd"
+    },
+    "cache_archives": {
+      "cc-1.16.0.crate": "7739e4728d64ba8d226aaa7b43327ae0f9c96845bd55e846e2611132900b3be4",
+      "syn-3.0.12.crate": "b72eeaa69e2cd64084ba427a92c2838858189ee7942021345e2e5cedf20f3ae5",
+      "bitflags-2.13.2.crate": "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06",
+      "digest-0.11.3.crate": "f1dd6dbb5841937940781866fa1281a1ff7bd3bf827091440879f9994983d5c2",
+      "crypto-common-0.2.2.crate": "ce6e4c961d6cd6c9a86db418387425e8bdeaf05b3c8bc1411e6dca4c252f1453",
+      "wait-timeout-0.2.1.crate": "09ac3b126d3914f9849036f826e054cbabdc8519970b8998ddaf3b5bd3c65f11",
+      "memchr-2.8.4.crate": "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36",
+      "cpufeatures-0.3.2.crate": "792875f53bfca91efff5671af88fdc4e2522c9f2252002f23045316c3aaaba4f",
+      "find-msvc-tools-0.1.18.crate": "4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1",
+      "once_cell-1.21.4.crate": "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50",
+      "itoa-1.0.19.crate": "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4",
+      "serde_core-1.0.230.crate": "10d1b8f4d9b0d838d1d99669695e4f1624eee663c864b8082bf19e9ee97d9d28",
+      "serde-1.0.230.crate": "8437a8b4601ee770ce0c773480d21c760ee62f8fd64acfa662c4ab70a984f7a9",
+      "quote-1.0.47.crate": "1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001",
+      "vcpkg-0.2.15.crate": "accd4ea62f7bb7a82fe23066fb0957d48ef677f6eeb8215f372f52e48bb32426",
+      "ahash-0.8.17.crate": "ee2b2e91eb5db869ce567ad25f44ac14e1e3d1017d9866214b4314c108909860",
+      "smallvec-1.16.7.crate": "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b",
+      "hashlink-0.9.1.crate": "6ba4ff7128dee98c7dc9794b6a411377e1404dba1c97deb8d1a55297bd25d8af",
+      "proc-macro2-1.0.113.crate": "00f528c9ee4b908f08eb962dc889d0131b4f10de6eecd9e83c18fbaee1bef229",
+      "libsqlite3-sys-0.30.1.crate": "2e99fb7a497b1e3339bc746195567ed8d3e24945ecd636e3619d20b9de9e9149",
+      "hashbrown-0.14.5.crate": "e5274423e17b7c9fc20b6e7e208532f9b19825d82dfd615708b70edd83df41f1",
+      "zmij-1.0.23.crate": "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b",
+      "serde_derive-1.0.230.crate": "b0ae7ca74a3d1f19b1f0505dd53c9be96d8f4b54175516764124da7422cfb85e",
+      "libloading-0.8.9.crate": "d7c4b02199fee7c5d21a5ae7d8cfa79a6ef5bb2fc834d6e9058e89c825efdc55",
+      "fallible-streaming-iterator-0.1.9.crate": "7360491ce676a36bf9bb3c56c1aa791658183a54d2744120f27285738d90465a",
+      "hybrid-array-0.4.16.crate": "bddab54b28b8a2c2c8b5c976a5a325b3f166910cf5b0f64f0a415e9317072a89",
+      "shlex-2.0.1.crate": "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba",
+      "version_check-0.9.5.crate": "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a",
+      "syn-2.0.119.crate": "872831b642d1a07999a962a351ed35b955ea2cfc8f3862091e2a240a84f17297",
+      "pkg-config-0.3.34.crate": "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548",
+      "zerocopy-0.8.66.crate": "cba8a86aee14fc8cc6c208af60854b3d4ab7185a9a369a12c648faa2716ff42a",
+      "ash-0.38.0+1.3.281.crate": "0bb44936d800fea8f016d7f2311c6a4f97aebd5dc86f09906139ec848cf3a46f",
+      "cfg-if-1.0.5.crate": "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600",
+      "sha2-0.11.3.crate": "820083d430c52864bf834423fc988cbcf61685d6f9d22a765a64e3f6cfe3521c",
+      "typenum-1.20.1.crate": "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20",
+      "libc-0.2.192.crate": "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308",
+      "block-buffer-0.12.3.crate": "43e7eabd7bc4da18c621ff9b7b3c6709f373bc4894616cdc37a72d4cf98b5e88",
+      "base64-0.22.1.crate": "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6",
+      "serde_json-1.0.157.crate": "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc",
+      "rusqlite-0.32.1.crate": "7753b721174eb8ff87a9a0e799e2d7bc3749323e773db92e0984debb00019d6e",
+      "fallible-iterator-0.3.0.crate": "2acce4a10f12dc2fb14a218589d4f1f62ef011b2d0cc4b3cb1bba8e94da14649",
+      "unicode-ident-1.0.27.crate": "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+    },
+    "icd_sha256": "9a6a0d616f3f2efc2d227f89653047e5330ff634b0519ffbf1b2c60dc1c0e0e7",
+    "icd_library_sha256": "0004262f4dc95585492d55925face67a79a7c869ad8760b42ae01bd0bdb807a2",
+    "first_default": {
+      "status": "FAIL",
+      "report_sha256": "ab124424e7e5efa831e415636c2424885175a53910a7d3c077d8084817c490dd",
+      "metadata": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.379,
+        "command": [
+          "cargo",
+          "metadata",
+          "--locked",
+          "--offline",
+          "--format-version",
+          "1",
+          "--filter-platform",
+          "x86_64-unknown-linux-gnu"
+        ],
+        "log_sha256": "da4a4e2e38785351305ffb36ec9b439bf8338c9e889abf0ffdee393ec5d9223d"
+      },
+      "unheld-colors": {
+        "status": "FAIL",
+        "exit": 101,
+        "sanitizer_lines": 0,
+        "seconds": 313.977,
+        "command": [
+          "cargo",
+          "test",
+          "--locked",
+          "--offline",
+          "-p",
+          "metal2vulkan-runtime",
+          "--lib",
+          "--",
+          "tests::unheld_colors"
+        ],
+        "log_sha256": "a799f169aa2bf51a56b078b79842c4d2e6e6282de4a03c46c14bd3b48297c057",
+        "tests_passed": [],
+        "cases": []
+      },
+      "library-compat": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 239.263,
+        "command": [
+          "cargo",
+          "test",
+          "--locked",
+          "--offline",
+          "-p",
+          "metal2vulkan-air",
+          "-p",
+          "metal2vulkan",
+          "--lib",
+          "--",
+          "format_2_2",
+          "a_reference_to_an_array_of_structs",
+          "engine_struct_array_reference",
+          "a_group_on_a_color_input_takes_the_fetch_s_order",
+          "a_slot_texture_samples_through_an_argument_buffer_sampler",
+          "the_binder_writes_the_slot_and_the_argument_samplers"
+        ],
+        "log_sha256": "f10f0067d3aa601515469993512b63dd8ed64ebc385401b450c1b8ac1388bdfb",
+        "tests_passed": [
+          5,
+          2
+        ],
+        "cases": [
+          "tests::format_2_2_libraries::a_format_2_2_library_compiles_as_today_s_layout",
+          "tests::engine_fragment::a_group_on_a_color_input_takes_the_fetch_s_order",
+          "tests::engine_struct_array_reference::each_thread_reaches_its_own_element",
+          "tests::engine_slot_argument_samplers::the_binder_writes_the_slot_and_the_argument_samplers",
+          "tests::engine_slot_argument_samplers::a_slot_texture_samples_through_an_argument_buffer_sampler",
+          "container::tests::format_2_2_entries_hold_their_module_to_the_next_start",
+          "abi::tests::a_reference_to_an_array_of_structs_states_its_element"
+        ]
+      },
+      "actual_failure": "rustc process SIGKILL 9 before runtime tests while other public compilation active; Cargo exit101; no assertion failed"
+    },
+    "fresh_serial_single_lane": {
+      "status": "PASS_SINGLE_LANE",
+      "report_sha256": "b659a1b61ab2a0e1e01b4f9f310fb0ca3dceeaac92cac21360b1c71661c3337f",
+      "metadata": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.594,
+        "command": [
+          "cargo",
+          "metadata",
+          "--locked",
+          "--offline",
+          "--format-version",
+          "1",
+          "--filter-platform",
+          "x86_64-unknown-linux-gnu"
+        ],
+        "log_sha256": "a4171b1a53692815d335b729f6b357458eef5ea09bf43441f82c2563141d850c"
+      },
+      "unheld-colors": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 296.192,
+        "command": [
+          "cargo",
+          "test",
+          "--locked",
+          "--offline",
+          "-p",
+          "metal2vulkan-runtime",
+          "--lib",
+          "--",
+          "tests::unheld_colors"
+        ],
+        "log_sha256": "7a4db21fec0b73c3f1f15336595af90f5b0e2f8192f67085348652e72abd1fdb",
+        "tests_passed": [
+          5
+        ],
+        "cases": [
+          "tests::unheld_colors::held_colors_stay_in_every_render_pass",
+          "tests::unheld_colors::a_fetch_of_an_unheld_color_reads_zero_in_an_instance_that_holds_it",
+          "tests::unheld_colors::writes_of_an_unheld_color_start_from_zero",
+          "tests::unheld_colors::an_unused_unheld_color_is_in_no_render_pass",
+          "tests::unheld_colors::a_blend_into_an_unheld_color_blends_over_zero"
+        ]
+      }
+    },
+    "cache_negative": {
+      "empty": {
+        "status": "REJECTED_BEFORE_SOURCE_EXPORT",
+        "exit": 1,
+        "sha256": "9e425010d3fbc1d48070c66d9f26bd04067922487097dbf5728c896a045b41e8"
+      },
+      "wrong": {
+        "status": "REJECTED_BEFORE_SOURCE_EXPORT",
+        "exit": 1,
+        "sha256": "6d40619090ead40d74c748267e61518e5ae2b41865921ef33607a6d3f992f3c2"
+      }
+    },
+    "parser_contract": "exact positive and 5 negative synthetic receipt parser paths + 2 empty/wrong cache paths; no test count from synthetic input",
+    "network": "default/retry --offline with CARGO_NET_OFFLINE=true; fresh CARGO_HOME from checksum-verified prefilled registry archives/index only; no inherited extracted source, no fetch; explicit --prepare-cache is separate optional public acquisition mode"
   }
 }
