@@ -41,7 +41,7 @@
 | USB | FC 实际 Sm8750Dwc3 pending-off 修正，保留双端口所有权 | usb-sleep、host-session、notification、dock power 等独立 host、纯 PTY relay；DP 模型已验恢复 | 目标 KC 等时提交/PHY/USB3实际速率未验 |
 | 蓝牙 | FC 实际 H4TxPolicy / pump / BtBringup 运行时保帧和 LeScanPolicy，睡眠连接更新 bit2、多核重复过滤字段，原 setup 即时取消与会话 credit 保留 | 模拟首字/CTS/1000ms timeout/wake、256 掩码及1024过滤/优先级组合；候选实际8套原始完整HCI/H4/NVM/host/Tty/IRQ/bringup | 无直接复制对方 SRS/语音/AWDL板级接口，真实 BLE/A2DP/HFP未验 |
 | Wi-Fi | FC 实际 header view TX，原 DTIM、授权/分类、owned payload不改 | 5041 TX 对照，分段/回压/生命周期；两源 DTIM一致，另有 wifi-datapath、PCIe sleep、SAE/AWDL ABI 的参考行为 | 不宣称吞吐、160MHz、AWDL、roaming新移植；WCN授权原始固件未取得 |
-| VPU AVC/HEVC/VP9/AV1、编解码 | FC 实际 VideoSession 正常流减日志，原第一错误/OPB/credits/heldReply保留 | 完整 FC bringup、参考 video-encode/zerocopy/IRQ 两套；旧会话重复 token/独立 owner回执；公开日志正常/资格模式对照 | 真正 corrupt/overflow continued 和新 spare surfaces/VT 错误回执必须成对另验，不部分引入；无硬解/相机实测 |
+| VPU AVC/HEVC/VP9/AV1、编解码 | FC 实际 VideoSession 正常流减日志、每帧corrupt/overflow零输出+后续恢复、有界VT spare复用；原第一错误/OPB/credits/heldReply保留 | 实际候选全部4套bringup/encode/zerocopy/IRQ、16,514有界spare组合；corrupt/overflow下帧、异常token、readonly、fatal与真正recoverSession重验；旧 owner回执 | 保持FC独有禁止重复current-token Dbuf及取消/错误回执；VT目标对象和真实硬解/相机仍待验，未宣布整核心重启或新encoder特性 |
 | 音频/DP/扬声器/耳机 | 保持 FC route；GPR 源同一；实际六路重探计数及 PCM16 gain 曲线精确舍入、不把 OnePlus Playback 新图直接替换本地 | 候选11套原始音频+真实 amp probe body，6,619,136 PCM pairs、131,072越界gain、598重探行为；两侧PCM 16/32位容器协议 | 真机 HAL、24bit DP、耳机优先与板级 amp 校准未验 |
 | 相机/ISP/对焦 | 保持 FC 传感器/姿态/板接口；OnePlus 新 AF 不直接作为FC | 两参考 camera/camera-extension-isp；上游 focus 参考通过 | 原 FC 镜头模块、厂商 OTP、AF 实机与接口适配仍要验 |
 | 传感器/True Tone/旋转 | SensorsPack.c 两侧完全同一；保留 FC guard/真实传感器 pack 边界 | sensor lifecycle/ALS stream/rotate/core；mtools 依赖补齐后单独运行通过 | 不生成/伪造 FC 私有校准包；True Tone真实温度/光传感未验 |

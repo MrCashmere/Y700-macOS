@@ -38,3 +38,12 @@
 现有 FC 扬声器 -60..0dB 原 Q15 表和最大增益完全保留，实际 OutputVolume.h 用有界对称 nearest PCM16 舍入、异常增益静音/限制到unity，HAL transfer metadata 采用原上游5（真实用户界面仍待验证）。AW88261.cpp 真实六路 probe 新 epoch 先清 stale count，避免重复成功后索引超界。不改 OEM 标定/放大器电流/温控/耳机优先或音频权限。实际 6,750,555 断言、其中6,619,136 音量×PCM16和131,072极端gain组合；实际 probe 函数体对299失败位置/先前状态及299立即重试，mock I2C/MMIO 边界；11个原 audio-* suite、probe模型均PASS。目标音频 kext、实际扬声器与24bit DP仍未构建或在设备验证。
 
 `lab.py --tm100 --system ../oneplus --turnipmetal ../turnip --audio-out NEW` 为独立新音频入口；`--radio-out NEW` 现在执行所有8套真实候选Bluetooth源。正常 `--tm100 --report-dir NEW` 除原13个配对核心外，新增实际候选的完整 Bluetooth/audio/FC VPU bringup；每组原始日志、JSON留在 report 下。全量复验13/13套+独立组件PASS，sanitizer 0。详见 `coverage/results.json` 的 additional_fc_radio_audio，不把这些测试计入原始453参考统计或实体设备验证。
+
+
+## 第四轮 FC VPU：单坏帧恢复与 RAW spare 预算
+
+真实 FC 已有流 ledger/回执/借用；固定 OnePlus 1.0 的 HFI data-corrupt (0x06000002) 与 overflow (0x06000004) 仅影响对应图片。把实际 VideoSession 的这一语义接入原 FC：必须原 RAW 未 readonly、token属于同一已接受输入、输出credit未满、无fatal，才完成零图像 RAW；用户态原 no-output 路径保留借用释放/回执，下一帧正常。未知 token、readonly、fatal、取消、未确认关闭保留原拒绝。实际 recoverSession 清理在 sessionRecoverable确认后消耗已留证的 stale routedError，再正常STOP/CLOSE。FC第一错误/OPB诊断保留。
+
+实际 VT Host 调用本地 SpareSurfaceCredits，已成功请求而未产生图像的 spare RAW 受64槽硬上限；非图块/非显式no-output帧消耗一枚，不重复申请；关闭清空。FC 原先明确禁止为current token重复Dbuf的 fallback 不改，不以通用上游另一owner的计数替代本地。既没有改目标wire ABI/IOSurface权限，也没有引入无界计数。
+
+`--video-out NEW` 完整执行本地实际 source 的 video-bringup、video-zerocopy（包含真实旧 stream、session、VT合同诸程序）、video-encode、video-irq 和本地 16,514 组合的共享spare策略，5/5套PASS、ASan/UBSan0。对完全相同的实际变更文件，独立以正式HFI info flag 2 和真实 shutdown(true,true) 回收入口再编译 stream_host，corrupt/overflow/下一帧/错误身份/只读/fatal/route cleanup均过，日志摘要见JSON。现有完整正常 `--tm100` 路径也执行此组。目标完整Sm8750Video kext、VideoToolbox/实际硬解、物理RAW或DP输出仍须匹配Apple输入和实机验证，不声明其它上游重启/encoder优化完成。

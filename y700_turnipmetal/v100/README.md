@@ -82,3 +82,8 @@ R05/R07/R08 的边界：FC 带宽接口拒绝 3841 和 5120 像素宽的提交�
 ### 第三轮 FC BLE / 音频整源入口
 
 `--radio-out NEW` 除 H4 park 外验证 FC 原始全部8个蓝牙suite和1280个新mask、SRS字段组合；`--audio-out NEW` 编译并验证真实FC扬声器gain计算、AW88261 probe函数与原11个audio suite。完整 `--report-dir NEW` 在候选13套核心之外保留各组的实际日志与JSON。更新保持原硬件标定与安全边界。[第三轮报告](CONTINUATION.md#第三轮-fc-ble-与扬声器实际整源候选)。
+
+
+### 第四轮 FC VPU
+
+`--video-out NEW` 真实FC单坏帧恢复/RAW spare复用，包含原四套视频模型及新有界共享策略；严格token、借用、取消、fatal和STOP/CLOSE拒绝保留。[实际验证](CONTINUATION.md#第四轮-fc-vpu单坏帧恢复与-raw-spare-预算)。

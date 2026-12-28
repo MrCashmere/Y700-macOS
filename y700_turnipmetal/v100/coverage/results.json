@@ -635,5 +635,57 @@
     },
     "aggregate_log_sha256": "a4a141d750df226825e8033493224ff0b61fb87a8b0c3093b92d147e77426903",
     "target_hardware": "DEVICE_PENDING; all above public source model / mock HAL/owner"
+  },
+  "fc_video_picture_recovery": {
+    "status": "PASS public host models; target VT SDK and hardware pending",
+    "actual_candidate_source_hashes": {
+      "VideoSession.h": "38bcfb3e71b06499559910ce3450a58d2d0b895ca031349c35a3b310b8c92946",
+      "vt/Sm8750VideoVTHost.cpp": "6f271fe472d947d10b920bf74f0de0064861250c6b1a00a29ffe0b8d1975376a",
+      "vt/SpareSurfaceCredits.h": "4071d3809700586aa9810eaf00bf40c04be58450fcf789726e16e590e3ca8670"
+    },
+    "suites": {
+      "video-bringup": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 15.918,
+        "log_sha256": "dae81e9d43600f9dec8f2c19b5a80d3897a0e5b85dda5732937c20e864f21f1a"
+      },
+      "video-zerocopy": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 118.664,
+        "log_sha256": "0e434693fff315c48515238a3c83a09ff11865dbec584bac1c0eb27167a323e4"
+      },
+      "video-encode": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 13.797,
+        "log_sha256": "00bab6951759be67b93cea6a9bc2997b203b0a576094950e2912bfe153fb8425"
+      },
+      "video-irq": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.571,
+        "log_sha256": "235663afb1b4e7487262360780681e9c86a5114be9e13526812e4041add28f1d"
+      },
+      "video-spares": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.008,
+        "log_sha256": "71384e6886cbf57f4a46a84739a339de3bdedd6bcfeee66f4083fde2146d9296"
+      }
+    },
+    "spare_policy_cases": 16514,
+    "stream_strict_fixture_retest": {
+      "status": "PASS",
+      "log_sha256": "af06095ee279fdb6e9bd52920daf96d16e1f6d843d0ac1f3c71c99b4fa536e16",
+      "reason": "same exact production source; formal info=2 packet and actual shutdown(true,true) recoverable-route cleanup"
+    },
+    "limitations": "no duplicate Dbuf current-token fallback from donor; original FC heldReply, no-output release, cancel/authorization and target ABI preserved"
   }
 }
