@@ -1,6 +1,6 @@
 # TB322FC 的 TurnipMetal 合并实验
 
-当前板级版本为 [v0.17.1](../VERSION)。手工流程使用的历史输入基线为 [Y700 I v0.14.9](https://github.com/MrCashmere/Y700-macOS/commit/5ec89c0fac51f32ab9265ff08a7682025e01b318)，图形栈固定到[一加 v0.15.0 预览版](https://github.com/yzddmr6/onepluspad-2pro-macos/releases/tag/v0.15.0) 的 [c5dee36](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/c5dee36fa8637bc6b558168fc0609f5ae8750547)。
+[项目源码版本](../VERSION)为 1.0.0，默认板级候选为 [v0.17.1](../CANDIDATE_VERSION)。手工流程使用的历史输入基线为 [Y700 I v0.14.9](https://github.com/MrCashmere/Y700-macOS/commit/5ec89c0fac51f32ab9265ff08a7682025e01b318)，图形栈固定到[一加 v0.15.0 预览版](https://github.com/yzddmr6/onepluspad-2pro-macos/releases/tag/v0.15.0) 的 [c5dee36](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/c5dee36fa8637bc6b558168fc0609f5ae8750547)。
 
 **内屏刷新率**　TB322FC 可在两路 `COUNT_EN` 同时读零时继续扫描。切档入口按 `DpuSlices.h` 的计数采样规则，在现有 50 ms 上限内确认两侧扫描行变化、帧各推进至少两次且差值不超过一帧。两路使能读数必须在事务内保持一致。带宽申请后的安全窗口和锁存后的双路时序回读仍须通过。该检查不改写计数使能寄存器。
 

@@ -35,14 +35,14 @@ def verify(work, supplied, tag):
     source = work/"source"
     files = git("ls-tree", "-r", "--name-only", "-z", commit, "--", "UniToolKit").decode().rstrip("\0").split("\0")
     payload = {}
-    for name in [*files, "VERSION", *NOTICES]:
+    for name in [*files, "VERSION", "CANDIDATE_VERSION", *NOTICES]:
         data = git("show", f"{commit}:{name}")
         path = source/name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
-        if name != "VERSION":
+        if name not in ("VERSION", "CANDIDATE_VERSION"):
             payload["UniToolKit/"+name if name in NOTICES else name] = data
-    version = (source/"VERSION").read_text().strip()
+    version = (source/"UniToolKit/VERSION").read_text().strip()
     name = f"UniToolKit-{version}.zip"
     env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
 

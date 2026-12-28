@@ -9,7 +9,8 @@ import struct
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = (ROOT / 'VERSION').read_text().strip()
+# This describes the stable candidate, not the repository's source revision.
+VERSION = (ROOT / 'CANDIDATE_VERSION').read_text().strip()
 # The letter describes the hardware integration, not the SemVer patch field.
 SERIES = 'I'
 PREVIOUS = '0.14.9'

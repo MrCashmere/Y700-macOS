@@ -10,7 +10,7 @@ import stat
 import zipfile
 import zlib
 
-from . import __version__
+from . import DEFAULT_PACKAGE_VERSION, PROJECT_SOURCE_VERSION, __version__
 from .packaging import _write_zip, sha256, sha256sums
 
 
@@ -44,26 +44,17 @@ UniToolKit 是 TB322FC（Lenovo Legion Y700 Gen 4，SM8750）的本地工具箱�
 **不包含** Apple 系统镜像、联想/高通固件、本机传感器参数或构建产物。
 新增代码按 MIT + No Capture License (MITNC-1.1) 提供，全文见包内
 `LICENSES/LicenseRef-MITNC-1.1.txt`；引用的既有生成器保持原许可。
-工具支持本地离线运行。本版仅在 macOS 进行主机测试和源码 ZIP 验证。
+### 三个版本，不是同一份交付物
 
-### 本次修复
+| 对象 | 版本 | 范围 |
+| --- | --- | --- |
+| UniToolKit 工具 | {version} | 本 ZIP、测试、文档、许可及只读候选报告命令 |
+| 默认 Y700 候选 | {DEFAULT_PACKAGE_VERSION} / TM03 | 与旧版相同的默认版本匹配；未发布系统包 |
+| TM100 实验源码 | 1.0.0 | 显式运行 `candidate-status --version 1.0.0`；不用于安装 |
 
-同标签的 Y700 源码修复了部分 TB322FC 在启动时切换内屏刷新率导致 WindowServer 退出的问题。
-本 ZIP 只包含工具。要使用显示修复，需从仓库的 v{version} 源码重新构建 TM03。
-下载或重新打包工具不会更改设备上的驱动。v0.17.0 和 v0.17.1 均只支持离线核验，未开放机内 OTA 写入。
-
-### 功能
-
-- `unitoolkit detect`：列出已连接的 ADB、Fastboot 与 Qualcomm 9008（EDL）设备。
-- `unitoolkit sensors`：自动获取已连接设备的传感器参数并生成 `erhai-sensors.pack`。
-  - ADB：读取 `/vendor/etc/sensors`、`/mnt/vendor/persist/sensors/registry` 与 `/sys/devices/soc0`。
-  - Fastboot：自动 `fastboot oem edl` 进入 9008，通过 `qdl` 读取 `persist` 分区并解析 ext4 注册表。
-- `unitoolkit pack ota`：从候选目录归档 BOOT.BIN、传感器包和可选的 `y700-ota`。
-- `unitoolkit pack full`：生成从0刷全量包（首装材料：候选启动文件 + `y700_build/full.py` 首装输入归档）。
-- `unitoolkit pack all`：一次生成 OTA 与全量包。
-- `unitoolkit verify-candidate`：只读执行 KC/DT 版本与输入预检，未验证完整镜像。
-- `unitoolkit release`：生成本发布归档。
-- `unitoolkit verify-release`：使用独立取得的 SHA-256 离线核对工具 ZIP 和清单。
+旧版 v0.17.1 的工具 ZIP 不含 candidate-status；核验原始归档时须显式指定
+`verify-release ... --version 0.17.1`。本版既不替换旧归档，也不改变设备驱动。
+本 ZIP 的验证是主机源码与归档验证，不等同于全项目 CI、目标链接或真机验证。
 
 ### 快速开始
 
@@ -78,7 +69,7 @@ python3 -B -m unitoolkit --version
 python3 -B -m unitoolkit --help
 ```
 
-工具版本为 {version}。`pack ota`、`pack full` 和 `pack all` 默认要求候选同版。
+工具版本为 {version}。`pack ota`、`pack full` 和 `pack all` 默认要求候选为 {DEFAULT_PACKAGE_VERSION}（不是工具版本）。
 历史候选须显式传入匹配的 `--version 0.17.0`、`--version 0.15.0` 或 `--version 0.14.9`。打包不会修改 BOOT.BIN。
 本版只完成主机验证。实机启动、更新、回退与首装均待验收，请勿依据预检结果直接安装。
 
@@ -111,7 +102,7 @@ def _add_checksums(payload: dict[str, bytes]) -> None:
 def verify_release(archive: str | Path, expected_sha256: str, version: str = __version__) -> None:
     """Check a download against an independent digest without extracting or executing it."""
     path = Path(archive)
-    if version not in (__version__, "0.17.0", "0.15.0", "v0.15.0") or path.name != f"UniToolKit-{version}.zip":
+    if version not in (__version__, "0.17.1", "0.17.0", "0.15.0", "v0.15.0") or path.name != f"UniToolKit-{version}.zip":
         raise ReleaseError("归档名称与指定的工具版本不一致")
     if not re.fullmatch(r"[0-9a-fA-F]{64}", expected_sha256):
         raise ReleaseError("需要独立提供的 64 位十六进制 SHA-256")
@@ -168,8 +159,11 @@ def build_release(
     for label in (version, tag):
         if label is not None and label not in (__version__, "v" + __version__):
             raise ReleaseError("版本或标签与 UniToolKit/VERSION 不一致")
-    if (root / "VERSION").read_text(encoding="ascii").strip() != __version__:
-        raise ReleaseError("仓库与 UniToolKit 版本不一致")
+    expected_root_version = __version__ if extracted else PROJECT_SOURCE_VERSION
+    if (root / "VERSION").read_text(encoding="ascii").strip() != expected_root_version:
+        raise ReleaseError("项目源码或独立工具的版本与其版本约定不一致")
+    if not extracted and (root / "CANDIDATE_VERSION").read_text(encoding="ascii").strip() != DEFAULT_PACKAGE_VERSION:
+        raise ReleaseError("仓库默认候选与工具默认候选不一致")
     destination = Path(out_dir)
     if destination.exists() and (not destination.is_dir() or any(destination.iterdir())):
         raise ReleaseError(f"输出目录必须是新目录或空目录: {destination}")

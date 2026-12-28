@@ -14,7 +14,7 @@ import tempfile
 import zipfile
 import zlib
 
-from . import __version__
+from . import DEFAULT_PACKAGE_VERSION, PROJECT_SOURCE_VERSION, __version__
 from . import devices
 from . import edl
 from . import packaging
@@ -302,14 +302,14 @@ def _display_report(path: Path, expected_sha256: str) -> dict:
 
 
 def cmd_candidate_status(args) -> int:
-    experimental = args.version == "1.0.0"
+    experimental = args.version == PROJECT_SOURCE_VERSION
     if (args.display_report is None) != (args.expected_sha256 is None):
         raise ValueError("--display-report 与 --expected-sha256 必须同时指定")
     if args.display_report is not None and not experimental:
         raise ValueError("--display-report 仅识别实验性 TM100 1.0.0 测试报告")
     data = {
         "toolkit_version": __version__, "selected_source_version": args.version,
-        "default_package_version": __version__, "default_graphics": "TurnipMetal 03",
+        "default_package_version": DEFAULT_PACKAGE_VERSION, "default_graphics": "TurnipMetal 03",
         "candidate_kind": "experimental-source" if experimental else "default-package-preflight",
         "display_report": None,
         "scope": "local host display report structure and digest only",
@@ -320,7 +320,7 @@ def cmd_candidate_status(args) -> int:
     if args.json:
         _print_json(data)
     else:
-        print(f"UniToolKit {__version__}；默认打包匹配版本 {__version__} / TurnipMetal 03")
+        print(f"UniToolKit {__version__}；默认打包匹配版本 {DEFAULT_PACKAGE_VERSION} / TurnipMetal 03")
         print("TM100 1.0.0：实验性独立源码候选" if experimental else "0.17.1：现有打包预检路径")
         if data["display_report"] is not None:
             report = data["display_report"]
@@ -415,7 +415,7 @@ def build_parser() -> argparse.ArgumentParser:
     both.set_defaults(func=cmd_pack_all)
 
     for command in (ota, full, both):
-        command.add_argument("--version", dest="pack_version", default=__version__,
+        command.add_argument("--version", dest="pack_version", default=DEFAULT_PACKAGE_VERSION,
                              help="默认要求 BOOT.BIN 版本为 %(default)s，历史候选须显式指定匹配版本")
 
     rel = sub.add_parser("release", help="打包 UniToolKit 发布归档")
@@ -436,11 +436,11 @@ def build_parser() -> argparse.ArgumentParser:
     candidate = sub.add_parser("verify-candidate", help=scope, description=scope)
     candidate.add_argument("--candidate", type=Path, required=True)
     candidate.add_argument("--expected-sha256", required=True, help="独立可信来源的 BOOT.BIN SHA-256")
-    candidate.add_argument("--version", default=__version__, help="预期候选版本，历史候选需明确指定")
+    candidate.add_argument("--version", default=DEFAULT_PACKAGE_VERSION, help="预期候选版本，历史候选需明确指定")
     candidate.set_defaults(func=cmd_verify_candidate)
 
     status = sub.add_parser("candidate-status", help="只读显示默认版本与 TM100 实验性显示测试报告状态")
-    status.add_argument("--version", default=__version__, choices=(__version__, "1.0.0"),
+    status.add_argument("--version", default=DEFAULT_PACKAGE_VERSION, choices=(DEFAULT_PACKAGE_VERSION, PROJECT_SOURCE_VERSION),
                         help="显式选择待说明的源码版本；不改变默认打包匹配")
     status.add_argument("--display-report", type=Path, help="TM100 --display-out 生成的 display-verification.json")
     status.add_argument("--expected-sha256", help="独立记录的显示报告 SHA-256")

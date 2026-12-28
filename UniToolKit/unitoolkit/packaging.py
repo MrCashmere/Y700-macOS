@@ -18,7 +18,7 @@ import sys
 from xml.parsers.expat import ExpatError
 import zipfile
 
-from . import __version__
+from . import DEFAULT_PACKAGE_VERSION, __version__
 from . import sensorpack
 
 
@@ -125,7 +125,7 @@ class Candidate:
 
     def package_version(self, requested: str | None) -> str:
         if requested is None:
-            requested = __version__
+            requested = DEFAULT_PACKAGE_VERSION
         if not re.fullmatch(r"v?" + re.escape(self.version) + r"(?:-test)?", requested):
             raise PackageError(f"预期版本 {requested!r} 与 BOOT.BIN 的 {self.version} 不一致，"
                                "历史候选须显式指定匹配的 --version")

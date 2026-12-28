@@ -28,7 +28,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 sys.path.insert(0, str(HERE))
 
-from unitoolkit import __version__  # noqa: E402
+from unitoolkit import DEFAULT_PACKAGE_VERSION, PROJECT_SOURCE_VERSION, __version__  # noqa: E402
 from unitoolkit import cli, devices, edl, packaging, release, sensorpack, sensors  # noqa: E402
 
 BLOCK = 4096
@@ -787,7 +787,7 @@ class PackagingTests(unittest.TestCase):
                     self.assertEqual(writer.call_count, 2 if kind == "all" else 1)
                     result = json.loads(output.getvalue())
                     for manifest in (result.values() if kind == "all" else [result]):
-                        self.assertEqual(manifest["toolkit_version"], "0.17.1")
+                        self.assertEqual(manifest["toolkit_version"], "0.17.2")
                         self.assertEqual(manifest["version"], version)
                         self.assertEqual(manifest["boot"]["sha256"], sha256(self.boot))
             inputs.unlink()
@@ -882,12 +882,12 @@ class PackagingTests(unittest.TestCase):
                         self._refuse_pack(kind, inputs, options, "BOOT.BIN")
             inputs.unlink()
 
-    def test_cli_pack_defaults_require_tool_version(self):
+    def test_cli_pack_defaults_require_stable_candidate_version(self):
         parser = cli.build_parser()
         for kind in ("ota", "full", "all"):
             args = parser.parse_args(self._pack_args(kind, self.root / "unused", self.root / "inputs"))
             with self.subTest(kind=kind):
-                self.assertEqual(args.pack_version, __version__)
+                self.assertEqual(args.pack_version, DEFAULT_PACKAGE_VERSION)
 
     def test_mixed_shared_boot_stops_before_either_write(self):
         for outer, shared in (("0.17.1", "0.17.0"), ("0.17.0", "0.17.1"), ("0.17.1", "0.15.0"),
@@ -1113,7 +1113,8 @@ class ReleaseTests(unittest.TestCase):
     def test_no_release_relabel(self):
         with tempfile.TemporaryDirectory() as folder:
             out = Path(folder) / "dist"
-            for version, tag in (("0.15.0", None), ("0.17.0", None), ("0.17.1", "v0.17.0"),
+            for version, tag in (("0.15.0", None), ("0.17.0", None), ("0.17.1", None), ("1.0.0", None),
+                                 ("0.17.2", "v1.0.0"), ("0.17.2", "v0.17.1"), ("0.17.1", "v0.17.0"),
                                  ("0.17.1", "v0.15.0"), ("../0.17.1", None),
                                  ("v0.15.0-test", "v0.15.0-test"), ("", None)):
                 with self.subTest(version=version, tag=tag), self.assertRaises(release.ReleaseError):
@@ -1186,14 +1187,14 @@ class ReleaseTests(unittest.TestCase):
     def test_release_archive(self):
         with tempfile.TemporaryDirectory() as folder:
             dist = Path(folder) / "dist"
-            result = release.build_release(dist, "v0.17.1", tag="v0.17.1", log=None)
+            result = release.build_release(dist, "v0.17.2", tag="v0.17.2", log=None)
             archive = Path(result["archive"])
             self.assertTrue(archive.is_file())
-            self.assertEqual(archive.name, "UniToolKit-0.17.1.zip")
+            self.assertEqual(archive.name, "UniToolKit-0.17.2.zip")
             self.assertTrue((dist / (archive.name + ".sha256")).is_file())
             self.assertTrue((dist / "SHA256SUMS").is_file())
             self.assertTrue((dist / "RELEASE_NOTES.md").is_file())
-            self.assertIn("v0.17.1", (dist / "RELEASE_NOTES.md").read_text(encoding="utf-8"))
+            self.assertIn("v0.17.2", (dist / "RELEASE_NOTES.md").read_text(encoding="utf-8"))
             recorded = (dist / "SHA256SUMS").read_text().splitlines()
             self.assertEqual(recorded[0], f"{sha256(archive.read_bytes())}  {archive.name}")
             with zipfile.ZipFile(archive) as z:
@@ -1211,7 +1212,7 @@ class ReleaseTests(unittest.TestCase):
                 self.assertIn("UniToolKit/SHA256SUMS", names)
                 self.assertIn("UniToolKit/LICENSES/LicenseRef-MITNC-1.1.txt", names)
                 self.assertIn("SHA256SUMS", names)
-                self.assertEqual(z.read("UniToolKit/VERSION"), b"0.17.1\n")
+                self.assertEqual(z.read("UniToolKit/VERSION"), b"0.17.2\n")
                 self.assertTrue(all(info.external_attr >> 16 == (stat.S_IFREG | 0o644) for info in z.infolist()))
                 self.assertEqual(z.read("UniToolKit/NOTICE"),
                                  ((HERE if (HERE / "NOTICE").is_file() else REPO) / "NOTICE").read_bytes())
@@ -1250,14 +1251,14 @@ class ReleaseTests(unittest.TestCase):
                 text=True,
             )
             self.assertEqual(run.returncode, 0, run.stderr)
-            self.assertEqual(run.stdout.strip(), "UniToolKit 0.17.1")
+            self.assertEqual(run.stdout.strip(), "UniToolKit 0.17.2")
             # Repack outside a checkout. The new zip must contain the very
             # same license, NOTICE and checksums, even without a parent repo.
             second = Path(folder) / "second"
             subprocess.run([sys.executable, "-B", "-m", "unitoolkit", "release", "--out", str(second)],
                            cwd=extract / "UniToolKit", check=True, capture_output=True)
             self.assertEqual(archive.read_bytes(), (second / archive.name).read_bytes())
-            for name, contents in (("README.md", b"stale"), ("VERSION", b"0.17.1\r\n")):
+            for name, contents in (("README.md", b"stale"), ("VERSION", b"0.17.2\r\n")):
                 member = extract / "UniToolKit" / name
                 original = member.read_bytes()
                 member.write_bytes(contents)
@@ -1270,11 +1271,25 @@ class ReleaseTests(unittest.TestCase):
                 member.write_bytes(original)
 
 
+    def test_release_and_candidate_commands_use_separate_version_defaults(self):
+        parser = cli.build_parser()
+        verify = parser.parse_args(["verify-release", "tool.zip", "--expected-sha256", "00" * 32])
+        self.assertEqual(verify.version, "0.17.2")
+        preflight = parser.parse_args(["verify-candidate", "--candidate", "unused", "--expected-sha256", "00" * 32])
+        self.assertEqual(preflight.version, "0.17.1")
+        for kind in ("ota", "full", "all"):
+            args = ["pack", kind, "--candidate", "unused", "--out-dir" if kind == "all" else "--out", "unused"]
+            if kind != "ota":
+                args.extend(["--inputs", "unused"])
+            self.assertEqual(parser.parse_args(args).pack_version, "0.17.1")
+
     def test_default_release_version(self):
-        self.assertEqual(__version__, "0.17.1")
+        self.assertEqual(__version__, "0.17.2")
+        self.assertEqual(DEFAULT_PACKAGE_VERSION, "0.17.1")
         self.assertEqual(__version__, (HERE / "VERSION").read_text().strip())
         if (REPO / "y700_peripherals/y700_release.py").is_file():
-            self.assertEqual(__version__, (REPO / "VERSION").read_text().strip())
+            self.assertEqual(PROJECT_SOURCE_VERSION, (REPO / "VERSION").read_text().strip())
+            self.assertEqual(DEFAULT_PACKAGE_VERSION, (REPO / "CANDIDATE_VERSION").read_text().strip())
         with tempfile.TemporaryDirectory() as folder:
             result = release.build_release(Path(folder) / "dist", log=None)
             self.assertEqual(result["version"], __version__)
@@ -1328,7 +1343,7 @@ class CandidateStatusTests(unittest.TestCase):
         default = self._run("--json")
         self.assertEqual(default.returncode, 0, default.stderr)
         stable = json.loads(default.stdout)
-        self.assertEqual(stable["toolkit_version"], "0.17.1")
+        self.assertEqual(stable["toolkit_version"], "0.17.2")
         self.assertEqual(stable["default_package_version"], "0.17.1")
         self.assertEqual(stable["selected_source_version"], "0.17.1")
         self.assertEqual(stable["default_graphics"], "TurnipMetal 03")

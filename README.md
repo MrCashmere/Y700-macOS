@@ -1,10 +1,10 @@
 # macOS on Lenovo Legion Y700 Gen 4
 
-联想拯救者 Y700 第四代（elden / Snapdragon 8 Elite）的实验性 macOS 移植，目标机型为国行 TB322FC。本分支为 **[I 系列 v0.17.1](VERSION) 源码候选**，默认图形栈为 [TurnipMetal 03](y700_turnipmetal/README.md#turnipmetal-03)。[UniToolKit v0.17.1](UniToolKit/README.md) 提供 Windows、macOS 和 Linux 本地采集与打包工具。
+联想拯救者 Y700 第四代（elden / Snapdragon 8 Elite）的实验性 macOS 移植，目标机型为国行 TB322FC。项目[源码版本为 1.0.0](VERSION)，[默认系统候选仍为 I 系列 v0.17.1](CANDIDATE_VERSION)，默认图形栈为 [TurnipMetal 03](y700_turnipmetal/README.md#turnipmetal-03)。[UniToolKit v0.17.2](UniToolKit/README.md) 提供 Windows、macOS 和 Linux 本地采集与打包工具。
 
 ## 两条源码路径：默认 TM03 与实验性 TM100
 
-**正常构建仍走 v0.17.1 / 26C62 / TurnipMetal 03。** 本仓库另有对照上游 **1.0.0** 的 [TB322FC / TurnipMetal 实验源码](y700_turnipmetal/v100/README.md)，只通过显式 `lab.py --tm100` 进入。这里的「1.0.0」是上游源码基准，不是新的 Y700 安装包、UniToolKit 正式版本或真机支持声明。FC 16+512 是候选板型；不能外推 TB322FU 或另外五种容量。两条路径均未因这次源码集成而新增可刷镜像。
+**正常构建仍走 v0.17.1 / 26C62 / TurnipMetal 03。** 本仓库另有对照上游 **1.0.0** 的 [TB322FC / TurnipMetal 实验源码](y700_turnipmetal/v100/README.md)，只通过显式 `lab.py --tm100` 进入。这里的「1.0.0」是本仓库的源码版本，也是本实验所对照的上游基准；它不是新的 Y700 安装包、UniToolKit 正式版本或真机支持声明。FC 16+512 是候选板型；不能外推 TB322FU 或另外五种容量。两条路径均未因这次源码集成而新增可刷镜像。
 
 | 轮次 | 具体变化 | 离线证据及边界 |
 | --- | --- | --- |
@@ -16,6 +16,8 @@
 
 **复现与使用：** [完整功能清单](y700_turnipmetal/v100/FEATURES.md) · [四个固定源码输入与第五轮命令](y700_turnipmetal/v100/DP_MODE_RESTORE.md#如何复现) · [UniToolKit 只读识别](UniToolKit/README.md)。在仓库根目录运行 `PYTHONPATH=UniToolKit python3 -B -m unitoolkit candidate-status --version 1.0.0` 可查看候选性质；不读取设备，也不更改打包版本。此命令随本仓库源码提供，[已发布的 v0.17.1 工具 ZIP](https://github.com/MrCashmere/Y700-macOS/releases/tag/v0.17.1) 不含该子命令。真实 SDK/KDK 与配套系统输入、完整目标驱动和系统链接、FC 真机与显示器仍待单独验证。[具体缺件与验收层级](y700_turnipmetal/v100/TARGET_REQUIREMENTS.md)
 
+**第七轮只更新源码版本，未创建标签或 GitHub Release。** 工具、默认系统候选分别维护版本；离线工具验证不覆盖全项目 CI，既有的 5 个未登记测试仍是独立问题。见[更新历史](UPDATE_HISTORY.md)。
+
 ## v0.17.1 内屏启动修复
 
 部分 TB322FC 在首次启动时会从 120 Hz 切换到 165 Hz。v0.17.0 在两路计数使能寄存器都读到零时拒绝切换，导致 WindowServer 退出。v0.17.1 会先确认两路帧计数和扫描行都在推进，再按原流程校验带宽、锁存和时序。默认保留 60、90、120、165 Hz。
@@ -24,7 +26,7 @@
 
 ## v0.17.1 的验证范围
 
-Y700 本地版本与 UniToolKit 均为 0.17.1。系统仍按 macOS 27.3（26C62）准备，TM03 仍从固定的 v0.15.0 源码及经核验的对象开始构建。
+Y700 默认候选仍为 0.17.1；UniToolKit 源码工具独立编号为 0.17.2，不改变默认候选。系统仍按 macOS 27.3（26C62）准备，TM03 仍从固定的 v0.15.0 源码及经核验的对象开始构建。
 
 | 路径 | 变更与证据 |
 | --- | --- |
@@ -122,12 +124,12 @@ Y700 本地版本与 UniToolKit 均为 0.17.1。系统仍按 macOS 27.3（26C62�
 
 ```sh
 python3 -B UniToolKit/test_unitoolkit.py
-PYTHONPATH=UniToolKit python3 -B -m unitoolkit release --out ../release-unitoolkit/0.17.1
-(cd ../release-unitoolkit/0.17.1 && shasum -a 256 -c SHA256SUMS)
-python3 -B y700_ci/test_toolkit_archive.py ../release-unitoolkit/0.17.1
+PYTHONPATH=UniToolKit python3 -B -m unitoolkit release --out ../release-unitoolkit/0.17.2
+(cd ../release-unitoolkit/0.17.2 && shasum -a 256 -c SHA256SUMS)
+python3 -B y700_ci/test_toolkit_archive.py ../release-unitoolkit/0.17.2
 ```
 
-输出包括 `UniToolKit-0.17.1.zip`、单独的 SHA-256 文件、校验清单和发布说明。解压后进入 `UniToolKit/`，运行 `python3 -B -m unitoolkit --version` 核对版本。
+输出包括 `UniToolKit-0.17.2.zip`、单独的 SHA-256 文件、校验清单和发布说明。解压后进入 `UniToolKit/`，运行 `python3 -B -m unitoolkit --version` 核对版本。
 
 ### 新工作目录构建 TurnipMetal 03
 
