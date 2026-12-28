@@ -54,3 +54,19 @@
 上游 1.0 的 dock IRQ 瞬断容错适合借鉴，但 FC 已有完整 `DpDrain`、sink epoch、扫屏/DSC 所有权的 fail-closed 边界。实际新候选在 `Sm8750DpBridge::healthyIrq` 接入本地 `DpRelock.h`，通过真实 DpHotplug 的 AUX 状态读取；每100ms worker sleep，而非忙等。sink尚在但未锁定上限200ms，暂时无答/无sink上限1500ms；每次读前/后/睡眠后重新检查当前路由和epoch，原调用stop前再次校验epoch。多sink或下游变化即时转原确认drain和重建，不能把另一个屏当作原屏。锁定恢复后继续原FEC/decoder健康核验。原FC QHD240 DSC 1.2 fixed PPS/DCE/源packetizer、双VIG/UBWC、4K（宽≤3840）约束保持。不启用新动态5K模式或采用OnePlus的不完全停止处理。
 
 初次实际完整新显示测试的 DP lane 已执行原FC外屏/DSC/UBWC/stop等模型，并在新增D0缺include而失败；原panel/cursor/color/bands四套通过。修齐原实际 include 链后，D0原默认模式 oracle 与FC既有safe-raster＋CTA合成目录不同：先保留原断言失败，再观察真实四项（1920×1080 148.5MHz、2560×1440 241.5、3840×2160 297、1920×1080 297MHz），改为精确四模式尺寸、顺序和时钟（不是允许任意模式）。新D0完整测试及relock边界均过。最终由新源码重新生成独立干净display stage，只复验DP全lane，包括原FC完整DSC/UBWC/drain/worker双配置、D0/D1/D2/D6与实际AUX transient恢复，exit0/sanitizer0，15.227s。前四套和AppleCF/IOKit未运行边界保留原实证。真实外接屏、FEC、物理功耗仍 DEVICE_PENDING。
+
+
+## 后续目标叶对象：公开 FC 外围，保留上游共有源与现板差异
+
+实际两次全新公开Git导出+arm64e机器码构建，Clang19.1.7 `-nostdinc`（独立清除系统CPATH/SDKROOT，只用自身标准头）、`-ffreestanding -mkernel -ffixed-x18`。31/31个真实目标 `MH_OBJECT` 通过（所有实际原始C源，无mock、无SDK substitutions），全部31对象和六组archive逐字节相同：
+
+| 组件 | C++以外实际C源数 | 归档 bytes | 原上游相同C源数 |
+|---|---:|---:|---:|
+| 共通只读 FatVolume/QcomMdt | 2 | 8,144 | 2 |
+| Audio GPR/AudioReach/Sequence | 3 | 56,952 | 1 |
+| Power protocol/GLINK/RPMh 等 | 9 | 37,792 | 7 |
+| Sensors/Rotate pipeline | 15 | 144,528 | 10 |
+| USB固件格式解析（代码，不含固件） | 1 | 5,168 | 0 |
+| WiFi QRTR | 1 | 6,688 | 1 |
+
+共259,272 B。原31源 SPDX BSD-2-Clause-Patent及来源保持，10个FC差异源码未盲替换。实际全部对象、逐源SHA、每个archive SHA、工具chain、本地固定源码/板表头摘要、未链接符号与双次结果证明见 `coverage/peripheral-target-objects.json`。独立使用 `--peripheral-objects-out`，不和9个GPU叶归档假装合成整核，SDK依赖的kernel glue/固件读取、Apple目标Metal、动态目标与真实硬件均待独立验证。

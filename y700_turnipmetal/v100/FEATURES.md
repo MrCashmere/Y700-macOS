@@ -59,3 +59,8 @@
 - 旧 translator 两项原始 reference 因缺 nightly 与 LLVM 工具失败，已取得官方 exact nightly、公用锁和 CPU lavapipe；unheld-colors 在第一次资源中断后完成真实构建，5个原测试全通过，library-compat 两crate真实7例全部通过。不应与新 AIR 的192例 PASS 相混。
 - 54条未运行按每项 TSV 分类：SDK/真实 KC/已链接 BUILD/真实 ZAP 固件备份缺件，及非本次授权范围的启动/安装/身份/安全机制。明确不接触实体设备、授权/签名、防回滚或个人固件。设备 API 的362例另算，所有真实运行仍待设备验证。
 - 合法目标配套：Apple Xcode 26.1 的 `MacOSX26.1.sdk`（SDKSettings.json 独立可信摘要）、部署 build 的 KDK/核集合及合法 macOS27 shared cache、对应实际 target Metal driver；FC I profile 对应供应链校准与签名输入。先完成目标 ABI 和离线链接关卡，再谈实际功能，不能把 Linux CPU 模型通过当作 macOS 成品。
+
+
+## 实际外围 arm64e 叶对象
+
+[31个源/对象逐文件及六静态库、未链接符号的真实收据](coverage/peripheral-target-objects.json)。固定原FC source；真正clang arm64e freestanding、仅编译器自带头，不替代Apple SDK、不碰实体设备。Audio 3、Power协议9、Sensor15、共通只读parser2、USB firmware parser1、WiFi QRTR1；两次独立公开源导出与编译全部字节相同，六归档共259,272 B。21个正式上游C源本来相同，10个FC分歧/独有源保留，尤其原音频图、FC PortEvents/电源、传感器guard与标定加载，不声称TrueTone RGB或充电硬件已迁移。原主机测试覆盖在各 reference TSV，目标kext还要实际链接158个未定义符号条目所指的真实依赖，不能拿对象过关当硬件/驱动完成。

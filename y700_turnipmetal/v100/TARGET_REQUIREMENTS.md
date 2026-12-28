@@ -34,3 +34,6 @@ python3 -B y700_turnipmetal/v100/driver_contract_gate.py \
 可信cache清单的格式只有已合法取得的精确系统成员：`build` 和 `root_code_sha256` 取上表的**真实**26C91身份，`files` 字典用 `dyld_shared_cache_arm64e` 主文件及正式头内声明的全部subcache文件名与各真实SHA256；由授权构建/系统输入的独立可信来源提供清单摘要，而非脚本为未知文件自动背书。输入必须为普通本地文件、无symlink/目录逃逸、无漏项/错版本。正式ABI程序使用同一已链接driver和真实shared cache、LLVM21.1.8；原测试解析类型/method/imports，结果留在本地，不上传cache或二进制。该命令仅静态读取验证，永不签名、安装、加载或接设备。
 
 当前状态仍 **BLOCKED_MISSING_AUTHORIZED_TARGET_INPUTS**：只有人工构造格式的cache预检/拒绝测试10条，以及bundle的15条合成拒绝/内容合同通过，不能表示真实 driver-contract 通过。目标签名与合法系统启动、实体GPU/外围功能、六SKU、锁BL、dual system均另行判断；本轮明确不动安全机制。
+
+
+公共目标叶对象部分已确定：固定 FC31个非GPU C primitives和先前9个GPU primitives确实编为arm64e，但还存在真实内核/框架依赖（外围叶对象收据列出全部未链接符号），不能把这些中间产物当作已链接driver、KDK/KC、系统包。目标编译路径必须使用上表正式真实输入；不借用另一设备的private数据。

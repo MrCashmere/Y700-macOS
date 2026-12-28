@@ -1,0 +1,647 @@
+{
+  "status": "PASS",
+  "fc_source_base": "7fd1e81b41c9795f7cb82776fdac843db0c66813",
+  "paired_system_pin": "4c19514fc7847b5dd0d81e6828c0347e28923fb3",
+  "compiler": "Debian clang version 19.1.7 (3+b1)",
+  "tools": {
+    "clang": "0a3c55936ac43954fbe4914e6e73b577ca9e35e75d89ef13d3e28c187f41ca1a",
+    "llvm-ar": "e15ccf58a2db49c1d9589a515bebc191abee12db35c809f092a70ed8e1ea2f8e",
+    "llvm-nm": "ed2427f2e14ac235a12fc3ca878f3621dd347e1e0dba7a316824f4d2a5e78403"
+  },
+  "flags": [
+    "-target",
+    "arm64e-apple-macos26.0",
+    "-std=c11",
+    "-ffreestanding",
+    "-fno-builtin",
+    "-fno-common",
+    "-mkernel",
+    "-ffixed-x18",
+    "-mno-red-zone",
+    "-mgeneral-regs-only",
+    "-O2",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-nostdinc",
+    "-isystem",
+    "<clang-resource>/include"
+  ],
+  "groups": {
+    "common-readonly": {
+      "objects": {
+        "common/fat/FatVolume.c": {
+          "source": "common/fat/FatVolume.c",
+          "source_sha256": "a078920a1da5b073dad36817838cda66c7b1176399db48fb904776a5bd271932",
+          "same_as_oneplus_c_source": true,
+          "source_license": "BSD-2-Clause-Patent",
+          "exit": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "status": "PASS",
+          "bytes": 4816,
+          "sha256": "0c1709f8515cbf8b177db347263464a8d6f57ca3121941b3d30646d81f13edb4",
+          "undefined_symbols": [
+            "___stack_chk_fail",
+            "___stack_chk_guard",
+            "_bzero"
+          ]
+        },
+        "common/mdt/QcomMdt.c": {
+          "source": "common/mdt/QcomMdt.c",
+          "source_sha256": "706f4a86624d119282683287bf408ae679275368f9bcc28d6f4ba652d3ad377a",
+          "same_as_oneplus_c_source": true,
+          "source_license": "BSD-2-Clause-Patent",
+          "exit": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "status": "PASS",
+          "bytes": 2832,
+          "sha256": "6093886dbef245103fa3db4856b8e76fadf6ccfbf01d08a3a2c58a70e21f2910",
+          "undefined_symbols": [
+            "___stack_chk_fail",
+            "___stack_chk_guard",
+            "_bzero"
+          ]
+        }
+      },
+      "archive": {
+        "bytes": 8144,
+        "sha256": "83ea3ea5fab70d19a3f8309b244db28eea1d3ca221f924b9a7c9acc81ebb68a2"
+      }
+    },
+    "audio": {
+      "objects": {
+        "soc/audio/Sm8750Audio/AudioSequence.c": {
+          "source": "soc/audio/Sm8750Audio/AudioSequence.c",
+          "source_sha256": "f6a0528f231f179c5be9cf75b400ed05072ad4b543eb74046e0e0e32519d31c6",
+          "same_as_oneplus_c_source": false,
+          "source_license": "BSD-2-Clause-Patent",
+          "exit": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "status": "PASS",
+          "bytes": 15456,
+          "sha256": "fb604182ed12cb8bd15c59363c71f1461c990a24723c5700e47b941b10add4e5",
+          "undefined_symbols": [
+            "_ar_config_capture_logger",
+            "_ar_config_capture_stream",
+            "_ar_config_mic_device",
+            "_ar_config_mic_logger",
+            "_ar_config_playback_logger",
+            "_ar_config_playback_shmem",
+            "_ar_config_playback_stream",
+            "_ar_config_speaker_logger",
+            "_ar_config_speaker_mfc",
+            "_ar_config_speaker_tdm",
+            "_ar_dsp_address",
+            "_ar_graph_command",
+            "_ar_map",
+            "_ar_open_capture_stream",
+            "_ar_open_mic_device",
+            "_ar_open_playback_stream",
+            "_ar_open_speaker_device",
+            "_ar_parse",
+            "_ar_prm_clock",
+            "_ar_prm_vote",
+            "_ar_read",
+            "_ar_sm8750_tdm",
+            "_ar_unmap",
+            "_ar_write"
+          ]
+        },
+        "soc/audio/Sm8750Audio/Sm8750AudioReach.c": {
+          "source": "soc/audio/Sm8750Audio/Sm8750AudioReach.c",
+          "source_sha256": "2e314a2a9087f16842bd9df34e82bbacb60b31f667b0b38cf1e81429135cbf83",
+          "same_as_oneplus_c_source": false,
+          "source_license": "BSD-2-Clause-Patent",
+          "exit": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "status": "PASS",
+          "bytes": 38128,
+          "sha256": "a54b79e698d9437d610f6ae4285454c6004d89eecc77099dc2b5460c012c36b9",
+          "undefined_symbols": [
+            "___stack_chk_fail",
+            "___stack_chk_guard",
+            "_gpr_decode"
+          ]
+        },
+        "soc/audio/Sm8750Audio/Sm8750Gpr.c": {
+          "source": "soc/audio/Sm8750Audio/Sm8750Gpr.c",
+          "source_sha256": "0fa15a92318b6297bcfd368bd5197aebcf28c24ecba7228a9e2e316ca59211b9",
+          "same_as_oneplus_c_source": true,
+          "source_license": "BSD-2-Clause-Patent",
+          "exit": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "status": "PASS",
+          "bytes": 1592,
+          "sha256": "a28c4d0baf34d66200af2630fc586e36d41fcce3582ceef5af24ce7e0c7337c4",
+          "undefined_symbols": []
+        }
+      },
+      "archive": {
+        "bytes": 56952,
+        "sha256": "58fdefaccbde50993baccbadb7d52abe0068871257e59a49f8d58af98be25c45"
+      }
+    },
+    "power-protocol": {
+      "objects": {
+        "soc/power/Sm8750Power/PortEvents.c": {
+          "source": "soc/power/Sm8750Power/PortEvents.c",
+          "source_sha256": "067f62f4fdcc0b38b3ad3255312e6a6ce68ed34b036ce2e47fe8dae5b13b7530",
+          "same_as_oneplus_c_source": false,
+          "source_license": "BSD-2-Clause-Patent",
+          "exit": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "status": "PASS",
+          "bytes": 1640,
+          "sha256": "c72282b606fe7e5b584710e938f604174da667c50a39bf7349a4a87e8bd107e1",
+          "undefined_symbols": [
+            "___stack_chk_fail",
+            "___stack_chk_guard"
+          ]
+        },
+        "soc/power/Sm8750Power/QcomGlink.c": {
+          "source": "soc/power/Sm8750Power/QcomGlink.c",
+          "source_sha256": "d0b3c4924788890523cc52085c08a18a9f679d27530d3c4d31fd444197a98d61",
+          "same_as_oneplus_c_source": true,
+          "source_license": "BSD-2-Clause-Patent",
+          "exit": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "status": "PASS",
+          "bytes": 15312,
+          "sha256": "d411030d8248ecf7a15205e26a9e1d6689b9ffd78c55af989f25d2713eb14cc2",
+          "undefined_symbols": [
+            "___stack_chk_fail",
+            "___stack_chk_guard"
+          ]
+        },
+        "soc/power/Sm8750Power/QcomQmp.c": {
+          "source": "soc/power/Sm8750Power/QcomQmp.c",
+          "source_sha256": "6d5dd2e0ebf1f425f7fc929555edb275b8d499cfaa1f9c887bfcb68f09785249",
+          "same_as_oneplus_c_source": true,
+          "source_license": "BSD-2-Clause-Patent",
+          "exit": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "status": "PASS",
+          "bytes": 1888,
+          "sha256": "8055d8207b7be16d2601f4e4dca65b60baa43b6e295318c7a8748083b216b985",
+          "undefined_symbols": [
+            "___stack_chk_fail",
+            "___stack_chk_guard"
+          ]
+        },
+        "soc/power/Sm8750Power/QcomQrtr.c": {
+          "source": "soc/power/Sm8750Power/QcomQrtr.c",
+          "source_sha256": "bcb01e33f0af67124f538a5e1c56614543956a56e5efc16a85173a5b480363dc",
+          "same_as_oneplus_c_source": true,
+          "source_license": "BSD-2-Clause-Patent",
+          "exit": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "status": "PASS",
+          "bytes": 5360,
+          "sha256": "1190365393b34e0c8e2571205ee360cd758c436d2abe229a891814f1cbb03093",
+          "undefined_symbols": [
+            "___stack_chk_fail",
+            "___stack_chk_guard",
+            "_bzero"
+          ]
+        },
+        "soc/power/Sm8750Power/QcomRpmh.c": {
+          "source": "soc/power/Sm8750Power/QcomRpmh.c",
+          "source_sha256": "679a55467e6ed4c7e75a8191f1d6da48637377088ef5e27879b1c99bc4a62314",
+          "same_as_oneplus_c_source": true,
+          "source_license": "BSD-2-Clause-Patent",
+          "exit": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "status": "PASS",
+          "bytes": 2008,
+          "sha256": "88485a6ec40138b677e762dc2586cf91ba682146c17acd9f25ac35f7229d3063",
+          "undefined_symbols": []
+        },
+        "soc/power/Sm8750Power/QcomSmem.c": {
+          "source": "soc/power/Sm8750Power/QcomSmem.c",
+          "source_sha256": "4e9eb0ee22458dad30e1fcb7edb74a9d762222aff0623a6d5b85fb4a6e08bd03",
+          "same_as_oneplus_c_source": true,
+          "source_license": "BSD-2-Clause-Patent",
+          "exit": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "status": "PASS",
+          "bytes": 1744,
+          "sha256": "47e0476cc11568d254d962253af95f2eaee2e48d9d35a54c62db13a4999abcb9",
+          "undefined_symbols": []
+        },
+        "soc/power/Sm8750Power/QcomSmp2p.c": {
+          "source": "soc/power/Sm8750Power/QcomSmp2p.c",
+          "source_sha256": "f91c38e60fe86c5a55cbf9e822e0486997f7104d564ea90d6afe6ab40ac9d60b",
+          "same_as_oneplus_c_source": true,
+          "source_license": "BSD-2-Clause-Patent",
+          "exit": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "status": "PASS",
+          "bytes": 1912,
+          "sha256": "8d35f0cd24a02ea68fdc217707bde934c18a28ac1bd90f75dec12ce40a251ed5",
+          "undefined_symbols": [
+            "___stack_chk_fail",
+            "___stack_chk_guard"
+          ]
+        },
+        "soc/power/Sm8750Power/QrtrPorts.c": {
+          "source": "soc/power/Sm8750Power/QrtrPorts.c",
+          "source_sha256": "7e38ea759b0bd007b8da171697ba70cbe2a468c9befad7117a35daac8b6a165b",
+          "same_as_oneplus_c_source": true,
+          "source_license": "BSD-2-Clause-Patent",
+          "exit": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "status": "PASS",
+          "bytes": 1624,
+          "sha256": "ce68c81959819d0889c1334f3088129104e316dec8cdff76cd8e19376318228c",
+          "undefined_symbols": []
+        },
+        "soc/power/protocol/BatteryBattmgr.c": {
+          "source": "soc/power/protocol/BatteryBattmgr.c",
+          "source_sha256": "17cb26948cc9e2157d351362c1f1768e0434c1ae8cd87a114ee2913bf1dfa297",
+          "same_as_oneplus_c_source": false,
+          "source_license": "BSD-2-Clause-Patent",
+          "exit": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "status": "PASS",
+          "bytes": 3904,
+          "sha256": "575007458afc0032a0414f023a4b7572c69597e9a743ea4021bfb7d2c6d54cc2",
+          "undefined_symbols": []
+        }
+      },
+      "archive": {
+        "bytes": 37792,
+        "sha256": "b7e4c7204f4e62153cc4a48768d6906839814ec8eb1865ad187f35e7cb23b1aa"
+      }
+    },
+    "sensor-pipeline": {
+      "objects": {
+        "soc/sensors/Sm8750Rotate/AutoRotate.c": {
+          "source": "soc/sensors/Sm8750Rotate/AutoRotate.c",
+          "source_sha256": "77ed4a55f580092d1dd73948ed0331b79f21b58694d7eb846a5eecdf10519501",
+          "same_as_oneplus_c_source": true,
+          "source_license": "BSD-2-Clause-Patent",
+          "exit": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "status": "PASS",
+          "bytes": 4280,
+          "sha256": "31c2b91e60d3735d54618756bbac7e86f71872099dfdd92b63536fffb5850c6b",
+          "undefined_symbols": [
+            "_ps_rotation_defaults",
+            "_ps_rotation_init",
+            "_ps_rotation_step"
+          ]
+        },
+        "soc/sensors/Sm8750Rotate/AutoStream.c": {
+          "source": "soc/sensors/Sm8750Rotate/AutoStream.c",
+          "source_sha256": "e5a7f617f0eb6f940865b98a9bcae4fe6d58a38401a337e1694fc7ce0eabe2c9",
+          "same_as_oneplus_c_source": true,
+          "source_license": "BSD-2-Clause-Patent",
+          "exit": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "status": "PASS",
+          "bytes": 2560,
+          "sha256": "c6062e6f7118fee4e1f18e70137792003a1159944b3f8a764ee6c5b6b4b44905",
+          "undefined_symbols": []
+        },
+        "soc/sensors/Sm8750Sensors/SensorsAddon.c": {
+          "source": "soc/sensors/Sm8750Sensors/SensorsAddon.c",
+          "source_sha256": "cd89802cbf09c2d4634dd5504366e5e9da808182aad03670bcbb7a5456b29cf0",
+          "same_as_oneplus_c_source": false,
+          "source_license": "BSD-2-Clause-Patent",
+          "exit": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "status": "PASS",
+          "bytes": 1480,
+          "sha256": "991b091a99d4696f729b3ea89bf00ed4b7f626c501a2ad5713c3ea72214b5313",
+          "undefined_symbols": []
+        },
+        "soc/sensors/Sm8750Sensors/SensorsArena.c": {
+          "source": "soc/sensors/Sm8750Sensors/SensorsArena.c",
+          "source_sha256": "5225618bd8ce24b8884a40b2fb0acc88af0172f22125880613373ef1bbe254ee",
+          "same_as_oneplus_c_source": true,
+          "source_license": "BSD-2-Clause-Patent",
+          "exit": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "status": "PASS",
+          "bytes": 1824,
+          "sha256": "c23d545fe8c3117231e022ccb016d183fedf4802730121e82d4acc4599168196",
+          "undefined_symbols": []
+        },
+        "soc/sensors/Sm8750Sensors/SensorsClient.c": {
+          "source": "soc/sensors/Sm8750Sensors/SensorsClient.c",
+          "source_sha256": "f97b5199711f205440f2041b529b649cfdb274f96d09f435b95387184b57fadb",
+          "same_as_oneplus_c_source": false,
+          "source_license": "BSD-2-Clause-Patent",
+          "exit": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "status": "PASS",
+          "bytes": 9192,
+          "sha256": "362fb8f83dc4d4e7bce6e21a9b4c9219abab38e7c35b179a9399ccdfc5a79b7d",
+          "undefined_symbols": [
+            "___stack_chk_fail",
+            "___stack_chk_guard",
+            "_ssc_attrs_clear",
+            "_ssc_build_qmi_request",
+            "_ssc_build_request",
+            "_ssc_build_suid_req",
+            "_ssc_events_next",
+            "_ssc_events_open",
+            "_ssc_parse_attr_event",
+            "_ssc_parse_error_event",
+            "_ssc_parse_suid_event",
+            "_ssc_qmi_parse",
+            "_ssc_qmi_report",
+            "_ssc_qmi_response",
+            "_ssc_response_ok",
+            "_ssc_suid_equal",
+            "_ssc_suid_lookup"
+          ]
+        },
+        "soc/sensors/Sm8750Sensors/SensorsFixed.c": {
+          "source": "soc/sensors/Sm8750Sensors/SensorsFixed.c",
+          "source_sha256": "dba273ef2b9bc3fb8e01089612e7800bedcf5a75bd77dd36353db748915b8d15",
+          "same_as_oneplus_c_source": true,
+          "source_license": "BSD-2-Clause-Patent",
+          "exit": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "status": "PASS",
+          "bytes": 3576,
+          "sha256": "03f1d070c97f9179fcf1effa945edec30ac8ed4fdc0feef1ebaed708d6f35b4e",
+          "undefined_symbols": [
+            "___stack_chk_fail",
+            "___stack_chk_guard"
+          ]
+        },
+        "soc/sensors/Sm8750Sensors/SensorsGuard.c": {
+          "source": "soc/sensors/Sm8750Sensors/SensorsGuard.c",
+          "source_sha256": "8f2e4d88410f013a69f754a30048ff70585e72031159edf2c618027ab00f656c",
+          "same_as_oneplus_c_source": false,
+          "source_license": "BSD-2-Clause-Patent",
+          "exit": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "status": "PASS",
+          "bytes": 3528,
+          "sha256": "6e1ea53fd8b266673d094bc55fa99b526e3d866caa573e6bc443340c125e87b4",
+          "undefined_symbols": []
+        },
+        "soc/sensors/Sm8750Sensors/SensorsLoad.c": {
+          "source": "soc/sensors/Sm8750Sensors/SensorsLoad.c",
+          "source_sha256": "98131e1fc54096cffefb488d55c228617e242ccaa4379eea1d09d119a2c3b561",
+          "same_as_oneplus_c_source": false,
+          "source_license": "BSD-2-Clause-Patent",
+          "exit": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "status": "PASS",
+          "bytes": 2400,
+          "sha256": "8f3de0336e6dd5b2a05bdb2d4ead5dbd1c186ed0e2b9d87bcac832615d2a59e6",
+          "undefined_symbols": [
+            "_fat_open",
+            "_fat_read",
+            "_ssp_entry",
+            "_ssp_find",
+            "_ssp_header",
+            "_ssp_open",
+            "_ssp_table_bytes"
+          ]
+        },
+        "soc/sensors/Sm8750Sensors/SensorsOrient.c": {
+          "source": "soc/sensors/Sm8750Sensors/SensorsOrient.c",
+          "source_sha256": "6f65dd1610942d138632388099aadfe59a0de5d46858dbc966530f18a02ca66f",
+          "same_as_oneplus_c_source": true,
+          "source_license": "BSD-2-Clause-Patent",
+          "exit": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "status": "PASS",
+          "bytes": 760,
+          "sha256": "e9fc50eeb53ee21aa07b406b11a68abac854183ce38a0da5e8a7535552d629e2",
+          "undefined_symbols": []
+        },
+        "soc/sensors/Sm8750Sensors/SensorsPack.c": {
+          "source": "soc/sensors/Sm8750Sensors/SensorsPack.c",
+          "source_sha256": "92359204eafd700e1110ccd6864bbecb389f153fa59b222e37ba29e278ab7964",
+          "same_as_oneplus_c_source": true,
+          "source_license": "BSD-2-Clause-Patent",
+          "exit": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "status": "PASS",
+          "bytes": 3616,
+          "sha256": "a638ff6399228b79fc04c7b21d0d09bbc8e0a63e861891c444fb1c886542e1ee",
+          "undefined_symbols": [
+            "___stack_chk_fail",
+            "___stack_chk_guard"
+          ]
+        },
+        "soc/sensors/Sm8750Sensors/SensorsPb.c": {
+          "source": "soc/sensors/Sm8750Sensors/SensorsPb.c",
+          "source_sha256": "fb20086114de8fb2c48399c2082f2f1f3d65cc5640d9129baff15146490f7dda",
+          "same_as_oneplus_c_source": true,
+          "source_license": "BSD-2-Clause-Patent",
+          "exit": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "status": "PASS",
+          "bytes": 5376,
+          "sha256": "a6200836407697b808ffa9f3a5f11a0c9ff782cc8ec07f12c7db8ed0990f1fcc",
+          "undefined_symbols": []
+        },
+        "soc/sensors/Sm8750Sensors/SensorsPolicy.c": {
+          "source": "soc/sensors/Sm8750Sensors/SensorsPolicy.c",
+          "source_sha256": "800ed0058b169944936b6252cf2ae5dae42ed4cb74463de028f1e1993b4aec25",
+          "same_as_oneplus_c_source": true,
+          "source_license": "BSD-2-Clause-Patent",
+          "exit": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "status": "PASS",
+          "bytes": 5808,
+          "sha256": "c9816863f8b66d945ea714da9614a453738e6a79782bd450b8fa62e3e6409102",
+          "undefined_symbols": [
+            "___stack_chk_fail",
+            "___stack_chk_guard",
+            "_sfx_accel_ios",
+            "_sfx_axes_apply",
+            "_sno_update"
+          ]
+        },
+        "soc/sensors/Sm8750Sensors/SensorsRpc.c": {
+          "source": "soc/sensors/Sm8750Sensors/SensorsRpc.c",
+          "source_sha256": "46457e11a68ee2cf0bd0bf8ce9ddff83d488078f4ad73497b36774e44b5d9ce7",
+          "same_as_oneplus_c_source": true,
+          "source_license": "BSD-2-Clause-Patent",
+          "exit": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "status": "PASS",
+          "bytes": 40504,
+          "sha256": "2b3c673d43dbb488d5039d1ebaa0b177ae2222a184f58891cf8fd49bc6b26196",
+          "undefined_symbols": [
+            "___stack_chk_fail",
+            "___stack_chk_guard",
+            "_sar_get32",
+            "_sar_get64",
+            "_sar_put32",
+            "_sar_put64",
+            "_sar_read",
+            "_sar_write",
+            "_sar_zero",
+            "_ssp_child",
+            "_ssp_entry",
+            "_ssp_find",
+            "_ssp_header",
+            "_ssp_open",
+            "_ssp_path",
+            "_ssp_table_bytes"
+          ]
+        },
+        "soc/sensors/Sm8750Sensors/SensorsSsc.c": {
+          "source": "soc/sensors/Sm8750Sensors/SensorsSsc.c",
+          "source_sha256": "0e7e2e60532463fcdfa9b37fa194f8e4ad76ca3964c0c2e38d726f82b7c8fd47",
+          "same_as_oneplus_c_source": true,
+          "source_license": "BSD-2-Clause-Patent",
+          "exit": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "status": "PASS",
+          "bytes": 8944,
+          "sha256": "97d3f1c570f11d0f872a7b8951fba7a5103cef8fab6d0f2cbc7bf7beee6a8be8",
+          "undefined_symbols": [
+            "___stack_chk_fail",
+            "___stack_chk_guard",
+            "_spb_bytes_value",
+            "_spb_close",
+            "_spb_done",
+            "_spb_fixed32_value",
+            "_spb_fixed32_values",
+            "_spb_fixed64_value",
+            "_spb_in",
+            "_spb_next",
+            "_spb_open",
+            "_spb_out",
+            "_spb_put_bytes",
+            "_spb_put_fixed32",
+            "_spb_put_fixed64",
+            "_spb_put_string",
+            "_spb_put_varint",
+            "_spb_skip",
+            "_spb_varint_value"
+          ]
+        },
+        "soc/sensors/Sm8750Sensors/SensorsStream.c": {
+          "source": "soc/sensors/Sm8750Sensors/SensorsStream.c",
+          "source_sha256": "72418ef04e791a4744fe3fdcd782be048c3aa1a992725ad241645bd6a919f097",
+          "same_as_oneplus_c_source": false,
+          "source_license": "BSD-2-Clause-Patent",
+          "exit": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "status": "PASS",
+          "bytes": 45896,
+          "sha256": "53de89f559533edaf4b0a1319b938d02b9c6a999d5478206ffb57c6fd96bc1df",
+          "undefined_symbols": [
+            "___stack_chk_fail",
+            "___stack_chk_guard",
+            "_pas_action",
+            "_pas_deadline",
+            "_pas_defaults",
+            "_pas_error",
+            "_pas_event",
+            "_pas_init",
+            "_pas_response",
+            "_pas_sent",
+            "_pas_state_name",
+            "_pas_tick",
+            "_pas_want",
+            "_ps_accel_sample",
+            "_ps_edge_name",
+            "_ps_edge_of",
+            "_sfx_axes_identity",
+            "_sfx_axes_parse",
+            "_sfx_float_from_ratio",
+            "_sfx_lux",
+            "_sfx_milli",
+            "_sfx_positive",
+            "_sno_init",
+            "_ssc_build_qmi_request",
+            "_ssc_build_request",
+            "_ssc_build_sensor_config",
+            "_ssc_events_next",
+            "_ssc_events_open",
+            "_ssc_parse_error_event",
+            "_ssc_parse_physical_config",
+            "_ssc_parse_sensor_event",
+            "_ssc_qmi_parse",
+            "_ssc_qmi_report",
+            "_ssc_qmi_response",
+            "_ssc_response_ok",
+            "_ssc_suid_equal"
+          ]
+        }
+      },
+      "archive": {
+        "bytes": 144528,
+        "sha256": "ba4b0fdbacc991f346bf15f47076fede1880560c635ed7a37f4363a47a6b0a77"
+      }
+    },
+    "usb-firmware-parser": {
+      "objects": {
+        "soc/usb/host/common/Sm8750FirmwareCore.c": {
+          "source": "soc/usb/host/common/Sm8750FirmwareCore.c",
+          "source_sha256": "dc81eabce889cad1ebed5437e5c9c55edbceccfcfb80ebc1f31120090364c557",
+          "same_as_oneplus_c_source": false,
+          "source_license": "BSD-2-Clause-Patent",
+          "exit": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "status": "PASS",
+          "bytes": 4816,
+          "sha256": "8c43e56ff9aa00b8321705157e9faa7755d7b0b1b8c3afb74adbae77d7848097",
+          "undefined_symbols": [
+            "___stack_chk_fail",
+            "___stack_chk_guard",
+            "_fat_open",
+            "_fat_read"
+          ]
+        }
+      },
+      "archive": {
+        "bytes": 5168,
+        "sha256": "568383a6d253ad9f31884666b648ad7a30c0969a1574a87fe0dff3340adc25e7"
+      }
+    },
+    "wifi-qrtr": {
+      "objects": {
+        "soc/wifi/Sm8750Wifi/WifiQrtr.c": {
+          "source": "soc/wifi/Sm8750Wifi/WifiQrtr.c",
+          "source_sha256": "733d3e61469163c17e65c79ab84c76edb5cb8f2396229e189e34a6a194e49b38",
+          "same_as_oneplus_c_source": true,
+          "source_license": "BSD-2-Clause-Patent",
+          "exit": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "status": "PASS",
+          "bytes": 6104,
+          "sha256": "8d02aa4c83a7a962c5d4d123eb575c51c77f164f13ce32e76c4d45b192eed43b",
+          "undefined_symbols": [
+            "___stack_chk_fail",
+            "___stack_chk_guard",
+            "_bzero"
+          ]
+        }
+      },
+      "archive": {
+        "bytes": 6688,
+        "sha256": "5dea6e8f32d0e8a660129555053622f5ce773fa4e40051372ac08aa60d0c4ba1"
+      }
+    }
+  },
+  "source_licenses": "original per-file SPDX/notice retained; no firmware or Apple SDK",
+  "public_source_export_sha256": "21abcc41179c6de595ad3bb56ea7c247844abde2963df6a710240b2381a7ec7d",
+  "board_toml_sha256": "07dbbb46b85e671764dd8dcceaee426c1e38a13516d74bcd54897dbe2086348c",
+  "board_headers": {
+    "ErhaiAudioBoard.h": "d2c4ccc6711375b3b08219cbb37f3c2b1b9ed07b6f75995976eb282bf96d0b72",
+    "ErhaiSensorsBoard.h": "56e86239e081dfdb0bf22f567d5d3d2fe3e08eda591ca42d0cebb1bdba73d2ac",
+    "ErhaiWifiBoard.h": "d7fdbad7a5f5ae698d4fc7f02c9c70a10ee25e37fe7427b5e287b6ffc7a1cd47"
+  },
+  "independent_rebuild": {
+    "status": "PASS",
+    "objects": 31,
+    "archives": 6,
+    "all_byte_identical": true,
+    "manifest_a_sha256": "71733ceb706c9c862e2a5cc832677f057fbf170f7bd4ef00f86065ffb6401466",
+    "manifest_b_sha256": "71733ceb706c9c862e2a5cc832677f057fbf170f7bd4ef00f86065ffb6401466"
+  },
+  "scope": "Actual unchanged FC public C leaf objects only; no Apple SDK stubs, no full driver/kext/KC link or device; undefined symbols recorded"
+}

@@ -1009,5 +1009,42 @@
     },
     "parser_contract": "exact positive and 5 negative synthetic receipt parser paths + 2 empty/wrong cache paths; no test count from synthetic input",
     "network": "default/retry --offline with CARGO_NET_OFFLINE=true; fresh CARGO_HOME from checksum-verified prefilled registry archives/index only; no inherited extracted source, no fetch; explicit --prepare-cache is separate optional public acquisition mode"
+  },
+  "fc_peripheral_arm64e_leaves": {
+    "status": "PASS 31 actual public arm64e MH_OBJECT; no complete target link or hardware",
+    "receipt": "coverage/peripheral-target-objects.json",
+    "independent_runs": 2,
+    "objects": 31,
+    "archives": {
+      "common-readonly": {
+        "bytes": 8144,
+        "sha256": "83ea3ea5fab70d19a3f8309b244db28eea1d3ca221f924b9a7c9acc81ebb68a2"
+      },
+      "audio": {
+        "bytes": 56952,
+        "sha256": "58fdefaccbde50993baccbadb7d52abe0068871257e59a49f8d58af98be25c45"
+      },
+      "power-protocol": {
+        "bytes": 37792,
+        "sha256": "b7e4c7204f4e62153cc4a48768d6906839814ec8eb1865ad187f35e7cb23b1aa"
+      },
+      "sensor-pipeline": {
+        "bytes": 144528,
+        "sha256": "ba4b0fdbacc991f346bf15f47076fede1880560c635ed7a37f4363a47a6b0a77"
+      },
+      "usb-firmware-parser": {
+        "bytes": 5168,
+        "sha256": "568383a6d253ad9f31884666b648ad7a30c0969a1574a87fe0dff3340adc25e7"
+      },
+      "wifi-qrtr": {
+        "bytes": 6688,
+        "sha256": "5dea6e8f32d0e8a660129555053622f5ce773fa4e40051372ac08aa60d0c4ba1"
+      }
+    },
+    "archive_total_bytes": 259272,
+    "same_oneplus_C_source": 21,
+    "FC_preserved_or_different": 10,
+    "manifest_a_sha256": "71733ceb706c9c862e2a5cc832677f057fbf170f7bd4ef00f86065ffb6401466",
+    "manifest_b_sha256": "71733ceb706c9c862e2a5cc832677f057fbf170f7bd4ef00f86065ffb6401466"
   }
 }

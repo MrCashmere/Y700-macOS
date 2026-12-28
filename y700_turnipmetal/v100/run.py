@@ -271,6 +271,7 @@ def main():
     ap.add_argument('--target-clang',help='Clang++ 21.1.8 path')
     mode.add_argument('--metal4-out',type=Path,help='new source tree and executable host tests for FC Metal4 policy')
     mode.add_argument('--radio-out',type=Path,help='new directory for staged FC radio source and targeted tests')
+    mode.add_argument('--peripheral-objects-out',type=Path,help='compile exact FC public non-GPU freestanding leaf objects using builtin headers only')
     mode.add_argument('--objects-out',type=Path,help='new directory for real offline ARM64e GPU primitive objects and archive')
     mode.add_argument('--compiler-out',type=Path,help='new directory for the separately pinned AIR -> software Vulkan/lavapipe lab')
     ap.add_argument('--llvm',type=Path,help='LLVM 21.1.8 prefix with llvm-as, llvm-config, includes and static libraries')
@@ -283,7 +284,7 @@ def main():
     if any([args.sdk,args.sdk_settings_sha256,args.target_clang]) and not args.driver_objects_out: ap.error('SDK arguments belong to --driver-objects-out')
     if args.driver_objects_out and not all([args.sdk,args.sdk_settings_sha256,args.target_clang,args.mesa]): ap.error('--driver-objects-out needs --sdk, --sdk-settings-sha256, --target-clang, and --mesa')
     if args.llvm and not args.compiler_out: ap.error('--llvm belongs to --compiler-out')
-    if args.report_dir and (args.stage or args.backend_out or args.compiler_out or args.objects_out or args.radio_out or args.metal4_out or args.driver_objects_out or args.display_out or args.buttons_out or args.storage_out or args.wifi_out or args.video_out or args.audio_out): ap.error('--report-dir belongs to the paired host suite')
+    if args.report_dir and (args.stage or args.backend_out or args.compiler_out or args.objects_out or args.radio_out or args.metal4_out or args.driver_objects_out or args.display_out or args.buttons_out or args.storage_out or args.wifi_out or args.video_out or args.audio_out or args.peripheral_objects_out): ap.error('--report-dir belongs to the paired host suite')
     if args.stage:
         dest=args.stage.absolute()
         if dest.exists() or dest.is_symlink(): fail('stage destination already exists')
@@ -350,6 +351,11 @@ def main():
         s,_=stage(args,source)
         radio.check(ROOT/'y700-macos',s,out,os.environ.get('CXX','c++'),source/'fc_bluetooth/y700-macos/drivers/soc/bluetooth')
         print('PASS FC runtime H4 and retained Wi-Fi power selection; no physical radios')
+    elif args.peripheral_objects_out:
+        import peripheral_objects
+        if git(args.system,'rev-parse','HEAD').decode().strip()!=PINS['system']['commit']:fail('wrong system pin')
+        if git(args.turnipmetal,'rev-parse','HEAD').decode().strip()!=PINS['turnipmetal']['commit']:fail('wrong TurnipMetal pin')
+        peripheral_objects.build(ROOT,args.system.resolve(),args.peripheral_objects_out.resolve())
     elif args.objects_out:
         import objects
         with tempfile.TemporaryDirectory(prefix='y700-v100-objects-') as tmp:

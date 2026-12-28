@@ -109,3 +109,8 @@ python3 -B y700_turnipmetal/v100/reference_legacy_metal.py --translator FIXED_OL
 ```
 
 原12项真实旧测试已由两个严格独立离线执行闭环；资源失败原记录保留，`--lane` 只用于失败独立lane的新目录重试、不宣称另一组跑过。具体工具与ICD SHA以及原日志见 [RESIDUAL](RESIDUAL.md)。
+
+
+### 公开外围目标对象（已有真实构建）
+
+`python3 -B y700_turnipmetal/lab.py --tm100 --system S --turnipmetal T --peripheral-objects-out NEW` 编译31个固定FC真实C target叶对象，不需要Apple SDK或任何设备固件，使用Clang自带freestanding头。两次独立出产六静态库/所有对象逐字节一致，源、目标参数、原license和未链接符号详见 [收据](coverage/peripheral-target-objects.json)。与先前9个GPU公开primitive组保持独立，绝非完整kext/Metal bundle/KC。
