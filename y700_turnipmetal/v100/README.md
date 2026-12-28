@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
 # TB322FC：OnePlus 1.0 / TurnipMetal ABI 2 独立源码候选
 
+> 第二轮：[FC 完整来源链与目标入口](FC_CHAIN.md)。`bundle.py` 仅作上游 reference；FC 候选使用明确绑定完整源树、对象收据、链接输入和实际 executable 的独立门。
+
 > 2026-12-28 独立复核：[Metal4 绑定、整树源码收据、对象平台与 FC UFS 五槽](AUDIT_20261228.md)。新增的是定向红绿证据，不是全栈或目标机验收。
 
 这不是已发布的 Y700 1.0 系统或可刷镜像。原来的 v0.17.1 / 26C62 / TM03 默认路径不变。这里编译成对的真实源码，使用模拟寄存器、总线和主机内存；不连接设备，不取系统镜像、固件或密钥。

@@ -11,6 +11,7 @@ import shlex
 import shutil
 from target_object import inspect_target
 import tomllib
+import stage_inventory
 import subprocess as sp
 
 EXPECTED_UNITS=51
@@ -69,7 +70,17 @@ def normalize_deps(dep,roots):
     return result
 
 
-def compile_all(t,mesa,sdk,settings,clang,out):
+def sdk_tree_sha(sdk):
+    # Digest only; authorized SDK contents never go into a repository.
+    tree,_=stage_inventory.inventory(sdk.resolve())
+    return hashlib.sha256(tree).hexdigest()
+
+def compile_flags(sdk):
+    return ['-target',f'arm64e-apple-macos{DEPLOYMENT}','-isysroot',str(sdk),'-std=c++20','-O2',
+            '-fobjc-arc','-fno-exceptions','-fvisibility=hidden','-fstack-protector-strong','-Wall','-Werror']
+
+def compile_all(t,mesa,sdk,settings,clang,out,binding,recheck_source):
+    if recheck_source()!=binding: raise ValueError('FC root changed before compilation')
     sdk=sdk.resolve()
     preflight(sdk,settings)
     tool=sp.check_output([clang,'--version'],text=True).splitlines()[0]
@@ -78,13 +89,13 @@ def compile_all(t,mesa,sdk,settings,clang,out):
     resource=Path(sp.check_output([clang,'-print-resource-dir'],text=True).strip()).resolve()
     include=mesa/'include'
     if not (include/'vulkan/vulkan.h').is_file(): raise ValueError('pinned Mesa Vulkan headers missing')
-    flags=['-target',f'arm64e-apple-macos{DEPLOYMENT}','-isysroot',str(sdk),'-std=c++20','-O2',
-           '-fobjc-arc','-fno-exceptions','-fvisibility=hidden','-fstack-protector-strong','-Wall','-Werror']
+    flags=compile_flags(sdk)
+    sdk_hash=sdk_tree_sha(sdk)
     all_units=units(t)
     out.mkdir(parents=True,exist_ok=False)
     roots={'turnipmetal':t.resolve(),'mesa':mesa.resolve(),'sdk':sdk,'clang-resource':resource}
     record={'status':'INCOMPLETE','sdk_version':VERSION,'sdk_settings_sha256':settings,
-            'toolchain':tool,'compiler_sha256':digest(Path(shutil.which(str(clang)) or clang).resolve(strict=True)),
+            'source_binding':binding,'sdk_tree_sha256':sdk_hash,'toolchain':tool,'compiler_sha256':digest(Path(shutil.which(str(clang)) or clang).resolve(strict=True)),
             'flags':[x if x!=str(sdk) else '<sdk>' for x in flags],'gpu_abi':digest(t/'gpu_abi.h'),'shader_abi':digest(t/'shader_abi.h'),'units':{}}
     def save(): (out/'driver-objects.json').write_text(json.dumps(record,indent=2,sort_keys=True)+'\n')
     save()
@@ -108,6 +119,8 @@ def compile_all(t,mesa,sdk,settings,clang,out):
         for name,h in row['dependencies'].items():
             scope,path=name.split('/',1)
             if digest(roots[scope]/path)!=h: raise ValueError('dependency changed during build')
+    if sdk_tree_sha(sdk)!=sdk_hash: raise ValueError('SDK contents changed during compilation')
+    if recheck_source()!=binding: raise ValueError('FC root changed during compilation')
     record['status']='PASS_OBJECTS_ONLY'
     save()
     print('PASS all',len(all_units),'proper arm64e Objective-C++ driver objects; not linked/contract/device')

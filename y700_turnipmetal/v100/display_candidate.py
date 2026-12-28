@@ -72,7 +72,7 @@ def stage(s,t,sysref,legacy,elden,out):
     shutil.copytree(ROOT/'LICENSES',out/'LICENSES')
     for name,source in [('FC-display',ROOT/'y700-macos'/GOP.parent.parent/'LICENSE'),('upstream-display',legacy/GOP.parent.parent/'LICENSE')]:
         if source.is_file(): shutil.copyfile(source,out/('LICENSE-'+name))
-    files={str(p.relative_to(out)):hashlib.sha256(p.read_bytes()).hexdigest() for p in out.rglob('*') if p.is_file()}
+    files={str(p.relative_to(out)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(out.rglob('*')) if p.is_file()}
     (out/'source-manifest.json').write_text(json.dumps(dict(status='source candidate only',legacy=LEGACY,elden=ELDEN,files=files),indent=2)+'\n')
     print('PASS full FC display source stage, fixed frame/layout/IOSurface contracts',flush=True)
 

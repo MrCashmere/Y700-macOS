@@ -328,16 +328,27 @@ def main():
     mode.add_argument('--compiler-out',type=Path,help='new directory for the separately pinned AIR -> software Vulkan/lavapipe lab')
     ap.add_argument('--llvm',type=Path,help='LLVM 21.1.8 prefix with llvm-as, llvm-config, includes and static libraries')
     mode.add_argument('--backend-out',type=Path,help='new directory for the full pinned Mesa/Turnip host backend build and execution')
+    mode.add_argument('--fc-source-root',type=Path,help='paired generic + complete FC display sealed root')
+    ap.add_argument('--fc-source',type=Path,help='verified FC source root for driver objects')
+    ap.add_argument('--fc-source-sha256',help='independently recorded source root SHA')
+    ap.add_argument('--fc-commit',help='reviewed integration commit')
     mode.add_argument('--stage',type=Path,help='new source-only output directory instead of tests')
     ap.add_argument('--report-dir',type=Path,help='new directory to retain independent host suite logs/JSON')
     args=ap.parse_args()
-    if (args.legacy or args.elden) and not args.display_out: ap.error('--legacy/--elden belong to --display-out')
-    if args.display_out and not (args.legacy and args.elden): ap.error('--display-out requires fixed --legacy and --elden')
+    if (args.legacy or args.elden) and not (args.display_out or args.fc_source_root): ap.error('--legacy/--elden belong to --display-out or --fc-source-root')
+    if (args.display_out or args.fc_source_root) and not (args.legacy and args.elden): ap.error('--display-out requires fixed --legacy and --elden')
     if any([args.sdk,args.sdk_settings_sha256,args.target_clang]) and not args.driver_objects_out: ap.error('SDK arguments belong to --driver-objects-out')
-    if args.driver_objects_out and not all([args.sdk,args.sdk_settings_sha256,args.target_clang,args.mesa]): ap.error('--driver-objects-out needs --sdk, --sdk-settings-sha256, --target-clang, and --mesa')
+    if args.driver_objects_out and not all([args.sdk,args.sdk_settings_sha256,args.target_clang,args.fc_source,args.fc_source_sha256,args.fc_commit]):
+        ap.error('--driver-objects-out needs authorized SDK, target Clang, and --fc-source/--fc-source-sha256/--fc-commit')
+    if (args.fc_source or args.fc_source_sha256 or args.fc_commit) and not args.driver_objects_out:
+        ap.error('FC source identity arguments belong to --driver-objects-out')
+    if args.driver_objects_out and args.mesa: ap.error('driver objects consume Mesa headers from the verified FC root')
     if args.llvm and not args.compiler_out: ap.error('--llvm belongs to --compiler-out')
-    if args.report_dir and (args.fc_votes_out or args.stage or args.backend_out or args.compiler_out or args.objects_out or args.radio_out or args.metal4_out or args.driver_objects_out or args.display_out or args.buttons_out or args.storage_out or args.wifi_out or args.video_out or args.audio_out or args.peripheral_objects_out or args.camera_out or args.usb_out or args.touch_out or args.pen_charger_out or args.sensor_out): ap.error('--report-dir belongs to the paired host suite')
-    if args.stage:
+    if args.report_dir and (args.fc_source_root or args.fc_votes_out or args.stage or args.backend_out or args.compiler_out or args.objects_out or args.radio_out or args.metal4_out or args.driver_objects_out or args.display_out or args.buttons_out or args.storage_out or args.wifi_out or args.video_out or args.audio_out or args.peripheral_objects_out or args.camera_out or args.usb_out or args.touch_out or args.pen_charger_out or args.sensor_out): ap.error('--report-dir belongs to the paired host suite')
+    if args.fc_source_root:
+        import fc_source,display_candidate
+        fc_source.export(args,ROOT,stage,display_candidate)
+    elif args.stage:
         dest=args.stage.absolute()
         if dest.exists() or dest.is_symlink(): fail('stage destination already exists')
         dest.parent.mkdir(parents=True,exist_ok=True)
@@ -390,10 +401,13 @@ def main():
             display_candidate.exercise(out)
     elif args.driver_objects_out:
         import driver_objects
-        driver_objects.preflight(args.sdk.resolve(),args.sdk_settings_sha256)
-        with tempfile.TemporaryDirectory(prefix='y700-v100-driver-') as tmp:
-            root=Path(tmp); _,t=stage(args,root)
-            driver_objects.compile_all(t,root/'mesa',args.sdk,args.sdk_settings_sha256,args.target_clang,args.driver_objects_out.resolve())
+        import fc_source
+        root=args.fc_source.resolve()
+        binding=fc_source.verify(root,args.fc_source_sha256,args.fc_commit,require_mesa=True)
+        t=root/'generic/turnipmetal'
+        driver_objects.compile_all(t,root/'generic/mesa',args.sdk,args.sdk_settings_sha256,args.target_clang,
+                                   args.driver_objects_out.resolve(),binding,
+                                   lambda: fc_source.verify(root,args.fc_source_sha256,args.fc_commit,require_mesa=True))
     elif args.metal4_out:
         import metal4
         out=args.metal4_out.resolve()

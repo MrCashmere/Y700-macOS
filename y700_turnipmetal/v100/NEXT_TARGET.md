@@ -24,7 +24,7 @@
 ## 建立下一阶段的真实前置条件
 
 1. 准备 [TARGET_REQUIREMENTS](TARGET_REQUIREMENTS.md) 列出的合法 Xcode 26.1 MacOSX26.1.sdk、固定iPhoneOS26.5 SDK、KDK25F84工具、26C91实际KC与配对系统/共享缓存；分别验证 SHA/身份，不混用构建号或把系统二进制提交到仓库。
-2. 本地运行 `lab.py --tm100 ... --stage NEW` 产生独立源树和完整摘要，再 `--driver-objects-out` 真实编完全部51个Metal target Objective-C++ TU。公开40个已编arm64e叶对象只是这一阶段先验。所有候选FC子树仍需实际SDK/内核项目按正确ABI链接，并核对所有生产对象，不能拿分散叶归档替代完整driver。合法目标完成之后再运行正式 `driver_contract_gate.py`（静态检查真实driver/cache，绝不加载或签名/安装）。
+2. 按[第二轮 FC 来源链](FC_CHAIN.md)先用 `--fc-source-root` 将通用与实际内外屏源码独立封存，再令 `--driver-objects-out` 消费该确切根和固定提交；全51个Metal target Objective-C++ TU仍须合法SDK真实构建。公开40个已编arm64e叶对象只是这一阶段先验。所有候选FC子树仍需实际SDK/内核项目按正确ABI链接，并核对所有生产对象，不能拿分散叶归档替代完整driver。合法目标完成之后再运行正式 `driver_contract_gate.py`（静态检查真实driver/cache，绝不加载或签名/安装）。
 3. FC真实板级输入：合法可验证TB322FC原厂预留内存图/DTB、准确16GB/12GB SKU等独立profile、校准、授权本板OEM GPU/VPU/WiFi/ADSP等固件，确认FC目标内核工程；保留原6个未闭合reference，不导入另一机器备份/密钥。见 [RESIDUAL](RESIDUAL.md)。
 4. 上述目标构建完成后才有资格说“1.0目标可构建”。对于 [362条设备API](coverage/metal-api-device-1.tsv)、FC相机/笔/传感器/充电/音频/射频/屏幕，必须在用户单独授权的真实设备验收；本任务离线、未连接设备，不执行这些。新上游正式发行如发生变化，应先固定新pin、比较 changed source、进行对应独立验证，不能直接把未验证开发head替换发行pin。
 

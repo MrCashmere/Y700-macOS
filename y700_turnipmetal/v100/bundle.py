@@ -87,5 +87,5 @@ def main():
     p.add_argument('--image-id',required=True,help='trusted build container digest, not a mutable tag')
     args=p.parse_args()
     print(json.dumps(verify(args),sort_keys=True))
-    print('PASS contents/provenance pair only. OS signature policy, device boot/Metal execution NOT verified.')
+    print('PASS upstream-reference contents pair only (not FC integration provenance). OS signature policy, device boot/Metal execution NOT verified.')
 if __name__=='__main__': main()
