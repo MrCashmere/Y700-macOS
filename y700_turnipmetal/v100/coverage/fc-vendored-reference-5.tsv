@@ -1,0 +1,45 @@
+name	status	exit	sanitizer_lines	seconds	recipe_sha256	log_sha256	history	reason
+kernel-userspace-abi	PASS	0	0	0.165	80c68d9423221e343c4046cf79187bdca47806291cf60437083fcd9f25a06830	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	PASS:0:0	-
+kernel-vm-compressor-kva	PASS	0	0	0.168	0b458d8b6df463d39195d1d0e5dd11ca3e7c8c73da74d0add0ad731ecf7293ab	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	PASS:0:0	-
+turnip-cs-reset	PASS	0	0	0.626	3ad51a95aef5b95e63c787a6a08ce76ef570511b5310758b8a3da69629d2fcd5	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	PASS:0:0	-
+turnip-autotune-mode	PASS	0	0	1.744	ab70f5ca378a6a7b7fde869d397b0c5865f3f9698e7150598c00ee91c2792233	666bc08ad0ae50e1175a6878c8f0f5306999c95d263a767affb7508893889477	PASS:0:0	-
+turnip-disk-cache-process-dir	PASS	0	0	2.035	106ebf23add0d79e64ad48ce1f5917d8f55b8a011f47eaf9b4dc6c4f03e008cd	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	PASS:0:0	-
+turnip-tile-cull-render-area	PASS	0	0	3.049	0c52fc8d24e2783e23495f64f48ce0a0c088b9acab4cd19014b5ff594c9e80bd	36bd15fb25ee7aeb00ee23c89830d727bb53fb2b5da327688601a4552e809383	PASS:0:0	-
+turnip-va-segregation	PASS	0	0	1.539	e89bfde1f395b0d2a11100b30135ef792b585eeeaf20109b14a246b84e57de74	d45a2cebc13c8981f4c1da58e3cbeb4d80311f18c30ed9795166ee578da19afa	PASS:0:0	-
+kernel-armcpu-spi-counts	PASS	0	0	0.995	22f60451205c258333e845544b8a319fbdd9cbddf4568e95e5dc12b77b4137a6	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	PASS:0:0	-
+kernel-el0-timebase-fasttrap	PASS	0	0	0.327	e94f76cf368edcd3b3a8b138141b1313a4956b30c0c15927d7da219e6accc186	0d289f695743d37dc7f92c7248e953fbe9abeab1c55f011f42b2a0bb1268f018	PASS:0:0	-
+metal-submit-frontend	PASS	0	0	1.019	2e12975aed69a9e5cb7d0cc11dd4d14e5a876a79454a4c9d2b7a5cf8d639262e	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	PASS:0:0	-
+metal-protocol-coverage	NOT_RUN	-	-	-	e069bfd535fcb9a01cc039962ddee7fd91e5bdc7f070a5b0b43ac9554d934741	-	-	BLOCKED: actual target linked Metal build
+metal-device-query-abi	NOT_RUN	-	-	-	46b9e04626f6f5579bdbad7e6e7370a02fcf2a18eedead44e1bd41e7e05f9293	-	-	BLOCKED: authorized target Apple SDK
+metal-pipeline-facts	NOT_RUN	-	-	-	ca12651808702630c5944f261ed9695bfcc784bc053ae7cf2ebd6da8cf27b9a4	-	-	BLOCKED: authorized target Apple SDK
+metal-function-attribute-classes	NOT_RUN	-	-	-	a8aaf455afb8cb413e1e5d2cf8e1027354106cf38c2dfcef551a2e0e16616d3a	-	-	BLOCKED: authorized target Apple SDK
+metal-texture-hazard-mode	NOT_RUN	-	-	-	6ba1c518a0ee6e79ebf1b27e52f97773c250fc6f175c3e08fee6424e2a83dc49	-	-	BLOCKED: authorized target Apple SDK
+metal-texture-view-descriptor	NOT_RUN	-	-	-	61b248bc778d9ca9e2769b882cbb5a08c4c11b3576e752917095bd467c67832f	-	-	BLOCKED: authorized target Apple SDK
+metal-texture-layout-protocol	NOT_RUN	-	-	-	a334ec27a04629f68f469d6fb7359484d1dddc914fe8ca87533d2614a547fbe8	-	-	BLOCKED: authorized target Apple SDK
+metal-resource-group-membership	NOT_RUN	-	-	-	568321bb7ba4c38b1c3619947134a319052144c19f786f25007b0da06dd75bb5	-	-	BLOCKED: authorized target Apple SDK
+metal-command-queue-descriptor-frontend	PASS	0	0	0.032	972d5232f20518291f6ed9e7d8b825ca362391a42349424dd6b27119c50d601f	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	PASS:0:0	-
+metal-command-queue-descriptor	NOT_RUN	-	-	-	6521ff898494354a08668f9d53a31f3046b2d92a461eba550f84d115b3bb4eea	-	-	BLOCKED: authorized target Apple SDK
+metal-indirect-argument-layout-bridge	PASS	0	0	0.67	98c73cd7678307d5b52e375458ed6b7fb998b7fc32159d77f128d4d7a5e9bdb4	70a251a6ae1eaf4b64a69f391efcc0f68db073b518ac5059346ed9aae1cf3cf0	FAIL:1:0,PASS:0:0	-
+metal-indirect-argument-layout	NOT_RUN	-	-	-	496cd91fbf73b80ce40df12f7c533ee16279f5993c40c6becbaf4b445e692acd	-	-	BLOCKED: authorized target Apple SDK
+metal-coreml-mps-spi	NOT_RUN	-	-	-	36b556a6a1157ffb1b8c9e33f6bc5e3294c7a80ab4f6ff1a0338e3d65021db7c	-	-	BLOCKED: authorized target Apple SDK
+metal-simdgroup-matrix-shuffle-xor	PASS	0	0	0.426	4bed152df6c4edc4f93a8699648f593b5297bd4fa04bf86be28327f4af948bfa	7805387f243b3ecbe2e1bcfadd8a012edc2d5438999e33a9801b4c53e558452a	FAIL:127:0,PASS:0:0	-
+metal-host-in-place-tile-store-bounds	PASS	0	0	0.417	baae9d3f2f34e4e920be7be5e4b435fa3025099e348023e77d6bf50f37e5d9fe	00293202800f3640475d2ee3b992119310ee7568e7ce2896b17772cb5398f15e	FAIL:127:0,PASS:0:0	-
+metal-ycbcr-in-place-patch	PASS	0	0	0.423	d772b7aded84a698add38020bff6643d2b636d4d36c03d6e1ad4357805ea9327	91f2833ab03d33276cc1f5e3a9f2678f4307afa6802d5cbd38b8c088d75615ef	FAIL:127:0,PASS:0:0	-
+metal-ycbcr-in-place-frontend	PASS	0	0	0.269	bc7835d8fa58b599078de4556c192c801df3f63dc4dc27063a5fa1d77852947b	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	PASS:0:0	-
+metal-memory-reclaim	PASS	0	0	0.372	0707a061d104c040a0c51aec388b19dd1ddef8f3cfea42d4e5dfc734e6da851d	06f76430d5d12d6ea29a0aef5cdcd9e5d345bd8e76f65189362368a328ee7d50	FAIL:127:0,PASS:0:0	-
+metal-unheld-colors	FAIL	127	0	0.032	afbf995ac98b565c2896aaedbab1f5c4f76c3410aca511fe9bbe1d1bcc43f1b2	065cdbd60865466edd309c31031d33a0fedaddd0b16c12b864344bf2bd0eadf9	FAIL:127:0,FAIL:127:0	inspect retained suite log
+metal-library-compat	FAIL	127	0	0.032	fb72c2ca637e85b70beaed719adc78ab6b4b68506c034d0891c9018515f77e60	065cdbd60865466edd309c31031d33a0fedaddd0b16c12b864344bf2bd0eadf9	FAIL:127:0,FAIL:127:0	inspect retained suite log
+metal-oom-relief-retry	PASS	0	0	0.986	804503c59d1e1d95342f497c63d7dfa4db8958b7044fa7752d30c62a857fb12c	46c016c367fcb89f1b7b91f1e9dfd4c1231c389591767188f94d93b38cab469f	FAIL:1:0,PASS:0:0	-
+torch-args	PASS	0	0	0.268	48799115a87bfb31fc3a43c06d5ef7bef10613a3f094dbf0079d572ca13e88f1	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	PASS:0:0	-
+wifi-controls-desktop-gate	PASS	0	0	0.219	b95209045614c30ed62798d362e6cce6e14ba4e17df6ecec97296dda77c3978f	49fb469201d30f314e29b17ddb9e3e44cf2999ba4099b368e115c9fb5c4d3e7f	PASS:0:0	-
+usb-hid-input	PASS	0	0	0.819	8f312c90dc5b050fedbe0dfb7a567f020017b99b33c16b0b7e2de7ef7ec35c28	9326735844c082f4d65657ef7c0cd8b8dea70b80713756b655ad3c26bc14f81e	PASS:0:0	-
+usb-host-common-irq	PASS	0	0	0.265	b870bca0b3bf02ca6c312357f40b8fd50104654c816d873af416fd857ef45078	7c22abbe0724bccc10fbcd9cb4f8faddf7f89b6b7d1d7ce2202a804ad01047f9	PASS:0:0	-
+sensors-rotate-host	PASS	0	0	1.223	bc642000faa506622d8c3db5d689482e71807c85b8e8c1650fcb0a3f4100cac6	bc38227ccf72ab51f91a8e468fd42683942fbffad5a597ab817621822630ed61	PASS:0:0	-
+sensors-core-host	PASS	0	0	2.899	e5c988145c1f2fd39b340310c84adcf861c8e71d3a4d24b10cf711fd3822f7b1	f07111844abc9b9357e91912eaadddb5c5dafb38ce40635eca56d97ccf70beb7	PASS:0:0,PASS:0:0	-
+macho-weak-self-binds	PASS	0	0	0.114	2ca816a10137974b9da6294f41af987f2ec8945620be998d58e4a899e0ebc803	2c37d50a88147ca2ebd5197d74ee37d462dab650d793512e849814c28d5a38f0	PASS:0:0	-
+dynamic-memory	FAIL	1	0	0.921	f2b439a6f82eb28bf9c4df5a71b2923645af6b244e764b8ff1d9ed6572aca031	eb492b410f3de2b55461e7cdf694d841cbe199a6fc0a4f63c4e1f4af81adaad8	FAIL:1:0	inspect retained suite log
+prebuilt-release	NOT_RUN	-	-	-	f87b8cb77ba86df225628ccaa4f453a659f6b058c4371b8b1b5293e1b7dc74c5	-	-	EXCLUDED: boot, identity, authorization, installer or system-image workflow; no deployment
+installer-ui-protocol	NOT_RUN	-	-	-	bc8ea0b85183a66891668a7875aef7e34bda6b7c9714e7829f047a4adfcc1bff	-	-	EXCLUDED: boot, identity, authorization, installer or system-image workflow; no deployment
+installer-erhai-net	NOT_RUN	-	-	-	04f9b17c52dd5947481b4a5ecaf5284b79e9db828f92f766dd21da5e3ead0ef2	-	-	EXCLUDED: boot, identity, authorization, installer or system-image workflow; no deployment
+installer-tablet	NOT_RUN	-	-	-	fc3115a0af75e5ae43f32b86dd2b41d6559959472ad359d55308c42d635067c0	-	-	EXCLUDED: boot, identity, authorization, installer or system-image workflow; no deployment
+adt-cpu-topology	PASS	0	0	0.065	d971aecc9b63996b52cfbc5646e0cee5e9b3519d2b3beca4c7e7b56775a4b5a9	cbe4b84d897ac017db0552ccb3a31855ff0fb172bc344c967c4c4c92eb19e624	PASS:0:0	-

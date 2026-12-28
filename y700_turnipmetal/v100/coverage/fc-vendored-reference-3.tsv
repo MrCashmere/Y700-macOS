@@ -1,0 +1,49 @@
+name	status	exit	sanitizer_lines	seconds	recipe_sha256	log_sha256	history	reason
+usb-sleep	PASS	0	0	11.411	a856621fc7058878cfdfc2fed319e280f08f63098344483da28cab0b27842154	f1ef25a56541b71003199fee428173273bdb54155e6537627652ade6a5d1c77d	PASS:0:0	-
+usb-host-xhci-abi	PASS	0	0	0.067	dda0ec11a47cb64590c3c56b64b6a1c3f44416c305d9446949e5e25581730c67	10b86741fa71c1bd4f559233dd5d0420a856960a6ca09ad116c198ff364ccf5c	PASS:0:0	-
+usb-host-lifecycle	PASS	0	0	0.215	200bb8657ddbdef40cb3c3f1359c62229652d1ec9e07154bfced63ca0d8768dc	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	PASS:0:0	-
+usb-host-trace	PASS	0	0	0.217	bce62a658d8e16a703cf12a43f2f104b5d1a3b144ef14d3a7ad84fb5ec425edc	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	PASS:0:0	-
+usb-host-nub-interrupt	PASS	0	0	0.167	4dc45db79b08d76629f5e11515fe857831c173eb94b98fb835088213cc83f836	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	PASS:0:0	-
+usb-host-dock-power	PASS	0	0	0.219	446e619a73cd86b6f4936436307546af985a3ebb8d5e5c2d794be951cd7a4dd5	77527979a66e79aa3f0f9f101de23d6177c98dc509f07410997b90eb6207e0bb	PASS:0:0	-
+usb-host-session	PASS	0	0	0.318	c5f21bfc0b4d6112e89b85195eb8c03dc172872c015a65801b8c4f4002f48ddb	89c52216dac7ac95e7045c3069c4698b6976cff55b8b22d89ebefc453e2f7f44	PASS:0:0	-
+usb-host-lpm-ucsi	PASS	0	0	0.27	8f296696c5e79edfa02b364ca77c570e98d618c245db0c9ccdf2b35274a16fa8	d30c67c016a5da7cb06a97b2f6f9803e2fed9e5e4bdd2dbc103a687952ba5e40	PASS:0:0	-
+smmu-dram-stage1	PASS	0	0	2.375	3e4f672c45986fa81ca9cf886dc9a971313cf9db633ad44cd70b01504632938b	bd5c52f1265b61d7339a476ba4e0ffbf9c3be29ca79dac65814917813f5991b6	PASS:0:0	-
+common-log-line	PASS	0	0	0.471	e07afccfe7119b494a662d94b39c2ade6c1dfa3532d9522443ec3f0e0a4bae98	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	PASS:0:0	-
+common-contracts	PASS	0	0	13.685	3afb7d9809076cfe11307298654568e03f1773a0d3f1c8930ba632cfc9db7621	7a536540eefbc0bc10dc69c7ae06f5d7380d1d66fddaa10a878d8a7ac961553e	PASS:0:0	-
+torch-cli-args	PASS	0	0	0.169	e28af06c740eead17210f7bae2b09616b3b33f7d0f75e6fe5eb0575dcaf979a6	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	PASS:0:0	-
+osk-policy	PASS	0	0	0.217	4ca8ddc3911bee95c095a40349467ff5046c7d75ac7ddcbcf33e26bc0267ec65	486841d4bb620e37efd12b3263bafef80e86e7be950e4295dce682ec03900247	PASS:0:0	-
+thermald-notify-map	PASS	0	0	0.169	d94e72be22c2574189910aa7944592d641c0d8fd619b1785648a65f0ec75765c	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	PASS:0:0	-
+menubar-localization	PASS	0	0	0.068	07011b9932df9f43e8626381beed8172406c8053073b14600b3400616a908137	372ee57a30b8a8b17bb056a0814266786a922da7dcf4139f4f9a2457745d6424	PASS:0:0	-
+menubar-popover	NOT_RUN	-	-	-	81569d43f9158a9a3a92d051c45a079af7c7614f12aed5f380706cd8abdf4e75	-	-	BLOCKED: authorized target Apple SDK
+menubar-version	PASS	0	0	0.167	cf474009f7482f8209a8d1bdd63e03b781fe92a0087afb9dd5f1fd7a269b1295	b28fe9119c764dd23521eb59f305c5fd7ee7cfc959f3d392a5b2b9e6b196750f	PASS:0:0	-
+menubar-format	PASS	0	0	0.218	2c0aca0077239064d0025303e5573882fd2d3e0aed6e7d1ddfcaa61bef6053e3	520fc81e2f138731e7a7c1415c12cc611b6bdeec0e02bbeb062181eb07e82260	PASS:0:0	-
+video-service-info	PASS	0	0	0.365	11d346659d33ee38dd0b8343ac7f36036a19431ffbff9aff32a6cfac41cb4d65	76a05cbf125675cfc1e1bc69471f0b8bb9a8631f15ea1aea360285418b3f3cd8	PASS:0:0	-
+usb-shell-relay	PASS	0	0	1.421	8b95fe1073e327359c90e5e317be192450ee3424bef4fe8b6b09ce505609dd44	53199942fc555e0eb424d878b36dfdccae13579dba2b486b9579fc18a3d0189b	PASS:0:0	-
+image-host-boundaries	PASS	0	0	0.318	45773b42c5df4d2f6c08df0143d8e90c791f9e5e0668f3a91fc5e94d4a3c450c	55254a4aef2ce96df31cedc77f663b0f98e36ccf0d1b3078a8f6c41cda9de5cf	PASS:0:0	-
+image-root-inputs	PASS	0	0	0.217	102dbd39fdc4d5f556bb6cf7902a2c2af0a009706595b52e6504958c080473ae	f74de9c45f7d8d2fa03a87b751cb99b5540feef11cc53ce5e3fe46a0ea85c448	PASS:0:0	-
+image-seed-settings	NOT_RUN	-	-	-	87311b3ba0c6ef3c0421ccaaf9956b21c6cafa1e60484ec81c6689460c76dbfc	-	-	EXCLUDED: boot, identity, authorization, installer or system-image workflow; no deployment
+tablet-assembly	NOT_RUN	-	-	-	1afecc67025741abb6d7d1c402688038ef0be1bcf4d479ef08b473f79496b960	-	-	EXCLUDED: boot, identity, authorization, installer or system-image workflow; no deployment
+image-project-links	PASS	0	0	0.922	9925cb5f299833cebca67ce9d02e7e02e3bf475fe748c3448cab0bde495a508e	c0f49a21d981b1bad29dd67fc2996028e3779af4b510a1bf21af4f0a372fb5c3	PASS:0:0	-
+image-persist-name	PASS	0	0	0.819	1522d790b6ee281c96eb32193d8e760512d62e26dd3f276b05b2684b2e2c6128	7254f1bd825555523268f65e3ff3a60598261aefe1f1a9c6b63d380bc0186351	PASS:0:0	-
+image-state-reporter	PASS	0	0	0.623	f99e344f1977c46fe212405f2da27718d7346b27a18bc9c047743b65cddcf840	29db5571eb19b7726ffaa1117534755426730fbe743358c3bd1231d0eed68611	PASS:0:0	-
+installer	NOT_RUN	-	-	-	56db08ebd209be21fa706c1b06408ef4901d2acec0dc1212d29e384a329eacbd	-	-	EXCLUDED: boot, identity, authorization, installer or system-image workflow; no deployment
+installer-transport	NOT_RUN	-	-	-	660254f795334c225f6b11c8e31d4b00cb92e7a6a47525d72f416e88c4e4ab5c	-	-	EXCLUDED: boot, identity, authorization, installer or system-image workflow; no deployment
+boot-compose	NOT_RUN	-	-	-	4c4edd8f79b9dc38e2471e1cd7b3af8109cfc3827a24d0d07a1b4e814745d859	-	-	EXCLUDED: boot, identity, authorization, installer or system-image workflow; no deployment
+memory-map	FAIL	1	0	0.119	1bfde80d6632eaa71f2c3e117d1f27f3536e1cfa3dcdd664276bcd1a1b47d6fc	11b0a6b8c823993902cb52f3bfc225a6f12bb31224c608601c0abe0682c33f8b	FAIL:1:0	inspect retained suite log
+apple-sdk	PASS	0	0	0.17	d8cfa0ec8c9c2a1c52d22d3f4b7d0edd098492dfaa5b3648bb2864ab9efb65e2	e2b974bf902dd71820a8dcf4a85cf4401a6b10d034e57c279d618a1dd69a6ff7	PASS:0:0	-
+pr-check	FAIL	1	0	0.773	bb094c6d9a40d198e184207d2fa26d8aed603dcaf68b5a8e17ea71380eabdad3	e4264d3ff733fa71697ba4e58f4df16f3942248dec30598430fee988aafdd9db	FAIL:1:0,FAIL:1:0	inspect retained suite log
+xnu-tree	PASS	0	0	1.38	401816b95f9868587ac8ad4834e0bf4e133fd9f1e90aa2af19a7f5acc84eb054	300b48d4e425d343a6db0ef15446a3e2d2151f4698651e7e3bcaa90629880f96	FAIL:1:0,PASS:0:0	-
+desktop-collection-pins	PASS	0	0	0.117	309fd58d61a7e1453514c62226d20412492d60e3c1bd49efc581d49ea69bebd1	7d59a8fbca92ef540f42b6883247c3844892d23f501b6cf2621d0e535813fb81	PASS:0:0	-
+build-cache	FAIL	1	0	2.275	3cf3df4ef49c61f7b40e9913e32979249c62a8b715264d5db20f9083b7f2a7fa	94b6d3db6a698fcd3c5641065753c2e5c5cdd6a4e1a39c7e35dad5930368d1a9	FAIL:1:0,FAIL:1:0	inspect retained suite log
+gop-shot	PASS	0	0	1.972	a73e46be14b0572d2ae9fb3e4e0eedf79714c09dc357a6398d17b924213ce83e	6dedf15a94ce29ac623966a605a3a0a473c0f3d570de661ba0793f4962e36eed	PASS:0:0	-
+darwin-identity	NOT_RUN	-	-	-	7552e81fc1a0af9333e0a2416ef332ca091284ca05cadcdcac72103f858af888	-	-	EXCLUDED: boot, identity, authorization, installer or system-image workflow; no deployment
+boot-menu-config	NOT_RUN	-	-	-	5f04d41454c3cf56305d6be566a4ccd10ee77d36c3bb6953b980c2903429dbfd	-	-	EXCLUDED: boot, identity, authorization, installer or system-image workflow; no deployment
+boot-manager	NOT_RUN	-	-	-	1f8e2f3c48930e2ba017a7625cbf6b29400eae6ef4a1ab9037bb9bfb4c027b69	-	-	EXCLUDED: boot, identity, authorization, installer or system-image workflow; no deployment
+caller-privilege	PASS	0	0	0.267	032a0cb20f19f780737717e2651360c43a606b109e0b7cd26277fb3d5a93c8aa	dac295c8e0abf023b92e85a51c7d336f9f98ae550bd417887777356331223046	PASS:0:0	-
+boot-mailbox-inventory	NOT_RUN	-	-	-	57538ae053090115298f5d7e3a7f9422fcc8382651b79489df0238ead5b1467a	-	-	EXCLUDED: boot, identity, authorization, installer or system-image workflow; no deployment
+boot-switch	NOT_RUN	-	-	-	b3e04df58b517013b97d360eda221967194cc63c02eca022760d2cc58599063a	-	-	EXCLUDED: boot, identity, authorization, installer or system-image workflow; no deployment
+linux-fdt-transplant	FAIL	1	0	0.167	cd504eb0b12af1f8ef563a5c0c436afea77abed4acf241a5273dabd84559d891	6170ef65e147d42e850af3c2ffc72095cae6c4861a48b92b86c2dff76b235953	FAIL:1:0	inspect retained suite log
+linux-fdt-bootargs	PASS	0	0	0.266	c18ba878bebaeedf78a79d53389935bbe0c97fd2d2d069d79fc15173b6b507d4	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	PASS:0:0	-
+linux-uefi-staging	NOT_RUN	-	-	-	b32cce4c9b5e8467fa14502e45142e2f9b9e8a4f73cac66d1fdb4b535b2a55d8	-	-	EXCLUDED: boot, identity, authorization, installer or system-image workflow; no deployment
+boot-guard	NOT_RUN	-	-	-	276515d3840169ddb60994b9d25fcf3618a12ed62294414c67e2ebc04965bd5a	-	-	EXCLUDED: boot, identity, authorization, installer or system-image workflow; no deployment
+stage0	NOT_RUN	-	-	-	6cbeff76c52b5a86d85b4fe5bdaf9472f06955a077394159f18feadcf7f8261b	-	-	EXCLUDED: boot, identity, authorization, installer or system-image workflow; no deployment

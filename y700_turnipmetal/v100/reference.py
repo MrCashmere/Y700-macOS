@@ -55,6 +55,7 @@ metal-sandbox-shader-cache turnip-cs-reset turnip-autotune-mode turnip-disk-cach
 metal-submit-frontend metal-command-queue-descriptor-frontend metal-indirect-argument-layout-bridge metal-simdgroup-matrix-shuffle-xor
 metal-host-in-place-tile-store-bounds metal-ycbcr-in-place-patch metal-ycbcr-in-place-frontend metal-memory-reclaim metal-unheld-colors
 metal-library-compat metal-oom-relief-retry macho-weak-self-binds menubar-localization menubar-version menubar-format
+trackpad-binding usb-shell-relay macos-release system-update ramblock-persist-system build-keys caller-privilege linux-fdt-transplant linux-fdt-bootargs system-swap
 '''.split())
 
 
@@ -81,7 +82,7 @@ def plan(root,scope,inputs):
 def task(row,root,out,inputs):
     name=row['scope']+'--'+row['name']
     placed=out/name; placed.mkdir()
-    env=dict(os.environ,OUT=str(placed),PYTHONDONTWRITEBYTECODE='1',GIT_ALLOW_PROTOCOL='',**inputs)
+    env=dict(os.environ,OUT=str(placed),PYTHONDONTWRITEBYTECODE='1',GIT_ALLOW_PROTOCOL='file',**inputs)
     # ASan and UBSan stay enabled; never silently mark an unavailable LSan as
     # passed. Caller selects detect_leaks=0 only on ptrace-limited environments.
     result=strictlog.execute(['bash','-eo','pipefail','-c',row['recipe']],out/(name+'.log'),env=env,cwd=root,timeout=420)
@@ -100,6 +101,7 @@ def main():
     ap.add_argument('--jobs',type=int,choices=(1,2,3,4),default=2)
     ap.add_argument('--turnipmetal',type=Path,help='fixed public TurnipMetal repository for upstream host lanes')
     ap.add_argument('--mesa-legacy',type=Path,help='separate FC old Mesa source pin')
+    ap.add_argument('--apfsprogs',type=Path,help='public pinned APFS tools for local temporary image test')
     ap.add_argument('--metal2vulkan',type=Path,help='separate FC old translator source pin')
     ap.add_argument('--only',nargs='+',help='limit this run to explicitly selected reviewed suites')
     a=ap.parse_args()
@@ -118,6 +120,7 @@ def main():
             raise ValueError('unexpected reference dependency '+name)
         byscope[scope][name]=str(path)
     add('oneplus-reference','TURNIPMETAL',a.turnipmetal,PINS['turnipmetal']['commit'])
+    add('oneplus-reference','APFSPROGS',a.apfsprogs,'1bd1c1c2140d13d1b6d2e03379316572bee70aa3')
     add('fc-vendored-reference','MESA_SOURCE',a.mesa_legacy,'5595ee94083734fd7d065b17fe5495110f9cbfe1')
     add('fc-vendored-reference','METAL2VULKAN_SOURCE',a.metal2vulkan,'46e7cc96a284150bdf19b4a6a7890b0a8bc0ef71')
     rows=[r for scope,rpath in roots.items() for r in plan(rpath,scope,byscope[scope])]

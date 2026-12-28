@@ -1,0 +1,49 @@
+name	status	exit	sanitizer_lines	seconds	recipe_sha256	log_sha256	history	reason
+xnu-tree	PASS	0	0	5.444	401816b95f9868587ac8ad4834e0bf4e133fd9f1e90aa2af19a7f5acc84eb054	4565cceba4f246f339a8b849a36c362d165e6ddfc4e0356bf46d465721f449de	FAIL:1:0,PASS:0:0	-
+desktop-collection-pins	PASS	0	0	0.172	309fd58d61a7e1453514c62226d20412492d60e3c1bd49efc581d49ea69bebd1	946acfd74cc11aff8da84cf35f68137c7af2d277f03e4bec7c5baf2f80df4833	PASS:0:0	-
+build-cache	PASS	0	0	60.94	3cf3df4ef49c61f7b40e9913e32979249c62a8b715264d5db20f9083b7f2a7fa	2256e6e2ef3196af205d2c461ef2cb367bc7ba29b01727e4473c16ed5cfc37f8	FAIL:1:0,PASS:0:0	-
+board-dir	PASS	0	0	6.567	13afaf11152d46d373e471e61654b32c21ea8855f90d71dc3bd21a08b6568d30	7086b5c6ef8e5d7dd8cb0979b00bdca84d641d7e34187978330c21ee224a28d8	PASS:0:0	-
+build-keys	PASS	0	0	4.344	6ea949b306715637b39be2fc16e209855878d6c9521610dfcc3afeb495165dc7	69551d1ec81b91159d970eb623933c3b7af54a9d6c189062bd1fcea95d57861e	PASS:0:0	-
+build-preflight	PASS	0	0	0.115	1858dc33f0a4acfe657d81a1e49543a0581ad7773935dcf8ba01102fe319adfe	b87dac8163f52de2b49f8017d523ec53f6b1b7998bdacf6fb16cb75d401fc5e6	PASS:0:0	-
+gop-shot	PASS	0	0	1.73	a73e46be14b0572d2ae9fb3e4e0eedf79714c09dc357a6398d17b924213ce83e	6dedf15a94ce29ac623966a605a3a0a473c0f3d570de661ba0793f4962e36eed	PASS:0:0	-
+darwin-identity	NOT_RUN	-	-	-	7552e81fc1a0af9333e0a2416ef332ca091284ca05cadcdcac72103f858af888	-	-	EXCLUDED: boot, identity, authorization, installer or system-image workflow; no deployment
+boot-menu-config	NOT_RUN	-	-	-	5f04d41454c3cf56305d6be566a4ccd10ee77d36c3bb6953b980c2903429dbfd	-	-	EXCLUDED: boot, identity, authorization, installer or system-image workflow; no deployment
+boot-manager	NOT_RUN	-	-	-	f89fa18b865b2fb7aa5fee268ca6233abfba515eb8b928b3836290a1ac316695	-	-	EXCLUDED: boot, identity, authorization, installer or system-image workflow; no deployment
+caller-privilege	PASS	0	0	0.621	032a0cb20f19f780737717e2651360c43a606b109e0b7cd26277fb3d5a93c8aa	dac295c8e0abf023b92e85a51c7d336f9f98ae550bd417887777356331223046	PASS:0:0	-
+boot-mailbox-inventory	NOT_RUN	-	-	-	57538ae053090115298f5d7e3a7f9422fcc8382651b79489df0238ead5b1467a	-	-	EXCLUDED: boot, identity, authorization, installer or system-image workflow; no deployment
+boot-switch	NOT_RUN	-	-	-	b3e04df58b517013b97d360eda221967194cc63c02eca022760d2cc58599063a	-	-	EXCLUDED: boot, identity, authorization, installer or system-image workflow; no deployment
+linux-fdt-transplant	FAIL	1	0	0.171	cd504eb0b12af1f8ef563a5c0c436afea77abed4acf241a5273dabd84559d891	6170ef65e147d42e850af3c2ffc72095cae6c4861a48b92b86c2dff76b235953	FAIL:1:0	inspect retained suite log
+linux-fdt-bootargs	PASS	0	0	0.332	c18ba878bebaeedf78a79d53389935bbe0c97fd2d2d069d79fc15173b6b507d4	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	PASS:0:0	-
+linux-uefi-staging	NOT_RUN	-	-	-	b32cce4c9b5e8467fa14502e45142e2f9b9e8a4f73cac66d1fdb4b535b2a55d8	-	-	EXCLUDED: boot, identity, authorization, installer or system-image workflow; no deployment
+boot-guard	NOT_RUN	-	-	-	276515d3840169ddb60994b9d25fcf3618a12ed62294414c67e2ebc04965bd5a	-	-	EXCLUDED: boot, identity, authorization, installer or system-image workflow; no deployment
+stage0	NOT_RUN	-	-	-	6cbeff76c52b5a86d85b4fe5bdaf9472f06955a077394159f18feadcf7f8261b	-	-	EXCLUDED: boot, identity, authorization, installer or system-image workflow; no deployment
+boot-hook	NOT_RUN	-	-	-	30b09d59144a4b8574ed7917f3091912fef09cbd0faf9fbfdc174c95f144663e	-	-	EXCLUDED: boot, identity, authorization, installer or system-image workflow; no deployment
+display	FAIL	1	0	1.677	7dc8efee8100c730145faababa32ed0b45fb4391f33fd7f5dff07b79be65c4bb	107e073eb9afb65bebbc70a7c62fbcb8e6eb2bb37edb2713b17f0bc86db249d5	FAIL:1:0	inspect retained suite log
+display-swap-timeline	PASS	0	0	1.621	c8cc049659bfbbc75e534ec9798c630b0e86efaec72500309dcc3c6ee7831891	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	PASS:0:0	-
+bench-imported-tools	PASS	0	0	0.516	65e8f88db048300003be26cbe36db4da763d3c819ef6f043237a30c4171ae00b	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	PASS:0:0	-
+bench-frame-trace	PASS	0	0	2.024	524dd268bd03bb0c9240f6cbf044a7aa1434e9694cd719af7a099f20ba39c925	0d7aa82cb3836215f46bb73b384992cd530095e46534cf26bad86fc0a69b6f8d	PASS:0:0	-
+kernel-llcc-island	PASS	0	0	0.168	bb0424e3851328af44cbe2bbb38eaecff54da7a0f850f9941eb3b62766cd99f7	4108cea569016f9fbe0de6751ae548d4280bdecc69a4ff8c5098887ac80d821f	PASS:0:0	-
+kernel-rpmh-cache	PASS	0	0	1.782	5c50d2b1ce761c4f2009c93982c234742d8313522bf23b57539e6e91eecb1cb0	28fdaaab72ec605336db032ff292d5c6c8feb53fbead705186501cb376d23de1	PASS:0:0	-
+kernel-ipcc-s2idle	PASS	0	0	0.222	6792446c0e4014e2c08fc6cf81bb2fe1093f8da44c3fa10e4e0048c6fe51123a	05b69a110fa6ca8ccc0aadada665fe007aa1e985b62955f6482b58eeeb44923b	PASS:0:0	-
+kernel-pdc-wake	PASS	0	0	0.219	f590897bd78c85ebfe30cc5488259f50e0dd5abe600436c2ca3aa792d44bc674	6ffca4cbc90cffa7375f623327b181c3f0a4994025ad4733fab0378e3a656b7d	PASS:0:0	-
+kernel-sched-clutch-interactivity	PASS	0	0	0.166	1eadd58fe09c9375b907dc62c510382ef04c244d3ac0d9d2a2133cc26760396e	f3dfed51cdfb97514cb166e096ab6f74bb67b77fa190d3184e5fa7ceaa9c1198	PASS:0:0	-
+kernel-cpuidle-level	PASS	0	0	0.165	aa3085e3d201728b11c73025db502f8a554c2f97d641a17a038ba8048747bef2	6099f4ed7680e931cbeb94cdf6260c90e6e75cd703f67364f412900931ad309e	PASS:0:0	-
+kernel-pm-wake-cancel	PASS	0	0	0.215	33b6ce44e727365c6ba2b0ee7ef92abc1aace9d32e6ad9958e91327a40bce71c	9e0caa30c43495e305a89ac87f8043561f3123503bd20f7819d77fdf0bb6c2d6	PASS:0:0	-
+sleep-forensics	PASS	0	0	0.165	19e119d9503c8205ba22f8072e48e4ddfc56b131c8915fc768caf7454e572f8c	d597ca70f0d21f8ab2b40cdc2e79c1ecb945767becca8a970930fe43c178e406	PASS:0:0	-
+video-bringup	PASS	0	0	14.571	9da3dd09d307103dce72103ca0d6567aeb2f196e899210307b107b98c7943e6b	dae81e9d43600f9dec8f2c19b5a80d3897a0e5b85dda5732937c20e864f21f1a	PASS:0:0	-
+video-zerocopy	PASS	0	0	36.153	1283320b006c4519a7437eb16232b8621539bf14b5ed1df93fbfc61a589b97d7	50df98fa493a2645505e7ea8a20ebfdd8a2cee674658aef211835d7bfac6445c	PASS:0:0	-
+video-encode	PASS	0	0	15.501	77941e7defbc4434a533c65a9628c138cfdf72b48d7c1d9776a747e039878f9e	d6303ed31f9f5ff7299f996ce4d1e60421aff8bdc93dd6dd27409e1d924a4c7c	PASS:0:0	-
+ufs-async-queue	PASS	0	0	1.723	389ee7f6c230fdfaf4bc600d36ea3e00078f7c3eb4d8b348fa761d5cbab0455e	ec77b77f73da6fce6dcccffc9c250d01870cb8419d7956b8cf64ba5d36b6103f	PASS:0:0	-
+ufs-fault-test-gate	PASS	0	0	0.008	25ee2935d983a14f95176df34a46d015fca289ab03c74e915b7a4280a435467c	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	PASS:0:0	-
+ufs-reset	PASS	0	0	1.071	69a8ceb4c03fcf9b5ab2a933e9bb28dda432440fa807ca91d3d8eb650845f869	92584ac385e37c4c568da0f50224bcb79c4e45cdf414a69607c05e7c1635fba1	PASS:0:0	-
+ufs-auto-hibern8	PASS	0	0	0.617	86a9f4f5603721f0e7c26a59a4dd72e273932435dc57bc9824716eb4f0a45f98	d36d5a401777333fa107a5000ec561a93f01c911fa9c591efc0e0eaffe7c04b7	PASS:0:0	-
+ufs-coherent-dma	PASS	0	0	1.374	388be820787de2b0d5810770bffcd3d01689501b3c587c8354268acce869058e	f3ee35f740a4fdfce1253e51961a4db60c387fae848a45efd54b63acb653758b	PASS:0:0	-
+video-irq	PASS	0	0	0.418	248b464e4a1947e0eb5d91ee16947e6010387499e239e2294c4c8be46f6a4f7b	235663afb1b4e7487262360780681e9c86a5114be9e13526812e4041add28f1d	PASS:0:0	-
+block-barrier	PASS	0	0	0.923	5e4033bde1bbb899a13b57f454276c761c4c7c09fe9400e8d7977f75cc8f0714	1ac016482c85b2d9374dbf43b8e07484199079e7120d774c2e95d9317b951664	PASS:0:0	-
+ramblock-persist-writeback	PASS	0	0	7.849	274b6d50258f4137d725e1d19c8b20e21ac1fc40045239c91fd07b01186c126f	33a90e90e7de468180a44a7aa2692005a68d277feafb3eee75602cfd578ddd83	PASS:0:0	-
+ramblock-persist-system	PASS	0	0	7.611	462ae5a55ec44b81c94b02cf34e36e352cd13382b96dfa539536be782f09a674	8d52575301c27b0a13d8226087581ef66bb10b62c25420d7015c3d52227dca32	PASS:0:0	-
+kernel-darwin26-abi	PASS	0	0	0.217	66b2fa5da377feb949c711fd3777782e06bec30cd6ba1576716ba8e7bdcc9d25	e6ec182765cd965f2837d8eeaef5a64af48a104f245cd1a0b7281559194c57c1	PASS:0:0	-
+kernel-rtc-read	PASS	0	0	0.167	13ef0003c1984009042a8f55a33c9a4fb605d2b3cc2549d559ebcf73e033ae3c	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	PASS:0:0	-
+kernel-stuck-cpu	PASS	0	0	0.167	99dbad1fe03fb2fea10ad4e54edf5bc26e1ec0f78f500c13eee83c367280b5c5	339d499eaf8bea902c2c10ea97faabc76e153e93f372d85a870490aba33f3ca0	PASS:0:0	-
+kernel-reset-cause	PASS	0	0	0.169	dea19748f1a3ac6de5a649ad98b80b81fc6c643b9b1b73d317de1d4b733a3f8d	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	PASS:0:0	-
+kernel-panic-record	PASS	0	0	0.32	b2d8ae52048fd415be17ba82e8ff12d6d038a285f7fb7102e16d9be5576c7495	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	PASS:0:0	-

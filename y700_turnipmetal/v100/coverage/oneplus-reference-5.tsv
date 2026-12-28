@@ -1,0 +1,26 @@
+name	status	exit	sanitizer_lines	seconds	recipe_sha256	log_sha256	history	reason
+kernel-orderly-reboot	PASS	0	0	0.167	1fd797e814fae2994c73c0a29fa8b35c4e9224e368f275dfe8a7c2bd0389127e	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	PASS:0:0	-
+kernel-userspace-abi	PASS	0	0	0.12	80c68d9423221e343c4046cf79187bdca47806291cf60437083fcd9f25a06830	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	PASS:0:0	-
+kernel-vm-compressor-kva	PASS	0	0	0.173	0b458d8b6df463d39195d1d0e5dd11ca3e7c8c73da74d0add0ad731ecf7293ab	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	PASS:0:0	-
+kernel-fault-range	PASS	0	0	0.218	894cbf209aaed3e1324a3ef5f82370bc30b6322d2abb43b1cca2eddcc344613f	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	PASS:0:0	-
+kernel-page-ends	PASS	0	0	0.218	68b1e68bdc925d365aaa9c27105f7b6b635c8dd860e3ded879706f3814f5b4c6	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	PASS:0:0	-
+kernel-armcpu-spi-counts	PASS	0	0	0.469	22f60451205c258333e845544b8a319fbdd9cbddf4568e95e5dc12b77b4137a6	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	PASS:0:0	-
+kernel-el0-timebase-fasttrap	PASS	0	0	0.322	e94f76cf368edcd3b3a8b138141b1313a4956b30c0c15927d7da219e6accc186	0d289f695743d37dc7f92c7248e953fbe9abeab1c55f011f42b2a0bb1268f018	PASS:0:0	-
+torch-args	PASS	0	0	0.218	48799115a87bfb31fc3a43c06d5ef7bef10613a3f094dbf0079d572ca13e88f1	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	PASS:0:0	-
+wifi-controls-desktop-gate	PASS	0	0	0.167	b95209045614c30ed62798d362e6cce6e14ba4e17df6ecec97296dda77c3978f	49fb469201d30f314e29b17ddb9e3e44cf2999ba4099b368e115c9fb5c4d3e7f	PASS:0:0	-
+usb-hid-input	PASS	0	0	0.923	8f312c90dc5b050fedbe0dfb7a567f020017b99b33c16b0b7e2de7ef7ec35c28	9326735844c082f4d65657ef7c0cd8b8dea70b80713756b655ad3c26bc14f81e	PASS:0:0	-
+usb-host-common-irq	PASS	0	0	0.269	b870bca0b3bf02ca6c312357f40b8fd50104654c816d873af416fd857ef45078	8d18fdfbfd535a0e53fc03d0fbc8846a0af2877064527061056e0222d20e6b7b	PASS:0:0	-
+usb-host-smmu-identity	PASS	0	0	0.518	a517f55380913e2392e26c733a8ef2af6a708392b4462a5606089bc9f88ce6b4	c4467e82de6ae6c216c98f32383c3c77459f19e5882f6317482630947b0881bc	PASS:0:0	-
+usb-host-xhci	PASS	0	0	0.719	8aaef42ad838ae409b0738b33c08acc9063cea6a7d7106a82e9308cbdc78cffc	77ddddd8b251f6247065d195075b609c70b3c394d473fb053254e6763bd48e5d	PASS:0:0	-
+usb-host-xhci-reg64	PASS	0	0	0.628	17de259ad618376f99aaf9e7f1372d9a78f98725e187a98f6ab81d56f530ccf0	7f88101f418fbd960fd972b86fa0a5a7a73d6fd97647cc728f4546a52d237121	PASS:0:0	-
+sensors-rotate-host	PASS	0	0	1.12	ddac7e76b56eee9e04ef6594dcfe7a61f0bd8999fa91c1d7eec1903b878df4ec	d2f884505af906730323ce7f201d14a1613449b505f6758823c10ab7dbab79d4	PASS:0:0	-
+sensors-core-host	PASS	0	0	16.019	2477e4577600b1fdb894cb1649c1c513faea342cc6d1e576d95b053ba9f04c28	34f2525c6a86afab4301ed6e89a96fef2d1ed096200d5686733b7dd686a0fe5f	FAIL:1:0,PASS:0:0	-
+dynamic-memory	PASS	0	0	1.072	f2b439a6f82eb28bf9c4df5a71b2923645af6b244e764b8ff1d9ed6572aca031	f4702c34bda6368782f422443fb74e1c7bf50526e3e1f06048d9e54dc18ef7d6	PASS:0:0	-
+prebuilt-release	NOT_RUN	-	-	-	f87b8cb77ba86df225628ccaa4f453a659f6b058c4371b8b1b5293e1b7dc74c5	-	-	EXCLUDED: boot, identity, authorization, installer or system-image workflow; no deployment
+installer-ui-protocol	NOT_RUN	-	-	-	bc8ea0b85183a66891668a7875aef7e34bda6b7c9714e7829f047a4adfcc1bff	-	-	EXCLUDED: boot, identity, authorization, installer or system-image workflow; no deployment
+installer-erhai-net	NOT_RUN	-	-	-	04f9b17c52dd5947481b4a5ecaf5284b79e9db828f92f766dd21da5e3ead0ef2	-	-	EXCLUDED: boot, identity, authorization, installer or system-image workflow; no deployment
+installer-boot-slot	NOT_RUN	-	-	-	ae59ddbba839cd6b07ab542b9ac43d4b2c9ce0842dc53e503a15ab1a3cea6efe	-	-	EXCLUDED: boot, identity, authorization, installer or system-image workflow; no deployment
+installer-tablet	NOT_RUN	-	-	-	fc3115a0af75e5ae43f32b86dd2b41d6559959472ad359d55308c42d635067c0	-	-	EXCLUDED: boot, identity, authorization, installer or system-image workflow; no deployment
+installer-network	NOT_RUN	-	-	-	2b6e186c066a85806cf8b605d54045f58a906e2b7589fd4cc73129505308b9b2	-	-	EXCLUDED: boot, identity, authorization, installer or system-image workflow; no deployment
+adt-cpu-topology	PASS	0	0	0.117	d971aecc9b63996b52cfbc5646e0cee5e9b3519d2b3beca4c7e7b56775a4b5a9	cbe4b84d897ac017db0552ccb3a31855ff0fb172bc344c967c4c4c92eb19e624	PASS:0:0	-
+hid-sensor-service	PASS	0	0	0.722	4f7729232b08943026e26594582a81c41725f8dc5cfb5516714b62b372cd5e4f	0278c1361dbc9e5e48bc919f8e537d634d5b0009bcf6d23f4ca5a8cbe7c45a61	PASS:0:0	-

@@ -1,0 +1,14 @@
+{
+  "source": "4c19514fc7847b5dd0d81e6828c0347e28923fb3",
+  "turnipmetal": "ccfdb6065efaf92800ea349ca9f4d16937202f92",
+  "reference": {
+    "PASS": 386,
+    "FAIL": 13,
+    "NOT_RUN": 54
+  },
+  "device_cases_inventory_not_execution": 362,
+  "upstream_bool_capability_methods": 91,
+  "backend_function_calls_inventory": 43,
+  "compiler_inventory": 192,
+  "compiler_individual_verbose": true
+}

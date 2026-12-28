@@ -16,7 +16,7 @@ FC='7fd1e81b41c9795f7cb82776fdac843db0c66813'
 
 
 def table(path,fields,rows):
-    path.write_text('\t'.join(fields)+'\n'+'\n'.join('\t'.join(str(row.get(k,'')) for k in fields) for row in rows)+'\n')
+    path.write_text('\t'.join(fields)+'\n'+'\n'.join('\t'.join(str(row.get(k,'') if row.get(k,'')!='' else '-') for k in fields) for row in rows)+'\n')
 
 
 def generate(s,t,refs,out,compiler=None):
@@ -47,6 +47,14 @@ def generate(s,t,refs,out,compiler=None):
             expect=hashlib.sha256(q['run'].encode()).hexdigest()
             if r['recipe_sha256']!=expect:raise ValueError('changed reference recipe '+q['name'])
             r['history']=','.join(r['history'])
+            if r['status']=='NOT_RUN':
+                needed=q.get('needs',[])
+                if 'KERNEL_COLLECTION' in needed: r['reason']='BLOCKED: legal matching target kernel collection'
+                elif 'METAL_SDK' in needed: r['reason']='BLOCKED: authorized target Apple SDK'
+                elif 'BUILD' in needed: r['reason']='BLOCKED: actual target linked Metal build'
+                elif q['name']=='gpu-a830-zap': r['reason']='BLOCKED: authentic GPU ZAP MBN; test explicitly reads device backup'
+                elif q['name']=='platform-keystore': r['reason']='EXCLUDED: key-store/auth boundary unchanged'
+                else: r['reason']='EXCLUDED: boot, identity, authorization, installer or system-image workflow; no deployment'
             rows.append(r)
         for n in range(0,len(rows),48):
             table(out/f'{scope}-{n//48+1}.tsv',['name','status','exit','sanitizer_lines','seconds','recipe_sha256','log_sha256','history','reason'],rows[n:n+48])
@@ -86,14 +94,31 @@ def generate(s,t,refs,out,compiler=None):
     if len(named)!=192:raise ValueError('changed AIR test count')
     if compiler:
         transcript=compiler.read_text()
-        found=set(re.findall(r'^test_\w+ \(([^)]+)\) \.\.\. ok\s*$',transcript,re.M))
+        found=set(); current=None
+        for line in transcript.splitlines():
+            m=re.match(r'^test_\w+ \(([^)]+)\)',line)
+            if m:
+                if current is not None: raise ValueError('compiler test missing its result')
+                current=m[1]
+            if current is not None and line.rstrip().endswith('... ok'):
+                if current in found: raise ValueError('duplicate compiler receipt')
+                found.add(current);current=None
+        if current is not None: raise ValueError('incomplete compiler receipt')
         if set(named)!=found or not re.search(r'^Ran 192 tests in [0-9.]+s$',transcript,re.M) or not re.search(r'^OK\s*$',transcript,re.M):
             raise ValueError('incomplete individual AIR report')
         for row in named.values():row['status']='PASS_VERBOSE'
     for n in range(0,len(named),70):
         table(out/f'air-compiler-{n//70+1}.tsv',['test','source','line','status'],list(named.values())[n:n+70])
+    backend=(t/'tests/backend/backend_test.cpp').read_text()
+    main=backend[backend.index('int main('):]
+    called=[]
+    for i,line in enumerate(main.splitlines(), backend[:backend.index('int main(')].count('\n')+1):
+        m=re.match(r'^    (\w+)\((queue|)\);$',line)
+        if m and re.search(r'^static void '+m[1]+r'\(',backend,re.M):
+            called.append({'function':m[1],'main_line':i,'status':'PREVIOUS_NATIVE_BACKEND_PASS'})
+    table(out/'native-backend-functions.tsv',['function','main_line','status'],called)
     summary={'source':PINS['system']['commit'],'turnipmetal':PINS['turnipmetal']['commit'],'reference':{k:sum(r['status']==k for r in actual.values()) for k in ('PASS','FAIL','NOT_RUN')},
-             'device_cases_inventory_not_execution':len(cases),'upstream_bool_capability_methods':len(caps),'compiler_inventory':len(named),'compiler_individual_verbose':bool(compiler)}
+             'device_cases_inventory_not_execution':len(cases),'upstream_bool_capability_methods':len(caps),'backend_function_calls_inventory':len(called),'compiler_inventory':len(named),'compiler_individual_verbose':bool(compiler)}
     (out/'summary.json').write_text(json.dumps(summary,indent=2)+'\n')
     print(summary)
 

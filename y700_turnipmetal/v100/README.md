@@ -5,6 +5,8 @@
 
 本次实跑的命令、逐项结论、未通过的基线及剩余阻塞见 **[验证报告](VERIFICATION.md)**；机器可读的 [结果和摘要](verification.json) 可直接比对。
 
+**完整功能账本：** [FEATURES.md](FEATURES.md)。
+
 **续作：** [FC 实际显示/UFS/按钮/Metal4/目标对象第二轮报告](CONTINUATION.md)。
 
 ## 固定输入与运行

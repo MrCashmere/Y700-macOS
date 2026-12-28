@@ -1,0 +1,309 @@
+{
+  "candidate_core_suites": {
+    "gpu-device": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 38.572
+    },
+    "gpu-bandwidth-votes": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 3.326
+    },
+    "gpu-sm8750-power": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 0.465
+    },
+    "gpu-sm8750-rpmh": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 1.269
+    },
+    "thermal-envelope-governor": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 5.381
+    },
+    "kernel": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 27.167
+    },
+    "page-tables": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 0.772
+    },
+    "hazards": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 0.968
+    },
+    "retirement": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 2.225
+    },
+    "notifications": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 2.43
+    },
+    "pipeline-variants": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 0.873
+    },
+    "conformance": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 8.956
+    },
+    "build-trees": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 0.115
+    }
+  },
+  "reference_counts_raw": {
+    "PASS": 386,
+    "FAIL": 13,
+    "NOT_RUN": 54
+  },
+  "api_runtime_cases_not_run": 362,
+  "upstream_capability_declarations": 91,
+  "compiler": {
+    "status": "PASS",
+    "verbose_tests": 192,
+    "seconds": 92.204,
+    "tests_log_sha256": "553a7abc26d1451e8ab35b3deedbe10020c314cafeab9da50068826a41bff2e5",
+    "compiler.so": {
+      "bytes": 70705864,
+      "sha256": "a396fa54eec196a9d0eadd12a65935e20ebd45eaa5e93ccdd04136b3bb84e176"
+    },
+    "gpu.so": {
+      "bytes": 57889648,
+      "sha256": "b076b56a8c9ff9319e4d450b67d9753eec19a58935a8a7c02757c141917b0089"
+    },
+    "build": "same fixed exported source resumed after public dependency installation; original 4 failed environment attempts retained"
+  },
+  "display": {
+    "panel": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 10.557
+    },
+    "dp": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 11.033
+    },
+    "cursor": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 10.048
+    },
+    "color": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 2.643
+    },
+    "bands": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 6.547
+    },
+    "panel-frame-personalities": {
+      "status": "BLOCKED",
+      "reason": "requires legitimate Apple SDK and framework runtime; no substitute"
+    }
+  },
+  "public_target_archive": {
+    "status": "target primitives only; not an Apple driver, kext, image, or device result",
+    "source_pins": {
+      "system": {
+        "commit": "4c19514fc7847b5dd0d81e6828c0347e28923fb3",
+        "url": "https://github.com/yzddmr6/onepluspad-2pro-macos.git"
+      },
+      "turnipmetal": {
+        "commit": "ccfdb6065efaf92800ea349ca9f4d16937202f92",
+        "url": "https://github.com/yzddmr6/TurnipMetal.git"
+      },
+      "mesa": {
+        "commit": "410402205e4a54f6b596f30afbfa48903b2a574b",
+        "url": "https://gitlab.freedesktop.org/mesa/mesa.git"
+      },
+      "board": {
+        "name": "TB322FC",
+        "profile": "I-16+512",
+        "ws_reserve_mib": 1536,
+        "gpu_tables": "b675d38b78f4aa4317cb40521a06f7dc69ce4e57b967275feb671f0fb5b92191",
+        "stock_firmware_header": "b1ae2662c1555268b6fa50603e23ac27871664c36d28f52674d44b65a69abf5a"
+      }
+    },
+    "compiler": "Debian clang version 19.1.7 (3+b1)",
+    "flags": [
+      "-target",
+      "arm64e-apple-macos26.0",
+      "-std=c11",
+      "-ffreestanding",
+      "-fno-builtin",
+      "-fno-common",
+      "-mkernel",
+      "-ffixed-x18",
+      "-mno-red-zone",
+      "-mgeneral-regs-only",
+      "-O2",
+      "-Wall",
+      "-Wextra",
+      "-Werror"
+    ],
+    "files": {
+      "ArmSmmu4KContext.o": {
+        "bytes": 1992,
+        "sha256": "053dd826a9612a3d6697c1ce6fb9bb79a8ace59f8cb0c931a3e04900f1bbe458"
+      },
+      "ArmSmmu4KPaged.o": {
+        "bytes": 14464,
+        "sha256": "7289542ed29d6ca75f1bf6f16cbfda91b7c5d16b478c5986e87db1683c64c819"
+      },
+      "ArmSmmu4KProgram.o": {
+        "bytes": 1168,
+        "sha256": "1a2233719a66966208411b0286d870ab54fb67cb4a5fcf54271f1e91a6bf5317"
+      },
+      "AdrenoPM4.o": {
+        "bytes": 1376,
+        "sha256": "39f837084b63b45649c7937baec270dbf207f0633290ada034c1de0d9d013f68"
+      },
+      "Sm8750AossQmp.o": {
+        "bytes": 3296,
+        "sha256": "208712a1c0219a142a2716628f1e3845cb4ef4984bbb878c5e7c485b955914d2"
+      },
+      "Sm8750GpuPower.o": {
+        "bytes": 9272,
+        "sha256": "efbb7aa548cb4162e3e52730ba8c8e61fd2fb771aaef4fef584795c279c6f878"
+      },
+      "Sm8750Rpmh.o": {
+        "bytes": 10912,
+        "sha256": "dd8f02e490312c3b14dd41f1b3c81b56743e5d1a7aa4e2210c78616f5d07114c"
+      },
+      "Sm8750SocInfo.o": {
+        "bytes": 4712,
+        "sha256": "73c70add86ea76a31ddcc35d8a07ac3588e8d66b5755c7cec891a47d81ee5b62"
+      },
+      "Sm8750Tsens.o": {
+        "bytes": 1536,
+        "sha256": "f066a1238e98d4e8d08c52ed878b3cecb80ce3604bd4cf3dabf9ee44120fcd2e"
+      },
+      "libY700TM100Public.a": {
+        "bytes": 51688,
+        "sha256": "dbb429b7750f9cd5a39d2f96af000298c169b94f8802c3a62e26cd157dbb1c60"
+      }
+    }
+  },
+  "video": {
+    "status": "PASS",
+    "exit": 0,
+    "sanitizer_lines": 0,
+    "seconds": 13.827
+  },
+  "wifi_tx_pairs": 5041,
+  "metal4_view_pairs": 90000,
+  "fc_button_samples": 65536,
+  "remediation": {
+    "oneplus-reference/display": {
+      "corrected_reference": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 67.513
+      },
+      "checks": 3084,
+      "source": "reference_display_fix.py",
+      "reason": "illegal constexpr depending on runtime parameter; const preserves calculation"
+    },
+    "fc-vendored-reference/input-buttons": {
+      "candidate": "PASS",
+      "source": "board_input.py",
+      "reason": "stale OnePlus volume key mapping; original FC driver correct"
+    },
+    "fc-vendored-reference/display": {
+      "candidate": "five groups PASS; CF/IOKit fixture BLOCKED",
+      "source": "display_candidate.py",
+      "reason": "raw OnePlus panel oracle differs; FC board-specific full model tested"
+    },
+    "fc-vendored-reference/turnip-builtin-shader-pack": {
+      "corrected_reference": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 7.043
+      },
+      "source": "reference_fc_fixes.py",
+      "reason": "test fixture omitted actual hash_paths helper"
+    },
+    "fc-vendored-reference/turnip-error-contract": {
+      "corrected_reference": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 2.521
+      },
+      "source": "reference_fc_fixes.py",
+      "reason": "two unused isolated test helpers annotated; Werror and original assertions preserved"
+    },
+    "fc-vendored-reference/memory-map": {
+      "status": "BLOCKED",
+      "reason": "FC board carveout oracle mismatch; no boot memory modification"
+    },
+    "fc-vendored-reference/dynamic-memory": {
+      "status": "BLOCKED",
+      "reason": "old live ADSP reserve fixture mismatch; no boot memory modification"
+    },
+    "fc-vendored-reference/pr-check": {
+      "status": "BLOCKED",
+      "reason": "vendored subtree has no upstream .github/pull_request_template.md"
+    },
+    "fc-vendored-reference/build-cache": {
+      "status": "BLOCKED",
+      "reason": "nested Git fixture plus missing original WCN amss20.bin private firmware"
+    },
+    "fc-vendored-reference/metal-unheld-colors": {
+      "status": "REBUILD_PENDING",
+      "reason": "original reference lacked rustup; exact nightly now installed"
+    },
+    "fc-vendored-reference/metal-library-compat": {
+      "status": "REBUILD_PENDING",
+      "reason": "original reference lacked rustup; exact nightly now installed"
+    },
+    "linux-fdt-transplant (oneplus and FC)": {
+      "status": "BLOCKED",
+      "reason": "actual AArch64 checkpoint register x0 cannot compile natively on x86; no synthetic monitor substitute"
+    }
+  },
+  "no_target": {
+    "driver_objects": "51 TUs, blocked legal MacOSX26.1.sdk",
+    "driver_contract": "blocked shared cache and real linked Metal binary",
+    "kc": "blocked matched KDK, source/build integration and authorized board data",
+    "hardware": "not run by user constraint"
+  }
+}
