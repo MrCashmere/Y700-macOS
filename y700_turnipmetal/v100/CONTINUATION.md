@@ -23,3 +23,9 @@
 参考对照命令：`python3 -B y700_turnipmetal/v100/reference.py --system /S --out NEW --jobs 3`。程序独立记录 **217 个 OnePlus + 236 个 FC vendored 的条目**，不是 453 个已移植功能；只执行明确审核的纯软件模拟套件。第一轮 PASS171、FAIL2；第二轮补键盘、笔、背光、充电状态、ADSP、CPU/深睡/LLCC，以及重跑已安装 mtools 的 sensor core：PASS47、FAIL0。两轮合计不同条目 PASS217；原 FC input-buttons 基线1失败（上表单独候选验65,536样本成功），NOT_RUN235。所有其余条目均另列状态，不将原版参考测试冒充候选验证。此处不运行启动授权、签名、安全机制或连接设备的测试。后续功能矩阵会独立记录每个源测试、Metal API case 和具体层次。
 
 目标 driver-contract 必须读取合法匹配的系统 shared cache 和此次链接的未裁剪 Metal 驱动；完整 26C62/26C91 的目标 KC、FC OEM 合法输入与实际设备仍缺。保留既有主线默认、无实体设备操作、没有 9008/发布镜像；不得声称完成全部真实功能。
+
+### 第三轮已落实的 FC 运行时
+
+- `--wifi-out NEW`：在**实际** FC `sm8750_wifi_net_send_mbuf` 中实装本仓原 A/B TX 优化，头部完全位于第一段时借只读 view，否则按原方式复制；真实 `offerFrame` / 用户 gate / classifier / payload copy 完全不改。ASan/UBSan 5041 对实际源码调用全部通过。1500B 连续帧的 copy 调用 2→1、复制字节 1522→1500；原测试会销毁 caller mbuf 再验 queue、检查截断链、校验既有过滤、控制槽、压力和重试。不声称已提高实机吞吐。
+- `--video-out NEW`：固定完整 FC VPU 树上的 `VideoSession.h` 缩减生产流不必要的 phase/STOP/CLOSE/release 成功日志，保持资格专用日志、FC 既有 OPB/output START 证明、first-error 诊断、二进制 history、所有权和错误处理。真实原 VPU bringup 模型加正常流/资格流/首错验证，exit0、sanitizer0。**不**顺手复制上游损坏帧/overflow 的“继续送零输出”语义：该项与 VT spare surfaces、token/错误回执完全成对，原 FC 的 heldReply/cleanupPlan 是不同且重要的合同；未完成这一整组之前保留 FC 原失败语义。
+- 新一轮 `reference.py` 对照在完全独立的旧 Mesa `5595ee94083734fd7d065b17fe5495110f9cbfe1` 与旧 translator `46e7cc96a284150bdf19b4a6a7890b0a8bc0ef71` 上可选执行安全纯软件参考，并显式拒绝错 pin。正式新 Mesa 仍为 `41040220`。不能把 FC 旧 Apple Metal SPI 参考测试当新驱动支持结果。

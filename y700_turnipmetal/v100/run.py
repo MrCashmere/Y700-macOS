@@ -140,6 +140,10 @@ def stage(args, folder):
     bt=fc_radio.stage(ROOT,folder/'fc_bluetooth')
     import storage
     ufs=storage.stage(ROOT,s,folder/'fc_ufs')
+    import wifi_candidate
+    wifi=wifi_candidate.stage(ROOT,folder/'fc_wifi')
+    import video_candidate
+    vpu=video_candidate.stage(ROOT,folder/'fc_video')
     # Preserve third-party provenance even in isolated source directories.
     notices=folder/'provenance'; notices.mkdir()
     for n in ('LICENSE','NOTICE'):
@@ -149,7 +153,7 @@ def stage(args, folder):
     if args.mesa: extract(args.mesa,'mesa',folder/'mesa',('include','docs/license.rst'))
     (folder/'candidate.json').write_text(json.dumps({
         'status':'source-only; not bootable or device validated',
-        'inputs':PINS,'fc_ufs_queue_sha256':digest(ufs/'UfsAsyncQueue.h'),'fc_ufs_driver_sha256':digest(ufs/'NativeUfs.cpp'),'fc_ufs_lease_sha256':digest(ufs/'StorageVote.h'),'metal4_candidate':{p.relative_to(t).as_posix():digest(p) for p in metal4_units},'gpu_abi_sha256':digest(t/'gpu_abi.h'),
+        'inputs':PINS,'fc_video_decoder_sha256':digest(vpu/'VideoSession.h'),'fc_wifi_driver_sha256':digest(wifi/'Sm8750Wifi/Sm8750Wifi.cpp'),'fc_ufs_queue_sha256':digest(ufs/'UfsAsyncQueue.h'),'fc_ufs_driver_sha256':digest(ufs/'NativeUfs.cpp'),'fc_ufs_lease_sha256':digest(ufs/'StorageVote.h'),'metal4_candidate':{p.relative_to(t).as_posix():digest(p) for p in metal4_units},'gpu_abi_sha256':digest(t/'gpu_abi.h'),
         'shader_abi_sha256':digest(t/'shader_abi.h'),
         'mesa_patch_sha256':digest(t/'mesa'/patch),'fake_kernel_sha256':digest(fake),'gpu_lab_sha256':digest(gpu_lab),'host_rig_sha256':digest(rig),'mesa_recipe_sha256':digest(backend),'board_glue_sha256':digest(glue),'five_slot_header_sha256':digest(vote_header),
         'fc_bluetooth_driver_sha256':digest(bt/'Sm8750Bluetooth.cpp'),'fc_bluetooth_uart_sha256':digest(bt/'BtBringup.h'),'fc_bluetooth_tx_policy_sha256':digest(bt/'H4TxPolicy.h'),'haptic_pair_sha256':digest(haptic_chip),'haptic_pulse_sha256':digest(haptic_unit),'fc_k1_sha256':digest(key_unit),'fc_usb_sleep_sha256':digest(usb_unit),'display_adapter_sha256':digest(display/'v100/SplitScanout.h')},indent=2)+'\n')
@@ -193,6 +197,8 @@ def check(args,d):
     metal4.exercise(t,d,cxx)
     import radio
     radio.check(ROOT/'y700-macos',s,d,cxx,d/'fc_bluetooth/y700-macos/drivers/soc/bluetooth')
+    import wifi_candidate
+    wifi_candidate.exercise(d/'fc_wifi/y700-macos/drivers/soc/wifi',d,cxx)
     import storage
     storage.exercise(d/'fc_ufs/y700-macos/drivers/soc/ufs',d,cxx)
     import board_input
@@ -230,6 +236,8 @@ def main():
     ap.add_argument('--turnipmetal',type=Path,required=True)
     ap.add_argument('--mesa',type=Path,help='exact locked Mesa for a real shader ABI compile')
     mode=ap.add_mutually_exclusive_group()
+    mode.add_argument('--video-out',type=Path,help='real FC VPU decoder logging fast path and complete bring-up model')
+    mode.add_argument('--wifi-out',type=Path,help='actual FC Wi-Fi TX copy optimization and classifier/ownership regression')
     mode.add_argument('--storage-out',type=Path,help='new full FC UFS sources and timeout/queue/lease regression')
     mode.add_argument('--buttons-out',type=Path,help='corrected FC physical-button reference and actual exhaustive decode test')
     mode.add_argument('--display-out',type=Path,help='stage and test complete FC display source against new GPU contract')
@@ -253,7 +261,7 @@ def main():
     if any([args.sdk,args.sdk_settings_sha256,args.target_clang]) and not args.driver_objects_out: ap.error('SDK arguments belong to --driver-objects-out')
     if args.driver_objects_out and not all([args.sdk,args.sdk_settings_sha256,args.target_clang,args.mesa]): ap.error('--driver-objects-out needs --sdk, --sdk-settings-sha256, --target-clang, and --mesa')
     if args.llvm and not args.compiler_out: ap.error('--llvm belongs to --compiler-out')
-    if args.report_dir and (args.stage or args.backend_out or args.compiler_out or args.objects_out or args.radio_out or args.metal4_out or args.driver_objects_out or args.display_out or args.buttons_out or args.storage_out): ap.error('--report-dir belongs to the paired host suite')
+    if args.report_dir and (args.stage or args.backend_out or args.compiler_out or args.objects_out or args.radio_out or args.metal4_out or args.driver_objects_out or args.display_out or args.buttons_out or args.storage_out or args.wifi_out or args.video_out): ap.error('--report-dir belongs to the paired host suite')
     if args.stage:
         dest=args.stage.absolute()
         if dest.exists() or dest.is_symlink(): fail('stage destination already exists')
@@ -265,6 +273,18 @@ def main():
             stage(args,tree)
             if dest.exists() or dest.is_symlink(): fail('stage destination appeared during export')
             tree.rename(dest)
+    elif args.video_out:
+        import video_candidate
+        out=args.video_out.resolve();out.mkdir(parents=True,exist_ok=False)
+        source=out/'candidate';source.mkdir()
+        stage(args,source)
+        video_candidate.exercise(source/'fc_video/y700-macos/drivers/soc/video',out)
+    elif args.wifi_out:
+        import wifi_candidate
+        out=args.wifi_out.resolve();out.mkdir(parents=True,exist_ok=False)
+        source=out/'candidate';source.mkdir()
+        stage(args,source)
+        wifi_candidate.exercise(source/'fc_wifi/y700-macos/drivers/soc/wifi',out,os.environ.get('CXX','c++'))
     elif args.storage_out:
         import storage
         out=args.storage_out.resolve();out.mkdir(parents=True,exist_ok=False)
