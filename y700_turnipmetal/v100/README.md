@@ -118,3 +118,7 @@ python3 -B y700_turnipmetal/v100/reference_legacy_metal.py --translator FIXED_OL
 ### FC 相机 / USB 当前源
 
 `--camera-out NEW` 完整原 FC camera 及 camera-extension-isp 候选入口：同一已完成全帧同步的CPU-owned RAW不再重复逐行invalidate，AE-only原同步保留。两套真实source模型ASan/UBSan通过；不宣称目标相机/AF或ISP实机通过。 `--usb-out NEW` 独立运行完整FC旧ring writer/settle/resume和新增长gap/时钟回退，以及真实pending-off函数，保留原授权和双port。两组实际源输出均有独立收据，正常 `--tm100` aggregate 同样选择这些候选。
+
+### FC 触控笔丢帧与笔充电休眠竞态
+
+`--touch-out NEW` 使用原FC Nt36536 worker内实际 accept/release/deadline 成员与原5套触控回归，针对丢失release加入100ms bounded deadline；实际FC坐标和scan/IRQ/sleep路径保留。 `--pen-charger-out NEW` 修复同一ADSP charger PD的初次非零boost尚未确认时过早ack休眠，等待原串行队列的零请求；不改变FC电路开关顺序和电压规则，不向新的PD发送旧释放。ASan/UBSan均通过；真实笔、充电器、目标kext未验。

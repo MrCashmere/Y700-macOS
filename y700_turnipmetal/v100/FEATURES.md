@@ -45,8 +45,8 @@
 | 音频/DP/扬声器/耳机 | 保持 FC route；GPR 源同一；实际六路重探计数及 PCM16 gain 曲线精确舍入、不把 OnePlus Playback 新图直接替换本地 | 候选11套原始音频+真实 amp probe body，6,619,136 PCM pairs、131,072越界gain、598重探行为；两侧PCM 16/32位容器协议 | 真机 HAL、24bit DP、耳机优先与板级 amp 校准未验 |
 | 相机/ISP/对焦 | FC 实际 CameraStream 同一CPU-owned RAW 的 AE 重复 cache sync 消除，AE-only 保留行同步；保持 FC 传感器/姿态/板接口；OnePlus 新 AF 不直接作为FC | 实际完整 camera/camera-extension-isp 候选均PASS；前后各14 whole sync、3 AE、0重复行同步，AE-only256行；上游 focus 参考通过 | 原 FC 镜头模块、厂商 OTP、AF 实机与接口适配仍要验 |
 | 传感器/True Tone/旋转 | SensorsPack.c 两侧完全同一；保留 FC guard/真实传感器 pack 边界 | sensor lifecycle/ALS stream/rotate/core；mtools 依赖补齐后单独运行通过 | 不生成/伪造 FC 私有校准包；True Tone真实温度/光传感未验 |
-| 触控/笔/输入法/K1 | 保持 FC Nt36536、DMA与映射；实际 K1 owner generation；FC物理键原表 | 65536物理键原始采样、原 debounce/HID；32 K1 combos/真实ObjC对象；参考 touch IRQ/native/wake/pen/OSK | 真实笔压/倾角/橡皮/掌拒、FC传感器与输入响应未验 |
-| 充电/电池/功耗 | 保留 FC 原有保护/温控、阈值和电源角色，不导入另一机型泵电流 | power-battmgr/charge/wire/telemetry/source/seam/control、ADSP、pump session、CPU hold等参考模型；UFS实际模型和五槽票 | 无快充瓦数、续航、物理热限制证明 |
+| 触控/笔/输入法/K1 | FC实际 Nt36536 原codec/rotation/HID加100ms丢失release策略；保持DMA与映射；实际 K1 owner generation；FC物理键原表 | 65536物理键原始采样、原 debounce/HID；32 K1 combos/真实ObjC对象；6个真实FC touch suite（原5＋真实pen成员函数816组合）；参考OSK | 真实笔压/倾角/橡皮/掌拒、FC传感器与输入响应未验 |
+| 充电/电池/功耗 | 保留 FC 原有保护/温控、阈值和电源角色；修复笔充电init非零请求在途的同PD休眠收尾，不导入另一机型泵电流 | 实际FC PenChargerSession 原14+新增2函数，旧GPIO EPT/LVP保护保留；power-battmgr/charge/wire/telemetry/source/seam/control、ADSP、pump session、CPU hold等参考模型；UFS实际模型和五槽票 | 无快充瓦数、续航、物理热限制证明 |
 | UFS / I/O 队列 | 实际 FC timeout先回收，原回调 hint 并入，保留 sparse tail，只确认 G5B×2 快照才 boost | 延迟IRQ、三类 deadline、回调/四线程、128/2048 locks 与 lease、参考 reset/coherent DMA/hibern8；APFS临时文件 swap通过 | 不改 WriteBooster、分区、gear；FC真实 IOPS、1TB/sixSKU、容量映射未知 |
 | 双马达 | 本地 one-sided retry 保留健康侧 | 499/500ms、时间回退、双故障和真实 arm64e 芯片模板 | 原厂波形、目标 pulse 驱动和双马达实机 |
 | 系统睡眠/LLCC/RPMh/CPU | 保留 FC 原 sleep/gate；模型对照新上游公开策略 | kernel-llcc-island、kernel-rpmh-cache、kernel-ipcc-s2idle、kernel-pdc-wake、scheduler、cpuidle、pm-wake-cancel、sleep-forensics | 真实 XNU patch 链未组装，FC 电源/中断/LLCC 不能以 OnePlus 模型代替 |

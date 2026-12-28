@@ -77,3 +77,9 @@
 * `--usb-out NEW` 将正式1.0 reader长gap处理接入原 FC `Sm8750Dwc3` 现有 cursor+bounded ring size 调用，保留三参 sleep policy、双端口所有权和原授权。2s reader gap之后允许真实forward cursor；只有 full ring + 尚未观察满环才确认至少一圈，不伪造其它不可辨识圈数；时间倒退重新 settle，不提前读。原 writer乱序、settle/overrun、resume、session 测试与新增gap/同index歧义/clock retreat，以及真实pending-off方法全部通过。未读取实体设备或实际console日志，目标USB/休眠仍待验。
 
 逐组真实日志 SHA256 及实际候选源摘要见 [coverage/results.json](coverage/results.json)。本轮不重复计算旧参考计数。
+
+## FC 触控笔与笔充电原板 runtime
+
+正式上游 `PenFrame.h` 100ms missing-release参考策略有实际 FC 等价入口：本地 `FcPenRange.h` 只在checksum通过且真实codec解得Sample时续约，原明确lift、scan变更、FW恢复、sleep、stop调用统一FC release；在真实 `serviceStep` 缩短空闲最长60s的deadline，不在pen active时使用timer leeway，时钟倒退重新计时不产生假丢帧。保留实际 FC `StylusHid`、native8槽、1904×3040、现有rotation和扫描命令，不直接复制OnePlus笔类型和压力/倾角声明。真实成员函数从实际候选提取，fixture只替代HID传输；816组 angle×hover×deadline，附加ID/坏包/续约/显式lift/sleep/clock rollback，原touch-stylus/native/irq/wake/spi-timing五suite全部退出0，ASan/UBSan0。初次新fixture缺少 initializer_list 编译错误已留证；修正确实缺头后全新output通过。
+
+同样的源码检查发现FC现有 CPS8601 `PenChargerSession::beginSuspend` 在首个非零boost仍在途、hboostActive尚false时可能不排入release；采用正式1.0的pendingNonZero条件但仅承认仍是同一有效charger PD，保留原实际串行 `PenHboostBridge`、两阶段回执及超时；FC原先高off_state至Running且arm IRQ后释放的启动顺序绝不替换。原14个完整测试＋上游在途init→零回复回归＋本地changed-PD拒绝，共16个函数全部通过。首次本地新assert把现有stock powerOff的offState错误期待为高，源码明确4路低，修正fixture并保留失败收据。两项均不改板电压、校准、物理协议，不声称真机或目标驱动已运行。

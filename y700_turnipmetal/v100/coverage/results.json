@@ -1112,5 +1112,103 @@
       "old lock-free writer race",
       "actual pending-off method canceled before worker"
     ]
+  },
+  "fc_touch_pen_deadline": {
+    "status": "PASS actual FC extracted report/retire/deadline methods and all 5 original touch suites; target HID/real pen pending",
+    "command": "lab.py --tm100 --system /S --turnipmetal /T --touch-out NEW",
+    "source_hashes": {
+      "Nt36536.cpp": "39873fe2095f049f1e121c43b8d4e89def71f26c2ebd063b821b89fa88e644d6",
+      "FcPenRange.h": "04d02a34ae80454b218363f01dc881f98e00c83a6913284fbb90f19625394e22",
+      "StylusHid.h": "047b2a7fe820a1d6fe9a08058bde846ddde11febed094b3ecdc374031b04bc1d",
+      "TouchNative.h": "fb59f21f17f70058875a72b3df4706c847d97001c309f6669c5114dc9e6ba73b"
+    },
+    "pen_fixture_build_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "actual_method_sha256": "22d8a6e8faf9c943594e1499dcae51f1c3cfab2de12fa2d87af860e6d2c86251",
+    "suites": {
+      "touch-stylus": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.265,
+        "log_sha256": "2eddd20ce4b1f9ce4384a4df8d45cd7bde2e8462a60f8023a9e7ab50ffcec4ec"
+      },
+      "touch-native": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 1.371,
+        "log_sha256": "35cf0f1b8590b075bd60ab6a16e5ebf3cf5ff66df721b05bb0a6971dd37d63f5"
+      },
+      "touch-irq": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.215,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "touch-wake": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.215,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "touch-spi-timing": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.215,
+        "log_sha256": "064a62615314ef0aacbcd1a51eb2a72279683424b67bdd9ffddc73c349c5ecd1"
+      },
+      "touch-pen-deadline": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.008,
+        "log_sha256": "c5cda52d91450930369650304a23e7ba2e3fd65d208cbb81e45aa52c41f4088e"
+      }
+    },
+    "old_suite_count": 5,
+    "angle_hover_deadline_combinations": 816,
+    "first_attempt": {
+      "status": "FAIL new fixture missing initializer_list header; original 5 suites PASS",
+      "log_sha256": "b22f3784bb6d2f8f6bb9efbf42205518427a466db04870cfc408489d01fefd2b"
+    },
+    "preserved": [
+      "FC native 1904x3040 8 slots",
+      "FC HID report descriptor",
+      "original FC scan commands and checksum",
+      "recovery/sleep/stop/rotation"
+    ]
+  },
+  "fc_pen_charger_suspend_init": {
+    "status": "PASS real FC Session/PenHboostBridge hosted, real coil/GPIO/ADSP pending",
+    "command": "lab.py --tm100 --system /S --turnipmetal /T --pen-charger-out NEW",
+    "source_hashes": {
+      "PenChargerSession.h": "3fdaf4d10650380fbe8ab751d45490a9f76689f10d407ad473b7e5d5ac9409bc",
+      "ErhaiPenCharger.cpp": "92c23e2f5d99eeeff84ed940e581d924af29f3e9ccdea734e4ce12f7b36a8847",
+      "tests/pen_charger.cpp": "0ce322d8e4b2dac6484e3b3c62a89c0fb69583ce024910a0b4bcc5f19b8d22a9"
+    },
+    "suites": {
+      "erhai-pen-charger": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 0.868,
+        "log_sha256": "e563893ceea5ade4190c7b25b21a8006269de73edf715d8e36404c2e75058cb3"
+      }
+    },
+    "original_functions": 14,
+    "additional_functions": 2,
+    "first_attempt": {
+      "status": "FAIL new local mock asserted offState high, stock existing powerOff drives four lines low; upstream same-PD regression passed before local assertion",
+      "log_sha256": "414abc774c4442dde1a812af9afd0c45e288d2dbd9d5bcb8ad36a27487f73115"
+    },
+    "preserved": [
+      "FC original reset GPIO order",
+      "existing EPT/LVP and charger PD policy",
+      "no stale code=0 request to changed PD",
+      "no voltage calibration changes"
+    ]
   }
 }
