@@ -37,7 +37,7 @@
 | 功能 | 实际候选/对照 | 独立证据 | 保留的边界 |
 |---|---|---|---|
 | 内屏双 VIG、UBWC、60/90/120/165 Hz、ShowDirty | `display_candidate.py` 真正重建 FC DpuFlip/GOP，五槽符号；旧算法 anchor 已核对 1.0 GpuFrame/SurfacePixels/四声明 | panel，cursor，color，bands，DP 独立5组全过；真实模型 20 phases×5档含144测试、panel顺序和错误恢复 | 144/30Hz、真实亮度色温/刷新率不是已启用或实机成功 |
-| DP 2K/4K / DSC / drain | 原 FC `external.py, DpDrain.inc, SplitPlanTm03.h` 与实际候选 | QHD240/DSC、4K60模型、SMMU窗口、各种 late latch、拆拔；上游 DSC C++ 参数常量错误修好后原模型3084检查通过 | 5K/外屏音频 PHY/真机未启用；stock_phy 合法原始表缺 |
+| DP 2K/4K / DSC / drain | 原FC `external.py, DpDrain.inc, SplitPlanTm03.h` 与实际worker有界relock | QHD240/DSC、4K60模型、SMMU窗口、各种 late latch、拆拔；上游 DSC C++ 参数常量错误修好后原模型3084检查通过；新FC完整DP独立lane通过，200/1500ms relock/gone现源边界及代际/拓扑拒绝 | 5K/外屏音频 PHY/真机未启用；stock_phy 合法原始表缺 |
 | USB | FC 实际 Sm8750Dwc3 pending-off 修正，保留双端口所有权 | usb-sleep、host-session、notification、dock power 等独立 host、纯 PTY relay；DP 模型已验恢复 | 目标 KC 等时提交/PHY/USB3实际速率未验 |
 | 蓝牙 | FC 实际 H4TxPolicy / pump / BtBringup 运行时保帧和 LeScanPolicy，睡眠连接更新 bit2、多核重复过滤字段，原 setup 即时取消与会话 credit 保留 | 模拟首字/CTS/1000ms timeout/wake、256 掩码及1024过滤/优先级组合；候选实际8套原始完整HCI/H4/NVM/host/Tty/IRQ/bringup | 无直接复制对方 SRS/语音/AWDL板级接口，真实 BLE/A2DP/HFP未验 |
 | Wi-Fi | FC 实际 header view TX，原 DTIM、授权/分类、owned payload不改 | 5041 TX 对照，分段/回压/生命周期；两源 DTIM一致，另有 wifi-datapath、PCIe sleep、SAE/AWDL ABI 的参考行为 | 不宣称吞吐、160MHz、AWDL、roaming新移植；WCN授权原始固件未取得 |

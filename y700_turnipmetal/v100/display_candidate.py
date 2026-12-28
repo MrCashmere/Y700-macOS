@@ -63,6 +63,9 @@ def stage(s,t,sysref,legacy,elden,out):
     for src in (s/FRAME,t/'SurfacePixels.h',flip/'DpuUbwc.h',panel.I/'DpuHw.h'):
         shutil.copyfile(src,dp/src.name)
     external.prepare(dp)
+    # Only the ordinary worker uses the new settle policy. DpHotplug::hpd
+    # and FC's existing confirmed stop/drain/DSC transaction stay unchanged.
+    dp_relock(dp)
     # Full generated driver source inventory; keep original licensing files.
     out.joinpath('LICENSE').write_bytes((ROOT/'LICENSE').read_bytes())
     out.joinpath('NOTICE').write_bytes((ROOT/'NOTICE').read_bytes())
@@ -74,6 +77,58 @@ def stage(s,t,sysref,legacy,elden,out):
     print('PASS full FC display source stage, fixed frame/layout/IOSurface contracts',flush=True)
 
 
+def dp_relock(dp):
+    folder=dp/'drivers/soc/dp'
+    def edit(path,a,b):
+        text=path.read_text()
+        if text.count(a)!=1:raise ValueError('unexpected FC DP relock source '+a[:55])
+        path.write_text(text.replace(a,b))
+    shutil.copyfile(HERE/'DpRelock.h',folder/'DpRelock.h')
+    p=folder/'DpHotplug.h'
+    edit(p,'#include "Transport.h"','#include "Transport.h"\n#include "DpRelock.h"')
+    edit(p,'  const uint8_t *audioEdid(size_t &n) const {',
+       """  template <class Io> y700::dp::IrqSample relockSample(Io &io) {
+    if (status_!=DpHotplugStatus::Active || !readIrq(io)) return {};
+    const bool branch=caps_.hasSinkCount();
+    return {true,!branch||lastIrq_.sinkCount==1,lastIrq_.linkHealthy,
+      branch&&lastIrq_.downstreamChanged,branch&&lastIrq_.sinkCount>1};
+  }
+  const uint8_t *audioEdid(size_t &n) const {""")
+    p=folder/'Sm8750DpBridge.h'
+    edit(p,'        return sameConnection() && fLinkUp && fHotplug.healthyIrq(fIo) && dscHealthy();',
+      """        const auto current=[this]{return sameConnection() && y700_dp_current() && sameConnection();};
+        if(!fLinkUp || !current())return false;
+        const bool locked=y700::dp::waitStable([this]{return fHotplug.relockSample(fIo);},current,
+            [](unsigned ms){IOSleep(ms);});  // do not spin IODelay for 1.5 s
+        return locked && current() && dscHealthy() && current();""")
+    p=folder/'Sm8750Dp.cpp'
+    edit(p,'        if (retrain && !stopped && !stopVideo(true)) {',
+         '        if (!bridge.sameConnection()) return false; // settle may sleep across the port generation\n        if (retrain && !stopped && !stopVideo(true)) {')
+    p=folder/'tests/dp_d0_host.cpp'
+    # FC filterModes reserves CTA1080p60 for recovery and synthesizes another
+    # legal CTA RGB timing (1080p120) from the same EDID. Preserve the full
+    # geometry/clock catalog, not the unadapted OnePlus count/order.
+    expected='''  CHECK(port.modes().count == 4);
+  const uint32_t clocks[]={148500000,241500000,297000000,297000000};
+  const unsigned widths[]={1920,2560,3840,1920},heights[]={1080,1440,2160,1080};
+  for(size_t i=0;i<4&&i<port.modes().count;++i)
+    CHECK(port.modes().modes[i].pixelHz==clocks[i]&&port.modes().modes[i].horizontal.active==widths[i]&&port.modes().modes[i].vertical.active==heights[i]);'''
+    edit(p,'  CHECK(port.modes().count == 3 && port.modes().modes[0].pixelHz == 241500000);',expected)
+    edit(p,'int main()\n{',(HERE/'dp-relock.inc').read_text()+'\nint main()\n{\n  testFcIrqRelock();')
+
+def relock_test(dp):
+    folder=dp/'drivers/soc/dp'
+    cxx=os.environ.get('Y700_HOST_CXX',os.environ.get('CXX','c++'))
+    flag=['-std=c++20','-O1','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-fno-sanitize-recover=all']
+    binary=dp/'fc-dp-relock'
+    common=ROOT/'y700-macos/drivers'
+    flag.append('-DY700_TURNIP_DP')
+    includes=[HERE.parent,folder,dp/GOP.parent,dp,common/'common/include',common/'soc/usb/Sm8750Dwc3',
+              ROOT/'y700_usb3/coexist',ROOT/'y700_usb3',ROOT/'y700_usb3/dp_audio',ROOT/'y700_dp']
+    sp.run([cxx,*flag,*(arg for item in includes for arg in ('-I',item)),
+            folder/'tests/dp_d0_host.cpp','-o',binary],check=True)
+    sp.run([binary],check=True)
+
 def test(lane,out):
     import panel,external,test_color,test_cursor_queue,test_cursor_dirty,test_bands
     flip=out/'panel';dp=out/'dp'
@@ -81,6 +136,7 @@ def test(lane,out):
         panel.test(flip)
     elif lane=='dp':
         external.test(dp)
+        relock_test(dp)
     elif lane=='cursor':
         test_cursor_queue.test(dp,(dp/'Internal.cpp').read_text())
         test_cursor_dirty.test(flip,(dp/'Internal.cpp').read_text())

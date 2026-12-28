@@ -47,3 +47,10 @@
 实际 VT Host 调用本地 SpareSurfaceCredits，已成功请求而未产生图像的 spare RAW 受64槽硬上限；非图块/非显式no-output帧消耗一枚，不重复申请；关闭清空。FC 原先明确禁止为current token重复Dbuf的 fallback 不改，不以通用上游另一owner的计数替代本地。既没有改目标wire ABI/IOSurface权限，也没有引入无界计数。
 
 `--video-out NEW` 完整执行本地实际 source 的 video-bringup、video-zerocopy（包含真实旧 stream、session、VT合同诸程序）、video-encode、video-irq 和本地 16,514 组合的共享spare策略，5/5套PASS、ASan/UBSan0。对完全相同的实际变更文件，独立以正式HFI info flag 2 和真实 shutdown(true,true) 回收入口再编译 stream_host，corrupt/overflow/下一帧/错误身份/只读/fatal/route cleanup均过，日志摘要见JSON。现有完整正常 `--tm100` 路径也执行此组。目标完整Sm8750Video kext、VideoToolbox/实际硬解、物理RAW或DP输出仍须匹配Apple输入和实机验证，不声明其它上游重启/encoder优化完成。
+
+
+## 第五轮 FC 外屏 worker：稳定重新锁定，不改变原 DSC/分辨率
+
+上游 1.0 的 dock IRQ 瞬断容错适合借鉴，但 FC 已有完整 `DpDrain`、sink epoch、扫屏/DSC 所有权的 fail-closed 边界。实际新候选在 `Sm8750DpBridge::healthyIrq` 接入本地 `DpRelock.h`，通过真实 DpHotplug 的 AUX 状态读取；每100ms worker sleep，而非忙等。sink尚在但未锁定上限200ms，暂时无答/无sink上限1500ms；每次读前/后/睡眠后重新检查当前路由和epoch，原调用stop前再次校验epoch。多sink或下游变化即时转原确认drain和重建，不能把另一个屏当作原屏。锁定恢复后继续原FEC/decoder健康核验。原FC QHD240 DSC 1.2 fixed PPS/DCE/源packetizer、双VIG/UBWC、4K（宽≤3840）约束保持。不启用新动态5K模式或采用OnePlus的不完全停止处理。
+
+初次实际完整新显示测试的 DP lane 已执行原FC外屏/DSC/UBWC/stop等模型，并在新增D0缺include而失败；原panel/cursor/color/bands四套通过。修齐原实际 include 链后，D0原默认模式 oracle 与FC既有safe-raster＋CTA合成目录不同：先保留原断言失败，再观察真实四项（1920×1080 148.5MHz、2560×1440 241.5、3840×2160 297、1920×1080 297MHz），改为精确四模式尺寸、顺序和时钟（不是允许任意模式）。新D0完整测试及relock边界均过。最终由新源码重新生成独立干净display stage，只复验DP全lane，包括原FC完整DSC/UBWC/drain/worker双配置、D0/D1/D2/D6与实际AUX transient恢复，exit0/sanitizer0，15.227s。前四套和AppleCF/IOKit未运行边界保留原实证。真实外接屏、FEC、物理功耗仍 DEVICE_PENDING。

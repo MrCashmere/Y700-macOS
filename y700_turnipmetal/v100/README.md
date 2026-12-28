@@ -87,3 +87,8 @@ R05/R07/R08 的边界：FC 带宽接口拒绝 3841 和 5120 像素宽的提交�
 ### 第四轮 FC VPU
 
 `--video-out NEW` 真实FC单坏帧恢复/RAW spare复用，包含原四套视频模型及新有界共享策略；严格token、借用、取消、fatal和STOP/CLOSE拒绝保留。[实际验证](CONTINUATION.md#第四轮-fc-vpu单坏帧恢复与-raw-spare-预算)。
+
+
+### 第五轮：DP 现板 relock
+
+完整固定 `--display-out` 入口将本地有界 relock 加到实际FC worker/bridge；严格保持当前代际、路由、拓扑与既有DSC健康/stop确认。新真实AUX D0测试和原完整DP模型整组通过；不声明物理4K/DSC性能或5K支持。[第五轮报告](CONTINUATION.md#第五轮-fc-外屏-worker稳定重新锁定不改变原-dsc分辨率)。

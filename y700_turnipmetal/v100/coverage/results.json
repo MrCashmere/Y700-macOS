@@ -687,5 +687,95 @@
       "reason": "same exact production source; formal info=2 packet and actual shutdown(true,true) recoverable-route cleanup"
     },
     "limitations": "no duplicate Dbuf current-token fallback from donor; original FC heldReply, no-output release, cancel/authorization and target ABI preserved"
+  },
+  "fc_dp_relock": {
+    "status": "PASS actual FC generated host model; DEVICE_PENDING",
+    "first_attempts": {
+      "panel": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 12.196,
+        "log_sha256": "f35b191fe5bd8456f37f86c3c188b1eaf51494642d388706eb2ff52eb5d1d6fd"
+      },
+      "dp": {
+        "status": "FAIL",
+        "exit": 1,
+        "sanitizer_lines": 0,
+        "seconds": 13.887,
+        "log_sha256": "6ee0161fdecb1795343252d2ac10d5f1c408ecbcde038c22f0ee33e0d3f43cbc"
+      },
+      "cursor": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 12.342,
+        "log_sha256": "f2f72e0507f6a4c7fe90ed333d9283bf4f4837799d4bb646ed10593bc30311ac"
+      },
+      "color": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 2.855,
+        "log_sha256": "99c708464070dd7ad7b800438d4df4e795797b16785e20216946e2f967b1fba0"
+      },
+      "bands": {
+        "status": "PASS",
+        "exit": 0,
+        "sanitizer_lines": 0,
+        "seconds": 7.448,
+        "log_sha256": "a74967b2145ae722cc87e9a9c0d3b12744ae3e4ba0ee81eea0fcd7e2d3e1f93b"
+      },
+      "panel-frame-personalities": {
+        "status": "BLOCKED",
+        "reason": "requires legitimate Apple SDK and framework runtime; no substitute"
+      }
+    },
+    "final_dp_lane": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 15.227,
+      "log_sha256": "6ff9391661ef693ff648605d311b5e538823fba7e8e44fae7ac5d6ffbfea0c24"
+    },
+    "raw_d0_mismatch_sha256": "fef03be4fc9ca1a049182cd2f0d1b14a1dca04b215affd9ef1833b14f8a128ad",
+    "catalog_observation_sha256": "18c031d1554264a40e26a12d75742cf660730d9e4889a17651ce70d9db6f666e",
+    "corrected_d0_final_sha256": "61a76e14907bcb0a33635612b92cc04cf47b5e78fc696d3e46435939e6e5c1e5",
+    "fc_catalog_exact": [
+      [
+        1920,
+        1080,
+        148500000
+      ],
+      [
+        2560,
+        1440,
+        241500000
+      ],
+      [
+        3840,
+        2160,
+        297000000
+      ],
+      [
+        1920,
+        1080,
+        297000000
+      ]
+    ],
+    "display_source_sha256": {
+      "DpHotplug.h": "35c1f6679ebbe9d0162378558c7779e231db2a84407b0fba1ff107691b1300dd",
+      "DpRelock.h": "cb915f0d3a54ca5a944b899dc4c72b83e3bcced2199eb1aeaff85f3ef04b6808",
+      "Sm8750DpBridge.h": "f5f014ddc9bed96002688198f9be958d36d67e3dc83cd484379d9ab170224126",
+      "Sm8750Dp.cpp": "07363b1d2d3b3502adfee341d1012f9c2b77b4ed16f5cad0bddf647eb99a4b30"
+    },
+    "source_manifest_sha256": "50291a370152ee432e62a1d3edfc55820ef62ca893c8060a59e478cf60affdd8",
+    "limits": {
+      "relock_ms": 200,
+      "temporary_gone_ms": 1500,
+      "poll_ms": 100,
+      "external_max_width": 3840,
+      "topology_generation_changes": "fail closed via original confirmed drain; fixed FC QHD240 DSC unchanged"
+    }
   }
 }
