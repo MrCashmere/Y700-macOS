@@ -54,8 +54,8 @@
 
 ## 当前剩余优先阻塞
 
-- 原始参考 453 条目前 **386 PASS、13 FAIL、54 NOT_RUN**。其中5条基线失败已有独立正向修复/候选结果（不能抹掉原失败）：OnePlus DSC非法 constexpr、FC物理键错误板表 oracle、FC raw 显示错误板尺寸 oracle、旧 shader pack 缺真实 hash_paths fixture、旧错误合同的2个未使用 host fixture helpers。对应结果和原因均在 JSON。
+- 原始参考 453 条目前 **386 PASS、13 FAIL、54 NOT_RUN**。其中7条基线失败已有独立正向修复/候选结果（不能抹掉原失败）：OnePlus DSC非法 constexpr、FC物理键错误板表 oracle、FC raw 显示错误板尺寸 oracle、旧 shader pack 缺真实 hash_paths fixture、旧错误合同的2个未使用 host fixture helpers、旧译器 unheld-colors 完整5例，以及 library-compat 完整7例（两crate）。对应结果和原因均在 JSON。
 - 原 FC memory-map / dynamic-memory 的**板级 reserve 范围未闭合**，属于重要阻塞，不根据另一设备补内存表。原 FC build-cache 缺合法 WCN7860 amss20.bin 及原 Git工程输入；旧 PR 检查缺被剥离的 .github 模板。两个 FDT transplant 原始测试编入 AArch64 SMC Checkpoint，x86_64 主机无法编译真实寄存器名；不削弱为伪造的设备监控调用。
-- 旧 translator 两项原始 reference 因缺 nightly 与 LLVM 工具失败，已取得官方 exact nightly 及公开依赖，独立复验仍在进行。不应与新 AIR 的192例 PASS 相混。
+- 旧 translator 两项原始 reference 因缺 nightly 与 LLVM 工具失败，已取得官方 exact nightly、公用锁和 CPU lavapipe；unheld-colors 在第一次资源中断后完成真实构建，5个原测试全通过，library-compat 两crate真实7例全部通过。不应与新 AIR 的192例 PASS 相混。
 - 54条未运行按每项 TSV 分类：SDK/真实 KC/已链接 BUILD/真实 ZAP 固件备份缺件，及非本次授权范围的启动/安装/身份/安全机制。明确不接触实体设备、授权/签名、防回滚或个人固件。设备 API 的362例另算，所有真实运行仍待设备验证。
 - 合法目标配套：Apple Xcode 26.1 的 `MacOSX26.1.sdk`（SDKSettings.json 独立可信摘要）、部署 build 的 KDK/核集合及合法 macOS27 shared cache、对应实际 target Metal driver；FC I profile 对应供应链校准与签名输入。先完成目标 ABI 和离线链接关卡，再谈实际功能，不能把 Linux CPU 模型通过当作 macOS 成品。

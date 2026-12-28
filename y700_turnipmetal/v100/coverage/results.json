@@ -288,12 +288,53 @@
       "reason": "nested Git fixture plus missing original WCN amss20.bin private firmware"
     },
     "fc-vendored-reference/metal-unheld-colors": {
-      "status": "REBUILD_PENDING",
-      "reason": "original reference lacked rustup; exact nightly now installed"
+      "corrected_reference": {
+        "status": "PASS",
+        "exit": 0,
+        "tests_passed": 5,
+        "failed": 0,
+        "ignored": 0,
+        "seconds": 0.56,
+        "log_sha256": "cdf5479bb0dfdfba3a72100d440e6320e65d31cf8874deed578ef4a528b361a5",
+        "cases": [
+          "tests::unheld_colors::held_colors_stay_in_every_render_pass",
+          "tests::unheld_colors::an_unused_unheld_color_is_in_no_render_pass",
+          "tests::unheld_colors::a_fetch_of_an_unheld_color_reads_zero_in_an_instance_that_holds_it",
+          "tests::unheld_colors::writes_of_an_unheld_color_start_from_zero",
+          "tests::unheld_colors::a_blend_into_an_unheld_color_blends_over_zero"
+        ]
+      },
+      "initial_rebuild": {
+        "status": "ABORTED_BEFORE_TEST",
+        "exit": 137,
+        "log_sha256": "a77fc202e866cb1e911d1b47539d592c5d0ff60bffc48d3b01919461bd454505"
+      },
+      "source": "reference_legacy_metal.py",
+      "reason": "exact original patched FC legacy upstream compiled under bounded resource settings and all 5 native CPU Vulkan tests passed; no original assertions or cfg removed"
     },
     "fc-vendored-reference/metal-library-compat": {
-      "status": "REBUILD_PENDING",
-      "reason": "original reference lacked rustup; exact nightly now installed"
+      "corrected_reference": {
+        "status": "PASS",
+        "exit": 0,
+        "tests_passed": [
+          5,
+          2
+        ],
+        "cases": [
+          "tests::format_2_2_libraries::a_format_2_2_library_compiles_as_today_s_layout",
+          "tests::engine_struct_array_reference::each_thread_reaches_its_own_element",
+          "tests::engine_fragment::a_group_on_a_color_input_takes_the_fetch_s_order",
+          "tests::engine_slot_argument_samplers::the_binder_writes_the_slot_and_the_argument_samplers",
+          "tests::engine_slot_argument_samplers::a_slot_texture_samples_through_an_argument_buffer_sampler",
+          "container::tests::format_2_2_entries_hold_their_module_to_the_next_start",
+          "abi::tests::a_reference_to_an_array_of_structs_states_its_element"
+        ],
+        "log_sha256": "67a9bfa1cf818cd1b14b53fb8225c118e3194a4c6734f51919bdd3d9a7fae25f",
+        "failed": 0,
+        "ignored": 0
+      },
+      "source": "reference_legacy_metal.py",
+      "reason": "actual original translator and AIR crates, exact pinned public inputs, all original filters executed"
     },
     "linux-fdt-transplant (oneplus and FC)": {
       "status": "BLOCKED",
@@ -319,5 +360,25 @@
   },
   "core_final_log_sha256": "8a3e46ae8202ee1d1ceaa9ab5344e6620eccc1d662cd13f1a72dc5f323e98832",
   "target_sdk_settings_exact": "5129596158c8ed65953feb9f40eac98e74c8e4fcf5acb5629a0642f3f65663ff",
-  "legacy_public_cargo_lock_sha256": "fa01689836917662082669042077c32c4fc46f2d57d04593fd13794005cc095e"
+  "legacy_public_cargo_lock_sha256": "fa01689836917662082669042077c32c4fc46f2d57d04593fd13794005cc095e",
+  "legacy_public_rebuild": {
+    "pin": "46e7cc96a284150bdf19b4a6a7890b0a8bc0ef71",
+    "rustc": "rustc 1.100.0-nightly (0ed41eb41 2026-09-04)",
+    "public_lock_sha256": "fa01689836917662082669042077c32c4fc46f2d57d04593fd13794005cc095e",
+    "cpu_icd_sha256": "9a6a0d616f3f2efc2d227f89653047e5330ff634b0519ffbf1b2c60dc1c0e0e7",
+    "build_env": {
+      "CARGO_BUILD_JOBS": "1",
+      "CARGO_PROFILE_DEV_DEBUG": "0",
+      "CARGO_PROFILE_TEST_DEBUG": "0",
+      "CARGO_PROFILE_DEV_INCREMENTAL": "false",
+      "CARGO_PROFILE_TEST_INCREMENTAL": "false",
+      "CARGO_PROFILE_DEV_RUSTFLAGS": "-Zthreads=1 -Zuse-sync-unwind=yes",
+      "CARGO_NET_OFFLINE": "true",
+      "RUSTFLAGS": "--cfg m2v_cpu_icd only for unheld-colors"
+    },
+    "first_lock_resolution_sha256": "ac910cbc52b03ac1f0a0dc80292840f8cf562ee4fcbed1a084fc63549a0b79c6",
+    "first_fetch_sha256": "d4e8f22b8098f41c5482100faeeb282b2bd726cbab595d4843c95d75aa551d1c",
+    "status": "PASS",
+    "tests_passed": 12
+  }
 }

@@ -27,7 +27,8 @@ def main():
     p.add_argument('--translator',type=Path,required=True)
     p.add_argument('--icd',type=Path,required=True)
     p.add_argument('--out',type=Path,required=True)
-    p.add_argument('--cargo-lock',type=Path,default=Path(__file__).parent/'coverage/legacy-Cargo.lock',help='public dependency ledger from the first run')
+    p.add_argument('--cargo-lock',type=Path,default=Path(__file__).parent/'coverage/legacy-Cargo.lock',help='required pinned public dependency ledger')
+    p.add_argument('--jobs',type=int,default=1,choices=range(1,9),help='bounded Cargo jobs; original tests and features remain unchanged')
     a=p.parse_args()
     t=a.translator.resolve();out=a.out.resolve();icd=a.icd.resolve()
     if sp.check_output(['git','-C',t,'rev-parse','HEAD'],text=True).strip()!=PIN:raise ValueError('wrong FC translator pin')
@@ -45,22 +46,21 @@ def main():
         if not name or name.startswith('#'):continue
         sp.run(['git','-C',src,'apply',patches/name],check=True)
     env=dict(os.environ,PATH=str(llvm)+os.pathsep+os.environ['PATH'],RUSTC_WRAPPER='',
-             CARGO_TARGET_DIR=str(out/'target'),CARGO_BUILD_JOBS='3',VK_ICD_FILENAMES=str(icd),
+             CARGO_TARGET_DIR=str(out/'target'),CARGO_BUILD_JOBS=str(a.jobs),VK_ICD_FILENAMES=str(icd),
+             CARGO_PROFILE_DEV_DEBUG='0',CARGO_PROFILE_TEST_DEBUG='0',
+             CARGO_PROFILE_DEV_INCREMENTAL='false',CARGO_PROFILE_TEST_INCREMENTAL='false',
+             CARGO_PROFILE_DEV_RUSTFLAGS='-Zthreads=1 -Zuse-sync-unwind=yes',
              GIT_ALLOW_PROTOCOL='https:file')
     report={'pin':PIN,'rust':version,'icd_sha256':digest(icd),'status':'INCOMPLETE','lanes':{}}
     def record(): (out/'report.json').write_text(json.dumps(report,indent=2)+'\n')
     record()
-    # Exact upstream source does not track Cargo.lock. Resolve/fetch the
-    # public dependencies once, record the resulting lock and then test offline.
-    if a.cargo_lock.is_file():
-        expected='fa01689836917662082669042077c32c4fc46f2d57d04593fd13794005cc095e'
-        if digest(a.cargo_lock)!=expected:raise ValueError('different locked legacy Cargo dependencies')
-        shutil.copyfile(a.cargo_lock,src/'Cargo.lock')
-        report['lanes']['dependency-lock']={'status':'PASS','reason':'exact recorded public lock'}
-    else:
-        r=strictlog.execute(['cargo','+'+NIGHTLY,'generate-lockfile'],out/'lock.log',env=env,cwd=src,timeout=300)
-        report['lanes']['dependency-lock']=r;record()
-        if r['status']!='PASS':raise RuntimeError('legacy lock resolution failure')
+    # Exact upstream source does not track Cargo.lock. Reuse only the recorded
+    # public lock; fetch those dependencies, then test offline.
+    expected='fa01689836917662082669042077c32c4fc46f2d57d04593fd13794005cc095e'
+    if not a.cargo_lock.is_file() or digest(a.cargo_lock)!=expected:raise ValueError('missing or different exact legacy Cargo dependencies')
+    shutil.copyfile(a.cargo_lock,src/'Cargo.lock')
+    report['lanes']['dependency-lock']={'status':'PASS','reason':'exact recorded public lock'}
+    record()
     report['cargo_lock_sha256']=digest(src/'Cargo.lock')
     r=strictlog.execute(['cargo','+'+NIGHTLY,'fetch','--locked','--target','x86_64-unknown-linux-gnu'],
                         out/'fetch.log',env=env,cwd=src,timeout=900)

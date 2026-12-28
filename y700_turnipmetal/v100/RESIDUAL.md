@@ -16,10 +16,12 @@
 | FC vendored `dynamic-memory` | 旧 test_live_adsp_reservation_cannot_shrink_the_firmware_window 在 outside 区间断言失败 | **BLOCKED**：同一板级预留闭环缺件。该测试原样失败，候选不改 boot memory |
 | FC vendored `pr-check` | 原 vendored 子目录没有原项目 `.github/pull_request_template.md` | **BLOCKED**：缺原完整仓库模板/历史布局，不编造模板，不把本次 fork 当上游完整Git树；OnePlus原夹具已通过 |
 | FC vendored `build-cache` | 临时 nested Git 测试依赖原环境，并明确缺 `firmware/vendor/erhai/WCN7860/amss20.bin` | **BLOCKED**：用户授权的原厂 WCN 私有输入与真实原工程缓存；不生成替代固件，不从上游另一机型取。OnePlus原夹具 local-only Git 后已通过 |
-| FC vendored `metal-unheld-colors` | 首轮128/127为未安装 rustup/原 nightly 的环境失败 | **继续复建**：exact 2026-09-05 官方 nightly 与 LLVM tools 已恢复，固定旧译器另存，生成的公开 Cargo.lock 摘要及 offline CPU lavapipe 单独验。新 AIR 192/192不替代这项 |
-| FC vendored `metal-library-compat` | 同上 rustup 缺失 | **继续复建**：实际旧译器的两个 crate 与指定 tests 显式非空检查；不把它们当新 Metal4 的能力 |
+| FC vendored `metal-unheld-colors` | 首轮128/127为未安装 rustup/原 nightly 的环境失败 | **修正PASS**：真实原 nightly/LLVM、公用 lock 和 CPU lavapipe；资源初试 SIGKILL(137)，只调整编译并行度及 debug/incremental 后真实构建 4m48s，5个原始 tests::unheld_colors 全过/0 ignored (0.56s)，参见 JSON 逐项名称和双尝试日志摘要。新 AIR 192/192不替代此项 |
+| FC vendored `metal-library-compat` | 同上 rustup 缺失 | **修正PASS**：实际旧译器的 metal2vulkan (5例) 与 metal2vulkan-air (2例) 3m48s 构建，原指定过滤器全部7个用例通过/0 ignored。日志摘要 `67a9bfa1cf818cd1b14b53fb8225c118e3194a4c6734f51919bdd3d9a7fae25f`；不把它们当新 Metal4 的能力 |
 | OnePlus `linux-fdt-transplant` | 原测试包含真实 AArch64 `Checkpoint.h` 中 SMC register x0，Linux x86_64 Clang 无法编译 | **BLOCKED (ISA)**：需要原生 ARM64 host/toolchain（或能真实执行原模型的 ARM 环境），不能把安全监控入口改成假成功；其他 FDT bootargs 已过，均为纯解析，无刷机 |
 | FC vendored `linux-fdt-transplant` | 同一原生 AArch64 x0 错误 | **BLOCKED (ISA)**：同上；FC bootargs 纯解析通过，未改 boot/授权 |
+
+所以13条原始失败保持13条（其中7条有独立修正/实际正向复验），剩余6条是上表明确的板数据、原工程/私有固件、ISA门，非测试通过。
 
 54 NOT_RUN 的细分：11 个目标 SDK、1 个实际目标 linked BUILD、1 个匹配 KC、1 个 authentic GPU ZAP MBN（上游该测试明确读取设备备份）、38 个未授权范围的 boot/identity/installer/system-image 工作流、2 个 key-store/auth 边界。绝非 PASS。合法 APFS 工具的临时文件 swap、caller-privilege (验证拒绝、无改权限)、FDT bootargs 已另实跑并计入 raw PASS，未接触实体设备或系统磁盘。
 
