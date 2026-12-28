@@ -1,0 +1,41 @@
+{
+  "status": "PASS actual corrected FC LogCursor and original pending-off host function; SDK/device pending",
+  "found_by": "independent source review (actual old candidate regression reproduced on synthetic Ring only)",
+  "old_regression": {
+    "status": "FAIL",
+    "exit": 1,
+    "failed_assertions": 6,
+    "log_sha256": "0f52d363f01b5d664629a5be400ab259f5b78d67f9ede041b57a630cf624de6f",
+    "failure": "gap allowed partial delayed writer backward to appear full; torn and stale partial could overrun or expose unwritten bytes"
+  },
+  "command": "lab.py --tm100 --system /S --turnipmetal /T --usb-out NEW",
+  "actual_sources": {
+    "LogCursor.h": "31dc19913a87cd0e6b3cda4a91ce374dfec385fb8c7d566cba72d1fabc2186d1",
+    "Sm8750Dwc3.cpp": "e6c48cadb83be86b53f7dcbf16c2a2b55503464a418e64f99bf46a41fe939edb",
+    "tests/log_cursor_host.cpp": "2a4c63ade18140607eee2334d5d846217ea870d0cca6795b4c29e1d2fde097c9"
+  },
+  "criteria": [
+    "pre-full coherent absolute size/index, nondecreasing",
+    "reject late partial after full",
+    "reject torn size/start before fill",
+    "accept genuine long forward partial",
+    "after retained full cursor gap heuristic remains estimate, equal indices cannot prove more laps",
+    "preserve original writer race, settle, overrun, resume and pending off"
+  ],
+  "suites": {
+    "sleep-ask": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 0.009,
+      "log_sha256": "5bfb76e765c94035530f95c0f12b9df47c185f4c679f174b4462f0d7da14cbba"
+    },
+    "log-cursor": {
+      "status": "PASS",
+      "exit": 0,
+      "sanitizer_lines": 0,
+      "seconds": 0.033,
+      "log_sha256": "69fc5fb5a69a168ef1fdc70bf9a6a6783fa48c6cf5a5b7544a539178f16acbb6"
+    }
+  }
+}

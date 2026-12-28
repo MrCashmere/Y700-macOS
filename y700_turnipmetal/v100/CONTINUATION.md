@@ -89,3 +89,9 @@
 正式1.0 `SensorsWatch.h` 服务发布通知的做法可以利用现有FC display和keyboard事件，但不能整体照搬：FC `SensorsGuard.c` 的SG_OFF、实际器件标量lux与独立pack加载不应删除。实际新 `Sm8750Sensors.cpp` 的 `Watched` 仍只由原worker采用真实服务，临时匹配通知只设置atomic publication bit并唤醒，下次立即做原actual class/provider lookup，采用服务后注销临时notifier。注册失败、未发布服务与原周期fallback保留（59次2s后30s），worker250/1000ms guard轮询不改；时钟回退、上限饱和及多次发布合并明确。键盘实际发送`erhai-keyboard-attached`并写CoverConnected；不消费的hall事件过滤，generic/attached保留；display旧消息均接收。此变更不增加任何传感器权限、DSP请求或校准。
 
 `--sensor-out NEW` 在候选全源独立执行原4个实际C suite和真实通知回调/发现fixture，5/5 ASan/UBSan0。实际原rotate4917、wire240009、fixed1205161、orientation7591检查通过；通知发现61个退路deadline、延迟/重复发布、reg失败、解绑、时钟回退及精确消息选择通过，真实候选函数hash和正式上游BSD fixture hash见JSON。未把IOKit fixture当目标SDK；RGB CCT/True Tone或FC真实传感器标定仍设备/合法板数据待验。
+
+## 独立审查补齐 USB 未满日志环的实质竞态
+
+此前范围有限的长gap源测试PASS，但第二位独立源码审查明确指出：pstore writer迟到发布旧的未满header时，大gap的modulo ahead可能将未满环错判一圈；这可使reader错误读取未写入区域。以旧生成FC LogCursor和新合成ring回归真实编译测试，**6个断言FAIL / exit1**，未取得或发送任何真实console数据。实际修正优先认可未满size的绝对界限：仅 `written < cap && size >= written && index(size) == start` 才前进；size/start分读不相符与满环后陈旧partial拒绝。真实partial 2000→54000原回归仍过，长期停顿的full modulo因saturated size本质无法辨识晚写与真实换圈，旧圈数恢复仅估计，不证明准确lost-byte计数。新增逆向/撕裂/陈旧partial在新目录实际完整USB两套PASS，ASan/UBSan0；旧失败保留，详见 [USB独立审查收据](coverage/usb-review.json)。原授权边界、Dwc3 sleep/双port完全不变。
+
+同一第二位源码审查还核对相机真实完成/other-target arm及const RAW复制之全帧同步、pen真实range/显式lift/recovery、pen rail pending PD和GPIO、FC sensor两类实际属性通知与guard；没有发现其他确定的阻塞缺陷，目标 IOKit/真实DMA/物理设备仍待独立认证。

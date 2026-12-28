@@ -11,6 +11,31 @@ static void testFcGapAndClockReset(){
     Host h;h.pump(c,r);CHECK(h.got.size()==54000&&h.inOrderFrom(0));
   }
   {
+    // A writer can be preempted after its copy and publish a stale partial
+    // header after the >2s reader gap. That is not a physically possible wrap.
+    Ring r(cap);r.write(1800);
+    const auto late=r.reserve(100),next=r.reserve(100);
+    r.copy(late);r.copy(next);r.header(next);
+    LogCursor c;c.init(cap,r.start,r.size,0);c.open(true);
+    r.header(late);c.sync(r.start,r.size,gap);
+    c.sync(r.start,r.size,gap+1500);
+    CHECK(c.written==2000&&c.backSteps>0&&c.lost==0);
+    Host h;h.pump(c,r);CHECK(h.got.size()==2000&&h.inOrderFrom(0));
+    // start and size are separate volatile reads; don't invent writes from
+    // an incoherent pair while the ring is demonstrably not full.
+    c.sync(2100,2000,gap+3000);c.sync(2000,2100,gap+4500);
+    CHECK(c.written==2000);
+    r.write(100);c.sync(r.start,r.size,gap+6000);c.sync(r.start,r.size,gap+7500);
+    h.pump(c,r);CHECK(c.written==2100&&h.got.size()==2100&&h.inOrderFrom(0));
+  }
+  {
+    Ring r(cap);r.write(cap+2000);
+    LogCursor c;c.init(cap,r.start,r.size,0);
+    // A stale header from before the first full ring cannot move a full reader.
+    c.sync(1900,1900,gap);CHECK(c.written==cap&&c.backSteps==1);
+    r.write(100);c.sync(r.start,r.size,gap+1500);CHECK(c.written==cap+100);
+  }
+  {
     Ring r(cap);r.write(2000);LogCursor c;c.init(cap,r.start,r.size,0);
     for(unsigned i=0;i<200;++i)r.write(1000);
     c.sync(r.start,r.size,gap);c.open(true);c.sync(r.start,r.size,gap+1500);
@@ -36,5 +61,5 @@ static void testFcGapAndClockReset(){
     c.sync(r.start,r.size,1010);CHECK(c.readable()==100);
     Host h;h.pump(c,r);CHECK(h.got.size()==100&&h.inOrderFrom(100));
   }
-  std::puts("FC USB log cursor: long gap, unseen laps, resume and monotonic clock retreat PASS");
+  if(!failures) std::puts("FC USB log cursor: long gap, partial stale/torn rejection, unseen laps, resume and monotonic clock retreat PASS");
 }

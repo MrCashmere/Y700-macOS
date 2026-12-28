@@ -49,23 +49,48 @@ def stage(root,s,out):
     s=once(s,'  uint64_t pending = 0, pendingAtUs = 0;','  uint64_t pending = 0, pendingAtUs = 0, syncedAtUs = 0;')
     s=once(s,'    pendingAtUs = nowUs;\n  }','    pendingAtUs = syncedAtUs = nowUs;\n  }')
     s=once(s,'  void sync(uint32_t start, uint64_t nowUs)','  void sync(uint32_t start, uint32_t size, uint64_t nowUs)')
-    s=once(s,'    const uint32_t ahead = (start + cap - lastStart) % cap;\n    if (ahead && ahead <= cap - backLimit()) {',
+    s=once(s,'''    const uint32_t ahead = (start + cap - lastStart) % cap;
+    if (ahead && ahead <= cap - backLimit()) {
+      written += ahead;
+      lastStart = start;
+    } else if (ahead) {
+      ++backSteps;
+    }''',
         '''    const bool retreat = nowUs < syncedAtUs;
     const bool gap = !retreat && nowUs - syncedAtUs > kGapUs;
     syncedAtUs = nowUs;
-    const uint32_t ahead = (start + cap - lastStart) % cap;
-    if (ahead && (gap || ahead <= cap - backLimit())) {''')
+    if (size < cap) {
+      // Before a pstore ring fills, retained size is an absolute bound.
+      // The size and start are separate header reads: accept only coherent,
+      // nondecreasing progress. A late partial writer after a long gap is
+      // never proof of wrap, and must not expose unwritten ring bytes.
+      if (written < cap && size >= written && index(size) == start) {
+        written = size;
+        lastStart = start;
+      } else if (start != lastStart || size != written) {
+        ++backSteps;
+      }
+    } else {
+      const uint32_t ahead = (start + cap - lastStart) % cap;
+      if (ahead && (gap || ahead <= cap - backLimit())) {
+        written += ahead;
+        lastStart = start;
+      } else if (ahead) {
+        ++backSteps;
+      }
+    }''')
     s=once(s,'    if (nowUs - pendingAtUs >= kSettleUs) {',
         '''    // A full ring after the backstop gap proves at least one lap only
-    // if we had not yet observed a complete ring. Additional laps and an
-    // equal index remain unknowable; never invent a lost-byte count.
+    // if we had not yet observed a complete ring. With a full ring even
+    // a late writer can resemble wrap; gap recovery is an estimate, not an
+    // exact lost-byte count. Equal indices never prove additional laps.
     if (gap && size >= cap && written < cap) written += cap;
     if (retreat) { pending = written; pendingAtUs = nowUs; return; }
     if (nowUs >= pendingAtUs && nowUs - pendingAtUs >= kSettleUs) {''')
     p.write_text(s)
     p=out/'tests/log_cursor_host.cpp';s=p.read_text().replace('c.sync(r.start,','c.sync(r.start, r.size,')
     for a,b in [('c.sync(4000, 2000)','c.sync(4000, 4000, 2000)'),
-       ('c.sync(3900, 4000)','c.sync(3900, 4000, 4000)'),
+       ('c.sync(3900, 4000)','c.sync(3900, 3900, 4000)'),
        ('c.sync(4000 + 1000, 6000)','c.sync(4000 + 1000, 5000, 6000)'),
        ('none.sync(10, 10)','none.sync(10, 10, 10)')]:s=once(s,a,b)
     s=once(s,'int main()\n{',Path(__file__).with_name('usb-log-gap.inc').read_text()+'\nint main()\n{\n  testFcGapAndClockReset();')

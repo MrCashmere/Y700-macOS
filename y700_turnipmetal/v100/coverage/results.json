@@ -1081,7 +1081,7 @@
     "ae_only_row_sync": 256
   },
   "fc_usb_console_gap": {
-    "status": "PASS actual existing source models; no physical USB or log disclosure",
+    "status": "HISTORICAL PASS original scoped tests; independent review later reproduced 6 additional assertion failures on old implementation; corrected candidate PASS separately",
     "command": "lab.py --tm100 --system /S --turnipmetal /T --usb-out NEW",
     "actual_candidate_hashes": {
       "LogCursor.h": "0e9f1ad1146fb015f5cd85f218ce24086305bcda2e7fc2613a5bb552eda704c7",
@@ -1111,7 +1111,8 @@
       "clock retreat settles before read",
       "old lock-free writer race",
       "actual pending-off method canceled before worker"
-    ]
+    ],
+    "followup_receipt": "coverage/usb-review.json"
   },
   "fc_touch_pen_deadline": {
     "status": "PASS actual FC extracted report/retire/deadline methods and all 5 original touch suites; target HID/real pen pending",
