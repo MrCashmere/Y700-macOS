@@ -12,7 +12,7 @@ import json
 import os
 import re
 import shutil
-import struct
+from target_object import inspect_target
 import subprocess as sp
 import tarfile
 from tempfile import TemporaryDirectory
@@ -86,8 +86,7 @@ def build(root,system,out):
                 if rc:
                     row.update(status='FAIL',error=log.read_text(errors='replace')[:1500])
                 else:
-                    magic,cpu,sub,kind=struct.unpack_from('<4I',obj.read_bytes())
-                    if (magic,cpu,sub&0xffffff,kind)!=(0xfeedfacf,0x0100000c,2,1):raise ValueError('not verified arm64e MH_OBJECT')
+                    row['target']=inspect_target(obj)
                     undef=sp.check_output([nm,'--undefined-only',obj],text=True).splitlines()
                     row.update(status='PASS',bytes=obj.stat().st_size,sha256=digest(obj),undefined_symbols=undef)
                     members.append(obj)

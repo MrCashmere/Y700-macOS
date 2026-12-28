@@ -8,7 +8,8 @@ import os
 from pathlib import Path
 import re
 import shlex
-import struct
+import shutil
+from target_object import inspect_target
 import tomllib
 import subprocess as sp
 
@@ -72,7 +73,7 @@ def compile_all(t,mesa,sdk,settings,clang,out):
     sdk=sdk.resolve()
     preflight(sdk,settings)
     tool=sp.check_output([clang,'--version'],text=True).splitlines()[0]
-    if '21.1.8' not in tool:
+    if not re.search(r'\bclang version 21\.1\.8(?:\s|$)',tool):
         raise ValueError('requires matching Clang 21.1.8')
     resource=Path(sp.check_output([clang,'-print-resource-dir'],text=True).strip()).resolve()
     include=mesa/'include'
@@ -83,7 +84,8 @@ def compile_all(t,mesa,sdk,settings,clang,out):
     out.mkdir(parents=True,exist_ok=False)
     roots={'turnipmetal':t.resolve(),'mesa':mesa.resolve(),'sdk':sdk,'clang-resource':resource}
     record={'status':'INCOMPLETE','sdk_version':VERSION,'sdk_settings_sha256':settings,
-            'toolchain':tool,'gpu_abi':digest(t/'gpu_abi.h'),'shader_abi':digest(t/'shader_abi.h'),'units':{}}
+            'toolchain':tool,'compiler_sha256':digest(Path(shutil.which(str(clang)) or clang).resolve(strict=True)),
+            'flags':[x if x!=str(sdk) else '<sdk>' for x in flags],'gpu_abi':digest(t/'gpu_abi.h'),'shader_abi':digest(t/'shader_abi.h'),'units':{}}
     def save(): (out/'driver-objects.json').write_text(json.dumps(record,indent=2,sort_keys=True)+'\n')
     save()
     for src in all_units:
@@ -96,9 +98,7 @@ def compile_all(t,mesa,sdk,settings,clang,out):
         record['units'][name]=row
         save()
         if proc.returncode: raise RuntimeError('target unit failed: '+name)
-        magic,cpu,sub,kind=struct.unpack_from('<4I',obj.read_bytes())
-        if (magic,cpu,sub&0xffffff,kind)!=(0xfeedfacf,0x0100000c,2,1):
-            raise ValueError('object is not an arm64e Mach-O')
+        row['target']=inspect_target(obj)
         row.update({'bytes':obj.stat().st_size,'sha256':digest(obj),'dependencies':normalize_deps(dep,roots)})
         save()
     # Recheck all actual headers/translation units after compilation so
