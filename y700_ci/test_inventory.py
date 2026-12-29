@@ -72,6 +72,19 @@ class Inventory(unittest.TestCase):
                         comparison.prepare(target, run.baseline()["upstream"])
             self.assertEqual(list(target.iterdir()), [])
 
+    def test_tm100_lanes_and_local_inputs(self):
+        import tm100
+        for lane in tm100.LANES:
+            changed = copy.deepcopy(self.suites)
+            changed["groups"]["tm100"][lane] = "echo pass"
+            with self.subTest(lane=lane), self.assertRaisesRegex(ValueError, "TM100"):
+                run.plan(changed)
+        with tempfile.TemporaryDirectory() as folder:
+            for src in ("relative", str(Path(folder)/"missing")):
+                with patch.dict(os.environ, Y700_TM100_SYSTEM=src), self.assertRaisesRegex(ValueError, "SYSTEM"):
+                    tm100.prepare(Path(folder))
+                self.assertEqual(list(Path(folder).iterdir()), [])
+
     def test_working_tree(self):
         import inventory
         result = inventory.audit(run.ROOT, self.suites, inventory.BASE)

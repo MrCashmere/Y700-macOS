@@ -2,7 +2,7 @@
 name: TM03 public host tests
 on:
   push:
-    branches: [main, turnipmetal-03]
+    branches: [main, turnipmetal-03, "1.0.1"]
   pull_request:
   workflow_dispatch:
 
@@ -12,7 +12,7 @@ permissions:
 jobs:
   host:
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -22,7 +22,10 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install host fixture tools
-        run: brew install mtools zstd
+        run: |
+          brew install mtools zstd openssl
+          echo "CPATH=$(brew --prefix openssl)/include" >> "$GITHUB_ENV"
+          echo "LIBRARY_PATH=$(brew --prefix openssl)/lib" >> "$GITHUB_ENV"
       - name: Install the software decoder for generated test clips
         run: 'python3 -m pip install --only-binary=:all: --no-deps imageio-ffmpeg==0.6.0'
       - name: Test board and pinned public sources

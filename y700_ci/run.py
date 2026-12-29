@@ -19,6 +19,7 @@ import tomllib
 import comparison
 import elden
 import inventory
+import tm100
 from evidence import ROOT, baseline, git, verify
 
 SOURCES = {
@@ -26,7 +27,7 @@ SOURCES = {
     "elden": (elden.FOLDER, "chenyuhao0628/legion-y700-gen4-macos"),
     "upstream": ("turnip-upstream-015", "yzddmr6/onepluspad-2pro-macos"),
 }
-GROUPS = {"gates", "control", "tm03", "ports", "powerkit", "candidates"}
+GROUPS = {"gates", "control", "tm03", "ports", "powerkit", "candidates", "tm100"}
 
 
 def checkout(parent, folder, rev, remote=None):
@@ -122,6 +123,9 @@ def plan(suites):
         command = "python3 -Bu y700_ci/models.py tm03-" + part
         if suites["groups"]["tm03"].get(part) != command:
             raise ValueError("missing or mismatched TM03 test group: " + part)
+    for lane in tm100.LANES:
+        if suites["groups"]["tm100"].get(lane) != "python3 -Bu y700_ci/tm100.py " + lane:
+            raise ValueError("missing or mismatched TM100 lane: " + lane)
     jobs = [("upstream", name, None) for name in suites["upstream"]]
     jobs += [(group, name, script) for group, group_jobs in suites["groups"].items()
              for name, script in group_jobs.items()]
@@ -189,9 +193,11 @@ def main():
         for key, (name, repo) in SOURCES.items():
             checkout(tmp, name, meta[key], repo)
         report["scheduler_inputs"] = comparison.prepare(tmp, meta["upstream"])
+        report["tm100_inputs"] = tm100.prepare(tmp)
         up = tmp/SOURCES["upstream"][0]
         recipes = tomllib.loads((up/"tests/host-tests.toml").read_text())["test"]
         env = child_environment()
+        env["TM100_REPORT"] = str(dest/"tm100-suites")
         tools = tmp/"bin"
         tools.mkdir()
         # A symlink outside an active venv loses its pyvenv.cfg and installed packages.
@@ -211,7 +217,8 @@ def main():
                 log = dest/(label+".log")
                 start = time.monotonic()
                 row = exercise(label, up if group == "upstream" else tree, Path(scratch),
-                               dict(env, OUT=scratch), log, recipe=recipe, script=script)
+                               dict(env, OUT=scratch), log, recipe=recipe, script=script,
+                               timeout=1800 if label == "tm100.aggregate" else 180)
                 row["seconds"] = round(time.monotonic()-start, 2)
                 report["results"].append(row)
                 save(dest, report)
