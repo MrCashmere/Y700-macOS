@@ -505,12 +505,20 @@ def main():
             _,t=stage(args,Path(tmp)); lab=out/'lab'
             env=dict(os.environ,METAL_COMPILER_LAB=str(lab),LLVM_AS=str(llvm/'bin/llvm-as'),
                      LLVM=str(llvm),PATH=str(llvm/'bin')+os.pathsep+os.environ['PATH'],PYTHONDONTWRITEBYTECODE='1')
+            # test_mesh launches eight-lane simdgroups. ARM hosts otherwise
+            # default to four lanes in lavapipe, so one dispatch splits in two.
+            # This setting is only for the software Vulkan test process.
+            env.setdefault('LP_NATIVE_VECTOR_WIDTH', '256')
             result={}
             for part,argv in [('build',['python3','-B',t/'tests/compiler/build.py',args.mesa.resolve(),llvm,lab]),
                               ('air',['python3','-B','-m','unittest','discover','-v','-s','tests/compiler'])]:
                 result[part]=strictlog.execute(argv,out/(part+'.log'),env=env,cwd=t)
                 (out/'compiler-result.json').write_text(json.dumps(result,indent=2)+'\n')
                 if result[part]['status']!='PASS': fail('AIR '+part+' failed, see compiler-result.json')
+            summary = (out/'air.log').read_text().strip().splitlines()
+            if not summary or summary[-1] != 'OK' or not any(row.startswith('Ran 194 tests in ') for row in summary):
+                fail('incomplete AIR suite for the pinned compiler')
+            print('AIR test LP_NATIVE_VECTOR_WIDTH=' + env['LP_NATIVE_VECTOR_WIDTH'])
         print('PASS AIR -> software Vulkan host lab; not an Apple Metal driver execution')
     elif args.backend_out:
         if not args.mesa: ap.error('--backend-out needs --mesa')
