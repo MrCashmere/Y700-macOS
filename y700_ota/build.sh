@@ -13,7 +13,7 @@ trap 'rm -rf "$stage"' EXIT
 xcrun swiftc -swift-version 5 -O -target arm64-apple-macos14.0 -warnings-as-errors \
     -module-cache-path "${CLANG_MODULE_CACHE_PATH:-${TMPDIR:-/tmp}/y700-ota-swift-$(id -u)}" \
     -framework IOKit -framework Foundation -framework CryptoKit -lz \
-    Bundle.swift Transaction.swift Live.swift main.swift -o "$stage/y700-ota"
+    Bundle.swift Transaction.swift Live.swift StoreIdentity.swift main.swift -o "$stage/y700-ota"
 /usr/bin/codesign --force --sign - --identifier org.y700.ota --timestamp=none "$stage/y700-ota"
 /usr/bin/codesign --verify --strict "$stage/y700-ota"
 mv -f "$stage/y700-ota" "$dest/y700-ota"

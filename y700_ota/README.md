@@ -3,6 +3,19 @@
 
 `y700-ota` 仅管理本机 FAT32 启动卷里的 `EFI/DARWIN/BOOT.BIN` 和 `BOOT.PREV.BIN`。包内的内核、驱动和 Project 会一起更新。工具没有网络下载、改分区、刷 Android 引导或更新 macOS 系统盘的功能。它不会更改登录和锁屏设置，也不会自动重启。当前通过了主机离线验证，仍需在可恢复的测试机上确认 FSKit、写入、掉电与故障回退。
 
+## 1.0.1 源码中的容量核对
+
+本机更新和回退会从挂载的系统根卷找到 APFS 容器及其唯一物理分区，再到 NativeRamBlock 下核对整盘 BSD 名、容量和注册表标识。整盘必须与 ESP 驱动公布的 Y700DiskBytes 和 BOOT 内的空 Data 种子一致。预检前后及文件切换前会复核，缺失、歧义或变化均停止。状态中的 SHNGSEED2 前八位仅供排查，容量比较使用完整字节数。
+
+在装有相应本机驱动的 TB322FC 上可单独执行以下两条命令。第一条仅用于已有、系统卷 UUID 一致的 FC 扫描描述，生成一个新文件。第二条只读比对候选与这份描述。
+
+```sh
+y700-ota prepare-scan disk.json --output local-disk.json
+y700-ota preflight BOOT.BIN --expected-sha256 "$TRUSTED_SHA256" --disk-json local-disk.json
+```
+
+校准只调整新副本中的容量字段，保留原卷和 UUID。按 [FC 布局](../y700-macos/image/system_disk.py) 预留头尾各 1 MiB 和 1 GiB 的 iBoot 容器。不能用它调整真实磁盘、替换系统卷身份、改写 BOOT 或放宽升级白名单。参考 [Elden 9778fb9](https://github.com/chenyuhao0628/legion-y700-gen4-macos/commit/9778fb9)。本次只在主机夹具上模拟了 IOMedia 与 APFS，需实机复核根卷枚举。
+
 ## 构建和离线检查
 
 `verify` 和 `verify-base` 可离线识别 TB322FC I 系列 v0.14.9、v0.15.0、v0.17.0 和 v0.17.1，要求设备树与全部 30 个本地驱动的版本一致。输出中的 `KC/ADT` 只表示内核和设备树版本。[主机构建回读](../y700_turnipmetal/boot_image.py)还会核对活动 Project 中的 `VERSION`、菜单应用、签名和设备树修订号。

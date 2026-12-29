@@ -489,6 +489,8 @@ func status() throws {
         print("Retry or fallback boot. Apply is blocked. Rollback requires a verified PREV.")
     }
     try checkSystem()
+    let root = try StoreIdentity.discover(d)
+    print("Root \(root.media.bsd) bytes=\(root.media.bytes) SHNGSEED2=\(root.seedPrefix)")
     if geteuid() != 0 {
         print("Registry only. Root required to inspect ESP files.")
         try d.allowWrite(rollback:true)
@@ -545,6 +547,7 @@ func update(newImage: Data?, expected: String) throws {
     try require(geteuid() == 0, "root required")
     let disk = try LiveDisk.discover()
     try disk.allowWrite(rollback:newImage == nil)
+    let root = try StoreIdentity.discover(disk)
     try checkSystem()
     try checkPower()
     let lock = try transactionLock()
@@ -579,6 +582,7 @@ func update(newImage: Data?, expected: String) throws {
         return
     }
     try checkPower()
+    try root.confirm(StoreIdentity.discover(disk))
     try confirmHealthy()
     try disk.mounted(writable:true) { f in
         try f.checkLoader()
@@ -587,6 +591,8 @@ func update(newImage: Data?, expected: String) throws {
                       confirmAccess:{ try disk.checkAccess(at:f.root.path) },
                       confirmLease:{
             try session.confirmReservation()
+            try require(try RootMedia.beneathRamBlock(root.media.bsd) == [root.media],
+                        "root media changed before promotion")
             try require(try disk.lease() >= minimumWriteBudget, "lease lost before rename")
         }) {
             try disk.renew(at:f.root.path)
@@ -597,6 +603,7 @@ func update(newImage: Data?, expected: String) throws {
         try tx.verify(f)
     }
     try session.confirmReservation()
+    try root.confirm(StoreIdentity.discover(disk))
     print("PASS BOOT.BIN=\(tx.afterHash), PREV=\(tx.beforeHash ?? tx.afterHash), fsck and RO readback complete")
     print("Reboot separately to activate. A fallback boot does not rewrite BOOT.BIN.")
 }

@@ -518,6 +518,85 @@ func testKernelVersions() throws {
     print("PASS KC/ADT 4 matching pairs, 12 mixed pairs refused, including per-driver version checks")
 }
 
+// Build / -> APFS container -> physical partition -> whole NativeRamBlock
+// without consulting IOKit, diskutil, a live filesystem or any device.
+func testStoreIdentity() throws {
+    let mib = StoreIdentity.mib
+    let uuid = UUID()
+    let root: StoreFields = ["ParentWholeDisk":"disk3","VolumeUUID":uuid.uuidString]
+    let apfs: StoreFields = ["ContainerReference":"disk3","DesignatedPhysicalStore":"disk9s2",
+                             "PhysicalStores":[["DeviceIdentifier":"disk9s2"]]]
+    let store: StoreFields = ["DeviceIdentifier":"disk9s2","ParentWholeDisk":"disk9"]
+    let small: UInt64 = 208_718_004_224, large: UInt64 = 464_630_317_056
+    let disk = RootMedia(bsd:"disk9",bytes:large,entry:74)
+    func resolve(_ seed: UInt64, _ entries: [RootMedia], _ containers: [StoreFields],
+                 _ volume: StoreFields, _ part: StoreFields) throws -> StoreIdentity {
+        try StoreIdentity.resolve(seed:seed,read:{ command in
+            if command == ["info","-plist","/"] { return volume }
+            if command == ["apfs","list","-plist"] { return ["Containers":containers] }
+            if command == ["info","-plist","disk9s2"] { return part }
+            throw Refusal("unexpected diskutil command")
+        },probe:{ bsd in
+            try ok(bsd == "disk9","query the root's whole medium only")
+            return entries
+        })
+    }
+    let live = try resolve(large,[disk],[["ContainerReference":"disk5"],apfs],root,store)
+    try ok(live.media == disk && live.system == uuid && live.seedPrefix == "17db8e10","live volume and seed")
+    let other = try resolve(small,[RootMedia(bsd:"disk9",bytes:small,entry:70)],[apfs],root,store)
+    try ok(other.seedPrefix == "6ce70411","other supported store")
+    for entries in [[],[disk,disk],[other.media],[RootMedia(bsd:"disk7",bytes:large,entry:74)],
+                    [RootMedia(bsd:"disk9",bytes:large,entry:0)]] {
+        try refuses("foreign, missing or ambiguous root media") { _ = try resolve(large,entries,[apfs],root,store) }
+    }
+    var multiple = apfs
+    multiple["PhysicalStores"] = [["DeviceIdentifier":"disk9s2"],["DeviceIdentifier":"disk6s2"]]
+    var foreign = apfs
+    foreign["DesignatedPhysicalStore"] = "disk6s2"
+    for containers in [[],[apfs,apfs],[multiple],[foreign]] {
+        try refuses("ambiguous store") { _ = try resolve(large,[disk],containers,root,store) }
+    }
+    try refuses("unknown system volume") { _ = try resolve(large,[disk],[apfs],[:],store) }
+    try refuses("wrong physical parent") { _ = try resolve(large,[disk],[apfs],root,[:]) }
+    try live.confirm(live)
+    try refuses("reused BSD name") {
+        try live.confirm(StoreIdentity(system:uuid,media:RootMedia(bsd:"disk9",bytes:large,entry:75)))
+    }
+    try refuses("different root") { try live.confirm(StoreIdentity(system:UUID(),media:disk)) }
+    try refuses("different geometry") { try live.confirm(other) }
+    let original = small/mib
+    let system: StoreFields = ["uuid":uuid.uuidString.lowercased(),"role":1,"name":"System"]
+    let data: StoreFields = ["uuid":UUID().uuidString,"role":64,"name":"Data"]
+    func scan(_ volumes: [StoreFields], _ size: Any, _ explicit: Any? = nil) throws -> Data {
+        var spec: StoreFields = ["isc":["offset":mib,"size":1024*mib],
+                                 "main":["offset":1025*mib,"size":size,"volumes":volumes] as StoreFields]
+        if let value = explicit { spec["size_mib"] = value }
+        return try JSONSerialization.data(withJSONObject:spec)
+    }
+    let active = (original-1026)*mib
+    for source in [try scan([system,data],active),try scan([system,data],active,original)] {
+        try ok(try other.scan(source,adjust:false) == source,"matching layout changed")
+        try refuses("wrong builder capacity") { _ = try live.scan(source,adjust:false) }
+        let copy = try live.scan(source,adjust:true)
+        try ok(try live.scan(copy,adjust:false) == copy,"adjusted scan rejected")
+        try ok(try live.scan(copy,adjust:true) == copy,"scan change not idempotent")
+        let object = try JSONSerialization.jsonObject(with:copy) as! StoreFields
+        let main = object["main"] as! StoreFields
+        try ok((main["size"] as? NSNumber)?.uint64Value == large-1026*mib &&
+               (object["size_mib"] as? NSNumber)?.uint64Value == large/mib,
+               "FC trailing GPT MiB was lost")
+        try ok((main["volumes"] as? NSArray) == [system,data] as NSArray, "changed volume metadata")
+    }
+    for invalid in [try scan([data],active),try scan([system,system],active),
+                    try scan([["uuid":UUID().uuidString,"role":1]],active),
+                    try scan([system],active+1),try scan([system],true),
+                    try scan([system],active,original+1),try scan([system],active,0),
+                    try scan([system],active,"199049"),Data("{}".utf8)] {
+        try refuses("invalid scan calibration") { _ = try live.scan(invalid,adjust:true) }
+    }
+    print("PASS live root, IOMedia identity, both SHNGSEED2 values and independent FC scan copies")
+}
+
 func testPolicy() throws {
     func disk(_ boot: UInt64 = 1, _ mac: UInt64 = 1, _ valid: UInt64 = 1, _ seed: UInt64 = 464_630_317_056,
               _ blocks: UInt64 = 113_438_715, _ name: String = "disk12") -> LiveDisk {
@@ -725,6 +804,7 @@ do {
     try testCommitBoundaries()
     try testKernelVersions()
     try testPolicy()
+    try testStoreIdentity()
     try testMounts()
     for file in CommandLine.arguments.dropFirst() { try testImage(file) }
     print("PASS \(cases) offline OTA checks")

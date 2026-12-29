@@ -12,7 +12,7 @@ echo "PASS UniXNU boot manager, failed primary and PREV lifecycle"
 xcrun swiftc -swift-version 5 -O -warnings-as-errors -target arm64-apple-macos14.0 \
    -module-cache-path "${CLANG_MODULE_CACHE_PATH:-${TMPDIR:-/tmp}/y700-ota-swift-$(id -u)}" \
    -framework IOKit -framework CryptoKit -lz "$here/Bundle.swift" "$here/Transaction.swift" \
-   "$here/Live.swift" "$here/tests/Fixture.swift" "$here/tests/main.swift" -o "$temp/test"
+   "$here/Live.swift" "$here/StoreIdentity.swift" "$here/tests/Fixture.swift" "$here/tests/main.swift" -o "$temp/test"
 "$temp/test" "$@"
 for image in "$@"; do
     sha="$(shasum -a 256 "$image" | cut -d ' ' -f 1)"
