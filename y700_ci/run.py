@@ -218,7 +218,7 @@ def main():
                 start = time.monotonic()
                 row = exercise(label, up if group == "upstream" else tree, Path(scratch),
                                dict(env, OUT=scratch), log, recipe=recipe, script=script,
-                               timeout=1800 if label == "tm100.aggregate" else 180)
+                               timeout={"tm100.aggregate": 1800, "tm100.reference": 720}.get(label, 180))
                 row["seconds"] = round(time.monotonic()-start, 2)
                 report["results"].append(row)
                 save(dest, report)

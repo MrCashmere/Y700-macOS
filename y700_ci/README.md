@@ -12,7 +12,7 @@ python3 -Bu y700_ci/run.py ../tm03-host-results
 
 [工作流](../.github/workflows/tm03-host.yml)只授予仓库读取权限。程序在临时目录按当前提交检出本项目，并按[锁定记录](baseline.toml)检出 v0.15.0 与既有 elden 板级源。优先使用仓库同级的 `turnip-upstream-015`、`chenyuhao0628-legion-y700`，不存在时仅向 GitHub 取对应的公开提交。已有目录缺少固定提交会失败。保留板级补丁摘要验证。可用环境变量 `Y700_ELDEN_SOURCE` 指定已有本地 elden 检出的绝对目录。指定目录缺失时直接报错。CI 从该目录克隆并检出固定提交，测试子进程只读隔离副本。独立构建时冷屏和触控均使用同一检出，HEAD 须为 `7852d821cf7c3cbd8ce0e70f8d89fdf22c5aaf76`。板表、GOP、补丁 02 和 03 按实际消费项核对摘要。历史镜像摘要保持不变。未使用外部 Toolkit 或整套补丁。
 
-1.0.1 的 [TM100 三组测试](tm100.py) 读取 [inputs.toml](../y700_turnipmetal/v100/inputs.toml) 的三个 Git 提交。可分别设置 `Y700_TM100_SYSTEM`、`Y700_TM100_TURNIPMETAL`、`Y700_TM100_MESA` 为已有检出的绝对路径，或把它们放在同级 `tm100-system`、`tm100-turnipmetal`、`tm100-mesa`。没有本地来源时，会向对应的公开仓库获取固定提交。每个输入都在临时目录单独检出。TM100 总回归保留分项日志到报告目录的 `tm100-suites`，另有完整源树校验和七组 macOS 显示回归。独立的 [Linux 编译器和 Mesa 后端](../y700_turnipmetal/v100/INTEGRATION_101.md) 另行运行。
+1.0.1 的 [TM100 四组测试](tm100.py) 读取 [inputs.toml](../y700_turnipmetal/v100/inputs.toml) 的三个 Git 提交。可分别设置 `Y700_TM100_SYSTEM`、`Y700_TM100_TURNIPMETAL`、`Y700_TM100_MESA` 为已有检出的绝对路径，或把它们放在同级 `tm100-system`、`tm100-turnipmetal`、`tm100-mesa`。没有本地来源时，会向对应的公开仓库获取固定提交。每个输入都在临时目录单独检出。TM100 总回归保留分项日志到报告目录的 `tm100-suites`，另有完整源树校验、七组 macOS 显示回归、上游 DSC 及新旧源码对照。显示报告保存在输出目录的 `display-verification.json`，并由 UniToolKit 验证版本与结构。独立的 [Linux 编译器和 Mesa 后端](../y700_turnipmetal/v100/INTEGRATION_101.md) 另行运行。
 
 GPU 调度对照组还需要 [固定的 0.16.0 与 0.17.0 测试输入](../y700_turnipmetal/scheduler/sources.py)。可将 `Y700_COMPARISON_SOURCE` 指向以 `8ba1bac` 为 HEAD、包含自 `c5dee36` 起完整历史的本地 Git 检出，也可放在同级 `turnip-comparison-017`。未提供本地来源时，测试程序仅在临时目录获取该固定范围。对照组不替换构建使用的 v0.15.0。六个调度模型各自重新生成成套源码。双环、四环及改变提交语义的阶段仅为独立主机模型，未装入系统。
 

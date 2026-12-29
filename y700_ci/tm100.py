@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Prepare the pinned 1.0 public sources and run the FC host gates on a clean checkout."""
 import argparse
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -13,7 +14,7 @@ from evidence import ROOT, git
 SOURCE = ROOT / "y700_turnipmetal/v100"
 PINS = tomllib.loads((SOURCE / "inputs.toml").read_text())
 SOURCES = ("system", "turnipmetal", "mesa")
-LANES = ("chain", "display", "aggregate")
+LANES = ("chain", "display", "reference", "aggregate")
 
 
 def prepare(parent):
@@ -49,10 +50,26 @@ def run(lane):
     def test(script, *args, **kwargs):
         return sp.run([sys.executable, "-Bu", SOURCE / script, *args], check=True, **kwargs)
 
-    if lane == "aggregate":
+    if lane == "reference":
+        # Exercise the upstream fix itself, then replay old and new FC
+        # sources against the same fixtures and their original assertions.
+        test("reference_display_fix.py", "--system", system, "--turnipmetal", metal, "--out", out/"oneplus")
+        test("panel_color_replay.py", "--system", system, *board, "--out", out/"color")
+        test("portrait_replay.py", "--system", system, "--out", out/"portrait")
+        test("legacy_replay_contract.py")
+    elif lane == "aggregate":
         test("run.py", *inputs, "--report-dir", Path(os.environ["TM100_REPORT"]))
     elif lane == "display":
         test("run.py", *inputs, *board, "--display-out", out / "display")
+        # This checks interoperability with the CLI, not publisher trust.
+        data = (out/"display/display-verification.json").read_bytes()
+        expected = hashlib.sha256(data).hexdigest()
+        report = Path(os.environ["TM100_REPORT"]).parent/"display-verification.json"
+        with report.open("xb") as stream:
+            stream.write(data)
+        sp.run([sys.executable, "-B", "-m", "unitoolkit", "candidate-status",
+                "--display-report", report, "--expected-sha256", expected, "--json"],
+               cwd=ROOT/"UniToolKit", check=True)
     elif lane == "chain":
         test("test_stage_inventory.py")
         test("test_target_object.py")

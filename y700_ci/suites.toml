@@ -110,6 +110,7 @@ wifi-tx = "python3 -B y700_perf/wifi/test.py"
 [groups.tm100]
 chain = "python3 -Bu y700_ci/tm100.py chain"
 display = "python3 -Bu y700_ci/tm100.py display"
+reference = "python3 -Bu y700_ci/tm100.py reference"
 aggregate = "python3 -Bu y700_ci/tm100.py aggregate"
 
 # Indirect inputs to compound jobs. Direct script names come from the commands.
@@ -121,7 +122,13 @@ aggregate = "python3 -Bu y700_ci/tm100.py aggregate"
     "y700_turnipmetal/v100/test_bundle.py"
 ]
 "tm100.aggregate" = ["y700_turnipmetal/v100/", "y700_ci/test_bt_worker.py", "y700_ci/test_bt_fifo.inc"]
-"tm100.display" = ["y700_turnipmetal/", "y700_dp/"]
+"tm100.display" = ["y700_turnipmetal/", "y700_dp/", "UniToolKit/unitoolkit/cli.py"]
+"tm100.reference" = [
+    "y700_turnipmetal/v100/reference_display_fix.py", "y700_turnipmetal/v100/panel_color_replay.py",
+    "y700_turnipmetal/v100/portrait_replay.py", "y700_turnipmetal/v100/legacy_replay_contract.py",
+    "y700_turnipmetal/v100/inputs.toml", "y700_turnipmetal/v100/portrait_encode.py",
+    "y700_turnipmetal/v100/video_candidate.py", "y700_turnipmetal/v100/panel_color.py"
+]
 "gates.early-display" = [
     "y700_ci/early_framebuffer.py", "y700_ci/elden.py", "y700_ci/baseline.toml",
     "UniToolKit/unitoolkit/packaging.py", "y700_esp/firmware.py", "y700_turnipmetal/DpExtTm03.h",
