@@ -63,6 +63,9 @@ def stage(s,t,sysref,legacy,elden,out):
     for src in (s/FRAME,t/'SurfacePixels.h',flip/'DpuUbwc.h',panel.I/'DpuHw.h'):
         shutil.copyfile(src,dp/src.name)
     external.prepare(dp)
+    # Only the internal panel owns this sleep/scanout state. Never park
+    # the external DP producer or its pending DMA completion here.
+    sp.run(['git', 'apply', '--no-index', '--whitespace=error', HERE/'blank-wake.patch'], cwd=dp, check=True)
     # Only the ordinary worker uses the new settle policy. DpHotplug::hpd
     # and FC's existing confirmed stop/drain/DSC transaction stay unchanged.
     dp_relock(dp)
@@ -150,6 +153,8 @@ def test(lane,out):
         test_color.test(out/'color-model', prepared=out/'color', test_source=HERE/'panel-color.cpp')
     elif lane=='panel-frame-personalities':
         test_color.frames(dp)
+    elif lane=='blank-wake':
+        test_bands.test(dp,(dp/'Internal.cpp').read_text(),blank_only=True)
     elif lane=='bands':
         test_bands.test(dp,(dp/'Internal.cpp').read_text())
         test_bands.test(dp,(dp/external.GOP).read_text(),external=True)
@@ -158,7 +163,7 @@ def test(lane,out):
 
 def exercise(out):
     result={}
-    lanes=('panel','dp','cursor','color','bands')
+    lanes=('panel','dp','cursor','color','bands','blank-wake')
     if sys.platform=='darwin':lanes+=('panel-frame-personalities',)
     for lane in lanes:
         result[lane]=strictlog.execute([sys.executable,'-B',__file__,'test',lane,out],

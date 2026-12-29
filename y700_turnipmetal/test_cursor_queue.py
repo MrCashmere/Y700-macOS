@@ -37,6 +37,8 @@ def build(work, source, sanitizer='address,undefined'):
     done += 'void powerChange() {\n' + part('    bool on = at<uint32_t>(this, kSystemPowerState)',
                                            '    if (on == fDisplayOn)') + '}\n'
     held = part('    bool panelHeld() const {', '    void updatePanelRetry(')
+    if 'void blankTransition(bool on)' in source:
+        held += '    bool fUnfinished = false;\n' + part('    uint64_t fBlankEpoch', '    // FC blank worker.')
     (work/'Methods.inc').write_text(member+'\n'+held+done)
     notify = source[source.index('IOReturn NativeGopDisplay::notify_swap_done_gated('):]
     (work/'Notify.inc').write_text(notify[notify.index('    finishSwap(swapID);'):notify.index('#if NATIVE_GOP_IOMFB_ABI')])

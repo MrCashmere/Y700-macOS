@@ -1,0 +1,325 @@
+SPDX-License-Identifier: BSD-2-Clause-Patent
+Copyright (c) 2026 yzddMr6 and contributors.
+FC private internal display overlay. Reference: legion-y700-gen4-macos 7ea2733 and df96c38.
+
+diff --git a/Internal.cpp b/Internal.cpp
+index ec0fda0..a1da90c 100644
+--- a/Internal.cpp
++++ b/Internal.cpp
+@@ -903,6 +903,73 @@ private:
+             fJobDone->interruptOccurred(nullptr, nullptr, 0);
+         return boot;
+     }
++
++    // FC blank state. Only the work loop changes the power request. The
++    // copy lock protects all state except the off-gate IRQ/activity check.
++    uint64_t fBlankEpoch = 0;
++    bool fBlankOff = false, fBlankPark = false, fBlankBlocked = false, fBlankReplay = false;
++    bool panelDark() const { return __atomic_load_n(&fBlankOff, __ATOMIC_ACQUIRE); }
++
++    void blankTransition(bool on) {
++        if (!fCopyLock) return;
++        IOLockLock(fCopyLock);
++        if (panelDark() == on) {
++            ++fBlankEpoch;
++            __atomic_store_n(&fBlankOff, !on, __ATOMIC_RELEASE);
++            fBlankPark = !on;
++            fBlankBlocked = false;
++            fBlankReplay = on && (fPipe.content || fBusy.serial || fSlot.busy);
++            fPipe.refreshLeft = 0;
++            __atomic_store_n(&fUnfinished, fBlankReplay, __ATOMIC_RELEASE);
++            IOLockWakeup(fCopyLock, &fSlot, true);
++        }
++        IOLockUnlock(fCopyLock);
++    }
++    // FC blank worker. New swaps alone cannot restart a failed presentation.
++    void resumeOnVbl() {
++        if (!fCopyLock) return;
++        IOLockLock(fCopyLock);
++        if (!panelDark() && fBlankBlocked) {
++            fBlankBlocked = false;
++            IOLockWakeup(fCopyLock, &fSlot, true);
++        }
++        IOLockUnlock(fCopyLock);
++    }
++
++    // Called by the work loop. Never lose a layer-zero removal (black)
++    // or let an opportunistic refresh replace an outstanding real swap.
++    bool wakeSnapshot(Job &j) {
++        j = {};
++        if (!fCopyLock) return false;
++        IOLockLock(fCopyLock);
++        const bool replay = fBlankReplay;
++        const bool make = replay && !fBlankBlocked && !fSlot.busy && !fBusy.serial && !fPipe.pending;
++        if (make) {
++            j.kind = Job::kFull;
++            j.refresh = true;
++            j.serial = ++fPipe.serial;
++            fPipe.snapshot(j);
++        }
++        IOLockUnlock(fCopyLock);
++        return replay;
++    }
++
++    // Copy thread, outside the lock. A paused, timed-out or faulted latch
++    // is not proof that the scanout stopped using the old mapping.
++    bool parkForBlank() {
++        if (fPanel.flipped || fFlippedSurface || __atomic_load_n(&fBootPending, __ATOMIC_ACQUIRE)) {
++            Sm8750DpuFlipRequest request{};
++            if (!y700_cursor_flip(this, nullptr, &request, false, nullptr, false, nullptr, nullptr, nullptr))
++                return false;
++            setFlippedSurface(nullptr, {});
++        }
++        fPanel = {};
++        fBootScaled = fPanelRejected = false;
++        __atomic_store_n(&fBootPending, false, __ATOMIC_RELEASE);
++        __atomic_store_n(&fPanelPolls, 0u, __ATOMIC_RELEASE);
++        __atomic_store_n(&fLastFlipped, false, __ATOMIC_RELEASE);
++        return true;
++    }
+ };
+
+ OSDefineMetaClassAndStructors(NativeGopDisplay, IOMobileFramebufferLegacy)
+@@ -1465,6 +1532,8 @@ IOReturn NativeGopDisplay::stop_hardware_gated()
+ void NativeGopDisplay::vblFired(OSObject *owner, IOTimerEventSource *)
+ {
+     auto *display = static_cast<NativeGopDisplay *>(owner);
++    if (display->panelDark()) return;
++    display->resumeOnVbl();
+     display->fTickRuns++;
+     uint64_t now = mach_absolute_time(), late = 0;
+     if (display->fVBLDue && now > display->fVBLDue)
+@@ -1512,16 +1581,12 @@ IOReturn NativeGopDisplay::swap_begin_gated()
+     if (!fVBL)
+         return kIOReturnNotReady;
+     fVBL->cancelTimeout();
+-    if (fDpuPanel && fPowerPublished && !fPowerPublishedOn) {
+-        fVblStopped = true;
+-        fVBLDue = 0;
+-        return kIOReturnSuccess;
+-    }
++    const bool dark = panelDark();
+     uint64_t frames = fFrames;
+     bool timedHeld = false;
+     while (!fInFlight.full() && clean_queue_gated()) {
+         IOMFBSwapIORequest *swap = at<IOMFBSwapIORequest *>(this, kSwapQueueFirst);
+-        if (swapNotDue(swap)) {
++        if (!dark && swapNotDue(swap)) {
+             timedHeld = true;
+             break;
+         }
+@@ -1541,6 +1606,13 @@ IOReturn NativeGopDisplay::swap_begin_gated()
+             fDropped++;
+         }
+     }
++    if (dark) {
++        fPipe.refreshLeft = 0;
++        fVblStopped = true;
++        fVBLDue = 0;
++        reconcileIdle_gated();
++        return kIOReturnSuccess;
++    }
+     reconcileIdle_gated();
+     const bool retiring = panelHeld();
+ #ifdef Y700_TM03
+@@ -1555,15 +1627,17 @@ IOReturn NativeGopDisplay::swap_begin_gated()
+     // The refresh countdown of the frame on screen (none while a swap waits for the copy thread; the copy thread skips the ones a
+     // fence-covered frame does not need, GopCompose.h refreshNeeded).
+     Job refresh;
+-    if (fFrames == frames && fRefreshPolicy && fPipe.refreshJob(&refresh))
++    const bool replaying = wakeSnapshot(refresh);
++    if (replaying && refresh.serial) queueRefresh(refresh);
++    if (!replaying && fFrames == frames && fRefreshPolicy && fPipe.refreshJob(&refresh))
+         queueRefresh(refresh);
+     // A swap's job left undrawn (its GPU fence had not passed): the whole panel again from the current state, once the GPU is done.
+-    if (__atomic_load_n(&fUnfinished, __ATOMIC_ACQUIRE) && fPipe.retryJob(true, &refresh)) {
++    if (!replaying && __atomic_load_n(&fUnfinished, __ATOMIC_ACQUIRE) && fPipe.retryJob(true, &refresh)) {
+         fRetries++;
+         queueRefresh(refresh);
+     }
+     // A thumbnail that is due while no new frame comes: one refresh of the frame on screen takes it.
+-    if (fThumbPeriod && fThumbNext && !fThumbRequested && mach_absolute_time() >= fThumbNext && fPipe.forcedRefreshJob(&refresh)) {
++    if (!replaying && fThumbPeriod && fThumbNext && !fThumbRequested && mach_absolute_time() >= fThumbNext && fPipe.forcedRefreshJob(&refresh)) {
+         fThumbRequested = true;
+         queueRefresh(refresh);
+     }
+@@ -1811,6 +1885,7 @@ IOService *NativeGopDisplay::lookupDpuForVsync(bool allowThrottle)
+
+ void NativeGopDisplay::ensureDpuVsync()
+ {
++    if (panelDark()) return;
+     if (!fDpuVsyncSymbol || !fVsyncEvent)
+         return;
+     IOService *dpu = lookupDpuForVsync(!fDpuVsyncRegistered);
+@@ -1837,6 +1912,7 @@ void NativeGopDisplay::ensureDpuVsync()
+
+ void NativeGopDisplay::dpuVsyncActivity()
+ {
++    if (panelDark()) return;
+     if (!fDpuVsyncSymbol)
+         return;
+     IOService *dpu = lookupDpuForVsync(true);
+@@ -1886,6 +1962,8 @@ void NativeGopDisplay::vsyncIrqCallback(void *context, uint64_t tsAbs, uint64_t
+ void NativeGopDisplay::vsyncAction(OSObject *owner, IOInterruptEventSource *, int)
+ {
+     auto *display = static_cast<NativeGopDisplay *>(owner);
++    if (display->panelDark()) return;
++    display->resumeOnVbl();
+     const uint64_t edgeAbs = __atomic_load_n(&display->fVsyncAbs, __ATOMIC_ACQUIRE);
+     const uint64_t edgeSeq = __atomic_load_n(&display->fVsyncSeq, __ATOMIC_ACQUIRE);
+     uint64_t nominalAbs = 0;
+@@ -2174,6 +2252,9 @@ IOReturn NativeGopDisplay::do_power_state_change_gated()
+     if (!on)
+         wakeSwapWaiters();
+     if (!on) {
++        if (fVBL) fVBL->cancelTimeout();
++        fVblStopped = true;
++        fVBLDue = 0;
+         dpuVsyncDisable();
+         fPeriodTracker.reset();
+         __atomic_store_n(&fCalibratedPeriodAbs, 0ull, __ATOMIC_RELEASE);
+@@ -2231,6 +2312,7 @@ void NativeGopDisplay::publishDisplayPower(bool on)
+         return;
+     fPowerPublished = true;
+     fPowerPublishedOn = on;
++    blankTransition(on);
+     messageClients(kIOMessageServicePropertyChange, const_cast<char *>("sm8750-display-power"));
+ }
+
+@@ -2464,7 +2546,7 @@ void NativeGopDisplay::program_hardware_gated()
+     unsigned removed=0;
+     if (fDefer==gopcompose::kDeferAlways && admission.hadJob && admission.offer==gopcompose::Offer::Merged &&
+         (layers.mask&2u) && !fCopyStop && fPanelPower.canPresent() && (!fPowerPublished || fPowerPublishedOn) &&
+-        !panelHeld()) {
++        !fBlankBlocked && !panelHeld()) {
+         const uint64_t taken=fBusy.serial>fDoneSerial ? fBusy.serial : fDoneSerial;
+         removed=fInFlight.supersede(taken,admission.displaced.serial,superseded);
+     }
+@@ -2640,6 +2722,7 @@ void NativeGopDisplay::jobDoneAction(OSObject *owner, IOInterruptEventSource *,
+     auto *display = static_cast<NativeGopDisplay *>(owner);
+     IOLockLock(display->fCopyLock);
+     const bool wake = display->fPanelPower.wakeComplete;
++    const bool retry = display->fBlankBlocked && !display->panelDark();
+     display->fPanelPower.wakeComplete = false;
+     IOLockUnlock(display->fCopyLock);
+     if (wake) {
+@@ -2647,7 +2730,7 @@ void NativeGopDisplay::jobDoneAction(OSObject *owner, IOInterruptEventSource *,
+         if (display->fBacklightCallout)
+             display->backlightCallout(true);
+     }
+-    if (display->completeInFlight() || wake || display->panelHeld())
++    if (display->completeInFlight() || wake || retry || display->panelHeld())
+         display->swap_begin_gated();
+ }
+
+@@ -3087,6 +3170,17 @@ void NativeGopDisplay::copyLoop()
+     IOLockLock(fCopyLock);
+     Job job;
+     while (!fCopyStop) {
++        if (fBlankPark) {
++            fBlankPark = false;
++            const uint64_t epoch = fBlankEpoch;
++            IOLockUnlock(fCopyLock);
++            if (fShotEnabled) __atomic_add_fetch(&fShotEpoch, 1, __ATOMIC_ACQ_REL);
++            const bool parked = parkForBlank();
++            if (fShotEnabled) __atomic_add_fetch(&fShotEpoch, 1, __ATOMIC_RELEASE);
++            IOLockLock(fCopyLock);
++            if (epoch == fBlankEpoch) fBlankBlocked = !parked;
++            continue;
++        }
+         bool on;
+         if (fPanelPower.begin(on)) {
+             const uint32_t system = fPanelSystem, api = fPanelAPI;
+@@ -3107,10 +3201,32 @@ void NativeGopDisplay::copyLoop()
+             }
+             continue;
+         }
++        if (fBlankBlocked) {
++            IOLockSleep(fCopyLock, &fSlot, THREAD_UNINT);
++            continue;
++        }
++        if (panelDark()) {
++            // Parking was confirmed. The pipeline still owns the current
++            // layers, so only the job references are released in the dark.
++            if (!fBusy.serial && !gopcompose::takeJob(fSlot, fBusy, &job)) {
++                IOLockSleep(fCopyLock, &fSlot, THREAD_UNINT);
++                continue;
++            }
++            uint64_t done = 0;
++            const bool signal = gopcompose::finishJob(fBusy, &done, fWaitSerial);
++            fDoneSerial = done;
++            IOLockUnlock(fCopyLock);
++            releaseJob(job);
++            if (signal && fJobDone) fJobDone->interruptOccurred(nullptr, nullptr, 0);
++            IOLockLock(fCopyLock);
++            continue;
++        }
++        const uint64_t epoch = fBlankEpoch;
++        const bool replay = fBlankReplay;
+         const bool retiring = __atomic_load_n(&fBootPending, __ATOMIC_ACQUIRE);
+ #ifdef Y700_TM03
+         const bool polling = __atomic_load_n(&fPanelPolls, __ATOMIC_ACQUIRE) != 0;
+-        if (polling && fSlot.busy && !fSlot.job.refresh) {
++        if ((polling || (replay && fBusy.serial && !retiring)) && fSlot.busy && !fSlot.job.refresh) {
+             // No flip was armed. Transfer the slot's retained snapshot to the
+             // busy job under the lock. The oldest swap still waits, so keep
+             // its remaining poll budget even when only the cursor moved.
+@@ -3123,10 +3239,18 @@ void NativeGopDisplay::copyLoop()
+             continue;
+         }
+ #endif
+-        if (!fPanelPower.canPresent() || (!panelHeld() && !gopcompose::takeJob(fSlot, fBusy, &job))) {
++        if (!fPanelPower.canPresent() || (!fBusy.serial && !gopcompose::takeJob(fSlot, fBusy, &job))) {
+             IOLockSleep(fCopyLock, &fSlot, THREAD_UNINT);
+             continue;
+         }
++        if (replay) {
++            job.kind = Job::kFull;
++            job.refresh = fBusy.refresh = false;
++            job.flip = fFlipMode && job.base;
++            job.frameAll = job.overlayChanged = true;
++            job.frameDamage = {};
++            fPanel.current = false;
++        }
+         uint64_t waited = 0;
+         absolutetime_to_nanoseconds(mach_absolute_time() - fCopyRequestTime, &waited);
+         IOLockUnlock(fCopyLock);
+@@ -3147,7 +3271,7 @@ void NativeGopDisplay::copyLoop()
+         uint32_t fence = 0;
+ #ifdef Y700_TM03
+         Job probe = job;
+-        if (polling) probe.refresh = true;
++        if (polling || replay) probe.refresh = true;
+         const bool retired = !retiring && waitFrame(probe, fence);
+         fRepeatJob = false;
+ #else
+@@ -3162,7 +3286,9 @@ void NativeGopDisplay::copyLoop()
+         if (retiring) {
+             Sm8750DpuFlipRequest request{};
+             retireToBoot(job, request, false);
+-        } else runJob(job, retired, covered, &flipped);
++        } else if (!panelDark() && (!replay || retired)) {
++            runJob(job, retired, covered, &flipped);
++        }
+ #ifdef Y700_TM03
+         if (fRepeatJob) {
+             updatePanelRetry(job, true);
+@@ -3176,6 +3302,18 @@ void NativeGopDisplay::copyLoop()
+             __atomic_add_fetch(&fShotEpoch, 1, __ATOMIC_RELEASE);
+         __atomic_store_n(&fLastFlipped, flipped, __ATOMIC_RELEASE);
+         IOLockLock(fCopyLock);
++        // A power transition during a fence wait, flip or copy transfers
++        // this still-owned job to the next park or full-frame replay.
++        if (epoch != fBlankEpoch) continue;
++        if (replay && (!retired || panelHeld() || (!flipped && !fPanel.current))) {
++            fBlankBlocked = true;
++            __atomic_store_n(&fUnfinished, true, __ATOMIC_RELEASE);
++            IOLockUnlock(fCopyLock);
++            if (fJobDone) fJobDone->interruptOccurred(nullptr, nullptr, 0);
++            IOLockLock(fCopyLock);
++            continue;
++        }
++        if (replay) fBlankReplay = false;
+         if (panelHeld()) {
+             // Keep the busy job and its references. Power and stop requests
+             // may have arrived while the DPU call ran outside the lock.

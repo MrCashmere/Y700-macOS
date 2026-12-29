@@ -14,7 +14,7 @@ FC='7fd1e81b41c9795f7cb82776fdac843db0c66813'
 LEGACY='c5dee36fa8637bc6b558168fc0609f5ae8750547'
 ELDEN='7852d821cf7c3cbd8ce0e70f8d89fdf22c5aaf76'
 NAME='fc-source.json'
-DISPLAY=['panel/DpuFlip.cpp','dp/drivers/soc/display/NativeGopDisplay/NativeGopDisplay.cpp',
+DISPLAY=['panel/DpuFlip.cpp','dp/Internal.cpp','dp/drivers/soc/display/NativeGopDisplay/NativeGopDisplay.cpp',
          'dp/drivers/soc/dp/DpRelock.h','dp/drivers/soc/dp/Sm8750Dp.cpp',
          'dp/drivers/soc/dp/Sm8750DpBridge.h']
 

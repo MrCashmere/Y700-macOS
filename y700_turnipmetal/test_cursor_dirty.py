@@ -24,7 +24,10 @@ def build(out, source):
     (out/'Endpoint.inc').write_text(endpoint[:end+3]+'\n')
     receiver = source[source.index('bool NativeGopDisplay::dpuFlip('):]
     (out/'SendCursor.inc').write_text(receiver[receiver.index('\n{'):receiver.index('\n}')+2])
-    (out/'CursorBoot.inc').write_text(part('    static bool uncertainFlip(', '\n};'))
+    # Take exactly the cursor and boot-retirement methods. The copy-thread
+    # power state following these methods has its own staged queue fixture.
+    boot = part('    static bool uncertainFlip(', '\n};')
+    (out/'CursorBoot.inc').write_text(boot[:boot.index('        return boot;\n    }')+len('        return boot;\n    }')])
     run = part('    const bool frameCovered = job.refresh', '        if (flipOk) {')
     # runJob returns void. This slice reports whether the call was accepted.
     idle = 'if (fPanel.flipped && !plan.tryFlip && !plan.count) return;'

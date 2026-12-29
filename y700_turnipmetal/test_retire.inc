@@ -34,6 +34,9 @@ bool allowBoot = false, softwareTick = false;
 enum { kBusyTile=24, kBusyExpiry, kBusyStop, kNewerSwap, kPauseWake, kWakeReplay, kWakeBusy, kLateRefresh, kNoBaseCursor };
 #endif
 
+#ifdef Y700_BLANK_WAKE
+bool sleepAtFence=false, wakeWhileParking=false;
+#endif
 void releaseSurfaceMaps() { assert(false); }
 void releaseJob(const Job &) { ++released; }
 void setFlippedSurface(const RowSource *s, BaseGeometry) {
@@ -43,6 +46,9 @@ void setFlippedSurface(const RowSource *s, BaseGeometry) {
 bool waitFrame(const Job &job, uint32_t &) {
     if (!job.serial) return true; // preservation rechecks the previous surface
     ++reads;
+#ifdef Y700_BLANK_WAKE
+    if (sleepAtFence) { sleepAtFence=false; blankTransition(false); }
+#endif
 #ifdef Y700_TM03
     if (mode >= kBusyTile && mode <= kNewerSwap && job.serial==2) {
         assert(job.refresh == (reads>2));
@@ -111,6 +117,9 @@ bool dpuFlip(const RowSource *s, Sm8750DpuFlipRequest *r) {
         }
     }
     ++boots;
+#ifdef Y700_BLANK_WAKE
+    if (wakeWhileParking) { wakeWhileParking=false; blankTransition(true); }
+#endif
     if (boots == 1 && (mode == 3 || mode == 4)) {
         IOLockLock(fCopyLock);
         if (mode == 3) fCopyStop = true;

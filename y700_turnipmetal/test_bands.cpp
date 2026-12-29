@@ -144,7 +144,14 @@ void check(bool ok, const char *what) {
 #ifdef Y700_TURNIP_DP
 #include "test_dp_bands.inc"
 #else
+#ifdef Y700_BLANK_WAKE
+#include "v100/blank-cases.inc"
+#endif
 int main() {
+#ifdef Y700_BLANK_WAKE
+    blankCases();
+    return 0;
+#endif
     for (unsigned mode=0; mode<24; ++mode) {
         NativeGopDisplay display;
         display.testRetirement(mode);

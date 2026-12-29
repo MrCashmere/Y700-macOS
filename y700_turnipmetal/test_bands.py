@@ -10,7 +10,7 @@ from display import GOP, HERE, ROOT
 from panel import I
 
 
-def test(work, source, sanitizer='address,undefined', *, external=False):
+def test(work, source, sanitizer='address,undefined', *, external=False, blank_only=False):
     def part(start, end):
         i = source.index(start)
         return source[i:source.index(end, i)]
@@ -61,6 +61,10 @@ def test(work, source, sanitizer='address,undefined', *, external=False):
     else:
         if '#define Y700_TM03 1' in source:
             flags.append('-DY700_TM03=1')  # The extracted methods omit the translation unit's defines.
+        if blank_only:
+            if 'void blankTransition(bool on)' not in source:
+                raise ValueError('missing FC blank and wake integration')
+            flags.append('-DY700_BLANK_WAKE=1')
         run = part('    const bool frameCovered = job.refresh', '    if (fDamageMode && !*flipped')
         run += part('    if (!*flipped && plan.count && compose(', '    if (!*flipped && plan.full && plan.count)')
         run += part('    if (!*flipped && plan.full && plan.count)', '    // One count per content')
@@ -72,7 +76,7 @@ def test(work, source, sanitizer='address,undefined', *, external=False):
         loop += function('void NativeGopDisplay::jobDoneAction(')
         (work/'CopyLoop.inc').write_text(loop.replace('NativeGopDisplay::', ''))
         tick = function('IOReturn NativeGopDisplay::swap_begin_gated()')
-        wake = tick[tick.index('    reconcileIdle_gated();'):tick.index('    Job refresh;')]
+        wake = tick[tick.index('    reconcileIdle_gated();\n    const bool retiring'):tick.index('    Job refresh;')]
         wake += tick[tick.index('    const goprefresh::VblDecision vbl ='):tick.index('    if (vbl.idleStopped')]
         (work/'Wake.inc').write_text(wake)
     (work/'Members.inc').write_text(cls + '\n    void done() {\n' + done + '\n    }\n')
