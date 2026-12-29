@@ -4,9 +4,33 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from stage_inventory import inventory,seal,verify
+from unittest.mock import patch
+from stage_inventory import inventory,seal,verify,temporary_stage
 
 class SourceExport(unittest.TestCase):
+    def test_alias_parent_keeps_power_files_direct(self):
+        import power_candidate
+        with TemporaryDirectory() as temp:
+            base = Path(temp).resolve()
+            physical = base / 'physical'
+            physical.mkdir()
+            alias = base / 'alias'
+            alias.symlink_to(physical, target_is_directory=True)
+            with patch('tempfile.tempdir', str(alias)):
+                for parent in (None, alias, physical):
+                    with self.subTest(parent=parent):
+                        with temporary_stage(prefix='fc-', parent=parent) as work:
+                            root = Path(work)
+                            self.assertEqual(root.parent, physical)
+                            power_candidate.stage(root / 'fc_power')
+                            source = root / 'fc_power/PowerSource.cpp'
+                            self.assertEqual(source.resolve(strict=True), source)
+                            self.assertEqual(source.stat().st_nlink, 1)
+                            os.link(source, root / 'extra-link')
+                            with self.assertRaises(AssertionError):
+                                power_candidate.power_telemetry.bounded(source.parent)
+                        self.assertFalse(root.exists())
+
     def test_membership(self):
         with TemporaryDirectory() as temp:
             d=Path(temp); a=d/'Bandwidth.inc'; a.write_text('source'); (d/'candidate.json').write_text('{}')

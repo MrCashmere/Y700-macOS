@@ -10,8 +10,8 @@ from pathlib import Path
 import shutil
 import subprocess as sp
 import tarfile
-import tempfile
 import tomllib
+import stage_inventory
 import strictlog
 
 HERE = Path(__file__).resolve().parent
@@ -388,10 +388,9 @@ def main():
         dest.parent.mkdir(parents=True,exist_ok=True)
         # Keep invalid/unpaired trees private and do not leave anything that
         # a subsequent offline build could treat as a successful stage.
-        with tempfile.TemporaryDirectory(dir=dest.parent,prefix='.tm100-stage-') as tmp:
+        with stage_inventory.temporary_stage(parent=dest.parent,prefix='.tm100-stage-') as tmp:
             tree=Path(tmp)/'source'; tree.mkdir()
             stage(args,tree)
-            import stage_inventory
             receipt, count = stage_inventory.seal(tree)
             if dest.exists() or dest.is_symlink(): fail('stage destination appeared during export')
             tree.rename(dest)
@@ -429,7 +428,7 @@ def main():
         board_input.test(ROOT,args.buttons_out,os.environ.get('CXX','c++'))
     elif args.display_out:
         import display_candidate
-        with tempfile.TemporaryDirectory(prefix='y700-v100-display-') as tmp:
+        with stage_inventory.temporary_stage(prefix='y700-v100-display-') as tmp:
             s,t=stage(args,Path(tmp)); out=args.display_out.resolve()
             display_candidate.stage(s,t,args.system.resolve(),args.legacy.resolve(),args.elden.resolve(),out)
             display_candidate.exercise(out)
@@ -501,7 +500,7 @@ def main():
         peripheral_objects.build(ROOT,args.system.resolve(),args.peripheral_objects_out.resolve())
     elif args.objects_out:
         import objects
-        with tempfile.TemporaryDirectory(prefix='y700-v100-objects-') as tmp:
+        with stage_inventory.temporary_stage(prefix='y700-v100-objects-') as tmp:
             folder=Path(tmp)
             s,t=stage(args,folder)
             objects.build(s,t,args.objects_out.resolve(),json.loads((folder/'candidate.json').read_text()))
@@ -512,7 +511,7 @@ def main():
         if version!='21.1.8' or not (llvm/'lib/libLLVMBitReader.a').is_file(): fail('LLVM 21.1.8 static toolchain required')
         if git(args.mesa,'rev-parse','HEAD').decode().strip()!=PINS['mesa']['commit']: fail('wrong Mesa checkout')
         out.mkdir(parents=True,exist_ok=False)
-        with tempfile.TemporaryDirectory(prefix='y700-v100-air-') as tmp:
+        with stage_inventory.temporary_stage(prefix='y700-v100-air-') as tmp:
             _,t=stage(args,Path(tmp)); lab=out/'lab'
             env=dict(os.environ,METAL_COMPILER_LAB=str(lab),LLVM_AS=str(llvm/'bin/llvm-as'),
                      LLVM=str(llvm),PATH=str(llvm/'bin')+os.pathsep+os.environ['PATH'],PYTHONDONTWRITEBYTECODE='1')
@@ -536,7 +535,7 @@ def main():
         if git(args.mesa,'rev-parse','HEAD').decode().strip()!=PINS['mesa']['commit']: fail('wrong Mesa checkout')
         out=args.backend_out.resolve()
         out.mkdir(parents=True,exist_ok=False)
-        with tempfile.TemporaryDirectory(prefix='y700-v100-backend-') as tmp:
+        with stage_inventory.temporary_stage(prefix='y700-v100-backend-') as tmp:
             _,t=stage(args,Path(tmp))
             env=dict(os.environ,OUT=str(out),METAL_MESA_SOURCE=str(args.mesa.resolve()),PYTHONDONTWRITEBYTECODE='1')
             r=strictlog.execute(['python3','-B',t/'tests/backend/run.py'],out/'backend.log',env=env)
@@ -544,6 +543,6 @@ def main():
             if r['status']!='PASS': fail('native backend failed exit/sanitizer gate; see backend-result.json and backend.log')
         print('PASS pinned native backend/host compiler, fake kernel; not the macOS bundle')
     else:
-        with tempfile.TemporaryDirectory(prefix='y700-v100-') as tmp: check(args,Path(tmp))
+        with stage_inventory.temporary_stage(prefix='y700-v100-') as tmp: check(args,Path(tmp))
         print('PASS paired FC host candidate; backend, SDK/build and hardware NOT certified')
 if __name__=='__main__': main()

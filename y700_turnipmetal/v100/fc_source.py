@@ -4,7 +4,6 @@ import hashlib
 import json
 from pathlib import Path
 import re
-import tempfile
 import subprocess
 import tomllib
 import stage_inventory as inv
@@ -51,7 +50,7 @@ def export(args,repo,stage,display):
     dest=args.fc_source_root.absolute()
     if dest.exists() or dest.is_symlink():raise ValueError('FC source root already exists')
     dest.parent.mkdir(parents=True,exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix='.fc-source-',dir=dest.parent) as tmp:
+    with inv.temporary_stage(prefix='.fc-source-',parent=dest.parent) as tmp:
         root=Path(tmp)/'source';root.mkdir();generic=root/'generic';generic.mkdir()
         s,t=stage(args,generic)
         display.stage(s,t,args.system.resolve(),args.legacy.resolve(),args.elden.resolve(),root/'display')

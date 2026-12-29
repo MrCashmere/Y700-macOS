@@ -7,8 +7,17 @@ import os
 from pathlib import Path
 import re
 import stat
+import tempfile
 
 NAME='source-inventory.json'
+
+def temporary_stage(*, prefix, parent=None):
+    """Create a private stage under the physical parent, including macOS /var aliases."""
+    # Resolve the parent before allocation. Never follow links inside staged
+    # files to satisfy the board's direct-file and single-link requirements.
+    root = Path(tempfile.gettempdir() if parent is None else parent).resolve(strict=True)
+    return tempfile.TemporaryDirectory(prefix=prefix, dir=root)
+
 
 def inventory(tree):
     if not stat.S_ISDIR(tree.lstat().st_mode): raise ValueError('not a plain source directory')
