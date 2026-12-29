@@ -155,7 +155,7 @@ def stage(args, folder):
     import storage
     ufs=storage.stage(ROOT,s,folder/'fc_ufs')
     import wifi_candidate
-    wifi=wifi_candidate.stage(ROOT,folder/'fc_wifi')
+    wifi=wifi_candidate.stage(ROOT,args.system,folder/'fc_wifi')
     import video_candidate
     vpu=video_candidate.stage(ROOT,folder/'fc_video')
     import audio_candidate
@@ -179,6 +179,9 @@ def stage(args, folder):
     if args.mesa: extract(args.mesa,'mesa',folder/'mesa',('include','docs/license.rst'))
     (folder/'candidate.json').write_text(json.dumps({
         'status':'source-only; not bootable or device validated',
+        'fc_wifi_26C91': {file: digest(wifi/file) for file in ('Sm8750Wifi/WifiSta.h',
+            'Sm8750AirLink/Sm8750SkywalkQueues.cpp','Sm8750AirLink/Sm8750AirLinkInterface.cpp',
+            'abi/26C91-mac17j.json','board-header.py','WifiFirmware.cpp')},
         'fc_power': {file: digest(folder/'fc_power'/file) for file in ('ErhaiPower.cpp','PowerSource.cpp','PowerValues.h')},
         'inputs':PINS,'fc_video_decoder_sha256':digest(vpu/'VideoSession.h'),'fc_video_vt_sha256':digest(vpu/'vt/Sm8750VideoVTHost.cpp'),'fc_video_spare_policy_sha256':digest(vpu/'vt/SpareSurfaceCredits.h'),'fc_audio_volume_sha256':digest(audio/'OutputVolume.h'),'fc_audio_amplifier_sha256':digest(audio/'Aw88261.cpp'),'fc_camera_stream_sha256':digest(camera/'CameraStream.h'),'fc_touch_driver_sha256':digest(touch),'fc_touch_pen_deadline_sha256':digest(touch.parent/'FcPenRange.h'),'fc_pen_charger_sha256':digest(pen_charger/'PenChargerSession.h'),'fc_sensor_watch_sha256':digest(sensor),'fc_sensor_wake_sha256':digest(sensor.parent/'FcSensorWake.h'),'fc_wifi_driver_sha256':digest(wifi/'Sm8750Wifi/Sm8750Wifi.cpp'),'fc_ufs_queue_sha256':digest(ufs/'UfsAsyncQueue.h'),'fc_ufs_driver_sha256':digest(ufs/'NativeUfs.cpp'),'fc_ufs_lease_sha256':digest(ufs/'StorageVote.h'),'memoryless': {file: digest(t/file) for file in ('driver/MemorylessPool.h','driver/Device.mm')},
         'metal4_candidate':{p.relative_to(t).as_posix():digest(p) for p in metal4_units},'gpu_abi_sha256':digest(t/'gpu_abi.h'),
@@ -284,7 +287,9 @@ def check(args,d):
     try:sensor_candidate.exercise(d/'fc_sensor/y700-macos/drivers/soc/sensors',sensor_out,cxx)
     finally:retain(sensor_out,'fc-sensor')
     import wifi_candidate
-    wifi_candidate.exercise(d/'fc_wifi/y700-macos/drivers/soc/wifi',d,cxx)
+    wifi_out=d/'fc-wifi-tests'; wifi_out.mkdir()
+    try: wifi_candidate.exercise(d/'fc_wifi/y700-macos/drivers/soc/wifi',wifi_out,cxx)
+    finally: retain(wifi_out,'fc-wifi')
     import storage
     storage.exercise(d/'fc_ufs/y700-macos/drivers/soc/ufs',d,cxx)
     import board_input
@@ -327,7 +332,7 @@ def main():
     mode.add_argument('--camera-out',type=Path,help='actual FC camera streaming/AE reuse and full original source tests')
     mode.add_argument('--audio-out',type=Path,help='actual FC speaker gain and six-amp reprobe regressions')
     mode.add_argument('--video-out',type=Path,help='actual FC VPU decoder frame recovery, spare RAW policy and all original VPU host tests')
-    mode.add_argument('--wifi-out',type=Path,help='actual FC Wi-Fi TX copy optimization and classifier/ownership regression')
+    mode.add_argument('--wifi-out',type=Path,help='FC 26C91 AirLink, Wi-Fi datapath and TX ownership regression')
     mode.add_argument('--storage-out',type=Path,help='new full FC UFS sources and timeout/queue/lease regression')
     mode.add_argument('--fc-votes-out',type=Path,help='stage and test actual FC storage and upstream CPU/storage clients with the paired five-slot provider')
     mode.add_argument('--buttons-out',type=Path,help='corrected FC physical-button reference and actual exhaustive decode test')

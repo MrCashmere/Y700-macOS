@@ -24,6 +24,11 @@ def stage(root,system,out):
     out.mkdir()
     with tarfile.open(fileobj=io.BytesIO(src)) as a:a.extractall(out,filter='data')
     sensors=out/SENSOR
+    # Darwin's stdlib.h already declares wait(2). Rename only the fixture
+    # callback and keep the production SsrOps field and its signature.
+    lifecycle = sensors / 'tests/lifecycle.c'
+    body = one(lifecycle.read_text(), 'static void wait(', 'static void fixture_wait(')
+    lifecycle.write_text(one(body, '.wait=wait}', '.wait=fixture_wait}'))
     d=sensors/'Sm8750Sensors'
     ref=sp.check_output(['git','--no-replace-objects','-C',system,'show',UP+':drivers/soc/sensors/Sm8750Sensors/SensorsWatch.h'],text=True)
     if 'gIOFirstPublishNotification' not in ref or '"erhai-keyboard-attached"' not in ref:raise ValueError('upstream publication contract changed')
