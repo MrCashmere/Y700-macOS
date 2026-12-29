@@ -1335,7 +1335,7 @@ class CandidateStatusTests(unittest.TestCase):
 
     def _good(self):
         row = dict(status="PASS", exit=0, sanitizer_lines=0, seconds=1.25)
-        return {**{name: row.copy() for name in ("panel", "dp", "cursor", "color", "bands")},
+        return {**{name: row.copy() for name in ("panel", "dp", "cursor", "color", "bands", "blank-wake")},
                 "panel-frame-personalities": dict(status="BLOCKED",
                     reason="requires legitimate Apple SDK and framework runtime; no substitute")}
 
@@ -1344,19 +1344,19 @@ class CandidateStatusTests(unittest.TestCase):
         self.assertEqual(default.returncode, 0, default.stderr)
         candidate = json.loads(default.stdout)
         self.assertEqual(candidate["toolkit_version"], "0.17.2")
-        self.assertEqual(candidate["default_source_version"], "1.0.0")
+        self.assertEqual(candidate["default_source_version"], "1.0.1")
         self.assertEqual(candidate["default_source_graphics"], "TM100")
         self.assertEqual(candidate["default_package_version"], "0.17.1")
         self.assertEqual(candidate["default_package_graphics"], "TurnipMetal 03")
-        self.assertEqual(candidate["selected_source_version"], "1.0.0")
+        self.assertEqual(candidate["selected_source_version"], "1.0.1")
         self.assertEqual(candidate["candidate_kind"], "experimental-source")
-        explicit = self._run("--version", "1.0.0", "--json")
+        explicit = self._run("--version", "1.0.1", "--json")
         self.assertEqual(explicit.returncode, 0, explicit.stderr)
         self.assertEqual(candidate, json.loads(explicit.stdout))
         legacy = self._run("--version", "0.17.1", "--json")
         self.assertEqual(legacy.returncode, 0, legacy.stderr)
         stable = json.loads(legacy.stdout)
-        self.assertEqual(stable["default_source_version"], "1.0.0")
+        self.assertEqual(stable["default_source_version"], "1.0.1")
         self.assertEqual(stable["default_package_version"], "0.17.1")
         self.assertEqual(stable["selected_source_version"], "0.17.1")
         self.assertEqual(stable["default_graphics"], "TurnipMetal 03")  # existing package alias
@@ -1368,7 +1368,7 @@ class CandidateStatusTests(unittest.TestCase):
         self.assertFalse(candidate["installation_validated"])
         self.assertFalse(stable["target_runtime_validated"])
         self.assertFalse(stable["installation_validated"])
-        self.assertNotEqual(self._run("--version", "1.0.1").returncode, 0)
+        self.assertNotEqual(self._run("--version", "1.0.2").returncode, 0)
 
     def test_display_report_and_read_only(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -1377,7 +1377,7 @@ class CandidateStatusTests(unittest.TestCase):
             for expected in ("HOST_PASS_WITH_BLOCKED", "HOST_PASS"):
                 raw = json.dumps(report).encode()
                 path.write_bytes(raw)
-                args = ("--version", "1.0.0", "--display-report", str(path),
+                args = ("--version", "1.0.1", "--display-report", str(path),
                         "--expected-sha256", sha256(raw))
                 response = self._run(*args, "--json")
                 self.assertEqual(response.returncode, 0, response.stderr)
@@ -1394,9 +1394,25 @@ class CandidateStatusTests(unittest.TestCase):
                 self.assertEqual(result, json.loads(implicit.stdout))
                 report["panel-frame-personalities"] = report["panel"].copy()
 
+    def test_display_versions_are_not_interchangeable(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "display.json"
+            report = self._good()
+            for recorded, other in (("1.0.1", "1.0.0"), ("1.0.0", "1.0.1")):
+                if recorded == "1.0.0":
+                    del report["blank-wake"]
+                raw = json.dumps(report).encode()
+                path.write_bytes(raw)
+                args = ("--display-report", str(path), "--expected-sha256", sha256(raw), "--json")
+                result = self._run("--version", recorded, *args)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(json.loads(result.stdout)["selected_source_version"], recorded)
+                self.assertNotEqual(self._run("--version", other, *args).returncode, 0)
+                self.assertEqual(path.read_bytes(), raw)
+
     def test_invalid_reports_stop(self):
         reports = []
-        for lane in ("dp", "panel-frame-personalities"):
+        for lane in ("dp", "blank-wake", "panel-frame-personalities"):
             row = self._good()
             del row[lane]
             reports.append(row)
@@ -1422,21 +1438,21 @@ class CandidateStatusTests(unittest.TestCase):
             for raw in encoded:
                 with self.subTest(report=raw[:100]):
                     path.write_bytes(raw)
-                    result = self._run("--version", "1.0.0", "--display-report", str(path),
+                    result = self._run("--version", "1.0.1", "--display-report", str(path),
                                        "--expected-sha256", sha256(raw), "--json")
                     self.assertEqual(result.returncode, 1, result.stderr)
                     self.assertIn("STOP:", result.stderr)
                     self.assertFalse(result.stdout)
             path.write_bytes(json.dumps(self._good()).encode())
             digest = sha256(path.read_bytes())
-            for args in (("--version", "1.0.0", "--display-report", str(path)),
-                         ("--version", "1.0.0", "--expected-sha256", digest),
+            for args in (("--version", "1.0.1", "--display-report", str(path)),
+                         ("--version", "1.0.1", "--expected-sha256", digest),
                          ("--version", "0.17.1", "--display-report", str(path), "--expected-sha256", digest),
-                         ("--version", "1.0.0", "--display-report", str(path),
+                         ("--version", "1.0.1", "--display-report", str(path),
                           "--expected-sha256", "0" * 64),
-                         ("--version", "1.0.0", "--display-report", str(path),
+                         ("--version", "1.0.1", "--display-report", str(path),
                           "--expected-sha256", "invalid"),
-                         ("--version", "1.0.0", "--display-report", str(path) + ".missing",
+                         ("--version", "1.0.1", "--display-report", str(path) + ".missing",
                           "--expected-sha256", digest)):
                 result = self._run(*args)
                 self.assertEqual(result.returncode, 1, result.stderr)

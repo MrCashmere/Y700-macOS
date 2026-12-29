@@ -50,7 +50,7 @@ UniToolKit 是 TB322FC（Lenovo Legion Y700 Gen 4，SM8750）的本地工具箱�
 | --- | --- | --- |
 | UniToolKit 工具 | {version} | 本 ZIP、测试、文档、许可及只读候选报告命令 |
 | 既有打包匹配版本 | {DEFAULT_PACKAGE_VERSION} / TM03 | 与旧版相同的默认版本匹配；未发布系统包 |
-| 默认 TM100 实验源码 | 1.0.0 | `candidate-status` 默认显示；显式 `--version 0.17.1` 查看历史候选；不用于安装 |
+| 默认 TM100 实验源码 | {PROJECT_SOURCE_VERSION} | `candidate-status` 默认显示；显式 `--version 0.17.1` 查看历史候选；不用于安装 |
 
 旧版 v0.17.1 的工具 ZIP 不含 candidate-status；核验原始归档时须显式指定
 `verify-release ... --version 0.17.1`。本版既不替换旧归档，也不改变设备驱动。

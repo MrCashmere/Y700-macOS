@@ -25,8 +25,8 @@ py -3 -B -m unitoolkit --help
 
 ### 识别 TM100 实验性源码候选及主机报告（只读）
 
-工具自身版本为 **0.17.2**；只读 `candidate-status` 默认显示 **TM100 1.0.0 实验性源码候选**，显式 `--version 0.17.1` 显示历史候选。既有打包匹配与候选预检仍为 **0.17.1 / TM03**。
-它不把 1.0.0 当作已经验证的系统版本，不读取设备，也不生成或安装任何包。
+工具自身版本为 **0.17.2**；只读 `candidate-status` 默认显示 **TM100 1.0.1 实验性源码候选**，显式 `--version 0.17.1` 显示历史候选。既有打包匹配与候选预检仍为 **0.17.1 / TM03**。
+它不把 1.0.1 当作已经验证的系统版本，不读取设备，也不生成或安装任何包。
 
 **先看手里的工具来自哪里。** [已发布的 v0.17.1 ZIP](https://github.com/MrCashmere/Y700-macOS/releases/tag/v0.17.1)（提交 `7fd1e81`）没有 `candidate-status`。主线提交 `f80aa81` 已含该命令，但当时仍自报 0.17.1。此分支的工具改报 **0.17.2**，包名与旧版不同；旧归档不替换、不改名。
 
@@ -34,15 +34,16 @@ py -3 -B -m unitoolkit --help
 python3 -B -m unitoolkit candidate-status
 python3 -B -m unitoolkit candidate-status --json
 python3 -B -m unitoolkit candidate-status --version 0.17.1 --json
-python3 -B -m unitoolkit candidate-status --version 1.0.0 \
+python3 -B -m unitoolkit candidate-status --version 1.0.1 \
   --display-report /path/to/display-verification.json --expected-sha256 "$REPORT_SHA256"
 ```
 
-JSON 中 `default_source_version` / `default_source_graphics` 表示默认源码（1.0.0 / TM100），`selected_source_version` / `selected_source_graphics` 表示本次查询，`default_package_version` / `default_package_graphics` 表示仍保留的历史打包匹配（0.17.1 / TurnipMetal 03）；旧字段 `default_graphics` 保留为打包图形栈兼容别名。
+JSON 中 `default_source_version` / `default_source_graphics` 表示默认源码（1.0.1 / TM100），`selected_source_version` / `selected_source_graphics` 表示本次查询，`default_package_version` / `default_package_graphics` 表示仍保留的历史打包匹配（0.17.1 / TurnipMetal 03）；旧字段 `default_graphics` 保留为打包图形栈兼容别名。
 
 最后一条命令只读取从可信源码运行 `lab.py --tm100 ... --display-out` 所产生的
 `display-verification.json`，摘要需从可信的独立记录取得。核对 panel、DP、cursor、
-color、bands 五组成功退出且无 sanitizer 报告，并明确保留
+color、bands、blank-wake 六组成功退出且无 sanitizer 报告。旧版五组报告需指定
+`--version 1.0.0`，两种报告不能混用。另保留
 `panel-frame-personalities` 的 Apple SDK/框架运行时阻塞状态；不认识的字段、
 缺组、失败、摘要不符或不合理用时均停止。报告内容与摘要一致不代表测试过程、
 源码出处或真机结果已独立验证。没有提供报告时仅显示版本状态。
@@ -213,7 +214,7 @@ PYTHONPATH=UniToolKit python3 -B -m unitoolkit pack all \
 
 ## 4. 打包 UniToolKit 发布归档
 
-在仓库根目录运行，目标目录须为新目录或空目录。仓库根 `VERSION` 是项目源码版本 1.0.0，`CANDIDATE_VERSION` 是默认系统候选 0.17.1，`UniToolKit/VERSION` 必须是工具源码版本 0.17.2。`--version` 和 `--tag` 仅用于核对，均仅允许工具标签 `0.17.2` 或 `v0.17.2`；不能将工具重标成 1.0.0。文件名和包内版本均为 `0.17.2`。
+在仓库根目录运行，目标目录须为新目录或空目录。仓库根 `VERSION` 是项目源码版本 1.0.1，`CANDIDATE_VERSION` 是默认系统候选 0.17.1，`UniToolKit/VERSION` 必须是工具源码版本 0.17.2。`--version` 和 `--tag` 仅用于核对，均仅允许工具标签 `0.17.2` 或 `v0.17.2`；不能将工具重标成 1.0.1。文件名和包内版本均为 `0.17.2`。
 
 ```sh
 PYTHONPATH=UniToolKit python3 -B -m unitoolkit release --out ../release-unitoolkit/0.17.2

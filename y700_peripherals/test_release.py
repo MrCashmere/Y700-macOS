@@ -171,7 +171,7 @@ def main():
     assert release.VERSION == '0.17.1' and release.SERIES == 'I'
     assert release.PREVIOUS == '0.14.9'
     assert (release.ROOT/'CANDIDATE_VERSION').read_text().strip() == release.VERSION
-    assert (release.ROOT/'VERSION').read_text().strip() == '1.0.0'
+    assert (release.ROOT/'VERSION').read_text().strip() == '1.0.1'
     assert (release.ROOT/'UniToolKit/VERSION').read_text().strip() == '0.17.2'
     assert (release.ROOT/'y700-macos/VERSION').read_text().strip() == '0.14.0'
     touch_dependency(rows)
