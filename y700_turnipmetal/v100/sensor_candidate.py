@@ -11,7 +11,7 @@ import tomllib
 import strictlog
 HERE=Path(__file__).parent
 BASE='7fd1e81b41c9795f7cb82776fdac843db0c66813'
-UP='4c19514fc7847b5dd0d81e6828c0347e28923fb3'
+UP=tomllib.loads((HERE / 'inputs.toml').read_text())['system']['commit']
 SENSOR='y700-macos/drivers/soc/sensors'
 def one(s,a,b):
     if s.count(a)!=1:raise ValueError('unrecognized FC sensor source '+a[:55])

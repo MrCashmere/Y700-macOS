@@ -53,6 +53,7 @@ puts("PASS identical fixed Wi-Fi power path: DTIM stick, inactivity then PS on; 
     # Every original FC Bluetooth suite, but against the staged candidate
     # source. No call to an actual controller, user device or firmware image.
     root=bt.parents[2]
+    sp.run(['python3', '-B', Path(__file__).resolve().parents[2]/'y700_ci/test_bt_worker.py', root], check=True)
     manifest=tomllib.loads((root/'tests/host-tests.toml').read_text())['test']
     names=['bluetooth-hci-shim','bluetooth-h4-att-mtu-replay','bluetooth-h4-decoder-replay',
            'bluetooth-uart-irq','bluetooth-nvm','bluetooth-host','bluetooth-sleep-resume','bluetooth-bringup']

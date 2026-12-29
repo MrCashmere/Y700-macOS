@@ -67,6 +67,9 @@ def verified_driver(a,binding):
     table=r['units']['driver/metal4/ArgumentTable.mm']['dependencies']
     for name in ('driver/Arguments.h','driver/metal4/MetalRange.h'):
         check(table.get('turnipmetal/'+name)==digest(t/name),'FC ArgumentTable adaptation not in dependency ledger')
+    pool='driver/MemorylessPool.h'
+    check(r['units']['driver/Device.mm']['dependencies'].get('turnipmetal/'+pool)==digest(t/pool),
+          'FC memoryless pool missing from Device dependency ledger')
     return ordered
 
 # Based on exact pinned TurnipMetal tools/metal_driver.py link(): keep the

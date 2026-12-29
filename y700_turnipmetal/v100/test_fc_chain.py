@@ -53,6 +53,8 @@ def exercise(root,h,commit,turnipmetal,fixture,d):
         name=src.relative_to(t).as_posix()
         obj=a.objects/(src.stem+'.o');shutil.copyfile(fixture,obj)
         deps={'turnipmetal/'+name:c.digest(src)}
+        if name=='driver/Device.mm':
+            deps['turnipmetal/driver/MemorylessPool.h']=c.digest(t/'driver/MemorylessPool.h')
         if name=='driver/metal4/ArgumentTable.mm':
             for p0 in ('driver/Arguments.h','driver/metal4/MetalRange.h'):deps['turnipmetal/'+p0]=c.digest(t/p0)
         units[name]={'exit':0,'source':c.digest(src),'target':c.inspect_target(obj),'sha256':c.digest(obj),
@@ -82,6 +84,7 @@ def exercise(root,h,commit,turnipmetal,fixture,d):
             ('missing real unit',lambda q:q['units'].pop('driver/metal4/ArgumentTable.mm')),
             ('wrong compile flags',lambda q:q['flags'].pop()),
             ('wrong unit source',lambda q:q['units']['driver/metal4/ArgumentTable.mm'].update(source='99'*32)),
+            ('missing FC pool dependency',lambda q:q['units']['driver/Device.mm']['dependencies'].pop('turnipmetal/driver/MemorylessPool.h')),
             ('missing FC range dependency',lambda q:q['units']['driver/metal4/ArgumentTable.mm']['dependencies'].pop('turnipmetal/driver/metal4/MetalRange.h')),
             ('wrong staged header hash',lambda q:q['units']['driver/metal4/ArgumentTable.mm']['dependencies'].update({'turnipmetal/driver/Arguments.h':'00'*32}))]:
             bad=copy.deepcopy(r);change(bad);a.objects_sha256=write(dr,bad)

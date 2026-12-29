@@ -23,7 +23,7 @@ B = Path('drivers/board/erhai/gpu')
 SYSTEM = ('LICENSE', 'LICENSES', 'NOTICE', 'pins/turnipmetal.lock.toml', 'pins/kernel-build.lock.toml', 'tests/host-tests.toml',
           'tools/build-support/turnipmetal.py', str(G), 'drivers/common/include',
           'drivers/common/rpmh', 'drivers/soc/thermal', 'drivers/soc/ufs', 'drivers/soc/video/VideoLoad.h','drivers/soc/video/VideoSession.h','drivers/soc/video/VideoEncSession.h','drivers/soc/video/Sm8750Video.cpp','drivers/soc/video/LICENSE','drivers/soc/audio/Sm8750Audio/AudioPcm.h','drivers/soc/video/VideoStreamState.h','drivers/soc/wifi/Sm8750Wifi/Sm8750Wifi.cpp','drivers/soc/bluetooth/tests/sleep_resume_host.cpp', 'drivers/soc/usb/Sm8750Dwc3/Sm8750Dwc3.cpp','drivers/soc/usb/Sm8750Dwc3/tests/usb_sleep_ask_host.cpp', str(B))
-TOK = ('kernel','page-tables','hazards','retirement','notifications','pipeline-variants','conformance','build-trees')
+TOK = ('kernel','page-tables','hazards','retirement','notifications','pipeline-variants','memoryless-pool','conformance','build-trees')
 
 
 def fail(msg):
@@ -77,9 +77,20 @@ def stage(args, folder):
     # admission already rejects zero ranges. No skipping checks for bind jobs.
     fake=t/'tests/backend/fake_kernel.cpp'
     data=fake.read_text()
-    needle='        bind(job);'
+    needle='        if (!job.ranges.empty()) bind(job);'
     if data.count(needle)!=1: fail('fake-kernel dispatch changed')
-    fake.write_text(data.replace(needle,'        if (!job.ranges.empty()) bind(job);'))
+    # The paired pin already includes Mesa 0057 and the empty-bind check.
+    # Retain only the FC dynarray and non-indexed draw fixes in 9001.
+    run('git', 'apply', '--no-index', '--whitespace=error', HERE/'memoryless.patch', cwd=t)
+    # The model allocates 4 KiB GPU pages even on a 16 KiB Darwin host.
+    # MADV_DONTNEED does not guarantee zero-filled bytes there. This changes
+    # the test double only, keeping its allocation and all assertions intact.
+    host = t/'tests/kernel/GpuHost.h'
+    body = host.read_text()
+    advice = '        madvise(bytes,size,MADV_DONTNEED);             /* zeros, and resident only where it is used */'
+    if body.count(advice) != 1: fail('changed model page allocator')
+    host.write_text(body.replace(advice, '#ifdef __APPLE__\n        std::memset(bytes,0,size);\n#else\n' +
+                                 advice + '\n#endif'))
     patch='9001-fc-empty-work.patch'
     shutil.copyfile(HERE/patch,t/'mesa'/patch)
     series=t/'mesa/series'
@@ -166,7 +177,8 @@ def stage(args, folder):
     if args.mesa: extract(args.mesa,'mesa',folder/'mesa',('include','docs/license.rst'))
     (folder/'candidate.json').write_text(json.dumps({
         'status':'source-only; not bootable or device validated',
-        'inputs':PINS,'fc_video_decoder_sha256':digest(vpu/'VideoSession.h'),'fc_video_vt_sha256':digest(vpu/'vt/Sm8750VideoVTHost.cpp'),'fc_video_spare_policy_sha256':digest(vpu/'vt/SpareSurfaceCredits.h'),'fc_audio_volume_sha256':digest(audio/'OutputVolume.h'),'fc_audio_amplifier_sha256':digest(audio/'Aw88261.cpp'),'fc_camera_stream_sha256':digest(camera/'CameraStream.h'),'fc_touch_driver_sha256':digest(touch),'fc_touch_pen_deadline_sha256':digest(touch.parent/'FcPenRange.h'),'fc_pen_charger_sha256':digest(pen_charger/'PenChargerSession.h'),'fc_sensor_watch_sha256':digest(sensor),'fc_sensor_wake_sha256':digest(sensor.parent/'FcSensorWake.h'),'fc_wifi_driver_sha256':digest(wifi/'Sm8750Wifi/Sm8750Wifi.cpp'),'fc_ufs_queue_sha256':digest(ufs/'UfsAsyncQueue.h'),'fc_ufs_driver_sha256':digest(ufs/'NativeUfs.cpp'),'fc_ufs_lease_sha256':digest(ufs/'StorageVote.h'),'metal4_candidate':{p.relative_to(t).as_posix():digest(p) for p in metal4_units},'gpu_abi_sha256':digest(t/'gpu_abi.h'),
+        'inputs':PINS,'fc_video_decoder_sha256':digest(vpu/'VideoSession.h'),'fc_video_vt_sha256':digest(vpu/'vt/Sm8750VideoVTHost.cpp'),'fc_video_spare_policy_sha256':digest(vpu/'vt/SpareSurfaceCredits.h'),'fc_audio_volume_sha256':digest(audio/'OutputVolume.h'),'fc_audio_amplifier_sha256':digest(audio/'Aw88261.cpp'),'fc_camera_stream_sha256':digest(camera/'CameraStream.h'),'fc_touch_driver_sha256':digest(touch),'fc_touch_pen_deadline_sha256':digest(touch.parent/'FcPenRange.h'),'fc_pen_charger_sha256':digest(pen_charger/'PenChargerSession.h'),'fc_sensor_watch_sha256':digest(sensor),'fc_sensor_wake_sha256':digest(sensor.parent/'FcSensorWake.h'),'fc_wifi_driver_sha256':digest(wifi/'Sm8750Wifi/Sm8750Wifi.cpp'),'fc_ufs_queue_sha256':digest(ufs/'UfsAsyncQueue.h'),'fc_ufs_driver_sha256':digest(ufs/'NativeUfs.cpp'),'fc_ufs_lease_sha256':digest(ufs/'StorageVote.h'),'memoryless': {file: digest(t/file) for file in ('driver/MemorylessPool.h','driver/Device.mm')},
+        'metal4_candidate':{p.relative_to(t).as_posix():digest(p) for p in metal4_units},'gpu_abi_sha256':digest(t/'gpu_abi.h'),
         'shader_abi_sha256':digest(t/'shader_abi.h'),
         'mesa_patch_sha256':digest(t/'mesa'/patch),'fake_kernel_sha256':digest(fake),'gpu_lab_sha256':digest(gpu_lab),'host_rig_sha256':digest(rig),'mesa_recipe_sha256':digest(backend),'board_glue_sha256':digest(glue),'five_slot_header_sha256':digest(vote_header),
         'fc_bluetooth_driver_sha256':digest(bt/'Sm8750Bluetooth.cpp'),'fc_bluetooth_uart_sha256':digest(bt/'BtBringup.h'),'fc_bluetooth_tx_policy_sha256':digest(bt/'H4TxPolicy.h'),'fc_bluetooth_hci_sha256':digest(bt/'ErhaiBtHciShim.h'),'fc_bluetooth_scan_policy_sha256':digest(bt/'LeScanPolicy.h'),'haptic_pair_sha256':digest(haptic_chip),'haptic_pulse_sha256':digest(haptic_unit),'fc_k1_sha256':digest(key_unit),'fc_usb_sleep_sha256':digest(usb_unit),'fc_usb_log_sha256':digest(usb_unit.parent/'LogCursor.h'),'display_adapter_sha256':digest(display/'v100/SplitScanout.h')},indent=2)+'\n')

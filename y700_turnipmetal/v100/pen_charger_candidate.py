@@ -10,7 +10,7 @@ import tomllib
 import strictlog
 HERE=Path(__file__).parent
 BASE='7fd1e81b41c9795f7cb82776fdac843db0c66813'
-UP='4c19514fc7847b5dd0d81e6828c0347e28923fb3'
+UP=tomllib.loads((HERE / 'inputs.toml').read_text())['system']['commit']
 P='drivers/board/erhai/pen-charger'
 
 def one(s,a,b):
@@ -54,7 +54,7 @@ void testFcInitSuspendAfterPdChange()
     assert(!rig.offState && !rig.swEn && !rig.sleep && !rig.scan && !rig.irqArmed);
 }
 '''
-    p.write_text(one(one(text,'\n}  // namespace','\n// OnePlus v1.0.0 '+UP+' (original BSD-2-Clause-Patent test)\n'+test+local+'\n}  // namespace'),
+    p.write_text(one(one(text,'\n}  // namespace','\n// OnePlus '+UP+' (original BSD-2-Clause-Patent test)\n'+test+local+'\n}  // namespace'),
         '    puts("pen_charger host tests passed");',
         '    testSuspendDuringInFlightHboostInitDropsRail();\n    testFcInitSuspendAfterPdChange();\n    puts("FC in-flight pen rail release on same PD; changed-PD refusal; preserved GPIO order: PASS");\n    puts("pen_charger host tests passed");'))
     return pen

@@ -85,6 +85,8 @@ inline int portSend(Port &p, const uint8_t *b, size_t n, unsigned timeoutMs,
     tests=Path(__file__).with_name('le-scan.inc').read_text()
     text=edit(text,'}  // namespace\n\nint main()\n{',tests+'\n}  // namespace\n\nint main()\n{\n  testFcScanPolicy();')
     p.write_text(text)
+    sp.run(['git', 'apply', '--no-index', '--whitespace=error', Path(__file__).with_name('bt-park.patch')],
+           cwd=out/'y700-macos', check=True)
     return bt
 
 

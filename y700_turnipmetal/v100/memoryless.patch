@@ -1,0 +1,502 @@
+SPDX-License-Identifier: BSD-2-Clause-Patent
+Copyright (c) 2026 chenyuhao0628 and contributors.
+Copyright (c) 2026 yzddMr6 and contributors.
+Source: chenyuhao0628/legion-y700-gen4-macos 14fda655, patches/turnipmetal/0001
+        yzddmr6/TurnipMetal PR 26. Apply only to the pinned FC TurnipMetal export.
+
+diff --git a/driver/Device.mm b/driver/Device.mm
+index c0103fb..48104d6 100644
+--- a/driver/Device.mm
++++ b/driver/Device.mm
+@@ -7,6 +7,7 @@
+ #import "GLDrawable.h"
+ #import "Heap.h"
+ #import "IndirectCommands.h"
++#include "MemorylessPool.h"
+ #import "Queue.h"
+ #import "ResidencySet.h"
+ #import "Sparse.h"
+@@ -29,11 +30,6 @@
+
+ namespace {
+
+-using Clock = std::chrono::steady_clock;
+-// A screen of RGBA16F is 65 MB, and a pass that renders outside tile memory has the kernel find and clear that.
+-constexpr size_t memorylessKept = 4;
+-constexpr std::chrono::seconds memorylessIdle(2);
+-
+ constexpr uint64_t isSpecial = uint64_t(1) << 63;      // in an MTLResourceID, where shaders do not look
+
+ }  // namespace
+@@ -85,13 +81,8 @@ void startThread(const char *name, std::function<void()> run) {
+     adreno::Queue *_queue;                             // for work of the driver's own
+     std::mutex _queueLock;
+
+-    struct Idle {
+-        AdrenoMemory *memory;
+-        Clock::time_point since;
+-    };
+-    std::vector<Idle> _memoryless;                     // that no texture has, oldest first
+-    std::mutex _memorylessLock;
+-    bool _trimming;
++    MemorylessPool<AdrenoMemory *> _memoryless;
++    dispatch_source_t _memoryPressure;
+ }
+
+ @synthesize registryID = _registryID, noMemory = _noMemory;
+@@ -105,9 +96,24 @@ void startThread(const char *name, std::function<void()> run) {
+     IOObjectRetain(accelerator);
+     _accelerator = accelerator;
+     IORegistryEntryGetRegistryEntryID(accelerator, &_registryID);
++    _memoryPressure = dispatch_source_create(DISPATCH_SOURCE_TYPE_MEMORYPRESSURE, 0,
++                                             DISPATCH_MEMORYPRESSURE_WARN | DISPATCH_MEMORYPRESSURE_CRITICAL,
++                                             dispatch_get_global_queue(QOS_CLASS_UTILITY, 0));
++    if (_memoryPressure) {
++        __weak AdrenoDevice *weakSelf = self;
++        dispatch_source_set_event_handler(_memoryPressure, ^{
++            AdrenoDevice *strongSelf = weakSelf;
++            if (strongSelf) [strongSelf drainMemoryless];
++        });
++        dispatch_resume(_memoryPressure);
++    }
+     return self;
+ }
+
++- (void)dealloc {
++    if (_memoryPressure) dispatch_source_cancel(_memoryPressure);
++}
++
+ - (MTLCompiler *)compiler { return _compiler; }
+
+ // ---- what the system registers and wraps a device by
+@@ -151,38 +157,26 @@ void startThread(const char *name, std::function<void()> run) {
+ }
+
+ - (AdrenoMemory *)takeMemoryless:(MTLSizeAndAlign)size {
+-    {
+-        std::lock_guard lock(_memorylessLock);
+-        auto best = _memoryless.end();
+-        for (auto one = _memoryless.begin(); one != _memoryless.end(); ++one) {
+-            const uint64_t bytes = one->memory->_allocation.bytes;
+-            if (bytes >= size.size && bytes <= 2 * size.size && (best == _memoryless.end() || bytes < best->memory->_allocation.bytes)) best = one;
+-        }
+-        if (best != _memoryless.end()) {
+-            AdrenoMemory *memory = best->memory;
+-            _memoryless.erase(best);
+-            return memory;
+-        }
+-    }
++    if (AdrenoMemory *memory = _memoryless.take(size.size)) return memory;
+     return [AdrenoMemory allocate:size.size alignment:size.align options:MTLResourceStorageModeMemoryless tracked:true device:self];
+ }
+
+ - (void)giveMemoryless:(AdrenoMemory *)memory {
+-    std::lock_guard lock(_memorylessLock);
+-    _memoryless.push_back({memory, Clock::now()});
+-    if (_memoryless.size() > memorylessKept) _memoryless.erase(_memoryless.begin());
+-    if (!_trimming) [self trimMemoryless];
+-}
+-
+-// Lets go of what has been idle for long, and looks again as long as there is any. The caller has the lock.
+-- (void)trimMemoryless {
+-    _trimming = true;
+-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, std::chrono::nanoseconds(memorylessIdle).count()),
+-                   dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+-        std::lock_guard lock(self->_memorylessLock);
+-        std::erase_if(self->_memoryless, [now = Clock::now()](const Idle &one) { return now - one.since >= memorylessIdle; });
+-        self->_trimming = false;
+-        if (!self->_memoryless.empty()) [self trimMemoryless];
++    if (const auto delay = _memoryless.give(memory, memory->_allocation.bytes)) [self trimMemorylessAfter:*delay];
++}
++
++- (void)drainMemoryless {
++    _memoryless.drain();
++}
++
++// Lets go of what has been idle for long, and looks again as long as there is any.
++- (void)trimMemorylessAfter:(MemorylessPool<AdrenoMemory *>::Duration)delay {
++    __weak AdrenoDevice *weakSelf = self;
++    const int64_t wait = std::max<int64_t>(0, std::chrono::duration_cast<std::chrono::nanoseconds>(delay).count());
++    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, wait), dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
++        AdrenoDevice *strongSelf = weakSelf;
++        if (!strongSelf) return;
++        if (const auto next = strongSelf->_memoryless.trim()) [strongSelf trimMemorylessAfter:*next];
+     });
+ }
+
+diff --git a/driver/MemorylessPool.h b/driver/MemorylessPool.h
+new file mode 100644
+index 0000000..e4c90ba
+--- /dev/null
++++ b/driver/MemorylessPool.h
+@@ -0,0 +1,130 @@
++// SPDX-License-Identifier: BSD-2-Clause-Patent
++// Idle memoryless allocations waiting for the next texture: kept across brief pauses so backed buffers do not pay kernel page
++// allocation and zeroing on resume, and drained at once under memory pressure. Evicted, expired and drained handles are released
++// outside the pool lock. MEMORY is a strong handle (an object pointer under ARC, or a handle type in tests/memoryless_pool.cpp).
++#pragma once
++#include <algorithm>
++#include <chrono>
++#include <cstddef>
++#include <cstdint>
++#include <mutex>
++#include <optional>
++#include <utility>
++#include <vector>
++
++template <typename Memory, typename Clock = std::chrono::steady_clock>
++class MemorylessPool {
++public:
++    using Duration = typename Clock::duration;
++    using TimePoint = typename Clock::time_point;
++
++    // A screen of RGBA16F is 65 MB, and a pass that renders outside tile memory has the kernel find and clear that.
++    // Keeping idle buffers for 15 s avoids re-allocating and zeroing them across brief reading pauses, while memory-pressure
++    // notifications drain the pool at once.
++    static constexpr size_t defaultKept = 4;
++    static constexpr std::chrono::seconds defaultIdle{15};
++
++    explicit MemorylessPool(size_t kept = defaultKept, Duration idle = defaultIdle) : _kept(kept), _idle(idle) {}
++
++    // Best-fit idle memory whose size lies in [wanted, 2 * wanted], or empty when none matches.
++    Memory take(uint64_t wanted) {
++        std::lock_guard lock(_lock);
++        auto best = _idleEntries.end();
++        for (auto one = _idleEntries.begin(); one != _idleEntries.end(); ++one) {
++            if (one->bytes >= wanted && one->bytes - wanted <= wanted &&
++                (best == _idleEntries.end() || one->bytes < best->bytes))
++                best = one;
++        }
++        if (best == _idleEntries.end()) return Memory{};
++        Memory memory = std::move(best->memory);
++        _idleEntries.erase(best);
++        return memory;
++    }
++
++    // Returns the delay until the next trim when the caller should arm a timer, or nothing when one is already armed.
++    // Any evicted entry is destroyed after unlocking so freeing memory cannot contend with another take or give.
++    std::optional<Duration> give(Memory memory, uint64_t bytes, TimePoint now = Clock::now()) {
++        Memory evicted{};
++        std::optional<Duration> armAfter;
++        {
++            std::lock_guard lock(_lock);
++            if (_kept == 0) {
++                evicted = std::move(memory);
++            } else {
++                _idleEntries.push_back({std::move(memory), bytes, now});
++                if (_idleEntries.size() > _kept) {
++                    evicted = std::move(_idleEntries.front().memory);
++                    _idleEntries.erase(_idleEntries.begin());
++                }
++                if (!_trimming && !_idleEntries.empty()) {
++                    _trimming = true;
++                    armAfter = nextDelayLocked(now);
++                }
++            }
++        }
++        evicted = Memory{};
++        return armAfter;
++    }
++
++    // Drops entries idle for at least _idle, releasing them after unlocking.
++    // Returns the delay until the oldest remaining entry expires, or nothing when the pool is now empty.
++    std::optional<Duration> trim(TimePoint now = Clock::now()) {
++        std::vector<Idle> expired;
++        std::optional<Duration> armAfter;
++        {
++            std::lock_guard lock(_lock);
++            for (auto it = _idleEntries.begin(); it != _idleEntries.end();) {
++                if (now >= it->since && now - it->since >= _idle) {
++                    expired.push_back(std::move(*it));
++                    it = _idleEntries.erase(it);
++                } else {
++                    ++it;
++                }
++            }
++            if (_idleEntries.empty()) {
++                _trimming = false;
++            } else {
++                _trimming = true;
++                armAfter = nextDelayLocked(now);
++            }
++        }
++        expired.clear();
++        return armAfter;
++    }
++
++    // Immediately drops every idle entry, releasing them after unlocking.
++    size_t drain() {
++        std::vector<Idle> dropped;
++        {
++            std::lock_guard lock(_lock);
++            dropped.swap(_idleEntries);
++        }
++        const size_t count = dropped.size();
++        dropped.clear();
++        return count;
++    }
++
++    size_t size() const {
++        std::lock_guard lock(_lock);
++        return _idleEntries.size();
++    }
++
++private:
++    struct Idle {
++        Memory memory;
++        uint64_t bytes;
++        TimePoint since;
++    };
++
++    Duration nextDelayLocked(TimePoint now) const {
++        if (now <= _idleEntries.front().since) return _idle;
++        const auto elapsed = now - _idleEntries.front().since;
++        return elapsed >= _idle ? Duration::zero() : (_idle - elapsed);
++    }
++
++    size_t _kept;
++    Duration _idle;
++    mutable std::mutex _lock;
++    std::vector<Idle> _idleEntries;                    // that no texture has, oldest first
++    bool _trimming = false;
++};
+diff --git a/tests/host-tests.toml b/tests/host-tests.toml
+index 30c0bad..5fca281 100644
+--- a/tests/host-tests.toml
++++ b/tests/host-tests.toml
+@@ -76,6 +76,14 @@ c++ -std=c++20 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-
+ "$OUT/t"
+ '''
+
++[[test]]
++name = "memoryless-pool"
++paths = ["driver/MemorylessPool.h", "driver/Device.mm", "tests/memoryless_pool.cpp"]
++run = '''
++c++ -std=c++20 -Wall -Wextra -Werror -pthread -fsanitize=address,undefined -fno-sanitize-recover=all tests/memoryless_pool.cpp -o "$OUT/t"
++"$OUT/t"
++'''
++
+ [[test]]
+ name = "driver-contract"
+ paths = ["driver/", "tools/metal_driver.py", "tests/driver_contract.py", "tests/objc_images.py"]
+diff --git a/tests/memoryless_pool.cpp b/tests/memoryless_pool.cpp
+new file mode 100644
+index 0000000..a4c6eb6
+--- /dev/null
++++ b/tests/memoryless_pool.cpp
+@@ -0,0 +1,215 @@
++// SPDX-License-Identifier: BSD-2-Clause-Patent
++// Idle memoryless pool retention, best-fit reuse, memory-pressure drain and lock-free destruction.
++#include "../driver/MemorylessPool.h"
++
++#include <atomic>
++#include <chrono>
++#include <cstdio>
++#include <limits>
++#include <memory>
++#include <thread>
++#include <unistd.h>
++#include <vector>
++
++namespace {
++
++struct FakeClock {
++    using rep = int64_t;
++    using period = std::milli;
++    using duration = std::chrono::duration<rep, period>;
++    using time_point = std::chrono::time_point<FakeClock>;
++    static constexpr bool is_steady = true;
++    static inline time_point current{duration{0}};
++    static time_point now() { return current; }
++};
++static_assert(FakeClock::is_steady);
++
++int failures;
++void expect(const char *what, bool right) {
++    if (right) return;
++    failures++;
++    fprintf(stderr, "%s: no\n", what);
++}
++
++using Pool = MemorylessPool<std::shared_ptr<int>, FakeClock>;
++
++// Re-entering pool.size() inside a handle's destructor deadlocks immediately if the pool destroys it under its own lock.
++struct GuardedHandle {
++    int id = 0;
++    MemorylessPool<GuardedHandle, FakeClock> *pool = nullptr;
++    std::atomic<int> *destroyed = nullptr;
++
++    GuardedHandle() = default;
++    GuardedHandle(int id, MemorylessPool<GuardedHandle, FakeClock> *pool, std::atomic<int> *destroyed)
++        : id(id), pool(pool), destroyed(destroyed) {}
++    GuardedHandle(const GuardedHandle &) = delete;
++    GuardedHandle &operator=(const GuardedHandle &) = delete;
++    GuardedHandle(GuardedHandle &&other) noexcept : id(other.id), pool(other.pool), destroyed(other.destroyed) {
++        other.id = 0;
++        other.pool = nullptr;
++        other.destroyed = nullptr;
++    }
++    GuardedHandle &operator=(GuardedHandle &&other) noexcept {
++        if (this != &other) {
++            release();
++            id = other.id;
++            pool = other.pool;
++            destroyed = other.destroyed;
++            other.id = 0;
++            other.pool = nullptr;
++            other.destroyed = nullptr;
++        }
++        return *this;
++    }
++    ~GuardedHandle() { release(); }
++
++    explicit operator bool() const { return id != 0; }
++
++private:
++    void release() {
++        if (!pool) return;
++        (void)pool->size();
++        if (destroyed) destroyed->fetch_add(1, std::memory_order_relaxed);
++        pool = nullptr;
++        destroyed = nullptr;
++        id = 0;
++    }
++};
++
++void bestFitAndBounds() {
++    Pool pool;
++    const auto t0 = FakeClock::time_point{FakeClock::duration{0}};
++    (void)pool.give(std::make_shared<int>(1), 100, t0);
++    (void)pool.give(std::make_shared<int>(2), 250, t0);
++    (void)pool.give(std::make_shared<int>(3), 140, t0);
++
++    expect("too large for any entry misses", !pool.take(300));
++    expect("more than twice wanted is not reused", !pool.take(40));
++    auto hit = pool.take(100);
++    expect("exact smallest match wins", hit && *hit == 1);
++    hit = pool.take(100);
++    expect("next best fit within 2x wins", hit && *hit == 3);
++    hit = pool.take(125);
++    expect("exact 2x boundary matches", hit && *hit == 2);
++    expect("pool is empty after taking all", pool.size() == 0);
++
++    // Overflow guard on 2 * wanted near UINT64_MAX.
++    const uint64_t huge = std::numeric_limits<uint64_t>::max() - 16;
++    (void)pool.give(std::make_shared<int>(9), huge, t0);
++    hit = pool.take(huge);
++    expect("large size does not overflow 2x bound", hit && *hit == 9);
++}
++
++void keepsAcrossBriefPauseAndExpiresAtDefaultIdle() {
++    static_assert(Pool::defaultKept == 4);
++    static_assert(Pool::defaultIdle == std::chrono::seconds{15});
++
++    Pool pool;
++    const auto t0 = FakeClock::time_point{FakeClock::duration{1000}};
++    auto delay = pool.give(std::make_shared<int>(1), 88 * 1024 * 1024, t0);
++    expect("first give arms trim at 15 s", delay && *delay == std::chrono::seconds{15});
++
++    const auto t2600 = t0 + std::chrono::milliseconds{2600};
++    delay = pool.trim(t2600);
++    expect("entry survives a 2.6 s reading pause", pool.size() == 1);
++    expect("next trim waits for remaining 12.4 s", delay && *delay == std::chrono::milliseconds{12400});
++
++    const auto t14999 = t0 + std::chrono::milliseconds{14999};
++    delay = pool.trim(t14999);
++    expect("entry survives just before 15 s", pool.size() == 1 && delay && *delay == std::chrono::milliseconds{1});
++
++    // Add a second newer entry before the first expires.
++    const auto t10000 = t0 + std::chrono::seconds{10};
++    delay = pool.give(std::make_shared<int>(2), 64 * 1024 * 1024, t10000);
++    expect("second give while armed does not re-arm", !delay);
++
++    const auto t15000 = t0 + std::chrono::seconds{15};
++    delay = pool.trim(t15000);
++    expect("oldest entry expires at 15 s while newer stays", pool.size() == 1);
++    expect("next trim targets newer entry at 10 s remaining", delay && *delay == std::chrono::seconds{10});
++
++    auto hit = pool.take(64 * 1024 * 1024);
++    expect("newer entry is still reusable", hit && *hit == 2);
++
++    delay = pool.trim(t0 + std::chrono::seconds{25});
++    expect("empty trim disarms timer", !delay && pool.size() == 0);
++}
++
++void releasesOutsideLockOnEvictTrimAndDrain() {
++    MemorylessPool<GuardedHandle, FakeClock> pool(2, std::chrono::seconds{15});
++    std::atomic<int> destroyed{0};
++    const auto t0 = FakeClock::time_point{FakeClock::duration{0}};
++
++    (void)pool.give(GuardedHandle{1, &pool, &destroyed}, 1024, t0);
++    (void)pool.give(GuardedHandle{2, &pool, &destroyed}, 2048, t0 + std::chrono::seconds{1});
++    expect("nothing evicted within capacity", destroyed.load() == 0);
++
++    // Capacity eviction must destroy handle 1 outside the pool lock.
++    (void)pool.give(GuardedHandle{3, &pool, &destroyed}, 4096, t0 + std::chrono::seconds{5});
++    expect("oldest handle evicted outside lock", destroyed.load() == 1 && pool.size() == 2);
++
++    // Trim expiry must destroy handle 2 outside the pool lock.
++    auto next = pool.trim(t0 + std::chrono::seconds{16});
++    expect("expired handle destroyed outside lock", destroyed.load() == 2 && pool.size() == 1);
++    expect("next trim targets handle 3 in 4 s", next && *next == std::chrono::seconds{4});
++
++    // Memory-pressure drain must destroy remaining handle 3 outside the pool lock.
++    const size_t drained = pool.drain();
++    expect("drain drops all remaining entries outside lock", drained == 1 && destroyed.load() == 3 && pool.size() == 0);
++}
++
++void drainInteractsCleanlyWithArmedTimer() {
++    Pool pool;
++    const auto t0 = FakeClock::time_point{FakeClock::duration{0}};
++    auto delay = pool.give(std::make_shared<int>(1), 1024, t0);
++    expect("initial give arms timer", delay && *delay == std::chrono::seconds{15});
++
++    expect("drain removes pooled entry", pool.drain() == 1 && pool.size() == 0);
++
++    // While the earlier timer is still armed, a new give does not double-arm; when the timer fires it reschedules accurately.
++    delay = pool.give(std::make_shared<int>(2), 1024, t0 + std::chrono::seconds{10});
++    expect("give during armed timer does not double-arm", !delay);
++    delay = pool.trim(t0 + std::chrono::seconds{15});
++    expect("firing timer keeps newer entry and waits 10 s", pool.size() == 1 && delay && *delay == std::chrono::seconds{10});
++
++    // Drain again and let the armed timer observe an empty pool so the next give arms afresh.
++    expect("second drain empties pool", pool.drain() == 1);
++    delay = pool.trim(t0 + std::chrono::seconds{25});
++    expect("empty trim clears armed state", !delay);
++    delay = pool.give(std::make_shared<int>(3), 1024, t0 + std::chrono::seconds{30});
++    expect("give after disarm arms a new timer", delay && *delay == std::chrono::seconds{15});
++}
++
++void concurrentGiveTakeTrimDrain() {
++    MemorylessPool<GuardedHandle, FakeClock> pool(4, std::chrono::milliseconds{50});
++    std::atomic<int> destroyed{0};
++    constexpr int perThread = 400;
++    std::vector<std::thread> threads;
++    for (int t = 0; t < 4; ++t) {
++        threads.emplace_back([&, t] {
++            for (int i = 1; i <= perThread; ++i) {
++                const auto now = FakeClock::time_point{FakeClock::duration{i}};
++                const uint64_t bytes = uint64_t(1024) * uint64_t((i + t) % 4 + 1);
++                (void)pool.give(GuardedHandle{t * perThread + i, &pool, &destroyed}, bytes, now);
++                if (i % 2 == 0) (void)pool.take(bytes);
++                if (i % 5 == 0) (void)pool.trim(now + std::chrono::milliseconds{60});
++                if (i % 17 == 0) (void)pool.drain();
++            }
++        });
++    }
++    for (auto &thread : threads) thread.join();
++    (void)pool.drain();
++    expect("all handles destroyed cleanly without deadlock or leak", destroyed.load() == 4 * perThread && pool.size() == 0);
++}
++
++}  // namespace
++
++int main() {
++    alarm(30);                                         // a deadlock is a failure
++    bestFitAndBounds();
++    keepsAcrossBriefPauseAndExpiresAtDefaultIdle();
++    releasesOutsideLockOnEvictTrimAndDrain();
++    drainInteractsCleanlyWithArmedTimer();
++    concurrentGiveTakeTrimDrain();
++    return failures != 0;
++}

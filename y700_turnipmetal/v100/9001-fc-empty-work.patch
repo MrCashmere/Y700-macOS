@@ -12,18 +12,6 @@ Files retain their original Mesa/Freedreno notices and licenses.
  
  #define util_dynarray_foreach_reverse(buf, type, elem)          \
     if ((buf)->size > 0)                                         \
---- a/src/freedreno/vulkan/tu_shader.cc
-+++ b/src/freedreno/vulkan/tu_shader.cc
-@@ -3275,7 +3275,8 @@
-    if (tu_cs_alloc(cs, variant->info.size / 4, 1, &memory) != VK_SUCCESS)
-       return 0;
- 
--   memcpy(memory.map, variant->bin, variant->info.size);
-+   if (variant->info.size)
-+      memcpy(memory.map, variant->bin, variant->info.size);
-    return memory.iova;
- }
- 
 --- a/src/freedreno/vulkan/tu_cmd_buffer.cc
 +++ b/src/freedreno/vulkan/tu_cmd_buffer.cc
 @@ -9498,7 +9498,7 @@

@@ -1,5 +1,16 @@
 SPDX-License-Identifier: BSD-2-Clause-Patent
 
+Y700 1.0.1 source integrations
+  yzddmr6/onepluspad-2pro-macos c19de4b5, PRs 1025 and 1026,
+  yzddmr6/TurnipMetal 20f51840 and PR 26.
+  Copyright (c) 2026 yzddMr6 and contributors (BSD-2-Clause-Patent).
+  The memoryless pool and Bluetooth ports use the matching work from
+  chenyuhao0628/legion-y700-gen4-macos 14fda655. Copyright (c) 2026
+  chenyuhao0628 and contributors. See LICENSE and
+  LICENSES/legion-y700-gen4-macos.txt for the original terms.
+  Mesa remains at 410402205e4a54f6b596f30afbfa48903b2a574b under
+  its original per-file terms. Original notices are retained.
+
 Y700 fork, R3 licensing update
   Copyright (c) 2026 MrCashmere
   Independently authored additions bearing LicenseRef-MITNC-1.0 are

@@ -18,8 +18,8 @@ def edit(s,a,b):
     return s.replace(a,b)
 
 def stage(root,system,out):
-    # Confirm the released source's pen inactivity contract before adapting it.
-    pin='4c19514fc7847b5dd0d81e6828c0347e28923fb3'
+    # Confirm the pinned source's pen inactivity contract before adapting it.
+    pin=tomllib.loads((HERE / 'inputs.toml').read_text())['system']['commit']
     reference=sp.check_output(['git','--no-replace-objects','-C',system,'show',
         pin+':drivers/board/erhai/touch/PenFrame.h'],text=True)
     if reference.count('constexpr uint32_t kPenGoneMs = 100;')!=1:raise ValueError('upstream timeout changed')

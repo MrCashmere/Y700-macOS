@@ -25,11 +25,13 @@ static uint64_t nowUs() { return gHw.nowUs(gHw.ctx); }
 static const uint8_t *gAddress = kAddr;
 // @OPTIONS@
 struct ErhaiBtUartIrq {
+  bool canSleep = false;
   unsigned masks = 0;
   struct { unsigned load() { return 0; } } wake;
   void mask(bool clear) { CHECK(clear); ++masks; }
   void publish(void *) {}
   bool sleepIfIdle(bool idle, uint32_t, bool) {
+    canSleep = idle;
     CHECK(!masks || !idle);
     phase = 1;
     return false;
@@ -41,10 +43,11 @@ using wait_result_t = int;
 struct Sm8750Bluetooth {
   // @MEMBERS@
   template<class... Args> void setProperty(Args...) {}
+  bool fast = false;
   void step() {
     phase = 0;
     // @ITERATION@
-    (void)fastYield;
+    fast = fastYield;
   }
 };
 // @DRIVER@
@@ -58,7 +61,7 @@ static void txFailure(bool preheld)
   CHECK(bringUp(gB, gHw, bringupOptions(4, true), fwFor(b), gNvm, sizeof gNvm) == kBtOk);
   CHECK(gB.up && gB.uart.added == (preheld ? 0u : kVoteBits));
   gB.port.raw = gStream;
-  gB.port.rawCap = sizeof gStream;
+  gB.port.rawCap = QBT_TTY_FIFO_BYTES;
   ErhaiBtHciShim shim{};
   Sm8750Bluetooth worker{};
   worker.fTransport = true;
@@ -104,8 +107,59 @@ static void txFailure(bool preheld)
   std::printf("TX fault: shared vote=%d, FIFO reads after power down=%u/%u\n", preheld, afterOff[0], afterOff[1]);
 }
 
+#ifdef Y700_STAGED_BT
+// The actual worker must be allowed to wait while the shim owns the wire.
+// An abandoned tty has no drain credit, but the next tty must still wait.
+static void queuedBehindTranslation(bool scan, bool abandoned)
+{
+  SleepBoard b;
+  gB = {};
+  gHw = hwFor(b);
+  CHECK(bringUp(gB, gHw, bringupOptions(4, true), fwFor(b), gNvm, sizeof gNvm) == kBtOk);
+  gB.port.raw = gStream;
+  gB.port.rawCap = QBT_TTY_FIFO_BYTES;
+  ErhaiBtHciShim shim{};
+  Sm8750Bluetooth worker{};
+  worker.fTransport = true;
+  worker.fShim = &shim;
+  worker.fBootError = 0;
+  bt_tty = {};
+  bt_tty.open = true;
+  worker.step();
+  if (scan) {
+    shim.scanTrans = ErhaiBtHciShim::ScanTrans::WaitParams;
+    shim.scanReplyOpcode = 0xfdd0;
+    if (abandoned) shim.resetSession();
+  } else {
+    shim.advRandTrans = ErhaiBtHciShim::AdvRandTrans::WaitParams;
+  }
+  const uint8_t readVersion[] = {1, 1, 0x10, 0};
+  bt_tty_fifo_put(bt_tty.tx, bt_tty.tx_head, &bt_tty.tx_len, readVersion, sizeof readVersion);
+  CHECK(shim.translating() && shim.txPending() == !abandoned);
+  worker.step();
+  CHECK(worker.fUartIrq.canSleep && !worker.fast && bt_tty.tx_len == sizeof readVersion);
+  qbt_transport_drain_waiters = 1;
+  worker.step();
+  CHECK(!worker.fUartIrq.canSleep && !worker.fast && bt_tty.tx_len == sizeof readVersion);
+  qbt_transport_drain_waiters = 0;
+  shim.scanTrans = ErhaiBtHciShim::ScanTrans::Idle;
+  shim.advRandTrans = ErhaiBtHciShim::AdvRandTrans::Idle;
+  CHECK(shim.hasTxWork(true));
+  const auto sent = gB.port.txBytes;
+  worker.step();
+  CHECK(!bt_tty.tx_len && gB.port.txBytes == sent + sizeof readVersion);
+  safeOff(gB,gHw,bringupOptions(4,false));
+}
+#endif
+
 int main()
 {
+#ifdef Y700_STAGED_BT
+  queuedBehindTranslation(true,false);
+  queuedBehindTranslation(true,true);
+  queuedBehindTranslation(false,false);
+  std::puts("FC translated HCI waiting, abandoned credit and queued TX progress checked");
+#endif
   txFailure(false);
   txFailure(true);
   return failures ? 1 : 0;

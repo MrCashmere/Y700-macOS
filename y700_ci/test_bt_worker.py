@@ -18,7 +18,7 @@ def part(source, start, end):
     return source[pos:source.index(end, pos)]
 
 
-def render(driver, tty, test):
+def render(driver, tty, test, *, staged=False):
     body = (HERE/"test_bt_fifo.inc").read_text()
     fields = {
         "BOARD": part(test, '#include "BtBringup.h"', "static uint8_t gStream"),
@@ -30,31 +30,38 @@ def render(driver, tty, test):
         "OPTIONS": part(driver, "Options bringupOptions(", "// ---"),
         "MEMBERS": part(driver, "  void run();", " public:"),
         "ITERATION": part(driver, "    bool slept = false, fastYield = false;", "    if (!slept) {"),
-        "DRIVER": (part(driver, "uint8_t gStream[QBT_TTY_FIFO_BYTES];", "\n}") + "\n" +
+        "DRIVER": (part(driver, "uint8_t gStream[QBT_TTY_FIFO_BYTES", "\n}") + "\n" +
                    part(driver, "void Sm8750Bluetooth::linkEvent(", "void Sm8750Bluetooth::survey()")),
     }
+    if staged:
+        fields["MEMBERS"] += "  void tearDownRadio(int err);\n"
+        fields["DRIVER"] += part(driver, "void Sm8750Bluetooth::tearDownRadio(", "// Off: whatever runs")
     for name, source in fields.items():
         tag = f"// @{name}@"
         if body.count(tag) != 1:
             raise ValueError("test template changed at "+tag)
         body = body.replace(tag, source)
+    if staged:
+        body = '#define Y700_STAGED_BT 1\n#include "H4TxPolicy.h"\n' + body
     return body
 
 
-def main():
-    worker, = BT.glob("*Bluetooth.cpp")
-    suite = tomllib.loads((BOARD/"tests/host-tests.toml").read_text())
+def main(board=BOARD):
+    bt = board/"drivers/soc/bluetooth"
+    worker, = bt.glob("*Bluetooth.cpp")
+    suite = tomllib.loads((board/"tests/host-tests.toml").read_text())
     command, = [r["run"] for r in suite["test"] if r["name"] == "bluetooth-sleep-resume"]
     src = "drivers/soc/bluetooth/tests/sleep_resume_host.cpp"
     if (command.count(src) != 1 or "-fsanitize=address,undefined" not in command
             or "-fno-sanitize-recover=all" not in command):
         raise ValueError("Bluetooth host recipe changed")
     with tempfile.TemporaryDirectory() as out:
-        source = render(worker.read_text(), (BT/"QbtTty.c").read_text(), (BOARD/src).read_text())
+        source = render(worker.read_text(), (bt/"QbtTty.c").read_text(), (board/src).read_text(), staged=board != BOARD)
         (Path(out)/"worker.cpp").write_text(source)
         run = command.replace(src, '"$OUT/worker.cpp"')
-        sp.run(["bash", "-euo", "pipefail", "-c", run], cwd=BOARD, env=dict(os.environ, OUT=out), check=True)
+        sp.run(["bash", "-euo", "pipefail", "-c", run], cwd=board, env=dict(os.environ, OUT=out), check=True)
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    main(Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else BOARD)

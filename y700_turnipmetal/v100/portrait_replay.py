@@ -28,7 +28,7 @@ KEYS=('geometry_cases','surface_cases','protocol_cases','active_plane_pairs_copi
       'geometry_mismatches','surface_mismatches','protocol_mismatches','other_mismatches')
 def sha(path):return hashlib.sha256(path.read_bytes()).hexdigest()
 
-PIN='4c19514fc7847b5dd0d81e6828c0347e28923fb3'
+PIN=tomllib.loads((HERE / 'inputs.toml').read_text())['system']['commit']
 def reference(system,out):
     # Compile the unmodified encoder geometry header from the actual fixed Git tree.
     # The board header generator reads only public configuration; no FW bytes or hardware.
