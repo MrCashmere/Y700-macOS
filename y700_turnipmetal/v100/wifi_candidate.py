@@ -49,7 +49,9 @@ def stage(root, system, out):
     pin = tomllib.loads((HERE/'inputs.toml').read_text())['system']['commit']
     target = out / 'y700-macos'
     target.mkdir(parents=True)
-    paths = ['drivers/soc/wifi', 'drivers/common/include', 'tests/host-tests.toml',
+    paths = ['drivers/soc/wifi', 'drivers/common/include', 'drivers/common/irq',
+             'drivers/common/smmu', 'drivers/common/log', 'drivers/common/network/include',
+             'tests/host-tests.toml', 'tools/build-support/drivers.py', 'LICENSES',
              'tools/build-support/wifi-kexts.py', 'LICENSE', 'NOTICE']
     data = sp.check_output(['git', '--no-replace-objects', '-C', system, 'archive', pin, '--', *paths])
     with tarfile.open(fileobj=io.BytesIO(data)) as archive:
@@ -62,6 +64,12 @@ def stage(root, system, out):
         file.parent.mkdir(exist_ok=True, parents=True)
         file.write_bytes(sp.check_output(['git', '--no-replace-objects', '-C', root, 'show', BASE+':y700-macos/'+name]))
     verify_airlink(wifi)
+    # Match drivers.py's IOKit/network include ordering. The public SDK's
+    # reserved slots differ from the network family used by the 26C91 KC.
+    network = target/'drivers/common/network/include'
+    if ('__PRIVATE_SPI__' not in (network/'IONetworkController.h').read_text() or
+            'void enable(' not in (target/'drivers/common/irq/Sm8750Irq.h').read_text()):
+        raise ValueError('missing paired network or IRQ interfaces')
     p=wifi/DRIVER
     old=p.read_text();fn=function(old,SEND)
     if fn.count(OLD)!=1:raise ValueError('changed FC mbuf header path')
