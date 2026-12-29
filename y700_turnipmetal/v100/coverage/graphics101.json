@@ -1,0 +1,78 @@
+{
+  "vertex": {
+    "assertions": 1271,
+    "mismatches": 0
+  },
+  "heap": {
+    "assertions": 720,
+    "mismatches": 0
+  },
+  "vertex_original": {
+    "assertions": 1271,
+    "mismatches": 338
+  },
+  "nir_vm_hwm_kib": {
+    "32x0": {
+      "old": [
+        1804,
+        1964,
+        1804
+      ],
+      "new": [
+        1816,
+        1900,
+        1776
+      ],
+      "serialized_bytes": 1676,
+      "sha256": "0563497259d30b8903d3a6dc47a7a90814228ec6039df53f649a69dacf2ed39c"
+    },
+    "128x16": {
+      "old": [
+        2392,
+        2320,
+        2292
+      ],
+      "new": [
+        1984,
+        2100,
+        2032
+      ],
+      "serialized_bytes": 6288,
+      "sha256": "289985119168833c2c14cce9ec5b1228ddb41530b5c5ab12ccf0cafb5f3bf8fb"
+    },
+    "512x64": {
+      "old": [
+        7984,
+        8068,
+        7948
+      ],
+      "new": [
+        2644,
+        2764,
+        2596
+      ],
+      "serialized_bytes": 23184,
+      "sha256": "9dd10cfc9d8e46ff8f79ced7bca5ee880a05e57b9053eba0f65630b2cd0260cb"
+    },
+    "3000x800": {
+      "old": [
+        404996,
+        405156,
+        405272
+      ],
+      "new": [
+        8324,
+        8184,
+        8184
+      ],
+      "serialized_bytes": 173456,
+      "sha256": "7dcd1b52c332891f34071c51141266a41d0ac635c4bc32f0e9bb887208448bb0"
+    }
+  },
+  "scope": {
+    "host": "Linux x86_64, GCC 14.2.0; no device",
+    "vertex_heap": "production-source CPU replay, RAM adapter, ASan+UBSan (LSan disabled in ptraced sandbox)",
+    "nir": "release build for timing-independent memory comparison, Linux /proc/self/status VmHWM through the real pass; three independent processes per variant, alternating order",
+    "unchanged": "paired system/GPU/Mesa pins and versions untouched"
+  }
+}

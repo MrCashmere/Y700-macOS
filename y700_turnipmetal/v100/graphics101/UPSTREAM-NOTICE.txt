@@ -1,0 +1,49 @@
+SPDX-License-Identifier: BSD-2-Clause-Patent
+
+TurnipMetal: Apple's Metal on Qualcomm Adreno GPUs
+Copyright (c) 2026 yzddmr6 and contributors
+
+This project is not affiliated with Apple, Qualcomm or the Mesa project.
+It contains and distributes no Apple files.
+
+Licences
+  Original code                    BSD-2-Clause-Patent
+  kernel, tests/kernel             MIT
+  Mesa patches                     MIT
+  tools/Dockerfile                 GPL-2.0-only
+The SPDX identifier in each file is authoritative. LICENSES/ holds the text
+of every identifier used in this repository.
+
+Third-party sources
+  The backend and the shader compiler build Mesa (MIT)
+  410402205e4a54f6b596f30afbfa48903b2a574b from
+  https://gitlab.freedesktop.org/mesa/mesa (pins/mesa.lock.toml) with the
+  series in mesa (MIT, as the Mesa files). Three of its patches take
+  changes, each with an Origin: line naming its source: 0006 from
+  lenzhang/UniXNU-xiaomipad8pro
+  2438556c77c90c22c7b76e57eb8b40c44b35f1af (Leo Zhang), 0007 and 0010 from
+  Droid-VM/UniXNU 527b8b7a31192df14b96d10a70c339845ed2cd12 (HuJK), and 0007
+  also from Thxsry/unixnu-elden 07f558214c57ed651e75227e763ea5b6a12387c5
+  (Thxsry).
+  The shader compiler contains the bitcode reader of LLVM 21.1.8
+  (Apache-2.0 WITH LLVM-exception), built unchanged from the release
+  archives in pins/metal-compiler.lock.toml.
+
+  kernel/ArmSmmu4K is UniXNU/ArmSmmu4K
+  3ba92451bd44bb742d11758fbfcd3a446ecad685 (MIT, kernel/ArmSmmu4K/LICENSE):
+  ArmSmmu4K.h, ArmSmmu4KContext and the TLB maintenance of
+  ArmSmmu4KProgram. ArmSmmu4KPaged is this repository's (MIT).
+  The rest of kernel grew on Shad0w23333/Adreno830
+  1a1321056ffc5428ae925f4680093718b46ca7c2 (MIT), the hardware driver, whose
+  layers above the ring and the contexts it replaces.
+
+Build inputs
+  tools/Dockerfile (adapted from third_party/macos/kit/Dockerfile of
+  yzddMr6/GunyahVM a90a5b4c23aebd424a610b21885f22680b2b2695, GPL-2.0-only)
+  builds the container image with LLVM 21, apple-libtapi 1600.0.11.8
+  (Apache-2.0 with LLVM exception), apple-libdispatch (Apache-2.0),
+  cctools-port 1035.1.102-ld64-957.1 (APSL-2.0) and the
+  apple-platform-rs/apple-codesign 0.29.0 release binary
+  (2312b1e5bd77322c019613e0ca624e222c6c6e08, MPL-2.0; its COPYING lists the
+  licences of the bundled crates). The upstream trees and the image built
+  from them are external inputs.

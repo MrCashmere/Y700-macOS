@@ -1,0 +1,45 @@
+{
+  "base": "ccfdb6065efaf92800ea349ca9f4d16937202f92",
+  "upstream": "20f51840c8c2849e208c6e60def9065c5ec51d14",
+  "driver": {
+    "driver/Device.mm": [
+      "69685c4638d4ec49463e9a8452480fbb64a5be250d7cb354730c5c8706d75510",
+      "98361dfaceb7eb7ba92c520f32c2d65ba9b7fd7daaa66c073f962b1b4622ab4b"
+    ],
+    "driver/Draws.mm": [
+      "a4c10e9f2963d30e0b5c9d8fe3d50979f9cf5ef7c40910f3063b746aa2704c14",
+      "7d183a2e6ce553d56610701c380f007731c20abff01fbbb0c5c7a3cb23659231"
+    ],
+    "driver/Heap.mm": [
+      "4ebadbd68bc2324d82b0e4c088273464cc6a7ab4b314a25b019897029235b034",
+      "8a873b3402373846ec0e119f3efa718075f4eff62332cca66e61a1e466981f79"
+    ],
+    "driver/Pipeline.h": [
+      "b6e1d6e3d3f5e716954c407c134658d4d57e0ef3320dd89e652b67e5d257975d",
+      "b438e87c9bd441a11508d0e1ce50a16b762b5084ddbda9dbd6441c9e123a4f9d"
+    ],
+    "driver/Pipeline.mm": [
+      "3029c918acd14dca75cf1f072f8493a4bfcd5b758105c8c44303cae4072b8b74",
+      "9e1489b673ded4903cb1ba9cf5111f630fba689e97f853fb11b0697af5ca192f"
+    ],
+    "driver/Texture.h": [
+      "33ff5382f6a448ea86ceb6ae929c54d5b05175407d34234f07be041e74d13ee5",
+      "54f276abcb345f610211f52e9ea9a51f5d620ed1258e4d54db6804ed4ae7ce36"
+    ],
+    "driver/Texture.mm": [
+      "4b189dd52cb617fd62298828fe48da0011c1cb334ce32620014797a4122216e5",
+      "8a81f1d67a39dc901d26dea26fef5f2a5756c96f933c8b24b9d75e909333de67"
+    ],
+    "driver/Transfers.mm": [
+      "68c1d849e91d34621c4117dd8c40cc4ae6ca5f65d6627d2ef8d3e7bae494fe53",
+      "cc129d6e51a0e57df70f42fc6d8f9754bdf32bfbb450a1a6ae74f53086fee2ce"
+    ]
+  },
+  "payloads": {
+    "0058-nir-copy_prop_vars-Free-the-copies-of-a-branch-with-.patch": "95272f16a01f66b33231db75858ff9969b4e0dff9a77b9052b8032ec623bf0c3",
+    "0059-nir-copy_prop_vars-Clone-only-what-a-write-can-reach.patch": "311b4a4669c109ea0974339578f52def087fd747b763efe198db6e2dca0e588c",
+    "heap.patch": "3c868d086a4a7e8a8e2470495b9b66c7b1434d019707cb5e5ba4baf1bbe9c13d",
+    "vertex.patch": "6eb152399edb9540dc92c1248b8585003dfc1ccf7eba04d24cc513c2970a9bb8"
+  },
+  "existing_fc_empty_work_sha256": "683097af33a62c54a1668505fafb4e2309e930db26e14c4ba998ee39c3ecb506"
+}

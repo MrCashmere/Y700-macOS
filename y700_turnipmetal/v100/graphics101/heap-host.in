@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
+// Source sections supplied by replay.py retain TurnipMetal's BSD-2-Clause-Patent.
+// This heap adapter is RAM, not Vulkan or a device-level alignment simulator.
+#include <algorithm>
+#include <array>
+#include <cassert>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <deque>
+#include <map>
+#include <limits>
+#include <vector>
+using NSUInteger=size_t;
+constexpr unsigned MTLTextureTypeTextureBuffer=9;
+struct MTLSize { NSUInteger width; };
+struct MTLTextureDescriptor { NSUInteger width, pixelFormat, resourceOptions; };
+namespace format {
+struct Format { NSUInteger blockBytes; };
+Format info(NSUInteger bits){return {bits};} // positive fixtures provide bytes/texel
+}
+struct Heap;
+struct AdrenoBuffer { std::vector<uint8_t> *host; NSUInteger _heapOffset, _heapBytes; bool occupied; Heap *_heap=nullptr; };
+struct AdrenoTexture {
+    AdrenoBuffer *_buffer=nullptr,*buffer=nullptr; NSUInteger bufferOffset=0;
+    struct {unsigned type;NSUInteger pixelFormat;} _shape{};
+    Heap *_heap=nullptr;bool _parent=false,aliasable=false; NSUInteger _heapOffset=0,_heapBytes=0;
+    static void release(AdrenoBuffer *b);
+    void makeAliasable(){@ALIAS@
+}
+};
+@BYTES@
+struct Range{NSUInteger offset,bytes;};struct MTLSizeAndAlign{NSUInteger size,align;};
+using BOOL=bool;constexpr BOOL YES=true,NO=false;constexpr NSUInteger nowhere=SIZE_MAX;
+constexpr NSUInteger bufferAlignment=@ALIGNMENT@;
+@ALIGN@
+struct Heap {
+    NSUInteger _size=16384;
+    std::vector<uint8_t> bytes=std::vector<uint8_t>(_size,0xd3);
+    std::map<const void*,Range> _live;
+    std::deque<AdrenoBuffer> buffers;std::deque<AdrenoTexture> textures;
+    template<class F> void gaps(F visit){@GAPS@
+    }
+    NSUInteger place(AdrenoBuffer*resource,MTLSizeAndAlign size,NSUInteger offset){@PLACE@
+    }
+    void vacate(const void*resource){@ERASE@
+    }
+    static MTLSizeAndAlign sizeOf(NSUInteger length){@SIZE@
+    }
+    AdrenoBuffer *alloc(NSUInteger n,NSUInteger options,NSUInteger off) {
+        assert(options<=1);
+        buffers.push_back({&bytes,0,0,true});auto*b=&buffers.back();
+        if(place(b,sizeOf(n),off)==nowhere){buffers.pop_back();return nullptr;}return b;
+    }
+    AdrenoTexture *view(AdrenoBuffer*b,MTLTextureDescriptor*d,NSUInteger off,NSUInteger row) {
+        if(!b)return nullptr;
+        assert(row<=b->_heapBytes);textures.emplace_back();auto&t=textures.back();t.buffer=t._buffer=b;t.bufferOffset=off;
+        t._shape={MTLTextureTypeTextureBuffer,d->pixelFormat};return &t;
+    }
+    AdrenoTexture *make(MTLTextureDescriptor *descriptor,NSUInteger offset){@ALLOC@
+    }
+};
+void AdrenoTexture::release(AdrenoBuffer *b){assert(b->occupied);b->_heap->vacate(b);b->occupied=false;}
+struct Transfers{
+    struct Origin{NSUInteger x;};
+    struct Place{AdrenoTexture *texture;Origin origin;};
+    struct Rows{AdrenoBuffer*buffer;NSUInteger offset;};
+    static void copy(AdrenoBuffer*a,NSUInteger ao,AdrenoBuffer*b,NSUInteger bo,NSUInteger n) {
+        assert(ao<=a->_heapBytes&&n<=a->_heapBytes-ao && bo<=b->_heapBytes&&n<=b->_heapBytes-bo);
+        std::memmove(b->host->data()+b->_heapOffset+bo,a->host->data()+a->_heapOffset+ao,n);
+    }
+    static bool write(const Rows&,const Place&,MTLSize);
+    static bool read(const Place&,const Rows&,MTLSize);
+};
+@TEXELS@
+bool Transfers::write(const Rows&source,const Place&destination,MTLSize size){@WRITE@}
+bool Transfers::read(const Place&source,const Rows&destination,MTLSize size){@READ@}
+int main(){
+    unsigned checks=0,errors=0;auto ck=[&](bool b){++checks;errors+=!b;};
+    for(size_t pixel:{1u,2u,4u,8u,16u})for(size_t width:{1u,31u,257u})
+    for(size_t options:{0u,1u})for(size_t pos:std::array<size_t,2>{256,SIZE_MAX}){
+        Heap h;MTLTextureDescriptor d{width,pixel,options};
+        MTLTextureDescriptor guard{1,1,options};auto*prefix=h.make(&guard,pos==SIZE_MAX?SIZE_MAX:0);ck(prefix && prefix->_heapOffset==0);
+        size_t off=256,b=width*pixel,aligned=(b+255)/256*256;AdrenoTexture*t=h.make(&d,pos);
+        ck(t && t->_heap==&h && t->_heapOffset==off && t->_heapBytes==aligned);
+        auto*neighbor=h.make(&d,pos==SIZE_MAX?SIZE_MAX:off+aligned);
+        ck(neighbor && neighbor->_heapOffset==off+aligned);
+        std::vector<uint8_t> src(b+38),out(b+43,0xac),wantHeap(h.bytes),wantOut(out);
+        for(size_t k=0;k<src.size();k++){src[k]=static_cast<uint8_t>(37*k+options);}
+        AdrenoBuffer from{&src,0,src.size(),true},to{&out,0,out.size(),true};
+        size_t origin=width>1?1:0,n=width-origin,span=n*pixel;
+        std::copy_n(src.begin()+7,span,wantHeap.begin()+off+origin*pixel);
+        std::copy_n(src.begin()+7,span,wantOut.begin()+13);
+        Transfers::Place place{t,{origin}};ck(Transfers::write({&from,7},place,{n}));
+        ck(h.bytes==wantHeap);ck(Transfers::read(place,{&to,13},{n}));ck(out==wantOut);
+        AdrenoTexture sibling=*t;sibling._parent=true;sibling.makeAliasable();
+        ck(sibling.aliasable && t->_buffer->occupied);
+        t->makeAliasable();ck(t->aliasable && !t->_buffer->occupied && h._live.size()==2);
+        auto reused=h.make(&d,pos);ck(reused && reused->_heapOffset==off && reused->_heapBytes==aligned && h._live.size()==3);
+        // Subviews of an external buffer have a nonzero base distinct from the texel origin.
+        AdrenoTexture external=*reused;external._heap=nullptr;external.buffer=&from;external._buffer=&from;external.bufferOffset=7;
+        std::fill(out.begin(),out.end(),0xac);wantOut=out;std::copy_n(src.begin()+7+origin*pixel,span,wantOut.begin()+13);
+        ck(Transfers::read({&external,{origin}},{&to,13},{n}));ck(out==wantOut);
+    }
+    std::printf("{\"assertions\":%u,\"mismatches\":%u}\n",checks,errors);return errors?1:0;
+}

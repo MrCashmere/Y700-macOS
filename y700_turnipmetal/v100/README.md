@@ -138,3 +138,7 @@ USB后续独立审查发现长gap未满环倒退会虚增写游标，实际旧�
 ### 最后源代码阶段验收
 
 [最终实际aggregate 与唯一USB后续源差异、逐组日志摘要](coverage/final-aggregate.json)；[目标构建准入与不能盲搬的逐功能矩阵](NEXT_TARGET.md)。stage21完整54组EXIT0，独立审查明确发现的USB旧回归在stage22独立修复（两组通过，源清单其余不变），保留原失败记录。原生产默认check.sh原样退出0。无目标SDK、driver-contract、可刷系统镜像或真机成功声明。
+
+### 独立 TurnipMetal 增量：堆、顶点和 NIR
+
+[三项源码回移与离线对照](GRAPHICS_101.md)：不切换配对版本。普通 `--metal4-out` 复跑顶点和堆纹理；NIR 的两次完整主机库构建可按需单独运行。

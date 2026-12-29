@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
+// Generated sections retain TurnipMetal's BSD-2-Clause-Patent license.
+#include <algorithm>
+#include <array>
+#include <bit>
+#include <cassert>
+#include <cstdio>
+#include <cstdint>
+#include <span>
+#include <vector>
+using VkFormat=unsigned;using VkDeviceSize=uint64_t;
+constexpr unsigned VK_VERTEX_INPUT_RATE_VERTEX=0,VK_VERTEX_INPUT_RATE_INSTANCE=1,MTLVertexStepFunctionPerVertex=1,MTLVertexStepFunctionConstant=0;
+constexpr uint32_t MTLBufferLayoutStrideDynamic=~0u;
+struct VkVertexInputAttributeDescription{uint32_t location,binding,format,offset;};
+struct VkVertexInputBindingDescription{uint32_t binding,stride,rate;};
+struct VkVertexInputBindingDivisorDescription{uint32_t binding,divisor;};
+struct MTLVertexAttributeDescriptor{uint32_t format=1,bufferIndex=0;uint64_t offset=0;};
+struct MTLVertexBufferLayoutDescriptor{uint32_t stepFunction=1,stepRate=1,stride=16;};
+struct MTLVertexDescriptor{std::array<MTLVertexAttributeDescriptor*,32> attributes;std::array<MTLVertexBufferLayoutDescriptor*,31> layouts;};
+namespace shader {struct CompiledStage{uint32_t vertexAttributes,floatAttributes;};}
+namespace format {unsigned vertex(unsigned f,unsigned){return f;}}
+template<class F>void forEachBit(uint32_t bits,F fn){for(;bits;bits&=bits-1)fn(std::countr_zero(bits));}
+@BUFFERS@
+@INPUT@
+namespace adreno {
+struct Memory{uint64_t address,bytes;};
+struct Capture{std::array<Memory,32> memory{};std::array<uint64_t,32> strides{};};
+void bindVertexBuffers(Capture& c,uint32_t start,std::span<const Memory> m,const uint64_t*s){
+    assert(start+m.size()<=32);std::copy(m.begin(),m.end(),c.memory.begin()+start);std::copy_n(s,m.size(),c.strides.begin()+start);
+}}
+constexpr int UnitVertex=1;int bit(int x){return 1<<x;}
+struct BoundBuffer{uint64_t addr=0,sz=0;uint32_t stride=0;void*memory=nullptr;uint64_t address()const{return addr;}uint64_t bytes()const{return sz;}};
+struct Args{std::array<BoundBuffer,31> slots{}; const BoundBuffer&buffer(unsigned i)const{return slots.at(i);}};
+struct Draws{Args*_vertex;adreno::Capture _commands{};void use(void*,int,bool){}void bindVertexBuffers(const VertexBuffers&);};
+@DRAW@
+bool plan(MTLVertexDescriptor*d,shader::CompiledStage v,VertexInput&i,VertexBuffers&b){@PLAN@}
+struct GuardPipeline{struct { bool shifted; }_vertexBuffers;};
+struct GuardCommands{struct { bool work; }_layout;};
+bool indirect(const GuardPipeline *_pipeline,const GuardCommands *commands){(void)_pipeline;(void)commands;@ICB@ return true;}
+int main(){
+  unsigned checks=0,errors=0;auto ck=[&](bool ok){++checks;errors+=!ok;};
+  std::array<MTLVertexAttributeDescriptor,32>a{};std::array<MTLVertexBufferLayoutDescriptor,31>l{};
+  MTLVertexDescriptor desc{};for(unsigned i=0;i<a.size();i++)desc.attributes[i]=&a[i];for(unsigned i=0;i<l.size();i++)desc.layouts[i]=&l[i];
+  constexpr uint64_t capacity=17000,between=1ull<<20;Args args;
+  for(unsigned i=0;i<31;i++)args.slots[i]={between*(1+i),capacity,16+i,nullptr};
+  std::array<std::array<uint8_t,capacity>,31> ram{};
+  for(unsigned slot=0;slot<31;slot++)for(size_t i=0;i<capacity;i++){ram[slot][i]=uint8_t((97*slot+i)%251u);}
+  for(unsigned split:{0u,1u,2u})for(uint32_t start:{0u,2u,4094u,4095u,4096u,4097u,8192u})for(unsigned draw=0;draw<2;draw++){
+    // Same or separate Metal source, including dynamic stride; draw 2 uses different bindings.
+    const std::array<uint32_t,4> off={0,start,start+1,start+4096};
+    const std::array<unsigned,4> sources={3,3,split==1?7u:3u,split==2?10u:3u};
+    for(unsigned i=0;i<4;i++){a[i]={1,sources[i],off[i]};}
+    l[3].stride=MTLBufferLayoutStrideDynamic;l[7].stride=16;l[10].stride=20;
+    for(unsigned i:{3,7,10}){args.slots[i].addr=between*(1+i)+draw*32;args.slots[i].sz=capacity-draw*32;}
+    VertexInput in;VertexBuffers b{};ck(plan(&desc,{15,0},in,b));ck(in.attributes.size()==4);
+    Draws d{&args};d.bindVertexBuffers(b);
+    for(auto attr:in.attributes){
+        unsigned i=attr.location,src=sources.at(i);auto m=d._commands.memory.at(attr.binding);
+        uint64_t original=between*(1+src),want=off.at(i)+draw*32;
+        // Do not apply an illegal hardware offset, even for the old side; count rejection.
+        ck(attr.offset<=4095);ck(m.address+attr.offset==original+want);ck(m.address+m.bytes==original+capacity);
+        bool ok=attr.offset<=4095 && m.address+attr.offset>=original && m.address+attr.offset-original<capacity;
+        uint64_t stride=d._commands.strides.at(attr.binding),wantedStride=src==3?args.slots[src].stride:l[src].stride;
+        for(unsigned vertex:{0u,1u,7u}){
+          uint64_t addr=m.address+attr.offset+vertex*stride,bank=addr/between,index=addr%between;
+          bool valid=ok && bank>=1 && bank<=31 && index<capacity;
+          ck(valid && ram[bank-1][index]==uint8_t((97*src+want+vertex*wantedStride)%251u));
+        }
+        ck(stride==wantedStride);
+    }
+  }
+  // All 31 Metal slots reserved; the only spare is Vulkan 31. Valid 32 locations.
+  for(unsigned i=0;i<31;i++){a[i]={1,i,0};} a[31]={1,30,8192};
+  VertexInput in;VertexBuffers b{};ck(plan(&desc,{~0u,0},in,b));ck(in.attributes.size()==32);
+  bool spare=false;for(auto x:in.attributes)if(x.location==31)spare=x.binding==31&&x.offset<=4095;ck(spare);
+  for(bool exists:{false,true})for(bool shifted:{false,true})for(bool work:{false,true}){
+      GuardPipeline p{{shifted}};GuardCommands c{{work}};
+      ck(indirect(exists?&p:nullptr,&c)==!(exists&&shifted&&work));
+  }
+  std::printf("{\"assertions\":%u,\"mismatches\":%u}\n",checks,errors);return errors?1:0;
+}

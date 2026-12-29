@@ -93,7 +93,9 @@ public:
     body = edit(body, 'return _bufferCount;', 'return _limits.buffers;')
     body = edit(body, 'i < _bufferCount ?', '_limits.buffer(i) ?')
     tab.write_text(body)
-    return [args,tab]+[d/n for n in ('MetalRange.h','TextureViewPool.mm','CounterHeap.mm',
+    import graphics101
+    graphics101_units = graphics101.stage(t)
+    return graphics101_units+[args,tab]+[d/n for n in ('MetalRange.h','TextureViewPool.mm','CounterHeap.mm',
                          'CommandBuffer4.mm','ComputeEncoder4.mm','RenderEncoder4.mm')]
 
 
@@ -106,3 +108,5 @@ def exercise(t,out,cxx):
     replay(t, out, cxx)
     import metal4_descriptor_replay
     metal4_descriptor_replay.exercise(t,out,cxx)
+    from graphics101 import replay as graphics_replay
+    graphics_replay.exercise(t, out, cxx)
