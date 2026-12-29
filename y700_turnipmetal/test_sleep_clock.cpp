@@ -107,6 +107,9 @@ static void pump(uint64_t now) {
     auto &c=session.contract;
     const unsigned wakes=(pass>=4)+(pass>=8)+(pass>=10)+(pass>=11);
     expect(y700charge.inputGeneration==original+wakes,"wrong wake count");
+    expect(session.reserveAfterWake == (pass==4 || pass==8 || pass==10),
+           "reserve reset must follow a genuine wake, not a scheduling delay or a PMIC restart");
+    session.reserveAfterWake = false; // emulate a successful sample in the next loop
     if (pass==11) {
         expect(session.pd==generation && session.subscribe && !session.port.in_flight &&
                resets[1]==2 && resets[2]==2,"PMIC restart did not supersede wake");

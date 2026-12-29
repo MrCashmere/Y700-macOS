@@ -96,6 +96,14 @@ static void signal() {''')
 
 def power_source(s, *, idle=False):
     s = sleep_clock(s)
+    # Only the GLINK worker owns both the session and the published samples.
+    # Carry a wake to the first accepted sample, even through a rejected batch.
+    s = once(s, 'struct Session {', 'struct Session {\n    bool reserveAfterWake;')
+    s = once(s, '                session.model.wake();',
+             '                session.model.wake();\n                session.reserveAfterWake = true;')
+    publish = '    bool valid = publish(runtime.service, b, session.contract, view, now);'
+    s = once(s, publish, '    view.afterWake = session.reserveAfterWake;\n' + publish +
+             '\n    if (valid) session.reserveAfterWake = false;')
     if idle:
         s = '#include "DockInputs.h"\n#include "DockRoute.h"\n#include "UsbRoute.h"\n'+s
         s = once(s, 'static void wakeWorker()', '#include "DockIdle.inc"\nstatic void wakeWorker()')

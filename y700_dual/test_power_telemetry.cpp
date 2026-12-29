@@ -358,6 +358,32 @@ static void announcements() {
     assert(flag("AppleRawExternalConnected") && !published->external && published->warn && !published->critical);
     assert(getPMRootDomain()->emergencies==low+3);
     puts("PASS offline 3% to 2%, independent weak 2% crossing and latched reserve");
+#ifdef Y700_DIRECT_TELEMETRY
+    // No time before a wake counts towards the new weak-supply window.
+    put(b,PbmCurrent,1500000);
+    const uint64_t start=100000;
+    view.afterWake=true;
+    sample(start,1);
+    assert(published->external && !published->critical && !published->warn);
+    view.afterWake=false;
+    sample(start+kDrainSettleMs-1,1);
+    assert(published->external && !published->critical);
+    view.afterWake=true;
+    sample(start+kDrainSettleMs,0);
+    view.afterWake=false;
+    sample(start+2*kDrainSettleMs-1,1);
+    assert(!published->critical && getPMRootDomain()->emergencies==low+3);
+    sample(start+2*kDrainSettleMs,1);
+    assert(published->critical && getPMRootDomain()->emergencies==low+4);
+    invalidate();
+    sample(start+2*kDrainSettleMs+1,1);
+    assert(published->external && !published->critical);
+    put(b,PbmUsbOnline,0);
+    view.afterWake=true;
+    sample(start+2*kDrainSettleMs+2,1);
+    assert(published->critical && !published->external && getPMRootDomain()->emergencies==low+5);
+    puts("PASS reserve reset after wake, stale telemetry and immediate offline emergency");
+#endif
     published->free(); published->release(); published=nullptr;
     puts("PASS 40 Hz battery burst, fresh readings, immediate dual input, charging, stale recovery and emergency");
 }

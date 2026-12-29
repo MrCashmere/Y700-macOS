@@ -108,6 +108,12 @@ def prepare(w:Path):
 
 def direct(w):
     """Extend only the staged, read-only I power source. Keep PBM and negotiated ratings intact."""
+    # The two direct-telemetry objects are rebuilt together. Carry the worker's
+    # wake flag in the internal view rather than adding a new kext export.
+    values = once((power/'PowerValues.h').read_text(), '    bool svooc = false;',
+                  '    bool afterWake = false;\n    bool svooc = false;')
+    with (w/'PowerValues.h').open('x') as stream:
+        stream.write(values)
     h = w/'Y700Supply.h'
     (w/'Y700DirectPower.h').write_bytes((here/'Y700DirectPower.h').read_bytes())
     h.write_text(once(h.read_text(), '#pragma once', '#pragma once\n#define Y700_DIRECT_TELEMETRY 1'))
@@ -117,6 +123,11 @@ def direct(w):
                            '    p.charging = p.online && !p.full && y700ChargeActive(b,view);\n'))
     source = w/'PowerSource.cpp'
     text = once(source.read_text(), 'y700Input(b,c,now)', 'y700Input(b,c,now,view)')
+    # Upstream 1675322. A suspended interval is no evidence that the same
+    # weak adapter continued to discharge this pack. Do not synthesize a
+    # detach, suppress offline emergencies or modify any charger policy.
+    marker = '        const auto r = erhaipower::reserve(reserveState, p, now);'
+    text = once(text, marker, '        if (view.afterWake) reserveState = {};\n' + marker)
     text = once(text, 'setBatteryInstalled(v[PbmPresent] != 0);', 'setBatteryInstalled(v[PbmPresent] == 1);')
     text = once(text, 'OSDictionary *telemetry = OSDictionary::withCapacity(5);',
                 'OSDictionary *telemetry = OSDictionary::withCapacity(6);')

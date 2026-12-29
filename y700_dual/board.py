@@ -144,7 +144,7 @@ void repeaterMode(bool host)
     print('PASS Y700 DWC3 endpoint shutdown, parent registration and E boot flags')
 
 
-def supply(w,k,cc,opts):
+def stage_supply(w):
     import power_telemetry
     power_telemetry.prepare(w)
     cfg=board['power']
@@ -223,6 +223,11 @@ extern "C" void y700_port_status(unsigned,unsigned);''')
            '''    if (c.status_valid || !c.linked || c.quarantined || !c.initialized)
         __atomic_store_n(word, UsbcPresence::next(*word, c.status_valid, c.connected), __ATOMIC_RELEASE);''')
     (w/'ErhaiPower.cpp').write_text(s)
+    return s
+
+
+def supply(w,k,cc,opts):
+    stage_supply(w)
     include=[w,here,power/'protocol',power,power/'Sm8750Power']
     target=k/'ErhaiPower'
     for f in ('ErhaiPower','PowerSource'):

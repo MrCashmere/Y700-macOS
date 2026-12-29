@@ -166,6 +166,8 @@ def stage(args, folder):
     touch=touch_candidate.stage(ROOT,args.system,folder/'fc_touch')
     import pen_charger_candidate
     pen_charger=pen_charger_candidate.stage(ROOT,args.system,folder/'fc_pen_charger')
+    import power_candidate
+    power_candidate.stage(folder/'fc_power')
     import sensor_candidate
     sensor=sensor_candidate.stage(ROOT,args.system,folder/'fc_sensor')
     # Preserve third-party provenance even in isolated source directories.
@@ -177,6 +179,7 @@ def stage(args, folder):
     if args.mesa: extract(args.mesa,'mesa',folder/'mesa',('include','docs/license.rst'))
     (folder/'candidate.json').write_text(json.dumps({
         'status':'source-only; not bootable or device validated',
+        'fc_power': {file: digest(folder/'fc_power'/file) for file in ('ErhaiPower.cpp','PowerSource.cpp','PowerValues.h')},
         'inputs':PINS,'fc_video_decoder_sha256':digest(vpu/'VideoSession.h'),'fc_video_vt_sha256':digest(vpu/'vt/Sm8750VideoVTHost.cpp'),'fc_video_spare_policy_sha256':digest(vpu/'vt/SpareSurfaceCredits.h'),'fc_audio_volume_sha256':digest(audio/'OutputVolume.h'),'fc_audio_amplifier_sha256':digest(audio/'Aw88261.cpp'),'fc_camera_stream_sha256':digest(camera/'CameraStream.h'),'fc_touch_driver_sha256':digest(touch),'fc_touch_pen_deadline_sha256':digest(touch.parent/'FcPenRange.h'),'fc_pen_charger_sha256':digest(pen_charger/'PenChargerSession.h'),'fc_sensor_watch_sha256':digest(sensor),'fc_sensor_wake_sha256':digest(sensor.parent/'FcSensorWake.h'),'fc_wifi_driver_sha256':digest(wifi/'Sm8750Wifi/Sm8750Wifi.cpp'),'fc_ufs_queue_sha256':digest(ufs/'UfsAsyncQueue.h'),'fc_ufs_driver_sha256':digest(ufs/'NativeUfs.cpp'),'fc_ufs_lease_sha256':digest(ufs/'StorageVote.h'),'memoryless': {file: digest(t/file) for file in ('driver/MemorylessPool.h','driver/Device.mm')},
         'metal4_candidate':{p.relative_to(t).as_posix():digest(p) for p in metal4_units},'gpu_abi_sha256':digest(t/'gpu_abi.h'),
         'shader_abi_sha256':digest(t/'shader_abi.h'),
@@ -250,6 +253,8 @@ def check(args,d):
         HERE/'haptic-pair.cpp','-o',d/'haptic-pair.o')
     import metal4
     metal4.exercise(t,d,cxx)
+    import power_candidate
+    power_candidate.exercise(d/'fc_power',d/'fc-power-tests')
     import radio
     radio_out=d/'fc-radio-tests';radio_out.mkdir()
     try:radio.check(ROOT/'y700-macos',s,radio_out,cxx,d/'fc_bluetooth/y700-macos/drivers/soc/bluetooth')
