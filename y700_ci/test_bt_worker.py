@@ -8,7 +8,6 @@ import tomllib
 
 HERE = Path(__file__).resolve().parent
 BOARD = HERE.parent/"y700-macos"
-BT = BOARD/"drivers/soc/bluetooth"
 
 
 def part(source, start, end):

@@ -112,6 +112,17 @@ def stage(args, folder):
     rig.write_text(body.replace(init,'        CHECK(!current()); current()=this;').replace(fini,
         '    ~Rig() {rings.stop();while(HostRunCalls(true)) {} surfaces().clear(); '
         'while(HostRunCalls(true)) {} HostShutdown(); CHECK(current()==this); current()=nullptr;}'))
+    # The never-idle desktop fixture repeats the same immutable command.
+    # Reallocating its BO on each submission exhausted the model's 65,536
+    # handles before slower clients could run. Leave the scheduler, timing,
+    # depth and per-client assertions unchanged.
+    rings = s/G/'tests/a830-rings.cpp'
+    body = rings.read_text()
+    anchor = '    std::list<Client> clients;'
+    busy = 'while(rig.onRing(A830Rings::Desktop)<2)server.submit(sq.handle,{{server.ib(3)}});'
+    if body.count(anchor)!=1 or body.count(busy)!=1: fail('changed A830 desktop fixture')
+    body = body.replace(anchor, '    const GpuIb desktopWork=server.ib(3);\n'+anchor)
+    rings.write_text(body.replace(busy,busy.replace('server.ib(3)','desktopWork')))
     import metal4
     metal4_units=metal4.stage(t)
     board = PINS['board']

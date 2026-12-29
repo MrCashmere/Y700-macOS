@@ -110,8 +110,8 @@ def direct(w):
     """Extend only the staged, read-only I power source. Keep PBM and negotiated ratings intact."""
     # The two direct-telemetry objects are rebuilt together. Carry the worker's
     # wake flag in the internal view rather than adding a new kext export.
-    values = once((power/'PowerValues.h').read_text(), '    bool svooc = false;',
-                  '    bool afterWake = false;\n    bool svooc = false;')
+    values = once((power/'PowerValues.h').read_text(), '};\n// How the source is classified',
+                  '    bool afterWake = false;\n};\n// How the source is classified')
     with (w/'PowerValues.h').open('x') as stream:
         stream.write(values)
     h = w/'Y700Supply.h'
