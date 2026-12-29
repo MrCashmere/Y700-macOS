@@ -1,0 +1,134 @@
+SPDX-License-Identifier: BSD-2-Clause-Patent
+Copyright (c) 2026 yzddMr6 and contributors.
+FC GC08A8 live recovery. Behavior reference: legion-y700-gen4-macos f09cba5.
+
+diff --git a/drivers/soc/camera/CameraPower.h b/drivers/soc/camera/CameraPower.h
+index 272becc..7b10c6c 100644
+--- a/drivers/soc/camera/CameraPower.h
++++ b/drivers/soc/camera/CameraPower.h
+@@ -141,6 +141,9 @@ class Session {
+     return r_.idOk;
+   }
+   void end() { powerDown(); }
++  // Only the sensor owns these rails and MCLK. Keep the receiving CAMSS,
++  // its SMMU mappings, bus votes and DMA buffers pinned after quarantine.
++  bool parkFrontSensor() { return !rear_ && sensorConstructed_ && releaseSensor(); }
+   const SensorResult &result() const { return r_; }
+   bool ownsTitan() const { return u_.titan; }   // TITAN_TOP was found collapsed and powered by this session
+   void assertReset()
+@@ -591,14 +594,20 @@ class Session {
+     return !stopHere(kStepId);
+   }
+
++  bool releaseSensor()
++  {
++    if (!sensorConstructed_) return true;
++    const bool ok = device().powerOff();
++    if (!ok) ++r_.offWarnings;
++    device().~EldenSensor();
++    sensorConstructed_ = false;
++    return ok;
++  }
++
+   void powerDown()
+   {
+     ops.step(kStepDown, "power down (reverse order, only what this level changed)");
+-    if (sensorConstructed_) {
+-      if (!device().powerOff()) ++r_.offWarnings;
+-      device().~EldenSensor();
+-      sensorConstructed_ = false;
+-    }
++    (void)releaseSensor();
+     busDown();
+     pinRestore(rear_ ? kPinRearMclk : kPinFrontMclk);
+     pinRestore(rear_ ? kPinRearReset : kPinFrontReset);
+diff --git a/drivers/soc/camera/CameraStream.h b/drivers/soc/camera/CameraStream.h
+index e14eb92..148284c 100644
+--- a/drivers/soc/camera/CameraStream.h
++++ b/drivers/soc/camera/CameraStream.h
+@@ -221,6 +221,7 @@ struct StreamResult {
+   uint8_t settle = 0;
+   unsigned tableWrites = 0, controlWrites = 0, phyWritten = 0, phySkipped = 0;
+   unsigned bufDone = 0, sof = 0, eof = 0, rupDone = 0, lateFrames = 0, polls = 0, staleBufDone = 0;
++  bool waitedForLateFrame = false, frontParked = false;
+   unsigned liveTargets = 0, liveDrained = 0;   // live DMA targets used; in-flight BUF_DONEs drained after loop exit
+   uint32_t topOr = 0, bufOr = 0, rxOr = 0, rdiOr = 0;
+   uint32_t preTop = 0, preBuf = 0, preRx = 0, preRdi = 0;   // the status words just before stream-on (then cleared)
+@@ -542,8 +543,12 @@ class Stream {
+       reportStream(ops, r_, opt.pattern, opt.gain);
+       down();
+     } else {
+-      // Keep the translating bank, tables, DMA lease, clocks and rails pinned.
+-      // No speculative clock/power teardown with unconfirmed bus ownership.
++      // The sensor is the producer. Its reset, MCLK and LDOs are independent
++      // of the quarantined receiver. This must never mark DMA safe to free.
++      if (opt.live && !rear_) {
++        r_.frontParked = s.parkFrontSensor();
++        ops.note("front camera parked=%u while DMA quarantined", r_.frontParked);
++      }
+       ops.note("dma quarantine sensor=%u pending=%u wm-stopped=%u bytes=%llu policy=live-dma-fence-v1", rear_ ? 1 : 2,
+                targetPending_, r_.wmStopped, (unsigned long long)r_.bytes);
+     }
+@@ -1378,6 +1383,15 @@ class Stream {
+         }
+       }
+       if (now >= frameDeadline_ || ((!opt.live || (opt.liveProbeFrames && !draining_)) && now >= deadline_)) {
++        // GC08A8 can stall after several good frames on wake. Allow one
++        // additional 100 ms per live stream, measured from the original
++        // deadline. Never extend a probe, first frame or a rear capture.
++        if (opt.live && !opt.liveProbeFrames && !rear_ && targetPending_ && r_.bufDone &&
++            !r_.waitedForLateFrame && now >= frameDeadline_ && now - frameDeadline_ < 100000) {
++          r_.waitedForLateFrame = true;
++          frameDeadline_ += 100000;
++          continue;
++        }
+         if (opt.live && targetPending_) quarantineDma();
+         ops.note("checkpoint step=320 sensor=%u event=timeout top=%08x buf=%08x rx=%08x rdi=%08x wm=%08x polls=%u", rear_ ? 1 : 2,
+                  top, buf, rx, rdi, ops.rd(wm + kWmCfg), r_.polls);
+diff --git a/drivers/soc/camera/Sm8750Camera.cpp b/drivers/soc/camera/Sm8750Camera.cpp
+index 74398e5..357211f 100644
+--- a/drivers/soc/camera/Sm8750Camera.cpp
++++ b/drivers/soc/camera/Sm8750Camera.cpp
+@@ -935,7 +935,7 @@ void Sm8750Camera::serveLive(uint32_t sensor, uint32_t antiBandingHz)
+   IOLockLock(gSequenceLock);
+   Work &k = gWork;
+   IOLockLock(gServeLock);
+-  const bool cancelled = gLiveStop || gSuspended;
++  const bool cancelled = gLiveStop || gSuspended || gHardwareUnsafe;
+   IOLockUnlock(gServeLock);
+   const StreamResult *result = nullptr;
+   if (!cancelled) {
+@@ -953,6 +953,16 @@ void Sm8750Camera::serveLive(uint32_t sensor, uint32_t antiBandingHz)
+   } else {
+     note("abi2 worker cancelled before hardware sensor=%u", sensor);
+   }
++  // No lock is held on behalf of a client while publishing properties.
++  // A stop queued before streaming never touched hardware.
++  const bool unsafe = result && (!result->cleanOff || result->failure == StreamFailure::guard ||
++                                  (result->fault.fsr & iova::kFsrFaults));
++  if (unsafe) {
++    setProperty("Y700CameraHardwareUnsafe", kOSBooleanTrue);
++    setProperty("Y700CameraLiveReady", kOSBooleanFalse);
++  }
++  if (result && (result->waitedForLateFrame || result->frontParked))
++    note("front camera frames=%u late=%u parked=%u", result->bufDone, result->waitedForLateFrame, result->frontParked);
+   IOLockLock(gServeLock);
+   gLiveStatus.cleanOff = !result || result->cleanOff;
+   gLiveStatus.failedStep = result ? uint32_t(result->failedStep) : 0;
+@@ -960,7 +970,7 @@ void Sm8750Camera::serveLive(uint32_t sensor, uint32_t antiBandingHz)
+   gLiveStatus.smmuFault = result ? result->fault.fsr & iova::kFsrFaults : 0;
+   gLiveStatus.aeSamples = result ? result->aeCount : 0;
+   gLiveStatus.state = !result || result->ok ? kSm8750CameraStopped : kSm8750CameraFailed;
+-  if (!gLiveStatus.cleanOff || gLiveStatus.guardFault || gLiveStatus.smmuFault) gHardwareUnsafe = true;
++  if (unsafe) gHardwareUnsafe = true;
+   note("abi2 live stopped sensor=%u state=%u clean=%u guard=%u smmu=%#x frames=%llu drops=%llu paced=%llu ae=%u failedStep=%d "
+        "sof=%u bufdone=%u missed=%llu slotfull=%llu drained=%u targets=%u",
+        sensor, gLiveStatus.state, gLiveStatus.cleanOff, gLiveStatus.guardFault, gLiveStatus.smmuFault,
+@@ -988,6 +998,7 @@ void Sm8750Camera::serve()
+   IOLockLock(gServeLock);
+   gServing = true;
+   IOLockUnlock(gServeLock);
++  setProperty("Y700CameraLiveReady", kOSBooleanTrue);
+   stage(7, "ready for live streams (Sm8750CameraUserClient)");
+   for (;;) {
+     IOLockLock(gServeLock);

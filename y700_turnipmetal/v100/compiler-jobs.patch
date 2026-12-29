@@ -1,0 +1,22 @@
+SPDX-License-Identifier: BSD-2-Clause-Patent
+Copyright (c) 2026 yzddMr6 and contributors.
+
+--- a/tests/compiler/build.py
++++ b/tests/compiler/build.py
+@@ -47,9 +47,13 @@
+         flags += ['-std=gnu++20', '-g', '-fno-rtti', '-fvisibility=hidden', f'-I{self.tree}/src', f'-I{self.tree}/include', *(f'-isystem{i}' for i in includes)]
+         objects = [target.with_suffix('') / (source.stem + '.o') for source in sources]
+         objects[0].parent.mkdir(exist_ok=True)
+-        running = [subprocess.Popen(['c++', *flags, '-c', source, '-o', object], cwd=self.build) for source, object in zip(sources, objects)]
+-        if any([process.wait() for process in running]):
+-            sys.exit(f'{target.name} does not build')
++        # Honor the same job limit as Ninja, including on small ARM hosts.
++        from concurrent.futures import ThreadPoolExecutor
++        def compile_unit(pair):
++            source, output = pair
++            subprocess.run(['c++', *flags, '-c', source, '-o', output], cwd=self.build, check=True)
++        with ThreadPoolExecutor(max_workers=int(os.environ.get('JOBS', '3'))) as pool:
++            list(pool.map(compile_unit, zip(sources, objects, strict=True)))
+         line = subprocess.check_output(['ninja', '-C', self.build, '-t', 'commands', linked_like], text=True).splitlines()[-1]
+         mesa = without(shlex.split(line), ('-Wl,-soname', '-Wl,--version-script', '-Wl,--no-undefined'), ('-o', '-Wl,--version-script'))
+         subprocess.run(['c++', '-shared', '-o', target, *objects, *mesa, '-Wl,--start-group', *libraries, '-Wl,--end-group', '-lpthread', '-ldl', '-lz',

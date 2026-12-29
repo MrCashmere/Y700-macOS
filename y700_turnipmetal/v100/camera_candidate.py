@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import subprocess as sp
+import sys
 import tarfile
 import tomllib
 import strictlog
@@ -17,7 +18,21 @@ def edit(s,a,b):
     if s.count(a)!=1:raise ValueError('unexpected pinned FC camera source '+a[:60])
     return s.replace(a,b)
 
-def stage(root,out):
+def stage(root, out):
+    # The older SoC camera tests use a different sensor pair and two DMA
+    # targets. Keep them as a reference, separate from the FC driver.
+    reference(root, out.parent/'camera_reference')
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    from y700_camera import stage as elden
+    elden.stage(out, calibrated=True)
+    cam = out/'src/drivers/soc/camera'
+    sp.run(['git', 'apply', '--no-index', '--whitespace=error', HERE/'camera-wake.patch'],
+           cwd=out/'src', check=True)
+    return cam
+
+
+def reference(root,out):
     data=sp.check_output(['git','--no-replace-objects','-C',root,'archive',BASE,'--',CAM,
         'y700-macos/drivers/common/rpmh','y700-macos/drivers/common/include',
         'y700-macos/boards/erhai/board.toml','y700-macos/userland/camera-extension',
@@ -78,8 +93,30 @@ def stage(root,out):
     t.write_text(s)
     return cam
 
-def exercise(cam,out):
-    root=cam.parents[2]
+def exercise(source, out):
+    cam = source/'fc_camera/src/drivers/soc/camera'
+    tree = source/'fc_camera/src'
+    board = HERE.resolve().parents[1]
+    common = board/'y700-macos/drivers/common'
+    helper = board/'y700_camera'
+    sp.run([sys.executable, '-B', helper/'model.py', cam/'tests/camera_host.cpp', out/'model.h'], check=True)
+    # Compile the same live request gate used by the driver. The FC calibration
+    # path is a live-only snapshot under the session lock, never a second sensor owner.
+    driver = (cam/'Sm8750Camera.cpp').read_text()
+    start = driver.index('void Sm8750Camera::serveLive(')
+    admission = driver[driver.index('  const bool cancelled =', start):driver.index('  IOLockUnlock(gServeLock);', start)]
+    fault = driver[driver.index('  const bool unsafe =', start):driver.index('  if (unsafe) {', start)]
+    (out/'camera-admission.inc').write_text(
+        'static bool cancel(bool gLiveStop, bool gSuspended, bool gHardwareUnsafe) {\n'+admission+
+        '  return cancelled;\n}\nstatic bool latched(const StreamResult *result) {\n'+fault+'  return unsafe;\n}\n')
+    for src in (HERE/'camera-wake.cpp', helper/'host.cpp', helper/'calibrated/test.cpp'):
+        dest = out/('fc-'+src.stem)
+        sp.run([os.environ.get('CXX','c++'), '-std=c++20', '-Wall', '-Wextra', '-Werror', '-O1',
+                '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-I', cam, '-I', out,
+                '-I', common/'include', '-I', common/'rpmh', '-I', tree/'userland/camera-extension',
+                src, '-o', dest], check=True)
+        sp.run([dest],check=True)
+    root=source/'camera_reference/y700-macos'
     manifest=tomllib.loads((root/'tests/host-tests.toml').read_text())['test']
     result={}
     for name in ('camera','camera-extension-isp'):

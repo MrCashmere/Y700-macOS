@@ -81,7 +81,7 @@ def stage(args, folder):
     if data.count(needle)!=1: fail('fake-kernel dispatch changed')
     # The paired pin already includes Mesa 0057 and the empty-bind check.
     # Retain only the FC dynarray and non-indexed draw fixes in 9001.
-    run('git', 'apply', '--no-index', '--whitespace=error', HERE/'memoryless.patch', cwd=t)
+    run('git', 'apply', '--no-index', '--whitespace=error', HERE/'memoryless.patch', HERE/'compiler-jobs.patch', cwd=t)
     # The model allocates 4 KiB GPU pages even on a 16 KiB Darwin host.
     # MADV_DONTNEED does not guarantee zero-filled bytes there. This changes
     # the test double only, keeping its allocation and all assertions intact.
@@ -182,6 +182,7 @@ def stage(args, folder):
         'fc_wifi_26C91': {file: digest(wifi/file) for file in ('Sm8750Wifi/WifiSta.h',
             'Sm8750AirLink/Sm8750SkywalkQueues.cpp','Sm8750AirLink/Sm8750AirLinkInterface.cpp',
             'abi/26C91-mac17j.json','board-header.py','WifiFirmware.cpp')},
+        'fc_camera': {file: digest(camera/file) for file in ('Sm8750Camera.cpp','CameraPower.h','EldenSensor.h')},
         'fc_power': {file: digest(folder/'fc_power'/file) for file in ('ErhaiPower.cpp','PowerSource.cpp','PowerValues.h')},
         'inputs':PINS,'fc_video_decoder_sha256':digest(vpu/'VideoSession.h'),'fc_video_vt_sha256':digest(vpu/'vt/Sm8750VideoVTHost.cpp'),'fc_video_spare_policy_sha256':digest(vpu/'vt/SpareSurfaceCredits.h'),'fc_audio_volume_sha256':digest(audio/'OutputVolume.h'),'fc_audio_amplifier_sha256':digest(audio/'Aw88261.cpp'),'fc_camera_stream_sha256':digest(camera/'CameraStream.h'),'fc_touch_driver_sha256':digest(touch),'fc_touch_pen_deadline_sha256':digest(touch.parent/'FcPenRange.h'),'fc_pen_charger_sha256':digest(pen_charger/'PenChargerSession.h'),'fc_sensor_watch_sha256':digest(sensor),'fc_sensor_wake_sha256':digest(sensor.parent/'FcSensorWake.h'),'fc_wifi_driver_sha256':digest(wifi/'Sm8750Wifi/Sm8750Wifi.cpp'),'fc_ufs_queue_sha256':digest(ufs/'UfsAsyncQueue.h'),'fc_ufs_driver_sha256':digest(ufs/'NativeUfs.cpp'),'fc_ufs_lease_sha256':digest(ufs/'StorageVote.h'),'memoryless': {file: digest(t/file) for file in ('driver/MemorylessPool.h','driver/Device.mm')},
         'metal4_candidate':{p.relative_to(t).as_posix():digest(p) for p in metal4_units},'gpu_abi_sha256':digest(t/'gpu_abi.h'),
@@ -272,7 +273,7 @@ def check(args,d):
     finally:retain(video_out,'fc-video')
     import camera_candidate
     camera_out=d/'fc-camera-tests';camera_out.mkdir()
-    try:camera_candidate.exercise(d/'fc_camera/y700-macos/drivers/soc/camera',camera_out)
+    try:camera_candidate.exercise(d,camera_out)
     finally:retain(camera_out,'fc-camera')
     import touch_candidate
     touch_out=d/'fc-touch-tests';touch_out.mkdir()
@@ -466,7 +467,7 @@ def main():
         import camera_candidate
         out=args.camera_out.resolve();out.mkdir(parents=True,exist_ok=False)
         src=out/'candidate';src.mkdir();stage(args,src)
-        camera_candidate.exercise(src/'fc_camera/y700-macos/drivers/soc/camera',out)
+        camera_candidate.exercise(src,out)
         print('PASS FC camera source models; real sensors/ISP not certified')
     elif args.audio_out:
         import audio_candidate
