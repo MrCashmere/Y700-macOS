@@ -16,6 +16,8 @@ HERE = Path(__file__).resolve().parent
 V110 = HERE.parent
 ROOT = HERE.parents[2]
 BRANCH = 'refs/heads/astra/turnipmetal-1.1.0-integration-20261230'
+MAIN = 'refs/heads/main'
+BRANCHES = {MAIN, BRANCH}
 PINS = {
     'system101': 'c19de4b5e850b762a1ce3d471b4d2b8133ddfad8',
     'system110': '7e6ee045c7da64aacc8f24fb7ec8e6a7ea2e34e0',
@@ -86,9 +88,12 @@ BLOCKED_TEXT = 'BLOCKED: needs Apple CF/IOKit framework runtime'
 
 def guard_ci(env):
     if env.get('GITHUB_ACTIONS')=='true':
-        if (env.get('GITHUB_REPOSITORY')!='MrCashmere/Y700-macOS' or env.get('GITHUB_REF')!=BRANCH
-                or env.get('GITHUB_EVENT_NAME') not in ('push','workflow_dispatch')):
-            raise ValueError('TM110 workflow accepts only its dedicated public repository branch')
+        event,ref=env.get('GITHUB_EVENT_NAME'),env.get('GITHUB_REF','')
+        branch_event=event in ('push','workflow_dispatch') and ref in BRANCHES
+        pr_event=(event=='pull_request' and env.get('GITHUB_BASE_REF')=='main'
+                  and re.fullmatch(r'refs/pull/[1-9][0-9]*/merge',ref))
+        if env.get('GITHUB_REPOSITORY')!='MrCashmere/Y700-macOS' or not (branch_event or pr_event):
+            raise ValueError('TM110 workflow requires the project main/integration branch or a main PR merge ref')
 
 def env_git(*, network=False):
     e={k:v for k,v in os.environ.items() if not k.startswith(('GIT_CONFIG_','GIT_TRACE','GIT_OBJECT_DIRECTORY','GIT_ALTERNATE_OBJECT_DIRECTORIES'))}
@@ -235,13 +240,21 @@ def receipt(path,expected):
 
 def selfcheck():
     # Pure in-memory negative controls; no network/device/filesystem writes.
-    guard_ci({'GITHUB_ACTIONS':'true','GITHUB_REPOSITORY':'MrCashmere/Y700-macOS',
-              'GITHUB_REF':BRANCH,'GITHUB_EVENT_NAME':'push'})
-    for bad in ({'GITHUB_REF':'refs/heads/main'},{'GITHUB_EVENT_NAME':'pull_request'},
-                {'GITHUB_REPOSITORY':'other/repo'}):
-        env=dict(GITHUB_ACTIONS='true',GITHUB_REPOSITORY='MrCashmere/Y700-macOS',
-                 GITHUB_REF=BRANCH,GITHUB_EVENT_NAME='push')|bad
-        try:guard_ci(env)
+    env={'GITHUB_ACTIONS':'true','GITHUB_REPOSITORY':'MrCashmere/Y700-macOS',
+         'GITHUB_REF':BRANCH,'GITHUB_EVENT_NAME':'push'}
+    for accepted in ({}, {'GITHUB_REF':MAIN},
+                     {'GITHUB_REF':MAIN,'GITHUB_EVENT_NAME':'workflow_dispatch'},
+                     {'GITHUB_REF':'refs/pull/17/merge','GITHUB_EVENT_NAME':'pull_request',
+                      'GITHUB_BASE_REF':'main'}):
+        guard_ci(env|accepted)
+    refusals=({'GITHUB_REF':'refs/heads/unrelated'},
+              {'GITHUB_EVENT_NAME':'pull_request'},
+              {'GITHUB_REPOSITORY':'other/repo'},
+              {'GITHUB_REF':'refs/pull/17/head','GITHUB_EVENT_NAME':'pull_request','GITHUB_BASE_REF':'main'},
+              {'GITHUB_REF':'refs/pull/17/merge','GITHUB_EVENT_NAME':'pull_request','GITHUB_BASE_REF':'unrelated'},
+              {'GITHUB_EVENT_NAME':'pull_request_target'})
+    for bad in refusals:
+        try:guard_ci(env|bad)
         except ValueError:continue
         raise AssertionError('accepted unauthorized workflow context')
     expected={'commit':'1'*40,'tree':'2'*40}
@@ -270,7 +283,7 @@ def selfcheck():
             try:validate(bad,expected)
             except ValueError:continue
             raise AssertionError('accepted malformed aggregate receipt')
-    print(f'PASS context restrictions 3/3, receipt negatives {num}/{num}, native programs',discover())
+    print(f'PASS context restrictions 6/6 (4 accepted), receipt negatives {num}/{num}, native programs',discover())
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)

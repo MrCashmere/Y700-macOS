@@ -32,7 +32,7 @@ py -3 -B -m unitoolkit --help
 python3 -B -m unitoolkit candidate-status --version 1.1.0 --json
 ```
 
-这会返回 `candidate_kind=partial-experimental-source`、`integration_status=partial`、`installable_package=false`。命令只说明分支范围，不运行测试，也不读取设备。1.1.0 不接受 `--display-report`：1.0.x 的测试记录不能为本分支背书。实际执行记录和限制见[分支适配说明](../y700_turnipmetal/v110/README.md)。
+这会返回 `candidate_kind=partial-experimental-source`、`integration_status=partial`、`installable_package=false`。命令只说明分支范围，不运行测试，也不读取设备。1.1.0 不接受 `--display-report`：1.0.x 的测试记录不能为本分支背书。实际执行记录和限制见[分支适配说明](https://github.com/MrCashmere/Y700-macOS/blob/main/y700_turnipmetal/v110/README.md)。
 
 **先看手里的工具来自哪里。** [已发布的 v0.17.1 ZIP](https://github.com/MrCashmere/Y700-macOS/releases/tag/v0.17.1)（提交 `7fd1e81`）没有 `candidate-status`。主线提交 `f80aa81` 已含该命令，但当时仍自报 0.17.1。此分支的工具改报 **0.17.2**，包名与旧版不同；旧归档不替换、不改名。
 

@@ -1,7 +1,9 @@
 <!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
 # TB322FC 公开源码复验
 
-从干净的完整 Git 检出运行。使用 Apple Silicon Mac、Xcode 命令行工具、Python 3.12+、Git、Bash、patch、mtools、OpenSSL 和 zstd。输出目录须为仓库外的新目录。建议使用虚拟环境安装[视频测试](../y700_turnipmetal/media_tests/README.md)依赖。已有兼容的 FFmpeg 时，可设置 `IMAGEIO_FFMPEG_EXE` 指向其绝对路径并跳过安装。
+自动 CI 默认执行 [Linux TM110 部分源码验证](../y700_turnipmetal/v110/ci/README.md)，原有 161 组 Darwin 全量验证仍可通过 workflow_dispatch 的 darwin_full 选项执行。两种覆盖不可互相替代。
+
+从干净的完整 Git 检出运行以下 Darwin 全量计划。使用 Apple Silicon Mac、Xcode 命令行工具、Python 3.12+、Git、Bash、patch、mtools、OpenSSL 和 zstd。输出目录须为仓库外的新目录。建议使用虚拟环境安装[视频测试](../y700_turnipmetal/media_tests/README.md)依赖。已有兼容的 FFmpeg 时，可设置 `IMAGEIO_FFMPEG_EXE` 指向其绝对路径并跳过安装。
 
 ```bash
 python3 -m pip install --only-binary=:all: --no-deps imageio-ffmpeg==0.6.0

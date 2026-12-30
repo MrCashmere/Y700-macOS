@@ -18,7 +18,7 @@
 - **无线与电量**　蓝牙等待命令回复时可休眠，保留接收尾帧。无线源码配对 26C91，并更新 AirLink 发包池、局域网发现和 Wi-Fi 重连。低电量判断在唤醒后重新计时。
 - **前摄和更新**　GC08A8 发生迟到帧时保留原目标，持续超时后隔离 DMA 并尝试关闭传感器。机内更新增加根卷与容量核对。
 
-[逐项移植和复验](y700_turnipmetal/v100/INTEGRATION_101.md) · [完整主机 CI](y700_ci/README.md) · [机内更新保护](y700_ota/README.md) · [候选版本检查](UniToolKit/README.md)
+[逐项移植和复验](y700_turnipmetal/v100/INTEGRATION_101.md) · [默认 Linux 主机 CI](y700_turnipmetal/v110/ci/README.md) · [Darwin 全量验证](y700_ci/README.md) · [机内更新保护](y700_ota/README.md) · [候选版本检查](UniToolKit/README.md)
 
 运行 `python3 -B y700_turnipmetal/lab.py` 查看源码入口。传入固定检出路径后才生成源码或运行测试。显式 `--tm100` 仍有效，历史 `--tm03`、`--host-only` 和镜像回读命令保留。运行 `PYTHONPATH=UniToolKit python3 -B -m unitoolkit candidate-status` 可查看各版本的用途。
 
