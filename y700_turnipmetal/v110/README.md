@@ -71,8 +71,20 @@ python3 -B y700_turnipmetal/v110/ci/host.py receipt \
 
 实际文件负例：不给期望身份、换提交、换树、拿旧收据、让假收据与期望一起改成错误 commit→tree 组合、缺日志，六项均拒绝。成功核验意味着来源与日志相符，不代替新源码或设备上的运行。
 
+## 第三阶段：可复验的新增实验，不提升默认能力
+
+| 领域 | 此轮实际源码出口 | 离线验收与还不能做的事 |
+|---|---|---|
+| 10-bit 条件配对 | [formats10](formats10/README.md)：从真实的新生产者谓词、FC 各自内外管线写入、匹配与回读逻辑生成 host-only 条件配对。由明确的模拟面身份/世代/编码票据选择 8/10-bit，缺证据即拒绝。| 407,513 断言（405,504 实际转换、936 stride/填充），36 双路迁移，188 拒绝，旧72/148失配→0/0，两种误编译条件均拒绝。实际 IOSurface/GpuFrame/DP Present 无可信 per-surface 色深来源；`--require-target` 返回 3，不输出目标树。FC8 不变，不代表 HDR、真实 UBWC 字节或链路 10-bpc。 |
+| 异步呈现 | [async](async_present/README.md)：从精确的 pre-10-bit 用户态完整 cohort 导出实验源，按 `ade33df` 生成三处生产文件并保留 conformance case；修复 direct scheduled event 未标记而走同步路径。 | 12,252 断言、两实际源变异拒绝，另原 Retirement 20×3,000。延迟 executor 旧 1,000 丢→0；上游 direct-event 同步1→FC0。eager执行仍丢64，Apple 基类 nonvirtual dispatch、同 executor 同步等待重入均保留阻断，不能宣称严格 commit 后回调。要求 target 返回 3，无输出树。 |
+| Wi-Fi connected scan | [wifi_scan](wifi_scan/README.md)：在上一门实际 64-bit FC 导出树上修改普通扫描生命周期。关联态不在周期任务再离开频道，保留低信号及显式请求路径，首个匹配终止事件记账并抑制已取消结果。 | 同365判断旧10→新0、四个实际输入漂移拒绝。无射频/网络/连接凭据操作。跨 scanId 再使用的更旧事件缺代际证据，Apple IO80211/实际连接、扫描耗时仍未验证。 |
+| 内屏刷新拒绝 | [refresh](refresh/README.md)：在实际 FC 双 DSI 生成事务中，仅针对 readback 已知失配、有充分时钟/flush/双计数证据的失败选择一次重新锁存旧已公布模式。 | 168 场景、1,848 断言旧144→0，旧/新各11组原回归通过。60/90/120/165Hz 默认不变，未知/未确认状态不增加盲写，保留 panel/DP vote 与 IOMFB 公布顺序。不采用 30Hz 输入策略、睡眠提前确认，不宣布144Hz默认、实机延迟或视觉改善。 |
+| HazardTable | [hazard](hazard/README.md)：已在 FC8 cohort 的 `c4e3848` 借用查找改动未重复改；补实际生成头的原生旧新配对回归。 | 同一 12 个参考场景与每版 1,884,172 条并发表断言全过。C++ raw-pointer stand-in 不能替真实 ObjC++ ARC retain 测量或 GPU 帧速。 |
+
+`--tm110 all` 将五门纳入同一只读离线源验证入口。10-bit/异步各加一个必拒绝的 target 门；拒绝却生成目标树也判失败。FC8、原 display 及历史回归仍分别执行；不拿实验模拟替代默认。用 `--tm110 formats10|async|wifi-scan|refresh|hazard --help` 查单项入口。五个模块分别在重置前完成回放、云环境恢复后从固定公共输入复现再次通过；独立提交只代表对应单项结果，整体新树以其后精确绑定的 v3 收据为准。
+
 ## 下一步的证据门槛
 
-1. 想启用 10-bit：写通 FC 双 VIG 与独立外屏 DMA 的像素解释、色彩和输出协商，检查实际回读/色阶、颜色转换及 fallback；同时验证异步提交线程上的帧寿命、失效、取消和最后一帧归属。仅同名格式或相同结构体不够。
-2. 想宣布系统端完成：逐项移植尚未纳入的 Wi-Fi 扫描生命周期、输入守护进程、外设以及功耗/性能等，分别记录真实 FC 消费路径与负对照。供电状态模型不能替充电表；HCI 或通用参考测试不能替板级 transport。见 [AUDIT 的分类](AUDIT.md)。
+1. 想启用 10-bit：在上述条件回放之外，先获得可信 per-surface 生产者编码，核对真实压缩面、截图和外屏协商；异步须证明真实 Apple command buffer/CAMetalLayer commit 返回与 handler 调用的生命周期，包括 eager 和重入负例。仅同名格式或相同结构体不够。
+2. 想宣布系统端完成：逐项核对 Wi-Fi 跨 scanId 代际、真实弱信号/显式扫描结果、输入守护进程、外设以及功耗/性能等，分别记录真实 FC 消费路径与负对照。供电状态模型不能替充电表；HCI 或通用参考测试不能替板级 transport。见 [AUDIT 的分类](AUDIT.md)。
 3. 目标链接/实际运行所需的合法匹配 SDK/KDK 和目标平台、FC/FU 独立验证等尚不在这套主机证据中。保持 1536 MiB 既定预算，不凭上游峰值扩大，六个容量组合均不写“设备已通过”。

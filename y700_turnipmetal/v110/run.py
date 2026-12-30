@@ -15,7 +15,9 @@ import tempfile
 HERE=Path(__file__).resolve().parent
 BASE=HERE.parent/'v100'
 ROOT=HERE.parents[1]
-LANES={'audit':'delta_inventory.py','display':'display.py','graphics':'graphics/run.py','formats':'formats/gate.py','power':'board/power.py','air':'graphics/lavapipe.py','audio-gain':'media/run.py','bluetooth':'radio/run.py','wifi':'wifi/run.py','storage':'storage/run.py','orientation':'timing/run.py'}
+LANES={'audit':'delta_inventory.py','display':'display.py','graphics':'graphics/run.py','formats':'formats/gate.py','power':'board/power.py','air':'graphics/lavapipe.py','audio-gain':'media/run.py','bluetooth':'radio/run.py','wifi':'wifi/run.py','storage':'storage/run.py','orientation':'timing/run.py',
+       'formats10':'formats10/run.py','async':'async_present/run.py','wifi-scan':'wifi_scan/run.py','hazard':'hazard/run.py','refresh':'refresh/run.py'}
+RECEIPT_SCHEMA=3
 
 def repo_identity(env):
     # The complete Git tree includes every tracked FC, v100 and framework input,
@@ -66,14 +68,14 @@ def runall(argv,env):
              'PYTHONPATH':str(BASE)+os.pathsep+str(ROOT)}
     sys.path.insert(0,str(BASE))
     import strictlog
-    result={'schema':2,'board':'TB322FC','source_target':'1.1.0','scope':'partial source integration',
+    result={'schema':RECEIPT_SCHEMA,'board':'TB322FC','source_target':'1.1.0','scope':'partial source integration',
             'platform':platform.platform(),'source_inputs':{},'lanes':{},
             'device_or_target':'NOT RUN','package':'NONE','complete_1_1_0':'NO'}
     # Bind the gate result to exact code, independent of commit author/time.
     # Only repo-contained functional sources are hashed; no user or firmware inputs.
     def stamp():
         impl=sorted(p for p in HERE.rglob('*') if p.is_file() and p.suffix in
-                    ('.py','.h','.cpp','.inc','.patch') and '__pycache__' not in p.parts)
+                    ('.py','.h','.cpp','.inc','.patch','.c','.cc','.hpp','.hh','.m','.mm') and '__pycache__' not in p.parts)
         impl += [HERE.parent/'lab.py']
         return {str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in impl}
     result['downstream']=repo_identity(env)
@@ -107,12 +109,30 @@ def runall(argv,env):
     gate('compiler-cohort',[HERE/LANES['graphics'],'--turnipmetal',paths['graphics110'],'--previous',paths['graphics101'],'--mesa',paths['mesa'],'--out',out/'graphics'])
     gate('unsafe-color-pair-rejected',[HERE/LANES['formats'],*opts('graphics101 graphics110 system110'),'--fc',display,'--require-compatible'],3)
     gate('fc8-user-driver',[HERE/LANES['formats'],*opts('graphics101 graphics110 system110'),'--fc',display,'--emit-fc8',out/'fc8-user-driver','--require-compatible'])
+    # Host-only conditional codec/pipe proof, with a separate mandatory refusal
+    # of target support. Neither these artifacts nor async are used by FC8.
+    ten=[HERE/LANES['formats10'],'--old',paths['graphics101'],'--new',paths['graphics110'],
+         '--system',paths['system110'],'--fc',display]
+    gate('fc10-conditional-source',[*ten,'--out',out/'formats10-host-only'])
+    gate('fc10-target-rejected',[*ten,'--out',out/'formats10-forbidden-target','--require-target'],3)
+    if (out/'formats10-forbidden-target').exists():
+        raise SystemExit('a rejected target must not publish a source tree')
+    async_args=[HERE/LANES['async'],'--graphics110',paths['graphics110']]
+    gate('fc-async-source',[*async_args,'--out',out/'async-experiment'])
+    gate('fc-async-target-rejected',[*async_args,'--out',out/'async-forbidden-target','--require-target'],3)
+    if (out/'async-forbidden-target').exists():
+        raise SystemExit('a rejected target must not publish a source tree')
+    gate('fc-hazard-table',[HERE/LANES['hazard'],*opts('graphics101 graphics110'),'--fc8',
+                            out/'fc8-user-driver','--out',out/'hazard'])
     gate('fc-ucsi-role',[HERE/LANES['power'],'--system',paths['system110'],'--out',out/'power'])
     gate('fc-capture-gain',[HERE/LANES['audio-gain'],'--system',paths['system110'],'--out',out/'audio-gain'])
     gate('fc-bluetooth-scan',[HERE/LANES['bluetooth'],'--out',out/'bluetooth'])
     gate('fc-wifi-byte-rates',[HERE/LANES['wifi'],*opts('system101 system110'),'--out',out/'wifi'])
+    gate('fc-wifi-scan-lifecycle',[HERE/LANES['wifi-scan'],'--wifi',out/'wifi',
+                                   '--system',paths['system110'],'--out',out/'wifi-scan'])
     gate('fc-ufs-completion',[HERE/LANES['storage'],'--system',paths['system101'],'--out',out/'storage'])
     gate('fc-volume-orientation',[HERE/LANES['orientation'],'--system',paths['system110'],'--out',out/'orientation'])
+    gate('fc-refresh-transaction',[HERE/LANES['refresh'],'--out',out/'refresh'])
     # Compare against the legacy host suite *on the new generated sources*. The
     # cursor lane consumes panel_model.inc from the panel lane. Tests can write
     # transient sources; never alter the production stage/manifest for the replay.

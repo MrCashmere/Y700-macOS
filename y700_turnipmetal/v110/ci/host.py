@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Standalone TM110 Linux host CI: fixed public input preparation, then offline verification."""
 import argparse
+import ast
 from copy import deepcopy
 import hashlib
 import json
@@ -49,14 +50,23 @@ PROGRAMS = {
     'media/gain_host.cpp':'fc-capture-gain',
     'radio/scan-replay.cpp':'fc-bluetooth-scan',
     'radio/worker-replay.cpp':'fc-bluetooth-scan',
+    'formats10/replay.cpp':'fc10-conditional-source',
+    'async_present/replay.cpp':'fc-async-source',
+    'wifi_scan/scan_host.cpp':'fc-wifi-scan-lifecycle',
+    'hazard/replay.cpp':'fc-hazard-table',
+    # refresh generates an existing FC fixture at run time, not another tracked main.
 }
-PASS = {
+PASS_V2 = {
     'inventory', 'display-and-link', 'compiler-cohort', 'fc8-user-driver',
     'fc-ucsi-role', 'fc-capture-gain', 'fc-bluetooth-scan',
     'fc-ufs-completion', 'fc-wifi-byte-rates', 'fc-volume-orientation',
     'fc-panel', 'fc-dp', 'fc-cursor', 'fc-color', 'fc-bands', 'fc-blank-wake',
 }
-REJECT = 'unsafe-color-pair-rejected'
+REJECT_V2 = {'unsafe-color-pair-rejected'}
+PASS_V3 = PASS_V2 | {'fc10-conditional-source','fc-async-source','fc-hazard-table',
+                     'fc-wifi-scan-lifecycle','fc-refresh-transaction'}
+REJECT_V3 = REJECT_V2 | {'fc10-target-rejected','fc-async-target-rejected'}
+SCHEMAS = {2:(PASS_V2,REJECT_V2),3:(PASS_V3,REJECT_V3)}
 BLOCKED = 'fc-panel-frame-personalities'
 BLOCKED_TEXT = 'BLOCKED: needs Apple CF/IOKit framework runtime'
 
@@ -141,20 +151,49 @@ def validate(data,expected):
     if (not isinstance(tc.get('python'),str) or not tc['python'] or not str(tc.get('git','')).startswith('git version ')
             or set(comp)!={'cc','cxx','host_cc','host_cxx'} or any(not all(isinstance(v.get(k),str) and v[k] for k in ('command','version','target')) for v in comp.values())):
         raise ValueError('incomplete host toolchain identity')
-    top={'schema':2,'source_inputs':PINS,'verified_partial_scope':True,
+    top={'source_inputs':PINS,'verified_partial_scope':True,
          'complete_1_1_0':'NO','device_or_target':'NOT RUN','package':'NONE'}
     if any(data.get(k)!=v for k,v in top.items()):
         raise ValueError('incomplete or wrong-scope report')
+    schema=data.get('schema')
+    if type(schema) is not int or schema not in SCHEMAS:
+        raise ValueError('wrong receipt schema')
+    passed,rejected=SCHEMAS[schema]
     lanes=data.get('lanes',{})
-    if set(lanes)!=PASS|{REJECT,BLOCKED}: raise ValueError('missing or extra host lane')
+    if set(lanes)!=passed|rejected|{BLOCKED}: raise ValueError('missing or extra host lane')
     if lanes[BLOCKED]!={'status':BLOCKED_TEXT}: raise ValueError('Linux Apple framework gate must remain unrun')
-    for key in PASS|{REJECT}:
-        row=lanes[key]; expected=3 if key==REJECT else 0
+    for key in passed|rejected:
+        row=lanes[key]; expected=3 if key in rejected else 0
         status='PASS (expected rejection)' if expected else 'PASS'
         if (type(row.get('exit')) is not int or row['exit']!=expected or
                 row.get('sanitizer_lines')!=0 or row.get('status')!=status or
                 not re.fullmatch('[0-9a-f]{64}',row.get('log_sha256',''))):
             raise ValueError('failed, incomplete or unexpectedly accepted lane: '+key)
+
+def verify_source_stamp(data,expected):
+    # Every hashed implementation input must be the exact blob in the
+    # caller's tested tree, not the current worktree or receipt's assertion.
+    # The whole tree identity remains the wider shared-source binding.
+    commit=expected['commit']
+    prefixes=('y700_turnipmetal/v110/','y700_turnipmetal/lab.py')
+    files=sp.check_output(['git','--no-replace-objects','-C',str(ROOT),'ls-tree','-r','-z',
+                           commit,'--',*prefixes],env=env_git()).split(b'\0')
+    suffixes={'.py','.h','.cpp','.inc','.patch'}
+    if data['schema']>=3:suffixes.update(('.c','.cc','.hpp','.hh','.m','.mm'))
+    actual={}
+    for item in files:
+        if not item:continue
+        metadata,raw=item.split(b'\t',1)
+        mode,kind,oid=metadata.decode('ascii').split()
+        name=raw.decode('utf-8');rel=Path(name)
+        if '__pycache__' in rel.parts or rel.suffix not in suffixes:continue
+        if kind!='blob' or mode not in ('100644','100755'):
+            raise ValueError('non-regular integration source: '+name)
+        content=sp.check_output(['git','--no-replace-objects','-C',str(ROOT),'cat-file',
+                                  'blob',oid],env=env_git())
+        actual[name]=hashlib.sha256(content).hexdigest()
+    if actual!=data.get('integration_sources'):
+        raise ValueError('integration source stamp does not match the expected Git blobs')
 
 def receipt(path,expected):
     data=json.loads(path.read_text());validate(data,expected)
@@ -162,6 +201,17 @@ def receipt(path,expected):
     # even when HEAD is the later evidence-only commit.
     if git(ROOT,'cat-file','-t',expected['commit'])!='commit' or git(ROOT,'rev-parse',expected['commit']+'^{tree}')!=expected['tree']:
         raise ValueError('expected commit does not point at the expected Git tree')
+    # Read a literal only from the tested source tree; don't execute code from
+    # an older commit or let a forged v2 schema omit newer v3 experimental gates.
+    source=git(ROOT,'show',expected['commit']+':y700_turnipmetal/v110/run.py')
+    nodes=ast.parse(source)
+    versions=[node.value.value for node in nodes.body if isinstance(node,ast.Assign)
+              and any(isinstance(t,ast.Name) and t.id=='RECEIPT_SCHEMA' for t in node.targets)
+              and isinstance(node.value,ast.Constant)]
+    if not versions and "result={'schema':2," in source:versions=[2]
+    if versions!=[data['schema']]:
+        raise ValueError('receipt schema does not match the tested runner')
+    verify_source_stamp(data,expected)
     for name,row in data['lanes'].items():
         if name==BLOCKED:continue
         log=path.parent/(name+'.log')
@@ -182,26 +232,31 @@ def selfcheck():
         raise AssertionError('accepted unauthorized workflow context')
     expected={'commit':'1'*40,'tree':'2'*40}
     tools={'python':'3.12.0','git':'git version 2','compilers':{k:{'command':'c++','target':'x86_64-linux','version':'demo'} for k in ('cc','cxx','host_cc','host_cxx')}}
-    d={'schema':2,'downstream':expected.copy(),'toolchain':tools,'source_inputs':PINS.copy(),'verified_partial_scope':True,
-       'complete_1_1_0':'NO','device_or_target':'NOT RUN','package':'NONE',
-       'lanes':{key:{'exit':3 if key==REJECT else 0,'sanitizer_lines':0,
-                      'status':'PASS (expected rejection)' if key==REJECT else 'PASS','log_sha256':'0'*64}
-                for key in PASS|{REJECT}}|{BLOCKED:{'status':BLOCKED_TEXT}}}
-    validate(d,expected)
-    badcases=[lambda x:x['lanes'].pop('inventory'),lambda x:x['lanes'][REJECT].update(exit=0),
-              lambda x:x['lanes']['fc-panel'].update(sanitizer_lines=1),
-              lambda x:x['lanes'][BLOCKED].update(status='PASS'),
-              lambda x:x.update(verified_partial_scope=False),lambda x:x.update(package='install'),
-              lambda x:x['source_inputs'].update(mesa='0'*40),
-              lambda x:x['downstream'].update(commit='3'*40),lambda x:x['downstream'].update(tree='4'*40),
-              lambda x:x.pop('downstream'),lambda x:x['toolchain']['compilers'].pop('host_cxx'),
-              lambda x:x.update(schema=1)]
-    for f in badcases:
-        bad=deepcopy(d);f(bad)
-        try:validate(bad,expected)
-        except ValueError:continue
-        raise AssertionError('accepted malformed aggregate receipt')
-    print('PASS context restrictions 3/3, receipt negatives 12/12, native programs',discover())
+    num=0
+    for version,(passed,rejected) in SCHEMAS.items():
+        d={'schema':version,'downstream':expected.copy(),'toolchain':tools,'source_inputs':PINS.copy(),'verified_partial_scope':True,
+           'complete_1_1_0':'NO','device_or_target':'NOT RUN','package':'NONE',
+           'lanes':{key:{'exit':3 if key in rejected else 0,'sanitizer_lines':0,
+                          'status':'PASS (expected rejection)' if key in rejected else 'PASS','log_sha256':'0'*64}
+                    for key in passed|rejected}|{BLOCKED:{'status':BLOCKED_TEXT}}}
+        validate(d,expected)
+        badcases=[lambda x:x['lanes'].pop('inventory'),
+                  lambda x:x['lanes']['unsafe-color-pair-rejected'].update(exit=0),
+                  lambda x:x['lanes']['fc-panel'].update(sanitizer_lines=1),
+                  lambda x:x['lanes'][BLOCKED].update(status='PASS'),
+                  lambda x:x.update(verified_partial_scope=False),lambda x:x.update(package='install'),
+                  lambda x:x['source_inputs'].update(mesa='0'*40),
+                  lambda x:x['downstream'].update(commit='3'*40),lambda x:x['downstream'].update(tree='4'*40),
+                  lambda x:x.pop('downstream'),lambda x:x['toolchain']['compilers'].pop('host_cxx'),
+                  lambda x:x.update(schema=1),lambda x:x.update(schema=5-version)]
+        if version==3:badcases += [lambda x:x['lanes']['fc10-target-rejected'].update(exit=0),
+                                  lambda x:x['lanes']['fc-async-target-rejected'].update(exit=0)]
+        for f in badcases:
+            bad=deepcopy(d);f(bad);num+=1
+            try:validate(bad,expected)
+            except ValueError:continue
+            raise AssertionError('accepted malformed aggregate receipt')
+    print(f'PASS context restrictions 3/3, receipt negatives {num}/{num}, native programs',discover())
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
