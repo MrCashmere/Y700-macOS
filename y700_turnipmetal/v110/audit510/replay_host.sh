@@ -13,6 +13,25 @@ export GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL='' GIT_TERMINAL_PROMPT=0
 mkdir -p "$O"
 printf '%s\n%s\n' "$SHA" "$TREE" > "$O/identity.log"
 python3 -B y700_turnipmetal/v110/ci/host.py check --inputs "$I" > "$O/pins.log" 2>&1
+python3 -B - "$O" > "$O/inventory-negative.log" <<'PYNEG'
+from pathlib import Path
+import shutil, sys, tempfile
+root=Path.cwd(); v=root/'y700_turnipmetal/v110'
+sys.path.insert(0,str(v/'ci'));import host
+assert host.discover()==len(host.PROGRAMS)
+# Control uses only a disposable COPY of registered probe sources and one intentionally unregistered main.
+with tempfile.TemporaryDirectory(dir=sys.argv[1]) as tmp:
+    host.V110=Path(tmp)
+    for name in host.PROGRAMS:
+        p=host.V110/name;p.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(v/name,p)
+    assert host.discover()==len(host.PROGRAMS)
+    unexpected=host.V110/'extra-example.cpp';unexpected.write_text('int main() { return 0; }\n')
+    try:host.discover()
+    except ValueError as e:
+        if 'extra-example.cpp' not in str(e):raise
+    else:raise AssertionError('accepted an unregistered main')
+print('PASS exact registered source count',len(host.PROGRAMS),'; extra unregistered probe independently rejected')
+PYNEG
 go=(python3 -B -u y700_turnipmetal/lab.py --tm110)
 F="$O/full"
 "${go[@]}" audit510 --system "$I/system110" --out "$O/new200" > "$O/new200.log" 2>&1 & p1=$!
