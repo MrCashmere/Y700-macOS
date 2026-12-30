@@ -1,0 +1,14 @@
+{
+  "boards/erhai/board.toml": "07dbbb46b85e671764dd8dcceaee426c1e38a13516d74bcd54897dbe2086348c",
+  "drivers/soc/audio/AudioRecovery.h": "01004161d26ebb62e68f40c15303ecf34e3cd3a5a129ad0b87106f52847e039c",
+  "drivers/soc/audio/OutputVolume.h": "cea8e987554aee009c05dcab2ab8eecb2206bcaacf2bf737be6ee26101737234",
+  "drivers/soc/audio/Sm8750Audio/AudioControl.h": "b96c649a2e666756c0f9d7db0b9a17916c6ee8bd4e266b14c856615060f7c9ee",
+  "drivers/soc/audio/Sm8750Audio/AudioSequence.c": "f6a0528f231f179c5be9cf75b400ed05072ad4b543eb74046e0e0e32519d31c6",
+  "drivers/soc/audio/Sm8750Audio/AudioSequence.h": "ce3e5896b812770427f2b44d79b06b320912ed8c200b1f6a7b27ad1387372f10",
+  "drivers/soc/audio/Sm8750Audio/AudioTiming.h": "a0f48ec70d3c44d175e376f41d3d4746d6173a6e805dc827c8b2a29525da4d2f",
+  "drivers/soc/audio/Sm8750Audio/Sm8750AudioReach.c": "2e314a2a9087f16842bd9df34e82bbacb60b31f667b0b38cf1e81429135cbf83",
+  "drivers/soc/audio/Sm8750Audio/Sm8750AudioReach.h": "a8fdae70bd91e75c30a5c76531288009eea6905984ba15d08f589c8546cd8951",
+  "drivers/soc/audio/Sm8750Audio/Sm8750Gpr.c": "0fa15a92318b6297bcfd368bd5197aebcf28c24ecba7228a9e2e316ca59211b9",
+  "drivers/soc/audio/Sm8750Audio/Sm8750Gpr.h": "a144415be385070ff1f660d86396fa6557ad209b737efb93c67c3a028e9173dc",
+  "drivers/soc/audio/board-header.py": "20bc025814b30d857b88ec93e851d0bd9016631a6cbdd55d169cb6ebf05d72ad"
+}
