@@ -1,0 +1,34 @@
+{
+  "status": "PASS_FC_HOST_REPLAY",
+  "reference_change": "d9254280a43ec5135228539680534bad29aa5bf1",
+  "system101": "c19de4b5e850b762a1ce3d471b4d2b8133ddfad8",
+  "system110": "7e6ee045c7da64aacc8f24fb7ec8e6a7ea2e34e0",
+  "before": {
+    "checks": 34,
+    "mismatches": 15
+  },
+  "after": {
+    "checks": 320034,
+    "mismatches": 0
+  },
+  "additional_numeric_cases": 80000,
+  "additional_independent_window_checks": 240000,
+  "drift_rejections": 2,
+  "input_digests": {
+    "WifiDp.h": "c8e174907f390066f52b9e538a2a6c370ce0db929e6dbc67487fc9e46538da39",
+    "Sm8750Wifi.cpp": "00f00db6fddebde3c15b3ec67865c0df05c878a03cff176230c6eb1937e8dd06"
+  },
+  "output_digests": {
+    "WifiDp.h": "2b9cce1a28f7bff5ab92f04f9b59ed446fa0d2f76eb79441d81fb01b7b46e2c8",
+    "Sm8750Wifi.cpp": "be0d96f04683bd658812dfcda9981d2cdfe7d6d5aaeda503807eb585c1c713c8"
+  },
+  "scope": "synthetic ordinary RX/TX and exact worker rate functions",
+  "hardware": false,
+  "network": false,
+  "sanitizers": [
+    "address",
+    "undefined"
+  ],
+  "leak_check": false,
+  "thread_scope": "independent windows only; one owner per production instance"
+}

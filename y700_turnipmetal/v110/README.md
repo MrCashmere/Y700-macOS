@@ -60,6 +60,17 @@ PYTHONPATH=UniToolKit python3 -B -m unitoolkit candidate-status --version 1.1.0 
 
 [首阶段机器收据](evidence/phase-1.json)固定在独立远端 `bcff487` 的精确源码树：14 项通过（含必须拒绝的一项），另 1 项 Apple framework 无运行条件。[第二阶段机器收据](evidence/phase-2.json)固定在 `e05ff6d`：新增 Wi-Fi、UFS、方向输入，共 17 项通过（含明确拒绝）、1 项 Apple framework 无环境；6 个只读工具用例另列。测试来自独立云电脑，GitHub Actions 没有启用，也未上传安装包。分支的 Linux CI 同时核对宏观 lane 名单、12 个真实原生测试入口、每份日志 SHA 与 6 个 UniToolKit 行为测试。旧 161 个注册项经过独立盘点，未把历史成功状态充当本分支的宿主 CI。
 
+**当前 v2 可独立核验收据。** [报告及所有 17 份宿主文本日志](evidence/full-v2/)绑定的是实际 GitHub 提交 `9fce7806e2173846bd45ea9474f61ee0dbbd1893` 与完整树 `42dd356c70d4e4e65a720ab68e3d5651cb498276`，不是后续仅增补证据的提交。它覆盖所有被跟踪的下游源（包括共享目录），测试前后须为同一个干净检出。17 PASS / 1 BLOCKED，实用工具链见报告；不重用旧格式收据。本仓库没有启用 GitHub Actions。取完整分支历史后可离线运行：
+
+```sh
+python3 -B y700_turnipmetal/v110/ci/host.py receipt \
+  --report y700_turnipmetal/v110/evidence/full-v2/verification.json \
+  --expect-commit 9fce7806e2173846bd45ea9474f61ee0dbbd1893 \
+  --expect-tree 42dd356c70d4e4e65a720ab68e3d5651cb498276
+```
+
+实际文件负例：不给期望身份、换提交、换树、拿旧收据、让假收据与期望一起改成错误 commit→tree 组合、缺日志，六项均拒绝。成功核验意味着来源与日志相符，不代替新源码或设备上的运行。
+
 ## 下一步的证据门槛
 
 1. 想启用 10-bit：写通 FC 双 VIG 与独立外屏 DMA 的像素解释、色彩和输出协商，检查实际回读/色阶、颜色转换及 fallback；同时验证异步提交线程上的帧寿命、失效、取消和最后一帧归属。仅同名格式或相同结构体不够。
