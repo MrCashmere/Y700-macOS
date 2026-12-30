@@ -81,7 +81,7 @@ def main():
     init();caller('Second release of an idle pair is a no-op',(take(),free(),free(),calls()),(1,1,1,acq+rel))
     init();take();free();d=db([(b'cx.lvl',B,[0,2]),(b'mx.lvl',A,[0,1,2])]);lib.load_db(bytes(d),len(d));caller('Reacquire resolves moved/reordered resources anew',(take(),calls()[-2:]),(1,[(51,B,1),(51,A,2)]))
     init(r=1);take();lib.faults(0,0,0);caller('Transient lookup/read failure does not poison the next acquire',(take(),calls(),obs()[1:4]),(1,acq,(2,2,2)))
-    ctx=locals().copy()
+    ctx=globals() | locals()
     for k,last in [('provider',250),('database',270),('request',290),('pairing',310)]:
         if args.through>=last:
             import importlib;importlib.import_module(k+'_rounds').run(ctx)
