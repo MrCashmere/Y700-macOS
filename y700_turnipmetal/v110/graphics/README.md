@@ -44,3 +44,5 @@ python3 -B y700_turnipmetal/v110/graphics/lavapipe.py \
 `focused` 只跑 11 个定向用例，`all` 运行完整发现的 225 个测试方法；失败、不完整、跳过不会写入 PASS。测试方法内部还有参数子例，不混入测试数量。真实 Adreno、Apple Metal 服务和面板显示仍需分别验证。
 
 **真实旧/新前端对照。** 给上述命令增加 `--previous /path/to/turnipmetal-101`，可在完全相同的 1.1 Mesa/LLVM/lavapipe 上独立重新编译旧 AIR 前端，使差异不被 backend 版本混淆。[结果](paired-evidence.json)：旧版 `round.f32(-.25)` 得到正零；bfloat 运算得出了不同位模式；运行时长度 memset 被要求只能传常量；在 bias 后正确结束的老 AIR 纹理调用被拒。四项新版均通过。故意删除必需 bias 的第 5 项是反例，两版均通过“必须拒绝”的断言。这不是两份完整 GPU 系统的性能比较。
+
+**同前端、只换 Mesa 的补充对照**（`--mesa-pair`，Linux）：从 1.1 的实际主机构建对象出发，只还原并重编 0060–0067 改动的六个编译单元；两组保留 FC9001 和同一软件 Vulkan。两个小算例分别在新/旧各 3 个独立进程运行，12 次输出均符合独立期望，且同一算例两种输出 NIR 的 SHA-256 一致。fence 算例编译时进程峰值增量（VmHWM）13,308→11,808 KiB，CPU 时间中位 33.43→38.70 ms；地址算例 6,492→6,212 KiB，CPU 中位 5.28→4.57 ms。计时包含 AIR 组装，没有固定机器负载；不能说普遍加速或外推到实机。见[逐次记录](mesa-evidence.json)。

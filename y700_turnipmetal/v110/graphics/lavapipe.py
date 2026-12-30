@@ -24,6 +24,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     for arg in ("turnipmetal","mesa","llvm","out"):
         p.add_argument("--"+arg,type=Path,required=True)
+    p.add_argument("--mesa-pair",action="store_true",help="controlled host comparison of Mesa with/without the 0060–0067 aggregate")
     p.add_argument("--previous",type=Path,help="optional fixed 1.0.1 source: compare old and new AIR front ends on the same Mesa")
     p.add_argument("--suite",choices=("focused","all"),default="all")
     a=p.parse_args()
@@ -64,6 +65,9 @@ def main():
             evidence["paired"]=compare.exercise(a.previous.resolve(),root,llvm,lab,out,env)
         finally:
             os.environ.clear();os.environ.update(before)
+    if a.mesa_pair:
+        import mesa_pair
+        evidence["mesa_pair"]=mesa_pair.exercise(root,llvm,lab,out,env)
     evidence["status"]="PASS"
     dest.write_text(json.dumps(evidence,indent=2)+"\n")
     print(json.dumps(evidence,indent=2))

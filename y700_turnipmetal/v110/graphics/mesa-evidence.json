@@ -1,0 +1,142 @@
+{
+  "status": "PASS",
+  "vary": "Only 0060..0067; both compiled with 1.1 frontend and FC9001; same lavapipe",
+  "samples": {
+    "fences": {
+      "old": [
+        {
+          "output": [
+            1,
+            22,
+            100
+          ],
+          "nir_sha256": "044b4f43c7a3b7cb1a7af375d69eaad517904a8cb3c10953fe16f455b2c953d5",
+          "cpu_ns": 30209033,
+          "peak_delta_bytes": 13627392
+        },
+        {
+          "output": [
+            1,
+            22,
+            100
+          ],
+          "nir_sha256": "044b4f43c7a3b7cb1a7af375d69eaad517904a8cb3c10953fe16f455b2c953d5",
+          "cpu_ns": 33434874,
+          "peak_delta_bytes": 13627392
+        },
+        {
+          "output": [
+            1,
+            22,
+            100
+          ],
+          "nir_sha256": "044b4f43c7a3b7cb1a7af375d69eaad517904a8cb3c10953fe16f455b2c953d5",
+          "cpu_ns": 36788089,
+          "peak_delta_bytes": 13627392
+        }
+      ],
+      "new": [
+        {
+          "output": [
+            1,
+            22,
+            100
+          ],
+          "nir_sha256": "044b4f43c7a3b7cb1a7af375d69eaad517904a8cb3c10953fe16f455b2c953d5",
+          "cpu_ns": 40842056,
+          "peak_delta_bytes": 12091392
+        },
+        {
+          "output": [
+            1,
+            22,
+            100
+          ],
+          "nir_sha256": "044b4f43c7a3b7cb1a7af375d69eaad517904a8cb3c10953fe16f455b2c953d5",
+          "cpu_ns": 38702148,
+          "peak_delta_bytes": 12091392
+        },
+        {
+          "output": [
+            1,
+            22,
+            100
+          ],
+          "nir_sha256": "044b4f43c7a3b7cb1a7af375d69eaad517904a8cb3c10953fe16f455b2c953d5",
+          "cpu_ns": 26934108,
+          "peak_delta_bytes": 12091392
+        }
+      ]
+    },
+    "address": {
+      "old": [
+        {
+          "output": [
+            1684,
+            23112,
+            27962004
+          ],
+          "nir_sha256": "933304454e3c353b378becd6f241a30022676bca4ef4778eb55ff878ee693391",
+          "cpu_ns": 4184707,
+          "peak_delta_bytes": 6647808
+        },
+        {
+          "output": [
+            1684,
+            23112,
+            27962004
+          ],
+          "nir_sha256": "933304454e3c353b378becd6f241a30022676bca4ef4778eb55ff878ee693391",
+          "cpu_ns": 5279722,
+          "peak_delta_bytes": 6647808
+        },
+        {
+          "output": [
+            1684,
+            23112,
+            27962004
+          ],
+          "nir_sha256": "933304454e3c353b378becd6f241a30022676bca4ef4778eb55ff878ee693391",
+          "cpu_ns": 5773686,
+          "peak_delta_bytes": 6647808
+        }
+      ],
+      "new": [
+        {
+          "output": [
+            1684,
+            23112,
+            27962004
+          ],
+          "nir_sha256": "933304454e3c353b378becd6f241a30022676bca4ef4778eb55ff878ee693391",
+          "cpu_ns": 3905923,
+          "peak_delta_bytes": 6361088
+        },
+        {
+          "output": [
+            1684,
+            23112,
+            27962004
+          ],
+          "nir_sha256": "933304454e3c353b378becd6f241a30022676bca4ef4778eb55ff878ee693391",
+          "cpu_ns": 4964073,
+          "peak_delta_bytes": 6361088
+        },
+        {
+          "output": [
+            1684,
+            23112,
+            27962004
+          ],
+          "nir_sha256": "933304454e3c353b378becd6f241a30022676bca4ef4778eb55ff878ee693391",
+          "cpu_ns": 4566614,
+          "peak_delta_bytes": 6361088
+        }
+      ]
+    }
+  },
+  "host": "Linux x86_64, GCC 14.2, LLVM 21.1.8, LP_NATIVE_VECTOR_WIDTH=256",
+  "turnipmetal": "39d81f482b9b9487c342f113470ca6cd59a47a90",
+  "mesa": "410402205e4a54f6b596f30afbfa48903b2a574b",
+  "interpretation": "CPU time (includes assembly in memory test compiler helper) and process VmHWM growth around compilation before software dispatch, not GPU time or total process peak. Three fresh processes per variant per case. No universal speed-up."
+}
