@@ -1,0 +1,207 @@
+{
+  "scope": "仓库实际输入/传感器、FC 板参数和生成的纯只读电源遥测；未接外设或电池。",
+  "candidate_group_result_sha256": "8fc90527e6fdc9470e27f5cd49552f84001dd3eaa91ce83aab07faf004625af7",
+  "probe_sha256": "77d1b3ec7178e2d6e42889d437796c1bc34f170a532d78ac264f34c0b66576a5",
+  "rounds": [
+    {
+      "id": 171,
+      "title": "BLE消费键优先序与填充位隔离",
+      "source": "BleReports.h::applyKeys",
+      "cases": "全部512种9位集合×两种填充位；超过两键不挤进普通键槽",
+      "oracle": "独立按HID描述符排列取前两项，验证Back特殊映射",
+      "checks": 4096,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 172,
+      "title": "两路Fn与消费键调换顺序的映射锁存",
+      "source": "KeyState.h::keyboard,consumer,reports",
+      "cases": "6种Fn消费键的有序对；先按Fn，再同时按两键，释放Fn及交换、重按",
+      "oracle": "物理键按下时的映射账本，重按才重新选择",
+      "checks": 150,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 173,
+      "title": "六键占满时消费转键盘键的恢复",
+      "source": "KeyState.h::consumer,reports",
+      "cases": "16种六普通键窗口×16种修饰组合；媒体Escape因满暂不可见，放开一个普通键",
+      "oracle": "独立六槽优先表，修饰位来自FC板配置的公开位置",
+      "checks": 1024,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 174,
+      "title": "双BLE队列部分就绪、局部溢出和重新选择",
+      "source": "BleReports.h::Inbox,nextReport",
+      "cases": "两队局部满溢且另一队维持待决；16组1024步定序，入队/选择/清release/按两种就绪门消费",
+      "oracle": "独立双deque与release账本，序号按两就绪门取最早",
+      "checks": 103418,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 175,
+      "title": "BLE新增触点插入不夺走旧触点身份",
+      "source": "BleContacts.h::Decoder::update",
+      "cases": "4个既有非连续ID的24种排列×5个新触点插入位置",
+      "oracle": "旧ID继续占原槽，新增ID只能用剩余空槽",
+      "checks": 1440,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 176,
+      "title": "BLE槽复用到MT2双帧释放与重按链",
+      "source": "BleContacts.h::releaseReplaced,TrackpadMT.h::InputReport::encode",
+      "cases": "五槽全占，用全部32种替换掩码产生中间lift和最终down",
+      "oracle": "独立逐槽phase：旧释放7，新按下3，持续4",
+      "checks": 437,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 177,
+      "title": "触摸板掌压取消发送失败后的重试",
+      "source": "TrackpadFeatures.h::Trackpad::publish",
+      "cases": "0–11次发送拒绝、掌压未撤去，随后全抬和新按",
+      "oracle": "发送确认才替换已交付快照，抬起必须先于新按",
+      "checks": 240,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 178,
+      "title": "触摸板Feature选择器和直接页容量合同",
+      "source": "TrackpadFeatures.h::Features::get,set",
+      "cases": "全部9种合法选择页×开关状态×短/足容量；无效选择不改状态",
+      "oracle": "独立直接页长度与选择器5字节info页",
+      "checks": 414,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 179,
+      "title": "触摸板D9奇偶坐标不对称边界",
+      "source": "TrackpadFeatures.h::Features::get,TrackpadMT.h::Surface",
+      "cases": "6种逻辑X×6种逻辑Y，含奇数与有符号边界",
+      "oracle": "独立LE32/LE16解码与D9跨度、Y原点转换",
+      "checks": 252,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 180,
+      "title": "MT2时间戳跨21位线格式回绕",
+      "source": "TrackpadMT.h::FrameClock,InputReport::encode",
+      "cases": "五个时基×四按钮掩码×12次同毫秒重复报告",
+      "oracle": "独立逻辑单调序列和21bit传输时间戳，按钮不污染",
+      "checks": 720,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 181,
+      "title": "直接触控满八槽时不能在抬指帧复用",
+      "source": "TouchNative.h::nativeUpdate",
+      "cases": "255种旧满槽离开掩码并同帧引入新ID，下一帧重新准入",
+      "oracle": "独立逐槽保留期与up/full/down计数",
+      "checks": 5355,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 182,
+      "title": "直接触控任一跟踪手指变掌后全槽取消",
+      "source": "TouchNative.h::nativeUpdate",
+      "cases": "1–8指的各个跟踪槽变掌；再试新按、全抬、新按",
+      "oracle": "两帧取消/释放位图及阻塞需空帧解除",
+      "checks": 756,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 183,
+      "title": "直接触控普通抬指保留最后坐标且只发一次",
+      "source": "TouchNative.h::nativeUpdate,nativeCancel,nativeIdle",
+      "cases": "1–8指的所有留下组合，再全抬和取消",
+      "oracle": "逐槽Valid位及原坐标字节，空闲不造幽灵报告",
+      "checks": 5626,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 184,
+      "title": "轴变换INT32_MIN负号饱和",
+      "source": "SensorsFixed.c::sfx_axes_apply",
+      "cases": "全部6排列×8符号×3种INT32_MIN轴位置",
+      "oracle": "64位精确数学取负并限制到int32，R95曾明确排除饱和",
+      "checks": 432,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 185,
+      "title": "传感器采样率正有限分类全指数",
+      "source": "SensorsFixed.c::sfx_positive",
+      "cases": "全部256指数×5尾数代表×两符号，含非规格数和NaN",
+      "oracle": "宿主IEEE float isfinite/正数判断及相邻值单调",
+      "checks": 3833,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 186,
+      "title": "传感器多组轴配置末尾错误原子性",
+      "source": "SensorsFixed.c::sfx_axes_parse",
+      "cases": "8种初始映射×8种第三组坏语法，前两组有效",
+      "oracle": "三份原始字节快照，拒绝后全部不变",
+      "checks": 128,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 187,
+      "title": "传感器浮点日志缩放及缓冲截断联合",
+      "source": "SensorsFixed.c::sfx_milli,SensorsText.h::snt_km",
+      "cases": "10个正常及饱和样本×32种输出容量，负零附近与两端哨兵",
+      "oracle": "long double四舍五入、snprintf独立文字参照和哨兵",
+      "checks": 640,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 188,
+      "title": "电池循环次数在连续缺测中的保留",
+      "source": "PowerValues.h::PackCycles::update",
+      "cases": "全部256种八次采样的可用性掩码，含0与高计数",
+      "oracle": "最后一个有值样本账本，无值不改",
+      "checks": 6144,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 189,
+      "title": "USB PD只读菜单压缩索引与混杂PDO",
+      "source": "PowerValues.h::decodeUsbHvcMenu",
+      "cases": "512种七个PDO排列×七种选定索引，含零功率及未支持类型",
+      "oracle": "各PDO单位按独立预期数组，RDO一基对象转压缩零基索引",
+      "checks": 21504,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 190,
+      "title": "弱源告警锁存与真正恢复充电后重新计时",
+      "source": "PowerValues.h::reserve",
+      "cases": "4种低电量×3时基×3空闲期；告警→电流归零→充电→再次放电",
+      "oracle": "独立时间状态机、告警保持、充电重置及剩余时间视图",
+      "checks": 252,
+      "mismatches": 0,
+      "status": "PASS"
+    }
+  ]
+}
