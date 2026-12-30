@@ -58,7 +58,12 @@ def main():
     def row(title,source,got,want):
         i=211+len(rows)
         if got!=want:raise AssertionError((i,title,got,want))
-        rows.append(dict(id=i,title=title,source=source,actual=got,expected=want,status='PASS'))
+        raw=json.dumps({'actual':got,'expected':want},ensure_ascii=False,separators=(',',':')).encode()
+        import gzip
+        log=out/('R%d.json.gz'%i);log.write_bytes(gzip.compress(raw,mtime=0))
+        record=dict(id=i,title=title,source=source,status='PASS',log_sha256=S.sha(log.read_bytes()))
+        if len(raw)<=640:record.update(actual=got,expected=want)
+        rows.append(record)
         print('R%d PASS %s'%(i,title),flush=True)
     def caller(title,got,want):row(title,'staged FC soccpProxy + real QcomRpmh.c, mock allocator/read/transport',got,want)
     init();caller('Cold release does not read cmd-db or emit votes',(free(),obs()),(1,(0,0,0,0,0,0)))
@@ -90,6 +95,7 @@ def main():
     result={'tested':ref,'pins':{'FC':S.FCBASE,'system':S.PIN},'board':'TB322FC','scope':'host offline only','device':'NOT RUN',
       'compiler':sp.check_output([cxx,'--version'],text=True).splitlines()[0],'python':platform.python_version(),
       'manifest_sha256':S.sha((stage/'manifest.json').read_bytes()),'compiled_inputs':{q.name:S.sha(q.read_bytes()) for q in [out/'consumer.inc',out/'ident.inc',stage/'host/provider-helpers.inc',fc/'QcomRpmh.c',fc/'QcomRpmh.h']},
+      'probe_source_digests':{str(q.relative_to(out)):S.sha(q.read_bytes()) for q in sorted(out.rglob('*.inc')) if 'source' not in q.parts},
       'raw_compiler_sha256':S.sha((out/'compiler.log').read_bytes()),'rows':rows}
     (out/'result.json').write_text(json.dumps(result,ensure_ascii=False,sort_keys=True,indent=2)+'\n')
     print('PASS',len(rows),'distinct rounds; no target/device')

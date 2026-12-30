@@ -35,6 +35,16 @@ def check_caller(s):
     calls=re.findall(r'sm8750_rpmh_proxy_arc\(([^()]*)\)',body(s))
     if calls!=['kPasSoccp, gCx.address, 0','kPasSoccp, gMx.address, 0','kPasSoccp, gCx.address, cx','kPasSoccp, gMx.address, mx']:
         raise ValueError('rail, voter or release mismatch')
+def repair_release(s):
+    # Clean up only owned handles. Keep a failed withdrawal available for an
+    # explicit retry; never overwrite one on the next acquisition.
+    a='if (!gCx.address) return true;\n        const kern_return_t cx = sm8750_rpmh_proxy_arc(kPasSoccp, gCx.address, 0), mx = sm8750_rpmh_proxy_arc(kPasSoccp, gMx.address, 0);'
+    b='if (!gCx.address && !gMx.address) return true;\n        const kern_return_t cx = gCx.address ? sm8750_rpmh_proxy_arc(kPasSoccp, gCx.address, 0) : 0,\n                            mx = gMx.address ? sm8750_rpmh_proxy_arc(kPasSoccp, gMx.address, 0) : 0;'
+    s=once(s,a,b)
+    s=once(s,'        gCx = {}; gMx = {};\n        return !cx && !mx;', '        if (!cx) gCx = {};\n        if (!mx) gMx = {};\n        return !cx && !mx;')
+    s=once(s,'\n    struct CmdDbCopy {','\n    if ((gCx.address || gMx.address) && !soccpProxy(false)) return false;\n    struct CmdDbCopy {')
+    check_caller(s)
+    return s
 def adapt(old,reference):
     check_caller(reference)
     out=once(old,OLD,D)
@@ -47,7 +57,7 @@ def adapt(old,reference):
     out=once(out,'// CX and MX at their highest level'+before,'// CX and MX at their highest level'+after)
     check_caller(out)
     if body(out)!=body(reference): raise ValueError('ordinary caller diverges from fixed provider cohort')
-    return out
+    return repair_release(out)
 def board(s):
     b=tomllib.loads(s); a=b['adsp']
     if (a['image_base'],a['image_size'])!=(0x9ee00000,0x03a80000): raise ValueError('not FC ADSP range')
@@ -83,7 +93,7 @@ def stage(system,out):
     new=adapt(source.decode(),up.decode()).encode()
     files={'fc/Sm8750Adsp.cpp':new,'fc/board.toml':bs,'host/provider-helpers.inc':h.encode(),
            'LICENSE.downstream':(ROOT/'LICENSE').read_bytes(),'NOTICE.downstream':(ROOT/'NOTICE').read_bytes(),
-           'LICENSE.upstream':u('LICENSE'),'NOTICE.upstream':u('NOTICE'),'LICENSE.provider':u(K+P+'.license')}
+           'LICENSE.upstream':u('LICENSE'),'NOTICE.upstream':u('NOTICE'),'LICENSE.provider':u(K+P+'.license'),'LICENSES/APSL-2.0.txt':u('LICENSES/APSL-2.0.txt')}
     for n in ('QcomRpmh.h','QcomRpmh.c'):
         rel=AD.rsplit('/',1)[0]+'/'+n
         data=f(rel)
