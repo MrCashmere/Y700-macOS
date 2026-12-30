@@ -1,0 +1,24 @@
+PASS mode block 0x41, exact size, forwarding, transaction snapshots and property failure
+PASS failed DRAM settlement leaves current mode and timing registers intact
+PASS TM03 wake calibration without re-registration or refresh copies, then normal idle
+PASS dual active lines, back porch, short-porch modes, uncertain and divergent timings
+PASS TB322FC zero COUNT_EN with two live links, rollover and rejected counter faults
+PASS 120 single invalid INTF reads, no unconfirmed publication, recovery and valid fetch repair
+TM03 refresh 192 injected, 0 false confirmations, 0 unsafe writes, 0 premature returns
+PASS TM03 refresh dual counters, rollover, delayed peer, timing readback and post-vote window
+PASS all panel rates and shared vote with no DP, QHD240 and UHD60
+PASS selected panel mode survives partial enumeration and retry, no 30 Hz switch
+PASS active first, 16 mode pairs (12 transitions), 96 failure cases, no false success
+FC refresh refusal cases=168 checks=1848 mismatches=144
+FC refresh refusal cases=168 checks=1848 mismatches=0
+PASS mode block 0x41, exact size, forwarding, transaction snapshots and property failure
+PASS failed DRAM settlement leaves current mode and timing registers intact
+PASS TM03 wake calibration without re-registration or refresh copies, then normal idle
+PASS dual active lines, back porch, short-porch modes, uncertain and divergent timings
+PASS TB322FC zero COUNT_EN with two live links, rollover and rejected counter faults
+PASS 120 single invalid INTF reads, no unconfirmed publication, recovery and valid fetch repair
+TM03 refresh 192 injected, 0 false confirmations, 0 unsafe writes, 0 premature returns
+PASS TM03 refresh dual counters, rollover, delayed peer, timing readback and post-vote window
+PASS all panel rates and shared vote with no DP, QHD240 and UHD60
+PASS selected panel mode survives partial enumeration and retry, no 30 Hz switch
+PASS active first, 16 mode pairs (12 transitions), 96 failure cases, no false success

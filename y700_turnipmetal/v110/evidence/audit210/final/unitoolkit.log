@@ -1,0 +1,11 @@
+test_default_and_experimental_status (test_unitoolkit.CandidateStatusTests.test_default_and_experimental_status) ... ok
+test_display_report_and_read_only (test_unitoolkit.CandidateStatusTests.test_display_report_and_read_only) ... ok
+test_display_versions_are_not_interchangeable (test_unitoolkit.CandidateStatusTests.test_display_versions_are_not_interchangeable) ... ok
+test_invalid_reports_stop (test_unitoolkit.CandidateStatusTests.test_invalid_reports_stop) ... ok
+test_tm110_partial_source_is_opt_in (test_unitoolkit.CandidateStatusTests.test_tm110_partial_source_is_opt_in) ... ok
+test_tm110_rejects_even_valid_tm100_evidence (test_unitoolkit.CandidateStatusTests.test_tm110_rejects_even_valid_tm100_evidence) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 3.566s
+
+OK

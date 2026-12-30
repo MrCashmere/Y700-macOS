@@ -1,0 +1,13 @@
+{
+  "counted_as_new_rounds": false,
+  "fixture": "known-media-output from first clean remote run; deterministic mutations confined to temporary copies",
+  "results": {
+    "intact": "ACCEPT",
+    "missing-compile-log": "REJECT",
+    "short-probe-output": "REJECT",
+    "stale-dependency-list": "REJECT",
+    "unregistered-extra-record": "REJECT"
+  },
+  "source_object": "actual media conditional AST block from verified functional checkout",
+  "tested_collector_sha256": "c9922f88dba300f9b6596646662d4b1cbb64e045548066d58a6405f0585586d1"
+}

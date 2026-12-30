@@ -1,0 +1,72 @@
+{
+  "R150": {
+    "new": {
+      "checks": 832,
+      "log_sha256": "7151d3bfd7e758dec5746b9f4f250d2e6b84b463beb6609d09ed3878fa59660c",
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    "old": {
+      "checks": 832,
+      "log_sha256": "d9218541191851b73e7407dc9a86d4f59cb89c2964eefe7e79f4efa750964591",
+      "mismatches": 384,
+      "returncode": 1,
+      "status": "FAIL"
+    }
+  },
+  "checkpoint_remote_commits": {
+    "gpu": "dd3f40a9f608e3c1b4f346e9a17d9134b6d1c1cf",
+    "io": "29d3e667ec378a763ef11697d82d28427324ea46",
+    "media": "840d9c9186a1d60757ed4a863e1b1f2fa9b3b8f9",
+    "peripheral": "05088c332ab4fc4e21f2821c95c9a5ae25d8a30a",
+    "pixel": "b1e5f3945e122d4bcfa698afa434c8b200682336"
+  },
+  "default_version": "1.0.1",
+  "full_lane_totals": {
+    "Apple_framework_blocked": 1,
+    "expected_rejection": 3,
+    "pass": 21
+  },
+  "historical_candidate": "0.17.1",
+  "integration_source_stamps": 78,
+  "new100": {
+    "assertions_or_samples": 14038120,
+    "group_counts": {
+      "gpu": 8425,
+      "io": 193652,
+      "media": 10050480,
+      "peripheral": 156861,
+      "pixel": 3628702
+    },
+    "mismatches": 0,
+    "passed": 100
+  },
+  "previous_100_checks": 1656180,
+  "previous_100_pass": 100,
+  "receipts_sha256": {
+    "full/verification.json": "e460ef0b95c5cadb85b0edef90b99637f2859e5994db6aabefa1566e5aaa82da",
+    "new100/raw-logs.json": "36a1b8f1e18b08afc8efebdedab373b5d2dec877897f555ddd8840dd9f79b5a7",
+    "new100/verification.json": "c2ef1f9024d0048ce0af3bd5a15f90e615c74c97f6e5a9cc5d5b6a92fcfcf85c",
+    "prev100/verification.json": "68965bca1efa9616faccdc6b21cda8a6af16968e4be47d599e87f02687edad39",
+    "ten/verification.json": "2820a206821d01e0d933a501eeb4e68959ab48d4afd5a5b003215422e5495c08",
+    "unitoolkit.log": "7d4bdca5d5bdfbd767e1bc7397180ebfe88ce723b97224507e9e1f94e3f9aba9"
+  },
+  "scope": "Host-only, no device, target, firmware, main edits, tag or Release; clean remote source before evidence-only commit.",
+  "seven_source_pins": {
+    "elden": "7852d821cf7c3cbd8ce0e70f8d89fdf22c5aaf76",
+    "graphics101": "20f51840c8c2849e208c6e60def9065c5ec51d14",
+    "graphics110": "39d81f482b9b9487c342f113470ca6cd59a47a90",
+    "legacy": "c5dee36fa8637bc6b558168fc0609f5ae8750547",
+    "mesa": "410402205e4a54f6b596f30afbfa48903b2a574b",
+    "system101": "c19de4b5e850b762a1ce3d471b4d2b8133ddfad8",
+    "system110": "7e6ee045c7da64aacc8f24fb7ec8e6a7ea2e34e0"
+  },
+  "stage_raw_log_count": 92,
+  "start_remote": "5d015be2c6bcbdfe6b213845c3de729773d7c4ee",
+  "ten_rounds": 10,
+  "tested_downstream": {
+    "commit": "afce428a9468a7487627c4362ef1188c81d75af6",
+    "tree": "02109e662d7d47816c07d20f05d05228b6488ba7"
+  },
+  "unitoolkit_tests": 6
+}

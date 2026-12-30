@@ -1,0 +1,627 @@
+{
+  "rounds": [
+    {
+      "id": 171,
+      "title": "BLE消费键优先序与填充位隔离",
+      "source": "BleReports.h::applyKeys",
+      "cases": "全部512种9位集合×两种填充位；超过两键不挤进普通键槽",
+      "oracle": "独立按HID描述符排列取前两项，验证Back特殊映射",
+      "checks": 4096,
+      "mismatches": 0,
+      "status": "PASS",
+      "exit": 0,
+      "source_sha256": {
+        "y700-macos/drivers/board/erhai/keyboard/BleReports.h": "70619add88b37fde218d2bf7ca9fae2a5e7f3da11a46a5d26bad3c4118a1163e",
+        "y700-macos/drivers/board/erhai/keyboard/BleContacts.h": "3006d0331aaa6a5f7f52bbde8909b6f6187b3ea0c35b55ceb5f2b9d8dbf2e0e7",
+        "y700-macos/drivers/board/erhai/keyboard/KeyState.h": "9e57d837b45f832d3d62c7df483a6eaa8d3484e4661119211cf646217d38276f",
+        "y700-macos/drivers/board/erhai/keyboard/PogoProtocol.h": "9184de57ee9fc6fda7553d19727eee52a5ef5e0823ebe2302572bf708acc1dee",
+        "y700-macos/drivers/board/erhai/keyboard/PogoContacts.h": "baf68fcf2e772a404abbf9050c95eb799cfe15e9748c4bcb44095d8ca17dcd17",
+        "y700-macos/drivers/board/erhai/keyboard/TrackpadMT.h": "1362a6c53759621b62756f876f954cad877073c4e315c8efb3310d0212d83efa",
+        "y700-macos/drivers/board/erhai/keyboard/TrackpadFeatures.h": "5f42cf5eab4b8f6bb85ea2530de24d5266ee113e20eb24e09743cf0e71b37992",
+        "y700-macos/drivers/board/erhai/keyboard/ErhaiKeyboard.cpp": "78bdfc8f0c3952544b331ede313987b33f4eb31d6a0bd1d8bac09820b3a64609",
+        "y700-macos/boards/erhai/board.toml": "07dbbb46b85e671764dd8dcceaee426c1e38a13516d74bcd54897dbe2086348c",
+        "y700-macos/drivers/board/erhai/keyboard/board-header.py": "aef280db288d6bd2c49f1dea75e62bcf047059aff026d51186d0198507449e2c",
+        "generated/KeyboardBoard.h": "077406cd66ab370b666d706da5467eb54461c7764074e132ec1b0e51b45b4729"
+      },
+      "log_sha256": "f4d9a559bc7ccec4cbe8be2f284b592fe06428dc3959fefb0b9fda1beea5e34b",
+      "limits": "普通公开生产源代码宿主语义；非实际HID、传感器、USB或电池设备；未做target连接。"
+    },
+    {
+      "id": 172,
+      "title": "两路Fn与消费键调换顺序的映射锁存",
+      "source": "KeyState.h::keyboard,consumer,reports",
+      "cases": "6种Fn消费键的有序对；先按Fn，再同时按两键，释放Fn及交换、重按",
+      "oracle": "物理键按下时的映射账本，重按才重新选择",
+      "checks": 150,
+      "mismatches": 0,
+      "status": "PASS",
+      "exit": 0,
+      "source_sha256": {
+        "y700-macos/drivers/board/erhai/keyboard/BleReports.h": "70619add88b37fde218d2bf7ca9fae2a5e7f3da11a46a5d26bad3c4118a1163e",
+        "y700-macos/drivers/board/erhai/keyboard/BleContacts.h": "3006d0331aaa6a5f7f52bbde8909b6f6187b3ea0c35b55ceb5f2b9d8dbf2e0e7",
+        "y700-macos/drivers/board/erhai/keyboard/KeyState.h": "9e57d837b45f832d3d62c7df483a6eaa8d3484e4661119211cf646217d38276f",
+        "y700-macos/drivers/board/erhai/keyboard/PogoProtocol.h": "9184de57ee9fc6fda7553d19727eee52a5ef5e0823ebe2302572bf708acc1dee",
+        "y700-macos/drivers/board/erhai/keyboard/PogoContacts.h": "baf68fcf2e772a404abbf9050c95eb799cfe15e9748c4bcb44095d8ca17dcd17",
+        "y700-macos/drivers/board/erhai/keyboard/TrackpadMT.h": "1362a6c53759621b62756f876f954cad877073c4e315c8efb3310d0212d83efa",
+        "y700-macos/drivers/board/erhai/keyboard/TrackpadFeatures.h": "5f42cf5eab4b8f6bb85ea2530de24d5266ee113e20eb24e09743cf0e71b37992",
+        "y700-macos/drivers/board/erhai/keyboard/ErhaiKeyboard.cpp": "78bdfc8f0c3952544b331ede313987b33f4eb31d6a0bd1d8bac09820b3a64609",
+        "y700-macos/boards/erhai/board.toml": "07dbbb46b85e671764dd8dcceaee426c1e38a13516d74bcd54897dbe2086348c",
+        "y700-macos/drivers/board/erhai/keyboard/board-header.py": "aef280db288d6bd2c49f1dea75e62bcf047059aff026d51186d0198507449e2c",
+        "generated/KeyboardBoard.h": "077406cd66ab370b666d706da5467eb54461c7764074e132ec1b0e51b45b4729"
+      },
+      "log_sha256": "a047d4d9666f97f09e6b66b13812bcac54c8928b95e2a6d363ed06495a035650",
+      "limits": "普通公开生产源代码宿主语义；非实际HID、传感器、USB或电池设备；未做target连接。"
+    },
+    {
+      "id": 173,
+      "title": "六键占满时消费转键盘键的恢复",
+      "source": "KeyState.h::consumer,reports",
+      "cases": "16种六普通键窗口×16种修饰组合；媒体Escape因满暂不可见，放开一个普通键",
+      "oracle": "独立六槽优先表，修饰位来自FC板配置的公开位置",
+      "checks": 1024,
+      "mismatches": 0,
+      "status": "PASS",
+      "exit": 0,
+      "source_sha256": {
+        "y700-macos/drivers/board/erhai/keyboard/BleReports.h": "70619add88b37fde218d2bf7ca9fae2a5e7f3da11a46a5d26bad3c4118a1163e",
+        "y700-macos/drivers/board/erhai/keyboard/BleContacts.h": "3006d0331aaa6a5f7f52bbde8909b6f6187b3ea0c35b55ceb5f2b9d8dbf2e0e7",
+        "y700-macos/drivers/board/erhai/keyboard/KeyState.h": "9e57d837b45f832d3d62c7df483a6eaa8d3484e4661119211cf646217d38276f",
+        "y700-macos/drivers/board/erhai/keyboard/PogoProtocol.h": "9184de57ee9fc6fda7553d19727eee52a5ef5e0823ebe2302572bf708acc1dee",
+        "y700-macos/drivers/board/erhai/keyboard/PogoContacts.h": "baf68fcf2e772a404abbf9050c95eb799cfe15e9748c4bcb44095d8ca17dcd17",
+        "y700-macos/drivers/board/erhai/keyboard/TrackpadMT.h": "1362a6c53759621b62756f876f954cad877073c4e315c8efb3310d0212d83efa",
+        "y700-macos/drivers/board/erhai/keyboard/TrackpadFeatures.h": "5f42cf5eab4b8f6bb85ea2530de24d5266ee113e20eb24e09743cf0e71b37992",
+        "y700-macos/drivers/board/erhai/keyboard/ErhaiKeyboard.cpp": "78bdfc8f0c3952544b331ede313987b33f4eb31d6a0bd1d8bac09820b3a64609",
+        "y700-macos/boards/erhai/board.toml": "07dbbb46b85e671764dd8dcceaee426c1e38a13516d74bcd54897dbe2086348c",
+        "y700-macos/drivers/board/erhai/keyboard/board-header.py": "aef280db288d6bd2c49f1dea75e62bcf047059aff026d51186d0198507449e2c",
+        "generated/KeyboardBoard.h": "077406cd66ab370b666d706da5467eb54461c7764074e132ec1b0e51b45b4729"
+      },
+      "log_sha256": "16a2c207a9857c726c289b0f24831020af68ef458d84cbf7f033ad92dbabf744",
+      "limits": "普通公开生产源代码宿主语义；非实际HID、传感器、USB或电池设备；未做target连接。"
+    },
+    {
+      "id": 174,
+      "title": "双BLE队列部分就绪、局部溢出和重新选择",
+      "source": "BleReports.h::Inbox,nextReport",
+      "cases": "两队局部满溢且另一队维持待决；16组1024步定序，入队/选择/清release/按两种就绪门消费",
+      "oracle": "独立双deque与release账本，序号按两就绪门取最早",
+      "checks": 103418,
+      "mismatches": 0,
+      "status": "PASS",
+      "exit": 0,
+      "source_sha256": {
+        "y700-macos/drivers/board/erhai/keyboard/BleReports.h": "70619add88b37fde218d2bf7ca9fae2a5e7f3da11a46a5d26bad3c4118a1163e",
+        "y700-macos/drivers/board/erhai/keyboard/BleContacts.h": "3006d0331aaa6a5f7f52bbde8909b6f6187b3ea0c35b55ceb5f2b9d8dbf2e0e7",
+        "y700-macos/drivers/board/erhai/keyboard/KeyState.h": "9e57d837b45f832d3d62c7df483a6eaa8d3484e4661119211cf646217d38276f",
+        "y700-macos/drivers/board/erhai/keyboard/PogoProtocol.h": "9184de57ee9fc6fda7553d19727eee52a5ef5e0823ebe2302572bf708acc1dee",
+        "y700-macos/drivers/board/erhai/keyboard/PogoContacts.h": "baf68fcf2e772a404abbf9050c95eb799cfe15e9748c4bcb44095d8ca17dcd17",
+        "y700-macos/drivers/board/erhai/keyboard/TrackpadMT.h": "1362a6c53759621b62756f876f954cad877073c4e315c8efb3310d0212d83efa",
+        "y700-macos/drivers/board/erhai/keyboard/TrackpadFeatures.h": "5f42cf5eab4b8f6bb85ea2530de24d5266ee113e20eb24e09743cf0e71b37992",
+        "y700-macos/drivers/board/erhai/keyboard/ErhaiKeyboard.cpp": "78bdfc8f0c3952544b331ede313987b33f4eb31d6a0bd1d8bac09820b3a64609",
+        "y700-macos/boards/erhai/board.toml": "07dbbb46b85e671764dd8dcceaee426c1e38a13516d74bcd54897dbe2086348c",
+        "y700-macos/drivers/board/erhai/keyboard/board-header.py": "aef280db288d6bd2c49f1dea75e62bcf047059aff026d51186d0198507449e2c",
+        "generated/KeyboardBoard.h": "077406cd66ab370b666d706da5467eb54461c7764074e132ec1b0e51b45b4729"
+      },
+      "log_sha256": "4afb0f1eaba985e189f82b013fa116ab5c21cafb631573be11af438c96240f09",
+      "limits": "普通公开生产源代码宿主语义；非实际HID、传感器、USB或电池设备；未做target连接。"
+    },
+    {
+      "id": 175,
+      "title": "BLE新增触点插入不夺走旧触点身份",
+      "source": "BleContacts.h::Decoder::update",
+      "cases": "4个既有非连续ID的24种排列×5个新触点插入位置",
+      "oracle": "旧ID继续占原槽，新增ID只能用剩余空槽",
+      "checks": 1440,
+      "mismatches": 0,
+      "status": "PASS",
+      "exit": 0,
+      "source_sha256": {
+        "y700-macos/drivers/board/erhai/keyboard/BleReports.h": "70619add88b37fde218d2bf7ca9fae2a5e7f3da11a46a5d26bad3c4118a1163e",
+        "y700-macos/drivers/board/erhai/keyboard/BleContacts.h": "3006d0331aaa6a5f7f52bbde8909b6f6187b3ea0c35b55ceb5f2b9d8dbf2e0e7",
+        "y700-macos/drivers/board/erhai/keyboard/KeyState.h": "9e57d837b45f832d3d62c7df483a6eaa8d3484e4661119211cf646217d38276f",
+        "y700-macos/drivers/board/erhai/keyboard/PogoProtocol.h": "9184de57ee9fc6fda7553d19727eee52a5ef5e0823ebe2302572bf708acc1dee",
+        "y700-macos/drivers/board/erhai/keyboard/PogoContacts.h": "baf68fcf2e772a404abbf9050c95eb799cfe15e9748c4bcb44095d8ca17dcd17",
+        "y700-macos/drivers/board/erhai/keyboard/TrackpadMT.h": "1362a6c53759621b62756f876f954cad877073c4e315c8efb3310d0212d83efa",
+        "y700-macos/drivers/board/erhai/keyboard/TrackpadFeatures.h": "5f42cf5eab4b8f6bb85ea2530de24d5266ee113e20eb24e09743cf0e71b37992",
+        "y700-macos/drivers/board/erhai/keyboard/ErhaiKeyboard.cpp": "78bdfc8f0c3952544b331ede313987b33f4eb31d6a0bd1d8bac09820b3a64609",
+        "y700-macos/boards/erhai/board.toml": "07dbbb46b85e671764dd8dcceaee426c1e38a13516d74bcd54897dbe2086348c",
+        "y700-macos/drivers/board/erhai/keyboard/board-header.py": "aef280db288d6bd2c49f1dea75e62bcf047059aff026d51186d0198507449e2c",
+        "generated/KeyboardBoard.h": "077406cd66ab370b666d706da5467eb54461c7764074e132ec1b0e51b45b4729"
+      },
+      "log_sha256": "9e63eb3e943399e43ee32d6cc43511a7b341569fc6f4086c7aa5f00bebeba654",
+      "limits": "普通公开生产源代码宿主语义；非实际HID、传感器、USB或电池设备；未做target连接。"
+    },
+    {
+      "id": 176,
+      "title": "BLE槽复用到MT2双帧释放与重按链",
+      "source": "BleContacts.h::releaseReplaced,TrackpadMT.h::InputReport::encode",
+      "cases": "五槽全占，用全部32种替换掩码产生中间lift和最终down",
+      "oracle": "独立逐槽phase：旧释放7，新按下3，持续4",
+      "checks": 437,
+      "mismatches": 0,
+      "status": "PASS",
+      "exit": 0,
+      "source_sha256": {
+        "y700-macos/drivers/board/erhai/keyboard/BleReports.h": "70619add88b37fde218d2bf7ca9fae2a5e7f3da11a46a5d26bad3c4118a1163e",
+        "y700-macos/drivers/board/erhai/keyboard/BleContacts.h": "3006d0331aaa6a5f7f52bbde8909b6f6187b3ea0c35b55ceb5f2b9d8dbf2e0e7",
+        "y700-macos/drivers/board/erhai/keyboard/KeyState.h": "9e57d837b45f832d3d62c7df483a6eaa8d3484e4661119211cf646217d38276f",
+        "y700-macos/drivers/board/erhai/keyboard/PogoProtocol.h": "9184de57ee9fc6fda7553d19727eee52a5ef5e0823ebe2302572bf708acc1dee",
+        "y700-macos/drivers/board/erhai/keyboard/PogoContacts.h": "baf68fcf2e772a404abbf9050c95eb799cfe15e9748c4bcb44095d8ca17dcd17",
+        "y700-macos/drivers/board/erhai/keyboard/TrackpadMT.h": "1362a6c53759621b62756f876f954cad877073c4e315c8efb3310d0212d83efa",
+        "y700-macos/drivers/board/erhai/keyboard/TrackpadFeatures.h": "5f42cf5eab4b8f6bb85ea2530de24d5266ee113e20eb24e09743cf0e71b37992",
+        "y700-macos/drivers/board/erhai/keyboard/ErhaiKeyboard.cpp": "78bdfc8f0c3952544b331ede313987b33f4eb31d6a0bd1d8bac09820b3a64609",
+        "y700-macos/boards/erhai/board.toml": "07dbbb46b85e671764dd8dcceaee426c1e38a13516d74bcd54897dbe2086348c",
+        "y700-macos/drivers/board/erhai/keyboard/board-header.py": "aef280db288d6bd2c49f1dea75e62bcf047059aff026d51186d0198507449e2c",
+        "generated/KeyboardBoard.h": "077406cd66ab370b666d706da5467eb54461c7764074e132ec1b0e51b45b4729"
+      },
+      "log_sha256": "6923699ce6029375a1e48d60cf4c00e11fcdf8f8c2c8310186f47cc1fc702cd2",
+      "limits": "普通公开生产源代码宿主语义；非实际HID、传感器、USB或电池设备；未做target连接。"
+    },
+    {
+      "id": 177,
+      "title": "触摸板掌压取消发送失败后的重试",
+      "source": "TrackpadFeatures.h::Trackpad::publish",
+      "cases": "0–11次发送拒绝、掌压未撤去，随后全抬和新按",
+      "oracle": "发送确认才替换已交付快照，抬起必须先于新按",
+      "checks": 240,
+      "mismatches": 0,
+      "status": "PASS",
+      "exit": 0,
+      "source_sha256": {
+        "y700-macos/drivers/board/erhai/keyboard/BleReports.h": "70619add88b37fde218d2bf7ca9fae2a5e7f3da11a46a5d26bad3c4118a1163e",
+        "y700-macos/drivers/board/erhai/keyboard/BleContacts.h": "3006d0331aaa6a5f7f52bbde8909b6f6187b3ea0c35b55ceb5f2b9d8dbf2e0e7",
+        "y700-macos/drivers/board/erhai/keyboard/KeyState.h": "9e57d837b45f832d3d62c7df483a6eaa8d3484e4661119211cf646217d38276f",
+        "y700-macos/drivers/board/erhai/keyboard/PogoProtocol.h": "9184de57ee9fc6fda7553d19727eee52a5ef5e0823ebe2302572bf708acc1dee",
+        "y700-macos/drivers/board/erhai/keyboard/PogoContacts.h": "baf68fcf2e772a404abbf9050c95eb799cfe15e9748c4bcb44095d8ca17dcd17",
+        "y700-macos/drivers/board/erhai/keyboard/TrackpadMT.h": "1362a6c53759621b62756f876f954cad877073c4e315c8efb3310d0212d83efa",
+        "y700-macos/drivers/board/erhai/keyboard/TrackpadFeatures.h": "5f42cf5eab4b8f6bb85ea2530de24d5266ee113e20eb24e09743cf0e71b37992",
+        "y700-macos/drivers/board/erhai/keyboard/ErhaiKeyboard.cpp": "78bdfc8f0c3952544b331ede313987b33f4eb31d6a0bd1d8bac09820b3a64609",
+        "y700-macos/boards/erhai/board.toml": "07dbbb46b85e671764dd8dcceaee426c1e38a13516d74bcd54897dbe2086348c",
+        "y700-macos/drivers/board/erhai/keyboard/board-header.py": "aef280db288d6bd2c49f1dea75e62bcf047059aff026d51186d0198507449e2c",
+        "generated/KeyboardBoard.h": "077406cd66ab370b666d706da5467eb54461c7764074e132ec1b0e51b45b4729"
+      },
+      "log_sha256": "aaf5d15f02d3edc0ae575fc0209374d752405eca45e5a243e77805d9148d2b8f",
+      "limits": "普通公开生产源代码宿主语义；非实际HID、传感器、USB或电池设备；未做target连接。"
+    },
+    {
+      "id": 178,
+      "title": "触摸板Feature选择器和直接页容量合同",
+      "source": "TrackpadFeatures.h::Features::get,set",
+      "cases": "全部9种合法选择页×开关状态×短/足容量；无效选择不改状态",
+      "oracle": "独立直接页长度与选择器5字节info页",
+      "checks": 414,
+      "mismatches": 0,
+      "status": "PASS",
+      "exit": 0,
+      "source_sha256": {
+        "y700-macos/drivers/board/erhai/keyboard/BleReports.h": "70619add88b37fde218d2bf7ca9fae2a5e7f3da11a46a5d26bad3c4118a1163e",
+        "y700-macos/drivers/board/erhai/keyboard/BleContacts.h": "3006d0331aaa6a5f7f52bbde8909b6f6187b3ea0c35b55ceb5f2b9d8dbf2e0e7",
+        "y700-macos/drivers/board/erhai/keyboard/KeyState.h": "9e57d837b45f832d3d62c7df483a6eaa8d3484e4661119211cf646217d38276f",
+        "y700-macos/drivers/board/erhai/keyboard/PogoProtocol.h": "9184de57ee9fc6fda7553d19727eee52a5ef5e0823ebe2302572bf708acc1dee",
+        "y700-macos/drivers/board/erhai/keyboard/PogoContacts.h": "baf68fcf2e772a404abbf9050c95eb799cfe15e9748c4bcb44095d8ca17dcd17",
+        "y700-macos/drivers/board/erhai/keyboard/TrackpadMT.h": "1362a6c53759621b62756f876f954cad877073c4e315c8efb3310d0212d83efa",
+        "y700-macos/drivers/board/erhai/keyboard/TrackpadFeatures.h": "5f42cf5eab4b8f6bb85ea2530de24d5266ee113e20eb24e09743cf0e71b37992",
+        "y700-macos/drivers/board/erhai/keyboard/ErhaiKeyboard.cpp": "78bdfc8f0c3952544b331ede313987b33f4eb31d6a0bd1d8bac09820b3a64609",
+        "y700-macos/boards/erhai/board.toml": "07dbbb46b85e671764dd8dcceaee426c1e38a13516d74bcd54897dbe2086348c",
+        "y700-macos/drivers/board/erhai/keyboard/board-header.py": "aef280db288d6bd2c49f1dea75e62bcf047059aff026d51186d0198507449e2c",
+        "generated/KeyboardBoard.h": "077406cd66ab370b666d706da5467eb54461c7764074e132ec1b0e51b45b4729"
+      },
+      "log_sha256": "c78314c6fb078ab2a942a5bfe233f4c8f4cd0497f09581d2a81a554343841ad3",
+      "limits": "普通公开生产源代码宿主语义；非实际HID、传感器、USB或电池设备；未做target连接。"
+    },
+    {
+      "id": 179,
+      "title": "触摸板D9奇偶坐标不对称边界",
+      "source": "TrackpadFeatures.h::Features::get,TrackpadMT.h::Surface",
+      "cases": "6种逻辑X×6种逻辑Y，含奇数与有符号边界",
+      "oracle": "独立LE32/LE16解码与D9跨度、Y原点转换",
+      "checks": 252,
+      "mismatches": 0,
+      "status": "PASS",
+      "exit": 0,
+      "source_sha256": {
+        "y700-macos/drivers/board/erhai/keyboard/BleReports.h": "70619add88b37fde218d2bf7ca9fae2a5e7f3da11a46a5d26bad3c4118a1163e",
+        "y700-macos/drivers/board/erhai/keyboard/BleContacts.h": "3006d0331aaa6a5f7f52bbde8909b6f6187b3ea0c35b55ceb5f2b9d8dbf2e0e7",
+        "y700-macos/drivers/board/erhai/keyboard/KeyState.h": "9e57d837b45f832d3d62c7df483a6eaa8d3484e4661119211cf646217d38276f",
+        "y700-macos/drivers/board/erhai/keyboard/PogoProtocol.h": "9184de57ee9fc6fda7553d19727eee52a5ef5e0823ebe2302572bf708acc1dee",
+        "y700-macos/drivers/board/erhai/keyboard/PogoContacts.h": "baf68fcf2e772a404abbf9050c95eb799cfe15e9748c4bcb44095d8ca17dcd17",
+        "y700-macos/drivers/board/erhai/keyboard/TrackpadMT.h": "1362a6c53759621b62756f876f954cad877073c4e315c8efb3310d0212d83efa",
+        "y700-macos/drivers/board/erhai/keyboard/TrackpadFeatures.h": "5f42cf5eab4b8f6bb85ea2530de24d5266ee113e20eb24e09743cf0e71b37992",
+        "y700-macos/drivers/board/erhai/keyboard/ErhaiKeyboard.cpp": "78bdfc8f0c3952544b331ede313987b33f4eb31d6a0bd1d8bac09820b3a64609",
+        "y700-macos/boards/erhai/board.toml": "07dbbb46b85e671764dd8dcceaee426c1e38a13516d74bcd54897dbe2086348c",
+        "y700-macos/drivers/board/erhai/keyboard/board-header.py": "aef280db288d6bd2c49f1dea75e62bcf047059aff026d51186d0198507449e2c",
+        "generated/KeyboardBoard.h": "077406cd66ab370b666d706da5467eb54461c7764074e132ec1b0e51b45b4729"
+      },
+      "log_sha256": "f5b944d178b8310721196aa8c60fa13457d71a2c1d62bcc11758d1c52a7d5087",
+      "limits": "普通公开生产源代码宿主语义；非实际HID、传感器、USB或电池设备；未做target连接。"
+    },
+    {
+      "id": 180,
+      "title": "MT2时间戳跨21位线格式回绕",
+      "source": "TrackpadMT.h::FrameClock,InputReport::encode",
+      "cases": "五个时基×四按钮掩码×12次同毫秒重复报告",
+      "oracle": "独立逻辑单调序列和21bit传输时间戳，按钮不污染",
+      "checks": 720,
+      "mismatches": 0,
+      "status": "PASS",
+      "exit": 0,
+      "source_sha256": {
+        "y700-macos/drivers/board/erhai/keyboard/BleReports.h": "70619add88b37fde218d2bf7ca9fae2a5e7f3da11a46a5d26bad3c4118a1163e",
+        "y700-macos/drivers/board/erhai/keyboard/BleContacts.h": "3006d0331aaa6a5f7f52bbde8909b6f6187b3ea0c35b55ceb5f2b9d8dbf2e0e7",
+        "y700-macos/drivers/board/erhai/keyboard/KeyState.h": "9e57d837b45f832d3d62c7df483a6eaa8d3484e4661119211cf646217d38276f",
+        "y700-macos/drivers/board/erhai/keyboard/PogoProtocol.h": "9184de57ee9fc6fda7553d19727eee52a5ef5e0823ebe2302572bf708acc1dee",
+        "y700-macos/drivers/board/erhai/keyboard/PogoContacts.h": "baf68fcf2e772a404abbf9050c95eb799cfe15e9748c4bcb44095d8ca17dcd17",
+        "y700-macos/drivers/board/erhai/keyboard/TrackpadMT.h": "1362a6c53759621b62756f876f954cad877073c4e315c8efb3310d0212d83efa",
+        "y700-macos/drivers/board/erhai/keyboard/TrackpadFeatures.h": "5f42cf5eab4b8f6bb85ea2530de24d5266ee113e20eb24e09743cf0e71b37992",
+        "y700-macos/drivers/board/erhai/keyboard/ErhaiKeyboard.cpp": "78bdfc8f0c3952544b331ede313987b33f4eb31d6a0bd1d8bac09820b3a64609",
+        "y700-macos/boards/erhai/board.toml": "07dbbb46b85e671764dd8dcceaee426c1e38a13516d74bcd54897dbe2086348c",
+        "y700-macos/drivers/board/erhai/keyboard/board-header.py": "aef280db288d6bd2c49f1dea75e62bcf047059aff026d51186d0198507449e2c",
+        "generated/KeyboardBoard.h": "077406cd66ab370b666d706da5467eb54461c7764074e132ec1b0e51b45b4729"
+      },
+      "log_sha256": "991049804370d11d124f36e368a96ab9282f4fd8c483676b2ed612fd17ce7c95",
+      "limits": "普通公开生产源代码宿主语义；非实际HID、传感器、USB或电池设备；未做target连接。"
+    },
+    {
+      "id": 181,
+      "title": "直接触控满八槽时不能在抬指帧复用",
+      "source": "TouchNative.h::nativeUpdate",
+      "cases": "255种旧满槽离开掩码并同帧引入新ID，下一帧重新准入",
+      "oracle": "独立逐槽保留期与up/full/down计数",
+      "checks": 5355,
+      "mismatches": 0,
+      "status": "PASS",
+      "exit": 0,
+      "source_sha256": {
+        "y700-macos/drivers/board/erhai/touch/TouchNative.h": "fb59f21f17f70058875a72b3df4706c847d97001c309f6669c5114dc9e6ba73b",
+        "y700-macos/drivers/board/erhai/touch/TouchScreenHid.h": "76e4b73c299a0c4b1d6c48ff098167718d6f395c8c1382b7e9137ff7cb265458",
+        "y700-macos/drivers/board/erhai/touch/Nt36536.cpp": "c30794af1059b061e046f0a37e7bc7eb1ddb3cdef915c814babb6aa060274e6b",
+        "y700-macos/drivers/board/erhai/touch/board-header.py": "05007f6c00fb575d3f7b52b4df98e60ee92b37647a045a17806595df83154896",
+        "y700-macos/boards/erhai/board.toml": "07dbbb46b85e671764dd8dcceaee426c1e38a13516d74bcd54897dbe2086348c",
+        "generated/TouchBoard.h": "c32fd029df128611d4e1aa33cb49a82a1915ab3a701f833a455251b95c7c8dd8"
+      },
+      "log_sha256": "f63903f4a509ec90cecf004c7c62af83c27a6ec130bd15b3647a7941edb66574",
+      "limits": "普通公开生产源代码宿主语义；非实际HID、传感器、USB或电池设备；未做target连接。"
+    },
+    {
+      "id": 182,
+      "title": "直接触控任一跟踪手指变掌后全槽取消",
+      "source": "TouchNative.h::nativeUpdate",
+      "cases": "1–8指的各个跟踪槽变掌；再试新按、全抬、新按",
+      "oracle": "两帧取消/释放位图及阻塞需空帧解除",
+      "checks": 756,
+      "mismatches": 0,
+      "status": "PASS",
+      "exit": 0,
+      "source_sha256": {
+        "y700-macos/drivers/board/erhai/touch/TouchNative.h": "fb59f21f17f70058875a72b3df4706c847d97001c309f6669c5114dc9e6ba73b",
+        "y700-macos/drivers/board/erhai/touch/TouchScreenHid.h": "76e4b73c299a0c4b1d6c48ff098167718d6f395c8c1382b7e9137ff7cb265458",
+        "y700-macos/drivers/board/erhai/touch/Nt36536.cpp": "c30794af1059b061e046f0a37e7bc7eb1ddb3cdef915c814babb6aa060274e6b",
+        "y700-macos/drivers/board/erhai/touch/board-header.py": "05007f6c00fb575d3f7b52b4df98e60ee92b37647a045a17806595df83154896",
+        "y700-macos/boards/erhai/board.toml": "07dbbb46b85e671764dd8dcceaee426c1e38a13516d74bcd54897dbe2086348c",
+        "generated/TouchBoard.h": "c32fd029df128611d4e1aa33cb49a82a1915ab3a701f833a455251b95c7c8dd8"
+      },
+      "log_sha256": "0f2fb2a19a1802ae1a4eb22a6797fe27207c8018159607cf2b0dc794dbf6a4fa",
+      "limits": "普通公开生产源代码宿主语义；非实际HID、传感器、USB或电池设备；未做target连接。"
+    },
+    {
+      "id": 183,
+      "title": "直接触控普通抬指保留最后坐标且只发一次",
+      "source": "TouchNative.h::nativeUpdate,nativeCancel,nativeIdle",
+      "cases": "1–8指的所有留下组合，再全抬和取消",
+      "oracle": "逐槽Valid位及原坐标字节，空闲不造幽灵报告",
+      "checks": 5626,
+      "mismatches": 0,
+      "status": "PASS",
+      "exit": 0,
+      "source_sha256": {
+        "y700-macos/drivers/board/erhai/touch/TouchNative.h": "fb59f21f17f70058875a72b3df4706c847d97001c309f6669c5114dc9e6ba73b",
+        "y700-macos/drivers/board/erhai/touch/TouchScreenHid.h": "76e4b73c299a0c4b1d6c48ff098167718d6f395c8c1382b7e9137ff7cb265458",
+        "y700-macos/drivers/board/erhai/touch/Nt36536.cpp": "c30794af1059b061e046f0a37e7bc7eb1ddb3cdef915c814babb6aa060274e6b",
+        "y700-macos/drivers/board/erhai/touch/board-header.py": "05007f6c00fb575d3f7b52b4df98e60ee92b37647a045a17806595df83154896",
+        "y700-macos/boards/erhai/board.toml": "07dbbb46b85e671764dd8dcceaee426c1e38a13516d74bcd54897dbe2086348c",
+        "generated/TouchBoard.h": "c32fd029df128611d4e1aa33cb49a82a1915ab3a701f833a455251b95c7c8dd8"
+      },
+      "log_sha256": "4fbd176d0bb0c51efabba4b17d9e8e5c9e6f47511868a2297462b8823a7d4051",
+      "limits": "普通公开生产源代码宿主语义；非实际HID、传感器、USB或电池设备；未做target连接。"
+    },
+    {
+      "id": 184,
+      "title": "轴变换INT32_MIN负号饱和",
+      "source": "SensorsFixed.c::sfx_axes_apply",
+      "cases": "全部6排列×8符号×3种INT32_MIN轴位置",
+      "oracle": "64位精确数学取负并限制到int32，R95曾明确排除饱和",
+      "checks": 432,
+      "mismatches": 0,
+      "status": "PASS",
+      "exit": 0,
+      "source_sha256": {
+        "y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsFixed.h": "81d537c44e495d09aab63e01a949908de191f8ab2582591116137ad8cd7e2f2d",
+        "y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsFixed.c": "dba273ef2b9bc3fb8e01089612e7800bedcf5a75bd77dd36353db748915b8d15",
+        "y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsText.h": "f1ded8c9d12adb15f7368e95abfd9b3fcae94c0f1d282ba1229e139869c68ce4",
+        "y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsStream.c": "72418ef04e791a4744fe3fdcd782be048c3aa1a992725ad241645bd6a919f097"
+      },
+      "log_sha256": "37804094aa6e8fa237bb32678aee05f3368ac276810252baf0c47ac4956c43f8",
+      "limits": "普通公开生产源代码宿主语义；非实际HID、传感器、USB或电池设备；未做target连接。"
+    },
+    {
+      "id": 185,
+      "title": "传感器采样率正有限分类全指数",
+      "source": "SensorsFixed.c::sfx_positive",
+      "cases": "全部256指数×5尾数代表×两符号，含非规格数和NaN",
+      "oracle": "宿主IEEE float isfinite/正数判断及相邻值单调",
+      "checks": 3833,
+      "mismatches": 0,
+      "status": "PASS",
+      "exit": 0,
+      "source_sha256": {
+        "y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsFixed.h": "81d537c44e495d09aab63e01a949908de191f8ab2582591116137ad8cd7e2f2d",
+        "y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsFixed.c": "dba273ef2b9bc3fb8e01089612e7800bedcf5a75bd77dd36353db748915b8d15",
+        "y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsText.h": "f1ded8c9d12adb15f7368e95abfd9b3fcae94c0f1d282ba1229e139869c68ce4",
+        "y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsStream.c": "72418ef04e791a4744fe3fdcd782be048c3aa1a992725ad241645bd6a919f097"
+      },
+      "log_sha256": "4f8133f69ef44e0f2a5543a0e60abd9815661f77ff3c6638bd49b649a49e104d",
+      "limits": "普通公开生产源代码宿主语义；非实际HID、传感器、USB或电池设备；未做target连接。"
+    },
+    {
+      "id": 186,
+      "title": "传感器多组轴配置末尾错误原子性",
+      "source": "SensorsFixed.c::sfx_axes_parse",
+      "cases": "8种初始映射×8种第三组坏语法，前两组有效",
+      "oracle": "三份原始字节快照，拒绝后全部不变",
+      "checks": 128,
+      "mismatches": 0,
+      "status": "PASS",
+      "exit": 0,
+      "source_sha256": {
+        "y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsFixed.h": "81d537c44e495d09aab63e01a949908de191f8ab2582591116137ad8cd7e2f2d",
+        "y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsFixed.c": "dba273ef2b9bc3fb8e01089612e7800bedcf5a75bd77dd36353db748915b8d15",
+        "y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsText.h": "f1ded8c9d12adb15f7368e95abfd9b3fcae94c0f1d282ba1229e139869c68ce4",
+        "y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsStream.c": "72418ef04e791a4744fe3fdcd782be048c3aa1a992725ad241645bd6a919f097"
+      },
+      "log_sha256": "24c59144ffc483399625aff680d0bb3c917188c8771d12b62aab1d2f43157134",
+      "limits": "普通公开生产源代码宿主语义；非实际HID、传感器、USB或电池设备；未做target连接。"
+    },
+    {
+      "id": 187,
+      "title": "传感器浮点日志缩放及缓冲截断联合",
+      "source": "SensorsFixed.c::sfx_milli,SensorsText.h::snt_km",
+      "cases": "10个正常及饱和样本×32种输出容量，负零附近与两端哨兵",
+      "oracle": "long double四舍五入、snprintf独立文字参照和哨兵",
+      "checks": 640,
+      "mismatches": 0,
+      "status": "PASS",
+      "exit": 0,
+      "source_sha256": {
+        "y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsFixed.h": "81d537c44e495d09aab63e01a949908de191f8ab2582591116137ad8cd7e2f2d",
+        "y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsFixed.c": "dba273ef2b9bc3fb8e01089612e7800bedcf5a75bd77dd36353db748915b8d15",
+        "y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsText.h": "f1ded8c9d12adb15f7368e95abfd9b3fcae94c0f1d282ba1229e139869c68ce4",
+        "y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsStream.c": "72418ef04e791a4744fe3fdcd782be048c3aa1a992725ad241645bd6a919f097"
+      },
+      "log_sha256": "f8a3df7f664072c7490c8d9833cb69c1e3d41a279c97e94ed7c985ec21209ae1",
+      "limits": "普通公开生产源代码宿主语义；非实际HID、传感器、USB或电池设备；未做target连接。"
+    },
+    {
+      "id": 188,
+      "title": "电池循环次数在连续缺测中的保留",
+      "source": "PowerValues.h::PackCycles::update",
+      "cases": "全部256种八次采样的可用性掩码，含0与高计数",
+      "oracle": "最后一个有值样本账本，无值不改",
+      "checks": 6144,
+      "mismatches": 0,
+      "status": "PASS",
+      "exit": 0,
+      "source_sha256": {
+        "stage/power/candidate/PowerValues.h": "7a6248b7465e6f6b23881e92f98022e02ec29c03c884855f7cf51e660954b15f",
+        "stage/power/candidate/PowerSource.cpp": "2a14f324aa5841f4ed6356dbf77bd1a23e42449def3638fb23f77ad01c28a641"
+      },
+      "log_sha256": "906d2bc3ef4896c79fe08bae71efe9d37e4a694cfd79a271f6fe526133959b3c",
+      "limits": "普通公开生产源代码宿主语义；非实际HID、传感器、USB或电池设备；未做target连接。"
+    },
+    {
+      "id": 189,
+      "title": "USB PD只读菜单压缩索引与混杂PDO",
+      "source": "PowerValues.h::decodeUsbHvcMenu",
+      "cases": "512种七个PDO排列×七种选定索引，含零功率及未支持类型",
+      "oracle": "各PDO单位按独立预期数组，RDO一基对象转压缩零基索引",
+      "checks": 21504,
+      "mismatches": 0,
+      "status": "PASS",
+      "exit": 0,
+      "source_sha256": {
+        "stage/power/candidate/PowerValues.h": "7a6248b7465e6f6b23881e92f98022e02ec29c03c884855f7cf51e660954b15f",
+        "stage/power/candidate/PowerSource.cpp": "2a14f324aa5841f4ed6356dbf77bd1a23e42449def3638fb23f77ad01c28a641"
+      },
+      "log_sha256": "84d6607f3fd1eac0454c63226d7a4ef53fc31910ee3686530637126938d419e6",
+      "limits": "普通公开生产源代码宿主语义；非实际HID、传感器、USB或电池设备；未做target连接。"
+    },
+    {
+      "id": 190,
+      "title": "弱源告警锁存与真正恢复充电后重新计时",
+      "source": "PowerValues.h::reserve",
+      "cases": "4种低电量×3时基×3空闲期；告警→电流归零→充电→再次放电",
+      "oracle": "独立时间状态机、告警保持、充电重置及剩余时间视图",
+      "checks": 252,
+      "mismatches": 0,
+      "status": "PASS",
+      "exit": 0,
+      "source_sha256": {
+        "stage/power/candidate/PowerValues.h": "7a6248b7465e6f6b23881e92f98022e02ec29c03c884855f7cf51e660954b15f",
+        "stage/power/candidate/PowerSource.cpp": "2a14f324aa5841f4ed6356dbf77bd1a23e42449def3638fb23f77ad01c28a641"
+      },
+      "log_sha256": "3c85e2a65b575af1c6da1934ca07baa07fcce7bd96840a530049b413e33274db",
+      "limits": "普通公开生产源代码宿主语义；非实际HID、传感器、USB或电池设备；未做target连接。"
+    }
+  ],
+  "commands": [
+    [
+      "/tmp/y700-audit210-v2/python3",
+      "-B",
+      "/tmp/y700-audit210-v2/source/y700-macos/drivers/board/erhai/keyboard/board-header.py",
+      "/tmp/y700-audit210-v2/source/y700-macos/boards/erhai/board.toml",
+      "/tmp/y700-audit210-v2/new100/peripheral/KeyboardBoard.h"
+    ],
+    [
+      "/tmp/y700-audit210-v2/python3",
+      "-B",
+      "/tmp/y700-audit210-v2/source/y700-macos/drivers/board/erhai/touch/board-header.py",
+      "/tmp/y700-audit210-v2/source/y700-macos/boards/erhai/board.toml",
+      "/tmp/y700-audit210-v2/new100/peripheral/TouchBoard.h"
+    ],
+    [
+      "gcc",
+      "-std=c11",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-O1",
+      "-g",
+      "-fsanitize=address,undefined",
+      "-fno-sanitize-recover=all",
+      "-fno-pie",
+      "-c",
+      "/tmp/y700-audit210-v2/source/y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsFixed.c",
+      "-o",
+      "/tmp/y700-audit210-v2/new100/peripheral/SensorsFixed.o"
+    ],
+    [
+      "g++",
+      "-std=c++20",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-O1",
+      "-g",
+      "-fsanitize=address,undefined",
+      "-fno-sanitize-recover=all",
+      "-fno-pie",
+      "-no-pie",
+      "-I/tmp/y700-audit210-v2/source/y700-macos/drivers/board/erhai/keyboard",
+      "-I/tmp/y700-audit210-v2/source/y700-macos/drivers/board/erhai/touch",
+      "-I/tmp/y700-audit210-v2/source/y700-macos/drivers/soc/sensors/Sm8750Sensors",
+      "-I/tmp/y700-audit210-v2/full/power/candidate",
+      "-I/tmp/y700-audit210-v2/new100/peripheral",
+      "/tmp/y700-audit210-v2/source/y700_turnipmetal/v110/audit210/peripheral/probe.cpp",
+      "/tmp/y700-audit210-v2/new100/peripheral/SensorsFixed.o",
+      "-o",
+      "/tmp/y700-audit210-v2/new100/peripheral/probe"
+    ],
+    [
+      "/tmp/y700-audit210-v2/new100/peripheral/probe",
+      "171"
+    ],
+    [
+      "/tmp/y700-audit210-v2/new100/peripheral/probe",
+      "172"
+    ],
+    [
+      "/tmp/y700-audit210-v2/new100/peripheral/probe",
+      "173"
+    ],
+    [
+      "/tmp/y700-audit210-v2/new100/peripheral/probe",
+      "174"
+    ],
+    [
+      "/tmp/y700-audit210-v2/new100/peripheral/probe",
+      "175"
+    ],
+    [
+      "/tmp/y700-audit210-v2/new100/peripheral/probe",
+      "176"
+    ],
+    [
+      "/tmp/y700-audit210-v2/new100/peripheral/probe",
+      "177"
+    ],
+    [
+      "/tmp/y700-audit210-v2/new100/peripheral/probe",
+      "178"
+    ],
+    [
+      "/tmp/y700-audit210-v2/new100/peripheral/probe",
+      "179"
+    ],
+    [
+      "/tmp/y700-audit210-v2/new100/peripheral/probe",
+      "180"
+    ],
+    [
+      "/tmp/y700-audit210-v2/new100/peripheral/probe",
+      "181"
+    ],
+    [
+      "/tmp/y700-audit210-v2/new100/peripheral/probe",
+      "182"
+    ],
+    [
+      "/tmp/y700-audit210-v2/new100/peripheral/probe",
+      "183"
+    ],
+    [
+      "/tmp/y700-audit210-v2/new100/peripheral/probe",
+      "184"
+    ],
+    [
+      "/tmp/y700-audit210-v2/new100/peripheral/probe",
+      "185"
+    ],
+    [
+      "/tmp/y700-audit210-v2/new100/peripheral/probe",
+      "186"
+    ],
+    [
+      "/tmp/y700-audit210-v2/new100/peripheral/probe",
+      "187"
+    ],
+    [
+      "/tmp/y700-audit210-v2/new100/peripheral/probe",
+      "188"
+    ],
+    [
+      "/tmp/y700-audit210-v2/new100/peripheral/probe",
+      "189"
+    ],
+    [
+      "/tmp/y700-audit210-v2/new100/peripheral/probe",
+      "190"
+    ]
+  ],
+  "probe_sha256": "77d1b3ec7178e2d6e42889d437796c1bc34f170a532d78ac264f34c0b66576a5",
+  "cc": "gcc (Debian 14.2.0-19) 14.2.0",
+  "cxx": "g++ (Debian 14.2.0-19) 14.2.0",
+  "flags": [
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-O1",
+    "-g",
+    "-fsanitize=address,undefined",
+    "-fno-sanitize-recover=all",
+    "-fno-pie"
+  ],
+  "logs": {
+    "190.log": "3c85e2a65b575af1c6da1934ca07baa07fcce7bd96840a530049b413e33274db",
+    "189.log": "84d6607f3fd1eac0454c63226d7a4ef53fc31910ee3686530637126938d419e6",
+    "188.log": "906d2bc3ef4896c79fe08bae71efe9d37e4a694cfd79a271f6fe526133959b3c",
+    "187.log": "f8a3df7f664072c7490c8d9833cb69c1e3d41a279c97e94ed7c985ec21209ae1",
+    "186.log": "24c59144ffc483399625aff680d0bb3c917188c8771d12b62aab1d2f43157134",
+    "185.log": "4f8133f69ef44e0f2a5543a0e60abd9815661f77ff3c6638bd49b649a49e104d",
+    "184.log": "37804094aa6e8fa237bb32678aee05f3368ac276810252baf0c47ac4956c43f8",
+    "183.log": "4fbd176d0bb0c51efabba4b17d9e8e5c9e6f47511868a2297462b8823a7d4051",
+    "182.log": "0f2fb2a19a1802ae1a4eb22a6797fe27207c8018159607cf2b0dc794dbf6a4fa",
+    "181.log": "f63903f4a509ec90cecf004c7c62af83c27a6ec130bd15b3647a7941edb66574",
+    "180.log": "991049804370d11d124f36e368a96ab9282f4fd8c483676b2ed612fd17ce7c95",
+    "179.log": "f5b944d178b8310721196aa8c60fa13457d71a2c1d62bcc11758d1c52a7d5087",
+    "178.log": "c78314c6fb078ab2a942a5bfe233f4c8f4cd0497f09581d2a81a554343841ad3",
+    "177.log": "aaf5d15f02d3edc0ae575fc0209374d752405eca45e5a243e77805d9148d2b8f",
+    "176.log": "6923699ce6029375a1e48d60cf4c00e11fcdf8f8c2c8310186f47cc1fc702cd2",
+    "175.log": "9e63eb3e943399e43ee32d6cc43511a7b341569fc6f4086c7aa5f00bebeba654",
+    "174.log": "4afb0f1eaba985e189f82b013fa116ab5c21cafb631573be11af438c96240f09",
+    "173.log": "16a2c207a9857c726c289b0f24831020af68ef458d84cbf7f033ad92dbabf744",
+    "172.log": "a047d4d9666f97f09e6b66b13812bcac54c8928b95e2a6d363ed06495a035650",
+    "171.log": "f4d9a559bc7ccec4cbe8be2f284b592fe06428dc3959fefb0b9fda1beea5e34b",
+    "compile-cxx.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "compile-c.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "TouchBoard.h.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "KeyboardBoard.h.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+}

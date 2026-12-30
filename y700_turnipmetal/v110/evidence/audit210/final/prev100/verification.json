@@ -1,0 +1,3762 @@
+{
+  "audit_source_digests": {
+    "y700_turnipmetal/v110/audit100/audio-pins.json": "c4432925dae7e262c241846155ffc8c4a8f395367e0388740998a3ddd4f0617d",
+    "y700_turnipmetal/v110/audit100/audio.cpp": "b356940e5a5c04952d3a770e46c233cd2eba94dce3b68e705559133585ae6f9c",
+    "y700_turnipmetal/v110/audit100/audio.py": "32bdd946177556aac9eb00af493cc4d74ca58c996925d5175ac97db563ba2b55",
+    "y700_turnipmetal/v110/audit100/display.py": "e567ee9f4b894e648ea399deb84199e66bf85f5050106e5686b014dfb1f054a0",
+    "y700_turnipmetal/v110/audit100/display_dp.cpp": "662490c220f8e04a4ee7f795951e45b234f3e121b404e721ab97f4b0ff0da23c",
+    "y700_turnipmetal/v110/audit100/display_panel.cpp": "a5be20a7fefcafb148cc5fedd2d7627c84dcca79868df5b44aa01ed8162ffd00",
+    "y700_turnipmetal/v110/audit100/input.py": "8f5915bb5d067b7777a00ffb973c76da3769524a19ef6b12d7e6926ab3dbd155",
+    "y700_turnipmetal/v110/audit100/input_probe.cpp": "c4a6677fd5933c96182bc0bc6a6c1919b43ff47f9d78637522b0399978612548",
+    "y700_turnipmetal/v110/audit100/radio.py": "2ba8a773ff2fba6932b214fc935406c9a5e71c649971b27534d70c2291c432d4",
+    "y700_turnipmetal/v110/audit100/radio51_60.cpp": "d69603a72ac8658387252e7d7a9e3984e3134ddb7728ad4ed2b84a309b73a8bf",
+    "y700_turnipmetal/v110/audit100/radio61_70.cpp": "abfa50a31c70eeb7ad598bbe7783421639fa95563f052f71bf65a861c7a9df84",
+    "y700_turnipmetal/v110/audit100/run.py": "67dc2f11c2718ddd23bcb8e63ba7c4feed9359f20f4e08193b0ba1ab70848794",
+    "y700_turnipmetal/v110/audit100/storage.cpp": "550bfc377b449796a9273b94d7e1bd9f22ebfc6796575b612d54f814658c1dc4",
+    "y700_turnipmetal/v110/audit100/storage.py": "53c2c549cb09cb09c3636a3c48142fc9673f128b4e821d7fa416f58d37c6c5e0",
+    "y700_turnipmetal/v110/audit100/storage_abi.cpp": "a276e11a2e524512526b65b97d52554b11ebeb177231f31d19da6d15b169bfcc",
+    "y700_turnipmetal/v110/audit100/storage_memoryless.patch": "60f62d5e7db86208f810d5d9c8207cbdd8ac78102dd505b0cb49088f51aac47d"
+  },
+  "blocked_count": 0,
+  "board": "TB322FC",
+  "downstream": {
+    "commit": "afce428a9468a7487627c4362ef1188c81d75af6",
+    "tree": "02109e662d7d47816c07d20f05d05228b6488ba7"
+  },
+  "full_receipt_sha256": "e460ef0b95c5cadb85b0edef90b99637f2859e5994db6aabefa1566e5aaa82da",
+  "pass_count": 100,
+  "rounds": {
+    "100": {
+      "base_unchanged_fc": "7fd1e81b41c9795f7cb82776fdac843db0c66813",
+      "checks": 98304,
+      "comparison_result": "布尔偏好状态机",
+      "comparison_type": "independent_contract_oracle",
+      "flags": {
+        "sha256_context": "96fa92c78ebe8c9c8499f094bf5a88ea5f14d1d5fad05a0ee095c494902c8610"
+      },
+      "input": "4^6个断开、开启、关闭、未知状态序列；每步遍历awake/已发送组合",
+      "limits": "仅合成生命周期；没有发送控制命令。",
+      "mismatches": 0,
+      "probe_sha256": "c4a6677fd5933c96182bc0bc6a6c1919b43ff47f9d78637522b0399978612548",
+      "purpose": "触摸板手动停用跨周期保存/断开清空",
+      "result": {
+        "checks": 98304,
+        "exit": 0,
+        "log": "round=100 checks=98304 mismatches=0",
+        "log_sha256": "41f495f4266eded22780d9d0a92708524143de631713aac926e73fe3e5bcc815",
+        "mismatches": 0
+      },
+      "round": 100,
+      "source": {
+        "repo/y700-macos/drivers/board/erhai/keyboard/CoverAttach.h": "771d6f8acd91f268dced76ccc813c9f2ef111a70d2639a7cae677cd5a15cd85d"
+      },
+      "source_files": {
+        "repo/y700-macos/drivers/board/erhai/keyboard/CoverAttach.h": "771d6f8acd91f268dced76ccc813c9f2ef111a70d2639a7cae677cd5a15cd85d"
+      },
+      "status": "PASS",
+      "title_zh": "触摸板手动停用跨周期保存/断开清空",
+      "toolchain": {
+        "cc": "gcc (Debian 14.2.0-19) 14.2.0",
+        "cxx": "g++ (Debian 14.2.0-19) 14.2.0"
+      }
+    },
+    "101": {
+      "base_unchanged_fc": "7fd1e81b41c9795f7cb82776fdac843db0c66813",
+      "checks": 12544,
+      "comparison_result": "HID字节字段独立参照及编码解码契约",
+      "comparison_type": "independent_contract_oracle",
+      "flags": {
+        "sha256_context": "96fa92c78ebe8c9c8499f094bf5a88ea5f14d1d5fad05a0ee095c494902c8610"
+      },
+      "input": "32种开关组合×7压力等级×7倾角，含边界值；十字节编码/解码和容量尾端",
+      "limits": "合成笔样本，不宣称笔电气兼容。",
+      "mismatches": 0,
+      "probe_sha256": "c4a6677fd5933c96182bc0bc6a6c1919b43ff47f9d78637522b0399978612548",
+      "purpose": "触控笔HID有效位、压力、倾角和LE字段",
+      "result": {
+        "checks": 12544,
+        "exit": 0,
+        "log": "round=101 checks=12544 mismatches=0",
+        "log_sha256": "1bece8a51c3613666ba8d83b97b148d039997a5205bd1db0686575f2f7cb9bc0",
+        "mismatches": 0
+      },
+      "round": 101,
+      "source": {
+        "repo/y700-macos/drivers/board/erhai/touch/StylusHid.h": "047b2a7fe820a1d6fe9a08058bde846ddde11febed094b3ecdc374031b04bc1d",
+        "repo/y700-macos/drivers/common/include/TouchRotation.h": "271c3a91b2d50f01b555c0203063b1517992f49c0bbafdd7959990954c8467da"
+      },
+      "source_files": {
+        "sha256_context": "0839e98ff69fc6fb0fd52df7b56f02347e7f3f80849035864a8fa330692e9ed1"
+      },
+      "status": "PASS",
+      "title_zh": "触控笔HID有效位、压力、倾角和LE字段",
+      "toolchain": {
+        "cc": "gcc (Debian 14.2.0-19) 14.2.0",
+        "cxx": "g++ (Debian 14.2.0-19) 14.2.0"
+      }
+    },
+    "102": {
+      "base_unchanged_fc": "7fd1e81b41c9795f7cb82776fdac843db0c66813",
+      "checks": 200,
+      "comparison_result": "独立单位正方形旋转、缩放及带符号向量",
+      "comparison_type": "independent_contract_oracle",
+      "flags": {
+        "sha256_context": "96fa92c78ebe8c9c8499f094bf5a88ea5f14d1d5fad05a0ee095c494902c8610"
+      },
+      "input": "5×5位置×0/90/180/270°，统一长宽归一化矩阵",
+      "limits": "纯几何，不代表实物横屏标定。",
+      "mismatches": 0,
+      "probe_sha256": "c4a6677fd5933c96182bc0bc6a6c1919b43ff47f9d78637522b0399978612548",
+      "purpose": "笔传感器到旋转面板坐标/倾角方向一致性",
+      "result": {
+        "checks": 200,
+        "exit": 0,
+        "log": "round=102 checks=200 mismatches=0",
+        "log_sha256": "a5319d6054bf5c8be003ed95e403cd95cec169eb90cf9a33a25ab3be85f32bc0",
+        "mismatches": 0
+      },
+      "round": 102,
+      "source": {
+        "repo/y700-macos/drivers/board/erhai/touch/StylusHid.h": "047b2a7fe820a1d6fe9a08058bde846ddde11febed094b3ecdc374031b04bc1d",
+        "repo/y700-macos/drivers/common/include/TouchRotation.h": "271c3a91b2d50f01b555c0203063b1517992f49c0bbafdd7959990954c8467da"
+      },
+      "source_files": {
+        "sha256_context": "0839e98ff69fc6fb0fd52df7b56f02347e7f3f80849035864a8fa330692e9ed1"
+      },
+      "status": "PASS",
+      "title_zh": "笔传感器到旋转面板坐标/倾角方向一致性",
+      "toolchain": {
+        "cc": "gcc (Debian 14.2.0-19) 14.2.0",
+        "cxx": "g++ (Debian 14.2.0-19) 14.2.0"
+      }
+    },
+    "103": {
+      "base_unchanged_fc": "7fd1e81b41c9795f7cb82776fdac843db0c66813",
+      "checks": 1200,
+      "comparison_result": "按确定性同步时间线独立计算最新角度和变化数",
+      "comparison_type": "independent_contract_oracle",
+      "flags": {
+        "sha256_context": "96fa92c78ebe8c9c8499f094bf5a88ea5f14d1d5fad05a0ee095c494902c8610"
+      },
+      "input": "600轮两线程同步发布；每次仅frame线程更新shown，按接触时点检查计数",
+      "limits": "用C++ barrier限定观察时点；非TSan，非IOKit并发验证。",
+      "mismatches": 0,
+      "probe_sha256": "c4a6677fd5933c96182bc0bc6a6c1919b43ff47f9d78637522b0399978612548",
+      "purpose": "触控旋转angle跨线程提交边界",
+      "result": {
+        "checks": 1200,
+        "exit": 0,
+        "log": "round=103 checks=1200 mismatches=0",
+        "log_sha256": "ab2c5e942c415e4b3192de5c065d7b740589f641363977bd345c07b555b2fa92",
+        "mismatches": 0
+      },
+      "round": 103,
+      "source": {
+        "repo/y700-macos/drivers/common/include/TouchRotation.h": "271c3a91b2d50f01b555c0203063b1517992f49c0bbafdd7959990954c8467da"
+      },
+      "source_files": {
+        "repo/y700-macos/drivers/common/include/TouchRotation.h": "271c3a91b2d50f01b555c0203063b1517992f49c0bbafdd7959990954c8467da"
+      },
+      "status": "PASS",
+      "title_zh": "触控旋转angle跨线程提交边界",
+      "toolchain": {
+        "cc": "gcc (Debian 14.2.0-19) 14.2.0",
+        "cxx": "g++ (Debian 14.2.0-19) 14.2.0"
+      }
+    },
+    "104": {
+      "base_unchanged_fc": "7fd1e81b41c9795f7cb82776fdac843db0c66813",
+      "checks": 336,
+      "comparison_result": "对公开reset契约逐状态检查",
+      "comparison_type": "independent_contract_oracle",
+      "flags": {
+        "sha256_context": "96fa92c78ebe8c9c8499f094bf5a88ea5f14d1d5fad05a0ee095c494902c8610"
+      },
+      "input": "两种hold策略×三种按住时长×8种键掩码，重置前后验证不会虚构短按",
+      "limits": "只执行软件PowerKey，不触发系统电源行为。",
+      "mismatches": 0,
+      "probe_sha256": "c4a6677fd5933c96182bc0bc6a6c1919b43ff47f9d78637522b0399978612548",
+      "purpose": "电源键在唤醒重置后丢弃暂挂报告",
+      "result": {
+        "checks": 336,
+        "exit": 0,
+        "log": "round=104 checks=336 mismatches=0",
+        "log_sha256": "4dfb821150a429a5027c1af8ae3837b3d211ca5e991ff1bd381c6b50ec1da8ff",
+        "mismatches": 0
+      },
+      "round": 104,
+      "source": {
+        "stage/orientation/y700-macos/drivers/board/erhai/input/ErhaiButtons/HidReports.h": "caa52870861cf8cb8b5648763c346c9692026ee7f43ec9f8bbf84261bd4f2854",
+        "stage/orientation/y700-macos/drivers/board/erhai/input/ErhaiButtons/PowerKey.h": "068121142e94a5bb49863776b3a5a61d5cda3171b30b13c925f293cacfe27111"
+      },
+      "source_files": {
+        "sha256_context": "29cdb3a686281166c77c165c267268dfbaeef5bad8d830bb4dcb6f0e96b5731b"
+      },
+      "status": "PASS",
+      "title_zh": "电源键在唤醒重置后丢弃暂挂报告",
+      "toolchain": {
+        "cc": "gcc (Debian 14.2.0-19) 14.2.0",
+        "cxx": "g++ (Debian 14.2.0-19) 14.2.0"
+      }
+    },
+    "105": {
+      "base_unchanged_fc": "7fd1e81b41c9795f7cb82776fdac843db0c66813",
+      "checks": 1430,
+      "comparison_result": "独立四舍五入及65535未知/65534最大区分",
+      "comparison_type": "independent_contract_oracle",
+      "flags": {
+        "sha256_context": "96fa92c78ebe8c9c8499f094bf5a88ea5f14d1d5fad05a0ee095c494902c8610"
+      },
+      "input": "已知/未知×11组分钟量级×65个半分钟邻值",
+      "limits": "只读遥测映射，不测试电池或充电。",
+      "mismatches": 0,
+      "probe_sha256": "c4a6677fd5933c96182bc0bc6a6c1919b43ff47f9d78637522b0399978612548",
+      "purpose": "电池估计时间尚未可用及分钟饱和哨兵",
+      "result": {
+        "checks": 1430,
+        "exit": 0,
+        "log": "round=105 checks=1430 mismatches=0",
+        "log_sha256": "7c2c2e549b48ebd1153edc0decccbed27b2f9e1405485769e605e471983d29f2",
+        "mismatches": 0
+      },
+      "round": 105,
+      "source": {
+        "stage/power/candidate/PowerValues.h": "7a6248b7465e6f6b23881e92f98022e02ec29c03c884855f7cf51e660954b15f"
+      },
+      "source_files": {
+        "stage/power/candidate/PowerValues.h": "7a6248b7465e6f6b23881e92f98022e02ec29c03c884855f7cf51e660954b15f"
+      },
+      "status": "PASS",
+      "title_zh": "电池估计时间尚未可用及分钟饱和哨兵",
+      "toolchain": {
+        "cc": "gcc (Debian 14.2.0-19) 14.2.0",
+        "cxx": "g++ (Debian 14.2.0-19) 14.2.0"
+      }
+    },
+    "106": {
+      "base_unchanged_fc": "7fd1e81b41c9795f7cb82776fdac843db0c66813",
+      "checks": 27,
+      "comparison_result": "独立报警门槛与持续时间模型",
+      "comparison_type": "independent_contract_oracle",
+      "extra_comparison": {
+        "call_path": "ErhaiPower.cpp uptimeMs uses mach_absolute_time -> sample -> publish -> PowerSource.cpp apply -> reserve; afterWake clears Reserve state.",
+        "call_path_sources": {
+          "stage/power/candidate/ErhaiPower.cpp": "e57f79ddc94c61a8b6f7c75752ca12e11d008e355ce559e785160267efe0a2e9",
+          "stage/power/candidate/PowerSource.cpp": "2a14f324aa5841f4ed6356dbf77bd1a23e42449def3638fb23f77ad01c28a641"
+        },
+        "kind": "host_synthetic_discontinuity_outside_monotonic_caller",
+        "not_counted_in_normal_round": true,
+        "production_bug": false,
+        "real_caller_monotonic": true,
+        "result": {
+          "checks": 18,
+          "exit": 2,
+          "log": "mismatch line=318\nmismatch line=318\nmismatch line=318\nmismatch line=318\nmismatch line=318\nmismatch line=318\nmismatch line=318\nmismatch line=318\nround=106 checks=18 mismatches=9",
+          "log_sha256": "ac98906b64b68ee41e530db98f6c26d47fe973348122f386570b31452d9b1e62",
+          "mismatches": 9
+        }
+      },
+      "flags": {
+        "sha256_context": "96fa92c78ebe8c9c8499f094bf5a88ea5f14d1d5fad05a0ee095c494902c8610"
+      },
+      "input": "三个低电量百分比×三组64位时间起点；起点、29999、30000ms",
+      "limits": "只执行普通电量遥测视图，不改变电源状态。 额外合成时钟回退反例单列；实际调用者使用单调时钟，未证当前生产路径可达。",
+      "mismatches": 0,
+      "probe_sha256": "c4a6677fd5933c96182bc0bc6a6c1919b43ff47f9d78637522b0399978612548",
+      "purpose": "弱源持续放电告警需满30秒并跨32位边界",
+      "result": {
+        "checks": 27,
+        "exit": 0,
+        "log": "round=106 checks=27 mismatches=0",
+        "log_sha256": "cf94ce6ed3c869a8d3c18d48d62460d6ed2f25b01a93cc3e1a773e1089b260d0",
+        "mismatches": 0
+      },
+      "round": 106,
+      "source": {
+        "stage/power/candidate/PowerValues.h": "7a6248b7465e6f6b23881e92f98022e02ec29c03c884855f7cf51e660954b15f"
+      },
+      "source_files": {
+        "stage/power/candidate/PowerValues.h": "7a6248b7465e6f6b23881e92f98022e02ec29c03c884855f7cf51e660954b15f"
+      },
+      "status": "PASS",
+      "title_zh": "弱源持续放电告警需满30秒并跨32位边界",
+      "toolchain": {
+        "cc": "gcc (Debian 14.2.0-19) 14.2.0",
+        "cxx": "g++ (Debian 14.2.0-19) 14.2.0"
+      }
+    },
+    "107": {
+      "base_unchanged_fc": "7fd1e81b41c9795f7cb82776fdac843db0c66813",
+      "checks": 1472,
+      "comparison_result": "队列接受次序独立参照及输入token回收",
+      "comparison_type": "independent_contract_oracle",
+      "flags": {
+        "sha256_context": "96fa92c78ebe8c9c8499f094bf5a88ea5f14d1d5fad05a0ee095c494902c8610"
+      },
+      "input": "32种五AU异步暂挂组合；按序发布并走submit、EBD、no-output、retire",
+      "limits": "只运行宿主ledger，未连接媒体/固件。",
+      "mismatches": 0,
+      "probe_sha256": "c4a6677fd5933c96182bc0bc6a6c1919b43ff47f9d78637522b0399978612548",
+      "purpose": "解码混合异步/同步准入FIFO不得越过尚未发布队头",
+      "result": {
+        "checks": 1472,
+        "exit": 0,
+        "log": "round=107 checks=1472 mismatches=0",
+        "log_sha256": "76b44b3133d1001d595430b90e9124108ab8f7b5752762093602cc4c520b7e7b",
+        "mismatches": 0
+      },
+      "round": 107,
+      "source": {
+        "repo/y700-macos/drivers/soc/video/VideoStreamState.h": "76495adec9e9647404d490181e69bc8b158499ce588c0d0e83a6edc3ad5944d4"
+      },
+      "source_files": {
+        "repo/y700-macos/drivers/soc/video/VideoStreamState.h": "76495adec9e9647404d490181e69bc8b158499ce588c0d0e83a6edc3ad5944d4"
+      },
+      "status": "PASS",
+      "title_zh": "解码混合异步/同步准入FIFO不得越过尚未发布队头",
+      "toolchain": {
+        "cc": "gcc (Debian 14.2.0-19) 14.2.0",
+        "cxx": "g++ (Debian 14.2.0-19) 14.2.0"
+      }
+    },
+    "108": {
+      "base_unchanged_fc": "7fd1e81b41c9795f7cb82776fdac843db0c66813",
+      "checks": 88,
+      "comparison_result": "独立完成事件顺序和8000ms上限模型",
+      "comparison_type": "independent_contract_oracle",
+      "flags": {
+        "sha256_context": "96fa92c78ebe8c9c8499f094bf5a88ea5f14d1d5fad05a0ee095c494902c8610"
+      },
+      "input": "send/ACK/超时/成功回复共16种组合，重复发射与第二回复",
+      "limits": "普通软件状态机，不代表真实客户端或媒体流。",
+      "mismatches": 0,
+      "probe_sha256": "c4a6677fd5933c96182bc0bc6a6c1919b43ff47f9d78637522b0399978612548",
+      "purpose": "同步视频完成发射/ACK/超时时序下唯一所有者",
+      "result": {
+        "checks": 88,
+        "exit": 0,
+        "log": "round=108 checks=88 mismatches=0",
+        "log_sha256": "d36262e46829f9eaba20582376c7abca1b554afc8a3458a379a4eca2dc51e121",
+        "mismatches": 0
+      },
+      "round": 108,
+      "source": {
+        "repo/y700-macos/drivers/soc/video/VideoStreamState.h": "76495adec9e9647404d490181e69bc8b158499ce588c0d0e83a6edc3ad5944d4"
+      },
+      "source_files": {
+        "repo/y700-macos/drivers/soc/video/VideoStreamState.h": "76495adec9e9647404d490181e69bc8b158499ce588c0d0e83a6edc3ad5944d4"
+      },
+      "status": "PASS",
+      "title_zh": "同步视频完成发射/ACK/超时时序下唯一所有者",
+      "toolchain": {
+        "cc": "gcc (Debian 14.2.0-19) 14.2.0",
+        "cxx": "g++ (Debian 14.2.0-19) 14.2.0"
+      }
+    },
+    "109": {
+      "base_unchanged_fc": "7fd1e81b41c9795f7cb82776fdac843db0c66813",
+      "checks": 540,
+      "comparison_result": "独立行对齐/色度高度和容量公式",
+      "comparison_type": "independent_contract_oracle",
+      "flags": {
+        "sha256_context": "96fa92c78ebe8c9c8499f094bf5a88ea5f14d1d5fad05a0ee095c494902c8610"
+      },
+      "input": "4codec×2depth×6宽×6高, 包括native形状；验证stride、UV起点和4KiB总长",
+      "limits": "只绘制内存几何，无硬件解码及10bit目标能力结论。",
+      "mismatches": 0,
+      "probe_sha256": "c4a6677fd5933c96182bc0bc6a6c1919b43ff47f9d78637522b0399978612548",
+      "purpose": "解码NV12/P010线性双平面布局独立校核",
+      "result": {
+        "checks": 540,
+        "exit": 0,
+        "log": "round=109 checks=540 mismatches=0",
+        "log_sha256": "103bcea31daf1b7f0c29af33950ca5dd7677e91a9dfe0f9d864c9787713440d9",
+        "mismatches": 0
+      },
+      "round": 109,
+      "source": {
+        "repo/y700-macos/drivers/soc/video/VideoGeometry.h": "7476fa5b85cbe6f920c5a336d34cc143e36b5d6ee0215e958be7f01db4c1c8c6",
+        "repo/y700-macos/drivers/soc/video/vt/Sm8750VideoCaps.h": "09d9fcd74dd52550fb3398052044bcee31e75294c21c8b68dcbaed302b30a825"
+      },
+      "source_files": {
+        "sha256_context": "2e1afad445189ae2c6729c72ddd658b67ef2ad13e5461477069a4ea27c78cc57"
+      },
+      "status": "PASS",
+      "title_zh": "解码NV12/P010线性双平面布局独立校核",
+      "toolchain": {
+        "cc": "gcc (Debian 14.2.0-19) 14.2.0",
+        "cxx": "g++ (Debian 14.2.0-19) 14.2.0"
+      }
+    },
+    "11": {
+      "checks": 420,
+      "comparison_result": "0 disagreements; not a historical fault or performance claim",
+      "comparison_type": "independent state/PCM oracle with explicit order, boundary and failure cases",
+      "compile_flags": [
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "C17",
+        "C++20"
+      ],
+      "exit": 0,
+      "generated_board_header_sha256": "d2c4ccc6711375b3b08219cbb37f3c2b1b9ed07b6f75995976eb282bf96d0b72",
+      "input": "1–7680 帧环，1/2/4声道，跨末尾或多圈；哨兵边界与完整预期数组",
+      "limits": "synthetic PCM/ordinary callbacks in Linux host; no recording, real DSP, drivers, Apple HAL or hardware",
+      "mismatches": 0,
+      "round": 11,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": "AudioTiming.h",
+      "source_digests": {
+        "sha256_context": "e6cc50fe7510e3247b33480ffeaddc38f0ae2b5e1c16d3bbdc85ac8f678f78ff"
+      },
+      "status": "PASS",
+      "test_sha256": "b356940e5a5c04952d3a770e46c233cd2eba94dce3b68e705559133585ae6f9c",
+      "title_zh": "环形写入只覆盖指定帧"
+    },
+    "110": {
+      "base_unchanged_fc": "7fd1e81b41c9795f7cb82776fdac843db0c66813",
+      "checks": 225,
+      "comparison_result": "契约独立成功/失败判定及字段清零",
+      "comparison_type": "independent_contract_oracle",
+      "flags": {
+        "sha256_context": "96fa92c78ebe8c9c8499f094bf5a88ea5f14d1d5fad05a0ee095c494902c8610"
+      },
+      "input": "3codec×5depth×5宽；先构造有效1920×1080再重配置",
+      "limits": "只测试Geometry，不推断所有运行时会话错误恢复。",
+      "mismatches": 0,
+      "probe_sha256": "c4a6677fd5933c96182bc0bc6a6c1919b43ff47f9d78637522b0399978612548",
+      "purpose": "解码几何重配置失败时旧字段不得残留",
+      "result": {
+        "checks": 225,
+        "exit": 0,
+        "log": "round=110 checks=225 mismatches=0",
+        "log_sha256": "38634db990017585dc9e23c0c6fc9b2660c0805aa7ce98f09e7ddfdb36ac09ac",
+        "mismatches": 0
+      },
+      "round": 110,
+      "source": {
+        "repo/y700-macos/drivers/soc/video/VideoGeometry.h": "7476fa5b85cbe6f920c5a336d34cc143e36b5d6ee0215e958be7f01db4c1c8c6",
+        "repo/y700-macos/drivers/soc/video/vt/Sm8750VideoCaps.h": "09d9fcd74dd52550fb3398052044bcee31e75294c21c8b68dcbaed302b30a825"
+      },
+      "source_files": {
+        "sha256_context": "2e1afad445189ae2c6729c72ddd658b67ef2ad13e5461477069a4ea27c78cc57"
+      },
+      "status": "PASS",
+      "title_zh": "解码几何重配置失败时旧字段不得残留",
+      "toolchain": {
+        "cc": "gcc (Debian 14.2.0-19) 14.2.0",
+        "cxx": "g++ (Debian 14.2.0-19) 14.2.0"
+      }
+    },
+    "12": {
+      "checks": 450,
+      "comparison_result": "0 disagreements; not a historical fault or performance claim",
+      "comparison_type": "independent state/PCM oracle with explicit order, boundary and failure cases",
+      "compile_flags": [
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "C17",
+        "C++20"
+      ],
+      "exit": 0,
+      "generated_board_header_sha256": "d2c4ccc6711375b3b08219cbb37f3c2b1b9ed07b6f75995976eb282bf96d0b72",
+      "input": "五种环长度含原生7680，三种声道与跨界读，源不动且尾哨兵不动",
+      "limits": "synthetic PCM/ordinary callbacks in Linux host; no recording, real DSP, drivers, Apple HAL or hardware",
+      "mismatches": 0,
+      "round": 12,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": "AudioTiming.h",
+      "source_digests": {
+        "sha256_context": "e6cc50fe7510e3247b33480ffeaddc38f0ae2b5e1c16d3bbdc85ac8f678f78ff"
+      },
+      "status": "PASS",
+      "test_sha256": "b356940e5a5c04952d3a770e46c233cd2eba94dce3b68e705559133585ae6f9c",
+      "title_zh": "环形读出保持源和目标尾"
+    },
+    "13": {
+      "checks": 360,
+      "comparison_result": "0 disagreements; not a historical fault or performance claim",
+      "comparison_type": "independent state/PCM oracle with explicit order, boundary and failure cases",
+      "compile_flags": [
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "C17",
+        "C++20"
+      ],
+      "exit": 0,
+      "generated_board_header_sha256": "d2c4ccc6711375b3b08219cbb37f3c2b1b9ed07b6f75995976eb282bf96d0b72",
+      "input": "四种环长度、不同起点/长度/声道，重复清零幂等并保留区间外样本",
+      "limits": "synthetic PCM/ordinary callbacks in Linux host; no recording, real DSP, drivers, Apple HAL or hardware",
+      "mismatches": 0,
+      "round": 13,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": "AudioTiming.h",
+      "source_digests": {
+        "sha256_context": "e6cc50fe7510e3247b33480ffeaddc38f0ae2b5e1c16d3bbdc85ac8f678f78ff"
+      },
+      "status": "PASS",
+      "test_sha256": "b356940e5a5c04952d3a770e46c233cd2eba94dce3b68e705559133585ae6f9c",
+      "title_zh": "播放消费后精准清零"
+    },
+    "14": {
+      "checks": 136,
+      "comparison_result": "0 disagreements; not a historical fault or performance claim",
+      "comparison_type": "independent state/PCM oracle with explicit order, boundary and failure cases",
+      "compile_flags": [
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "C17",
+        "C++20"
+      ],
+      "exit": 0,
+      "generated_board_header_sha256": "d2c4ccc6711375b3b08219cbb37f3c2b1b9ed07b6f75995976eb282bf96d0b72",
+      "input": "65个精确二进制分数（含0/1），Float32/64位模式独立数值舍入；负数、>1和无穷拒绝",
+      "limits": "synthetic PCM/ordinary callbacks in Linux host; no recording, real DSP, drivers, Apple HAL or hardware",
+      "mismatches": 0,
+      "round": 14,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": "AudioControl.h",
+      "source_digests": {
+        "sha256_context": "e6cc50fe7510e3247b33480ffeaddc38f0ae2b5e1c16d3bbdc85ac8f678f78ff"
+      },
+      "status": "PASS",
+      "test_sha256": "b356940e5a5c04952d3a770e46c233cd2eba94dce3b68e705559133585ae6f9c",
+      "title_zh": "输入级别两种浮点标量编码"
+    },
+    "15": {
+      "checks": 395,
+      "comparison_result": "0 disagreements; not a historical fault or performance claim",
+      "comparison_type": "independent state/PCM oracle with explicit order, boundary and failure cases",
+      "compile_flags": [
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "C17",
+        "C++20"
+      ],
+      "exit": 0,
+      "generated_board_header_sha256": "d2c4ccc6711375b3b08219cbb37f3c2b1b9ed07b6f75995976eb282bf96d0b72",
+      "input": "0–129整型区间、输入/输出控制与各自property keys、输出拒绝Float64",
+      "limits": "synthetic PCM/ordinary callbacks in Linux host; no recording, real DSP, drivers, Apple HAL or hardware",
+      "mismatches": 0,
+      "round": 15,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": "AudioControl.h",
+      "source_digests": {
+        "sha256_context": "e6cc50fe7510e3247b33480ffeaddc38f0ae2b5e1c16d3bbdc85ac8f678f78ff"
+      },
+      "status": "PASS",
+      "test_sha256": "b356940e5a5c04952d3a770e46c233cd2eba94dce3b68e705559133585ae6f9c",
+      "title_zh": "输入输出音量和静音的独立整数合同"
+    },
+    "16": {
+      "checks": 9855,
+      "comparison_result": "0 disagreements; not a historical fault or performance claim",
+      "comparison_type": "independent state/PCM oracle with explicit order, boundary and failure cases",
+      "compile_flags": [
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "C17",
+        "C++20"
+      ],
+      "exit": 0,
+      "generated_board_header_sha256": "d2c4ccc6711375b3b08219cbb37f3c2b1b9ed07b6f75995976eb282bf96d0b72",
+      "input": "容量1/3/8/17各1024步，独立deque对照次序、满计数、清空",
+      "limits": "synthetic PCM/ordinary callbacks in Linux host; no recording, real DSP, drivers, Apple HAL or hardware",
+      "mismatches": 0,
+      "round": 16,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": "AudioRecovery.h",
+      "source_digests": {
+        "sha256_context": "e6cc50fe7510e3247b33480ffeaddc38f0ae2b5e1c16d3bbdc85ac8f678f78ff"
+      },
+      "status": "PASS",
+      "test_sha256": "b356940e5a5c04952d3a770e46c233cd2eba94dce3b68e705559133585ae6f9c",
+      "title_zh": "DSP接收环的满队列回压与重用"
+    },
+    "17": {
+      "checks": 2048,
+      "comparison_result": "0 disagreements; not a historical fault or performance claim",
+      "comparison_type": "independent state/PCM oracle with explicit order, boundary and failure cases",
+      "compile_flags": [
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "C17",
+        "C++20"
+      ],
+      "exit": 0,
+      "generated_board_header_sha256": "d2c4ccc6711375b3b08219cbb37f3c2b1b9ed07b6f75995976eb282bf96d0b72",
+      "input": "四个初始down计数含UINT32_MAX，每个256次三连相同状态和反复连接/断开",
+      "limits": "synthetic PCM/ordinary callbacks in Linux host; no recording, real DSP, drivers, Apple HAL or hardware",
+      "mismatches": 0,
+      "round": 17,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": "AudioRecovery.h",
+      "source_digests": {
+        "sha256_context": "e6cc50fe7510e3247b33480ffeaddc38f0ae2b5e1c16d3bbdc85ac8f678f78ff"
+      },
+      "status": "PASS",
+      "test_sha256": "b356940e5a5c04952d3a770e46c233cd2eba94dce3b68e705559133585ae6f9c",
+      "title_zh": "链路边沿事件计数回绕"
+    },
+    "18": {
+      "checks": 111,
+      "comparison_result": "0 disagreements; not a historical fault or performance claim",
+      "comparison_type": "independent state/PCM oracle with explicit order, boundary and failure cases",
+      "compile_flags": [
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "C17",
+        "C++20"
+      ],
+      "exit": 0,
+      "generated_board_header_sha256": "d2c4ccc6711375b3b08219cbb37f3c2b1b9ed07b6f75995976eb282bf96d0b72",
+      "input": "三个fatal计数含回绕，故障后32次同链路健康样本不恢复，实际下线/上线后才允许Back",
+      "limits": "synthetic PCM/ordinary callbacks in Linux host; no recording, real DSP, drivers, Apple HAL or hardware",
+      "mismatches": 0,
+      "round": 18,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": "AudioRecovery.h",
+      "source_digests": {
+        "sha256_context": "e6cc50fe7510e3247b33480ffeaddc38f0ae2b5e1c16d3bbdc85ac8f678f78ff"
+      },
+      "status": "PASS",
+      "test_sha256": "b356940e5a5c04952d3a770e46c233cd2eba94dce3b68e705559133585ae6f9c",
+      "title_zh": "fatal报告序号绕回的链路恢复时序"
+    },
+    "19": {
+      "checks": 72,
+      "comparison_result": "0 disagreements; not a historical fault or performance claim",
+      "comparison_type": "independent state/PCM oracle with explicit order, boundary and failure cases",
+      "compile_flags": [
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "C17",
+        "C++20"
+      ],
+      "exit": 0,
+      "generated_board_header_sha256": "d2c4ccc6711375b3b08219cbb37f3c2b1b9ed07b6f75995976eb282bf96d0b72",
+      "input": "三组handle，8类清理超时/已断链/undo拒绝组合，再模拟新会话reset",
+      "limits": "synthetic PCM/ordinary callbacks in Linux host; no recording, real DSP, drivers, Apple HAL or hardware",
+      "mismatches": 0,
+      "round": 19,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": "AudioRecovery.h",
+      "source_digests": {
+        "sha256_context": "e6cc50fe7510e3247b33480ffeaddc38f0ae2b5e1c16d3bbdc85ac8f678f78ff"
+      },
+      "status": "PASS",
+      "test_sha256": "b356940e5a5c04952d3a770e46c233cd2eba94dce3b68e705559133585ae6f9c",
+      "title_zh": "不确定关闭的旧映射账本"
+    },
+    "20": {
+      "checks": 72,
+      "comparison_result": "0 disagreements; not a historical fault or performance claim",
+      "comparison_type": "independent state/PCM oracle with explicit order, boundary and failure cases",
+      "compile_flags": [
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "C17",
+        "C++20"
+      ],
+      "exit": 0,
+      "generated_board_header_sha256": "d2c4ccc6711375b3b08219cbb37f3c2b1b9ed07b6f75995976eb282bf96d0b72",
+      "input": "全部9种序列错误值范围与undo计数组合，模拟探测成功/失败/再次成功",
+      "limits": "synthetic PCM/ordinary callbacks in Linux host; no recording, real DSP, drivers, Apple HAL or hardware",
+      "mismatches": 0,
+      "round": 20,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": "AudioRecovery.h",
+      "source_digests": {
+        "sha256_context": "e6cc50fe7510e3247b33480ffeaddc38f0ae2b5e1c16d3bbdc85ac8f678f78ff"
+      },
+      "status": "PASS",
+      "test_sha256": "b356940e5a5c04952d3a770e46c233cd2eba94dce3b68e705559133585ae6f9c",
+      "title_zh": "放大器就绪重试仅针对实际本地故障"
+    },
+    "21": {
+      "checks": 264,
+      "comparison_result": "0 disagreements; not a historical fault or performance claim",
+      "comparison_type": "independent state/PCM oracle with explicit order, boundary and failure cases",
+      "compile_flags": [
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "C17",
+        "C++20"
+      ],
+      "exit": 0,
+      "generated_board_header_sha256": "d2c4ccc6711375b3b08219cbb37f3c2b1b9ed07b6f75995976eb282bf96d0b72",
+      "input": "播放/采集，八种深度，零容量构包错误后逐字节比较原pump状态及普通提交满载",
+      "limits": "synthetic PCM/ordinary callbacks in Linux host; no recording, real DSP, drivers, Apple HAL or hardware",
+      "mismatches": 0,
+      "round": 21,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": "AudioSequence.c",
+      "source_digests": {
+        "sha256_context": "e6cc50fe7510e3247b33480ffeaddc38f0ae2b5e1c16d3bbdc85ac8f678f78ff"
+      },
+      "status": "PASS",
+      "test_sha256": "b356940e5a5c04952d3a770e46c233cd2eba94dce3b68e705559133585ae6f9c",
+      "title_zh": "输出空间不足不抢占PCM周期槽"
+    },
+    "22": {
+      "checks": 280,
+      "comparison_result": "0 disagreements; not a historical fault or performance claim",
+      "comparison_type": "independent state/PCM oracle with explicit order, boundary and failure cases",
+      "compile_flags": [
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "C17",
+        "C++20"
+      ],
+      "exit": 0,
+      "generated_board_header_sha256": "d2c4ccc6711375b3b08219cbb37f3c2b1b9ed07b6f75995976eb282bf96d0b72",
+      "input": "播放/采集，五个时钟起点含回绕、4种迟限；精确边界和完成后不再超时",
+      "limits": "synthetic PCM/ordinary callbacks in Linux host; no recording, real DSP, drivers, Apple HAL or hardware",
+      "mismatches": 0,
+      "round": 22,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": "AudioSequence.c",
+      "source_digests": {
+        "sha256_context": "e6cc50fe7510e3247b33480ffeaddc38f0ae2b5e1c16d3bbdc85ac8f678f78ff"
+      },
+      "status": "PASS",
+      "test_sha256": "b356940e5a5c04952d3a770e46c233cd2eba94dce3b68e705559133585ae6f9c",
+      "title_zh": "周期超时计时器32位回绕"
+    },
+    "23": {
+      "checks": 776,
+      "comparison_result": "0 disagreements; not a historical fault or performance claim",
+      "comparison_type": "independent state/PCM oracle with explicit order, boundary and failure cases",
+      "compile_flags": [
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "C17",
+        "C++20"
+      ],
+      "exit": 0,
+      "generated_board_header_sha256": "d2c4ccc6711375b3b08219cbb37f3c2b1b9ed07b6f75995976eb282bf96d0b72",
+      "input": "8种相位，32次合法PCM返回；独立累加最小最大样本字节/偏移及短/空次数",
+      "limits": "synthetic PCM/ordinary callbacks in Linux host; no recording, real DSP, drivers, Apple HAL or hardware",
+      "mismatches": 0,
+      "round": 23,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": "AudioSequence.c",
+      "source_digests": {
+        "sha256_context": "e6cc50fe7510e3247b33480ffeaddc38f0ae2b5e1c16d3bbdc85ac8f678f78ff"
+      },
+      "status": "PASS",
+      "test_sha256": "b356940e5a5c04952d3a770e46c233cd2eba94dce3b68e705559133585ae6f9c",
+      "title_zh": "连续采集短帧统计跨槽复用"
+    },
+    "24": {
+      "checks": 475373,
+      "comparison_result": "0 disagreements; not a historical fault or performance claim",
+      "comparison_type": "independent state/PCM oracle with explicit order, boundary and failure cases",
+      "compile_flags": [
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "C17",
+        "C++20"
+      ],
+      "exit": 0,
+      "generated_board_header_sha256": "d2c4ccc6711375b3b08219cbb37f3c2b1b9ed07b6f75995976eb282bf96d0b72",
+      "input": "2–16槽及每种深度，256步确定序列；独立占用账本对照所有槽",
+      "limits": "synthetic PCM/ordinary callbacks in Linux host; no recording, real DSP, drivers, Apple HAL or hardware",
+      "mismatches": 0,
+      "round": 24,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": "AudioSequence.c",
+      "source_digests": {
+        "sha256_context": "e6cc50fe7510e3247b33480ffeaddc38f0ae2b5e1c16d3bbdc85ac8f678f78ff"
+      },
+      "status": "PASS",
+      "test_sha256": "b356940e5a5c04952d3a770e46c233cd2eba94dce3b68e705559133585ae6f9c",
+      "title_zh": "乱序PCM完成仍尊重下一个循环保留槽"
+    },
+    "25": {
+      "checks": 64,
+      "comparison_result": "0 disagreements; not a historical fault or performance claim",
+      "comparison_type": "independent state/PCM oracle with explicit order, boundary and failure cases",
+      "compile_flags": [
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "C17",
+        "C++20"
+      ],
+      "exit": 0,
+      "generated_board_header_sha256": "d2c4ccc6711375b3b08219cbb37f3c2b1b9ed07b6f75995976eb282bf96d0b72",
+      "input": "播放/采集；4种非零状态，同队列其他周期正常完成",
+      "limits": "synthetic PCM/ordinary callbacks in Linux host; no recording, real DSP, drivers, Apple HAL or hardware",
+      "mismatches": 0,
+      "round": 25,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": "AudioSequence.c",
+      "source_digests": {
+        "sha256_context": "e6cc50fe7510e3247b33480ffeaddc38f0ae2b5e1c16d3bbdc85ac8f678f78ff"
+      },
+      "status": "PASS",
+      "test_sha256": "b356940e5a5c04952d3a770e46c233cd2eba94dce3b68e705559133585ae6f9c",
+      "title_zh": "DSP普通过程错误仅退还槽不计成功"
+    },
+    "26": {
+      "checks": 42,
+      "comparison_result": "0 disagreements; not a historical fault or performance claim",
+      "comparison_type": "independent state/PCM oracle with explicit order, boundary and failure cases",
+      "compile_flags": [
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "C17",
+        "C++20"
+      ],
+      "exit": 0,
+      "generated_board_header_sha256": "d2c4ccc6711375b3b08219cbb37f3c2b1b9ed07b6f75995976eb282bf96d0b72",
+      "input": "1–7次待决返回，取消后不继续之后的步骤；核查精确回调顺序",
+      "limits": "synthetic PCM/ordinary callbacks in Linux host; no recording, real DSP, drivers, Apple HAL or hardware",
+      "mismatches": 0,
+      "round": 26,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": "AudioSequence.c",
+      "source_digests": {
+        "sha256_context": "e6cc50fe7510e3247b33480ffeaddc38f0ae2b5e1c16d3bbdc85ac8f678f78ff"
+      },
+      "status": "PASS",
+      "test_sha256": "b356940e5a5c04952d3a770e46c233cd2eba94dce3b68e705559133585ae6f9c",
+      "title_zh": "待决本地动作取消后才反向回滚"
+    },
+    "27": {
+      "checks": 49,
+      "comparison_result": "0 disagreements; not a historical fault or performance claim",
+      "comparison_type": "independent state/PCM oracle with explicit order, boundary and failure cases",
+      "compile_flags": [
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "C17",
+        "C++20"
+      ],
+      "exit": 0,
+      "generated_board_header_sha256": "d2c4ccc6711375b3b08219cbb37f3c2b1b9ed07b6f75995976eb282bf96d0b72",
+      "input": "1–7次待决undo，模拟普通本地失败，确保本动作只退出一次并继续前一步",
+      "limits": "synthetic PCM/ordinary callbacks in Linux host; no recording, real DSP, drivers, Apple HAL or hardware",
+      "mismatches": 0,
+      "round": 27,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": "AudioSequence.c",
+      "source_digests": {
+        "sha256_context": "e6cc50fe7510e3247b33480ffeaddc38f0ae2b5e1c16d3bbdc85ac8f678f78ff"
+      },
+      "status": "PASS",
+      "test_sha256": "b356940e5a5c04952d3a770e46c233cd2eba94dce3b68e705559133585ae6f9c",
+      "title_zh": "待决反向动作失败仍执行更早清理"
+    },
+    "28": {
+      "checks": 3,
+      "comparison_result": "0 disagreements; not a historical fault or performance claim",
+      "comparison_type": "independent state/PCM oracle with explicit order, boundary and failure cases",
+      "compile_flags": [
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "C17",
+        "C++20"
+      ],
+      "exit": 0,
+      "generated_board_header_sha256": "d2c4ccc6711375b3b08219cbb37f3c2b1b9ed07b6f75995976eb282bf96d0b72",
+      "input": "三个合成本地步骤，中间失败，检查失败步、回调序及错误账本",
+      "limits": "synthetic PCM/ordinary callbacks in Linux host; no recording, real DSP, drivers, Apple HAL or hardware",
+      "mismatches": 0,
+      "round": 28,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": "AudioSequence.c",
+      "source_digests": {
+        "sha256_context": "e6cc50fe7510e3247b33480ffeaddc38f0ae2b5e1c16d3bbdc85ac8f678f78ff"
+      },
+      "status": "PASS",
+      "test_sha256": "b356940e5a5c04952d3a770e46c233cd2eba94dce3b68e705559133585ae6f9c",
+      "title_zh": "部分成功的local启动失败仍回滚该动作"
+    },
+    "29": {
+      "checks": 102,
+      "comparison_result": "0 disagreements; not a historical fault or performance claim",
+      "comparison_type": "independent state/PCM oracle with explicit order, boundary and failure cases",
+      "compile_flags": [
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "C17",
+        "C++20"
+      ],
+      "exit": 0,
+      "generated_board_header_sha256": "d2c4ccc6711375b3b08219cbb37f3c2b1b9ed07b6f75995976eb282bf96d0b72",
+      "input": "1/2/3局部步骤正常结束；每种32次重复timeout/abort/next，回调记录不再变化",
+      "limits": "synthetic PCM/ordinary callbacks in Linux host; no recording, real DSP, drivers, Apple HAL or hardware",
+      "mismatches": 0,
+      "round": 29,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": "AudioSequence.c",
+      "source_digests": {
+        "sha256_context": "e6cc50fe7510e3247b33480ffeaddc38f0ae2b5e1c16d3bbdc85ac8f678f78ff"
+      },
+      "status": "PASS",
+      "test_sha256": "b356940e5a5c04952d3a770e46c233cd2eba94dce3b68e705559133585ae6f9c",
+      "title_zh": "正常停止逆序且重复调用无副作用"
+    },
+    "30": {
+      "checks": 7,
+      "comparison_result": "0 disagreements; not a historical fault or performance claim",
+      "comparison_type": "independent state/PCM oracle with explicit order, boundary and failure cases",
+      "compile_flags": [
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "C17",
+        "C++20"
+      ],
+      "exit": 0,
+      "generated_board_header_sha256": "d2c4ccc6711375b3b08219cbb37f3c2b1b9ed07b6f75995976eb282bf96d0b72",
+      "input": "合成DSP构包成功，等待中/超时后断链，验证不发远端undo而本地已建步骤释放",
+      "limits": "synthetic PCM/ordinary callbacks in Linux host; no recording, real DSP, drivers, Apple HAL or hardware",
+      "mismatches": 0,
+      "round": 30,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": "AudioSequence.c",
+      "source_digests": {
+        "sha256_context": "e6cc50fe7510e3247b33480ffeaddc38f0ae2b5e1c16d3bbdc85ac8f678f78ff"
+      },
+      "status": "PASS",
+      "test_sha256": "b356940e5a5c04952d3a770e46c233cd2eba94dce3b68e705559133585ae6f9c",
+      "title_zh": "等待DSP答复时链路丢失只清理本地"
+    },
+    "31": {
+      "checks": 144,
+      "comparison_result": "独立 DTD 编码，逐字段 DpTiming 等值。",
+      "comparison_type": "independent_behavior_oracle",
+      "compile": {
+        "sha256_context": "1509580530cb90d4b112c8e41b4c959b02b1d474247a65d0de3593c7ad09e0fa"
+      },
+      "input": "三组宽和高、跨字节 porch/sync 高位、8 种同步极性/隔行组合",
+      "limits": "FC 生成源码的宿主行为；没有真实显示器、AUX、DSI、DPU、Apple 目标运行时或实际模式切换。",
+      "mismatches": 0,
+      "probe_sha256": "662490c220f8e04a4ee7f795951e45b234f3e121b404e721ab97f4b0ff0da23c",
+      "purpose": "EDID DTD 高位字段与同步位",
+      "runtime": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": [
+        "DpEdid.h:parseEdid,appendDtd"
+      ],
+      "source_digests": {
+        "sha256_context": "2fca364281f45a0cb79810379e8c752587d504623bb98bd8bdc26fd70839526f"
+      },
+      "status": "PASS",
+      "title_zh": "EDID DTD 高位字段与同步位"
+    },
+    "32": {
+      "checks": 1944,
+      "comparison_result": "独立 PNP 三字母/LE16/毫米换算；单边为零不得误报尺寸。",
+      "comparison_type": "independent_behavior_oracle",
+      "compile": {
+        "sha256_context": "1509580530cb90d4b112c8e41b4c959b02b1d474247a65d0de3593c7ad09e0fa"
+      },
+      "input": "有效 PNP 字母组合、产品编号、含零/非零尺寸、EDID 1.3/1.4",
+      "limits": "FC 生成源码的宿主行为；没有真实显示器、AUX、DSI、DPU、Apple 目标运行时或实际模式切换。",
+      "mismatches": 0,
+      "probe_sha256": "662490c220f8e04a4ee7f795951e45b234f3e121b404e721ab97f4b0ff0da23c",
+      "purpose": "EDID 厂商及物理尺寸",
+      "runtime": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": [
+        "DpEdid.h:parseEdid"
+      ],
+      "source_digests": {
+        "sha256_context": "2fca364281f45a0cb79810379e8c752587d504623bb98bd8bdc26fd70839526f"
+      },
+      "status": "PASS",
+      "title_zh": "EDID 厂商及物理尺寸"
+    },
+    "33": {
+      "checks": 144,
+      "comparison_result": "10 kHz vs 1 kHz 时钟编码；Type VII rev2 420 单独标记，逐字段解码。",
+      "comparison_type": "independent_behavior_oracle",
+      "compile": {
+        "sha256_context": "1509580530cb90d4b112c8e41b4c959b02b1d474247a65d0de3593c7ad09e0fa"
+      },
+      "input": "3 个时钟、3 revision、Type I/VII、420 标记；合成校验和",
+      "limits": "FC 生成源码的宿主行为；没有真实显示器、AUX、DSI、DPU、Apple 目标运行时或实际模式切换。",
+      "mismatches": 0,
+      "probe_sha256": "662490c220f8e04a4ee7f795951e45b234f3e121b404e721ab97f4b0ff0da23c",
+      "purpose": "DisplayID Type I/VII 时钟单位和 RGB 能力",
+      "runtime": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": [
+        "DpEdid.h:parseDisplayId,appendDisplayIdTiming"
+      ],
+      "source_digests": {
+        "sha256_context": "2fca364281f45a0cb79810379e8c752587d504623bb98bd8bdc26fd70839526f"
+      },
+      "status": "PASS",
+      "title_zh": "DisplayID Type I/VII 时钟单位和 RGB 能力"
+    },
+    "34": {
+      "checks": 32,
+      "comparison_result": "原生标志只适用于 VIC 1–64；同一 VIC 只生成一个 timing。",
+      "comparison_type": "independent_behavior_oracle",
+      "compile": {
+        "sha256_context": "1509580530cb90d4b112c8e41b4c959b02b1d474247a65d0de3593c7ad09e0fa"
+      },
+      "input": "8 个基础/扩展 VIC 各三次声明、native 标志",
+      "limits": "FC 生成源码的宿主行为；没有真实显示器、AUX、DSI、DPU、Apple 目标运行时或实际模式切换。",
+      "mismatches": 0,
+      "probe_sha256": "662490c220f8e04a4ee7f795951e45b234f3e121b404e721ab97f4b0ff0da23c",
+      "purpose": "CTA 原生 VIC 及重复声明",
+      "runtime": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": [
+        "DpEdid.h:appendSvd,parseCta"
+      ],
+      "source_digests": {
+        "sha256_context": "2fca364281f45a0cb79810379e8c752587d504623bb98bd8bdc26fd70839526f"
+      },
+      "status": "PASS",
+      "title_zh": "CTA 原生 VIC 及重复声明"
+    },
+    "35": {
+      "checks": 36,
+      "comparison_result": "有/无 RGB SVD 的成对对照；RGB565 是存储格式而不是转换许可。",
+      "comparison_type": "independent_behavior_oracle",
+      "compile": {
+        "sha256_context": "1509580530cb90d4b112c8e41b4c959b02b1d474247a65d0de3593c7ad09e0fa"
+      },
+      "input": "6 个 UHD VIC，420VDB 独有与额外 RGB SVD 两种正常 EDID",
+      "limits": "FC 生成源码的宿主行为；没有真实显示器、AUX、DSI、DPU、Apple 目标运行时或实际模式切换。",
+      "mismatches": 0,
+      "probe_sha256": "662490c220f8e04a4ee7f795951e45b234f3e121b404e721ab97f4b0ff0da23c",
+      "purpose": "420-only 声明不扩张 RGB 菜单",
+      "runtime": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": [
+        "DpEdid.h:parseCta",
+        "Y700Dp.h:filterModes",
+        "DpExternalModes.h:buildDpExternalModes"
+      ],
+      "source_digests": {
+        "sha256_context": "2fca364281f45a0cb79810379e8c752587d504623bb98bd8bdc26fd70839526f"
+      },
+      "status": "PASS",
+      "title_zh": "420-only 声明不扩张 RGB 菜单"
+    },
+    "36": {
+      "checks": 216,
+      "comparison_result": "long double 独立有理数 nearest 舍入；检查 back porch。",
+      "comparison_type": "independent_behavior_oracle",
+      "compile": {
+        "sha256_context": "1509580530cb90d4b112c8e41b4c959b02b1d474247a65d0de3593c7ad09e0fa"
+      },
+      "input": "6 个像素时钟 × 4 水平消隐 × 3 垂直消隐",
+      "limits": "FC 生成源码的宿主行为；没有真实显示器、AUX、DSI、DPU、Apple 目标运行时或实际模式切换。",
+      "mismatches": 0,
+      "probe_sha256": "662490c220f8e04a4ee7f795951e45b234f3e121b404e721ab97f4b0ff0da23c",
+      "purpose": "外屏 refresh16_16 精确取整",
+      "runtime": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": [
+        "DpExternalModes.h:buildDpExternalModes"
+      ],
+      "source_digests": {
+        "sha256_context": "2fca364281f45a0cb79810379e8c752587d504623bb98bd8bdc26fd70839526f"
+      },
+      "status": "PASS",
+      "title_zh": "外屏 refresh16_16 精确取整"
+    },
+    "37": {
+      "checks": 10,
+      "comparison_result": "同 ID 但不同 timing 的负例不得选择。",
+      "comparison_type": "independent_behavior_oracle",
+      "compile": {
+        "sha256_context": "1509580530cb90d4b112c8e41b4c959b02b1d474247a65d0de3593c7ad09e0fa"
+      },
+      "input": "两种 porch、两个排列；确切、ID 改变、极性改变、porch 改变",
+      "limits": "FC 生成源码的宿主行为；没有真实显示器、AUX、DSI、DPU、Apple 目标运行时或实际模式切换。",
+      "mismatches": 0,
+      "probe_sha256": "662490c220f8e04a4ee7f795951e45b234f3e121b404e721ab97f4b0ff0da23c",
+      "purpose": "模式 ID 重用须匹配完整时序",
+      "runtime": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": [
+        "Y700Dp.h:select"
+      ],
+      "source_digests": {
+        "sha256_context": "2fca364281f45a0cb79810379e8c752587d504623bb98bd8bdc26fd70839526f"
+      },
+      "status": "PASS",
+      "title_zh": "模式 ID 重用须匹配完整时序"
+    },
+    "38": {
+      "checks": 52,
+      "comparison_result": "与顺序无关的基准偏好及近 60Hz 单像素优先。",
+      "comparison_type": "independent_behavior_oracle",
+      "compile": {
+        "sha256_context": "1509580530cb90d4b112c8e41b4c959b02b1d474247a65d0de3593c7ad09e0fa"
+      },
+      "input": "4 个时序全部 24 排列；有/无标准 1080p60",
+      "limits": "FC 生成源码的宿主行为；没有真实显示器、AUX、DSI、DPU、Apple 目标运行时或实际模式切换。",
+      "mismatches": 0,
+      "probe_sha256": "662490c220f8e04a4ee7f795951e45b234f3e121b404e721ab97f4b0ff0da23c",
+      "purpose": "初连基准 VIC16 与无 VIC16 回退",
+      "runtime": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": [
+        "Y700Dp.h:select"
+      ],
+      "source_digests": {
+        "sha256_context": "2fca364281f45a0cb79810379e8c752587d504623bb98bd8bdc26fd70839526f"
+      },
+      "status": "PASS",
+      "title_zh": "初连基准 VIC16 与无 VIC16 回退"
+    },
+    "39": {
+      "checks": 34,
+      "comparison_result": "实际状态机；同一失败时序被拒，不同 raster 或新连恢复选项。",
+      "comparison_type": "independent_behavior_oracle",
+      "compile": {
+        "sha256_context": "1509580530cb90d4b112c8e41b4c959b02b1d474247a65d0de3593c7ad09e0fa"
+      },
+      "input": "新连/原连、同 ID 旧/新 timing 的交叉组合",
+      "limits": "FC 生成源码的宿主行为；没有真实显示器、AUX、DSI、DPU、Apple 目标运行时或实际模式切换。",
+      "mismatches": 0,
+      "probe_sha256": "662490c220f8e04a4ee7f795951e45b234f3e121b404e721ab97f4b0ff0da23c",
+      "purpose": "失败模式仅隐藏完全相同 raster",
+      "runtime": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": [
+        "Y700Dp.h:Menu::finish,queue,begin"
+      ],
+      "source_digests": {
+        "sha256_context": "2fca364281f45a0cb79810379e8c752587d504623bb98bd8bdc26fd70839526f"
+      },
+      "status": "PASS",
+      "title_zh": "失败模式仅隐藏完全相同 raster"
+    },
+    "40": {
+      "checks": 294,
+      "comparison_result": "独立 2/15 个等待窗口计数，拓扑或世代失效必须放弃。",
+      "comparison_type": "independent_behavior_oracle",
+      "compile": {
+        "sha256_context": "1509580530cb90d4b112c8e41b4c959b02b1d474247a65d0de3593c7ad09e0fa"
+      },
+      "input": "17 个健康恢复时刻 × 在场状况；世代失效与拓扑变化回调",
+      "limits": "FC 生成源码的宿主行为；没有真实显示器、AUX、DSI、DPU、Apple 目标运行时或实际模式切换。",
+      "mismatches": 0,
+      "probe_sha256": "662490c220f8e04a4ee7f795951e45b234f3e121b404e721ab97f4b0ff0da23c",
+      "purpose": "短失锁与物理拓扑变化的有界等待",
+      "runtime": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": [
+        "DpRelock.h:waitStable"
+      ],
+      "source_digests": {
+        "sha256_context": "2fca364281f45a0cb79810379e8c752587d504623bb98bd8bdc26fd70839526f"
+      },
+      "status": "PASS",
+      "title_zh": "短失锁与物理拓扑变化的有界等待"
+    },
+    "41": {
+      "checks": 225,
+      "comparison_result": "long double 最近舍入；严格补码路径拒绝旧 sign-magnitude 表示。",
+      "comparison_type": "independent_behavior_oracle",
+      "compile": {
+        "sha256_context": "2d8f6822317ed527a7ba7afef3989fabf855c90789438149424df546470882ae"
+      },
+      "input": "九位置 × 七幅值、正数/补码/可选 sign-magnitude",
+      "limits": "FC 生成源码的宿主行为；没有真实显示器、AUX、DSI、DPU、Apple 目标运行时或实际模式切换。",
+      "mismatches": 0,
+      "probe_sha256": "a5be20a7fefcafb148cc5fedd2d7627c84dcca79868df5b44aa01ed8162ffd00",
+      "purpose": "S31.32 色彩矩阵编码兼容",
+      "runtime": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": [
+        "DpuPcc.h:decodeS3132"
+      ],
+      "source_digests": {
+        "sha256_context": "82211af6e6b50c595ed269f83b6e06dbc399798b527281d8822501a6505fa4c7"
+      },
+      "status": "PASS",
+      "title_zh": "S31.32 色彩矩阵编码兼容"
+    },
+    "42": {
+      "checks": 97200,
+      "comparison_result": "独立 dot product 求和/除法最近舍入与上下限比较，包含负半步。",
+      "comparison_type": "independent_behavior_oracle",
+      "compile": {
+        "sha256_context": "2d8f6822317ed527a7ba7afef3989fabf855c90789438149424df546470882ae"
+      },
+      "input": "3600 组确定性 ±4 Q16.16 矩阵、精确半步、三组限幅",
+      "limits": "FC 生成源码的宿主行为；没有真实显示器、AUX、DSI、DPU、Apple 目标运行时或实际模式切换。",
+      "mismatches": 0,
+      "probe_sha256": "a5be20a7fefcafb148cc5fedd2d7627c84dcca79868df5b44aa01ed8162ffd00",
+      "purpose": "有符号色彩矩阵乘法和饱和",
+      "runtime": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": [
+        "DpuPcc.h:multiply"
+      ],
+      "source_digests": {
+        "sha256_context": "82211af6e6b50c595ed269f83b6e06dbc399798b527281d8822501a6505fa4c7"
+      },
+      "status": "PASS",
+      "title_zh": "有符号色彩矩阵乘法和饱和"
+    },
+    "43": {
+      "checks": 363,
+      "comparison_result": "整数可整除缩放基准，非白点曲线拒绝；不模拟 HAL。",
+      "comparison_type": "independent_behavior_oracle",
+      "compile": {
+        "sha256_context": "2d8f6822317ed527a7ba7afef3989fabf855c90789438149424df546470882ae"
+      },
+      "input": "三参考通道、三曲线形状、四幅度比例、零表或不等比例/非单调曲线",
+      "limits": "FC 生成源码的宿主行为；没有真实显示器、AUX、DSI、DPU、Apple 目标运行时或实际模式切换。",
+      "mismatches": 0,
+      "probe_sha256": "a5be20a7fefcafb148cc5fedd2d7627c84dcca79868df5b44aa01ed8162ffd00",
+      "purpose": "Gamma 复制曲线白点拟合",
+      "runtime": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": [
+        "DpuPcc.h:fitGamma"
+      ],
+      "source_digests": {
+        "sha256_context": "82211af6e6b50c595ed269f83b6e06dbc399798b527281d8822501a6505fa4c7"
+      },
+      "status": "PASS",
+      "title_zh": "Gamma 复制曲线白点拟合"
+    },
+    "44": {
+      "checks": 45320,
+      "comparison_result": "独立最近舍入、18bit 补码、饱和及负值钳制计数，而非色温测试。",
+      "comparison_type": "independent_behavior_oracle",
+      "compile": {
+        "sha256_context": "2d8f6822317ed527a7ba7afef3989fabf855c90789438149424df546470882ae"
+      },
+      "input": "全部 −1024…1024 与 ±4 饱和附近值；允许/禁止负系数",
+      "limits": "FC 生成源码的宿主行为；没有真实显示器、AUX、DSI、DPU、Apple 目标运行时或实际模式切换。",
+      "mismatches": 0,
+      "probe_sha256": "a5be20a7fefcafb148cc5fedd2d7627c84dcca79868df5b44aa01ed8162ffd00",
+      "purpose": "PCC S3.15 量化符号",
+      "runtime": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": [
+        "DpuPcc.h:pccWords"
+      ],
+      "source_digests": {
+        "sha256_context": "82211af6e6b50c595ed269f83b6e06dbc399798b527281d8822501a6505fa4c7"
+      },
+      "status": "PASS",
+      "title_zh": "PCC S3.15 量化符号"
+    },
+    "45": {
+      "checks": 462,
+      "comparison_result": "根据 ROI+fetch+preload 独立还原全局采样坐标，比较两边相位与抓取边界。",
+      "comparison_type": "independent_behavior_oracle",
+      "compile": {
+        "sha256_context": "2d8f6822317ed527a7ba7afef3989fabf855c90789438149424df546470882ae"
+      },
+      "input": "7 种合法 source 宽 × 9 切分位置（含极窄切分）",
+      "limits": "FC 生成源码的宿主行为；没有真实显示器、AUX、DSI、DPU、Apple 目标运行时或实际模式切换。",
+      "mismatches": 0,
+      "probe_sha256": "a5be20a7fefcafb148cc5fedd2d7627c84dcca79868df5b44aa01ed8162ffd00",
+      "purpose": "面板缩放跨 seam 全局采样相位",
+      "runtime": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": [
+        "DpuScale.h:axis"
+      ],
+      "source_digests": {
+        "sha256_context": "82211af6e6b50c595ed269f83b6e06dbc399798b527281d8822501a6505fa4c7"
+      },
+      "status": "PASS",
+      "title_zh": "面板缩放跨 seam 全局采样相位"
+    },
+    "46": {
+      "checks": 2048,
+      "comparison_result": "独立有理数阈值列表 upper_bound；交换横纵轴不变。",
+      "comparison_type": "independent_behavior_oracle",
+      "compile": {
+        "sha256_context": "2d8f6822317ed527a7ba7afef3989fabf855c90789438149424df546470882ae"
+      },
+      "input": "九组倍率门槛的前/中/后，两个方向全组合",
+      "limits": "FC 生成源码的宿主行为；没有真实显示器、AUX、DSI、DPU、Apple 目标运行时或实际模式切换。",
+      "mismatches": 0,
+      "probe_sha256": "a5be20a7fefcafb148cc5fedd2d7627c84dcca79868df5b44aa01ed8162ffd00",
+      "purpose": "QSEED LUT 轴向阈值选择",
+      "runtime": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": [
+        "DpuScale.h:lutRow"
+      ],
+      "source_digests": {
+        "sha256_context": "82211af6e6b50c595ed269f83b6e06dbc399798b527281d8822501a6505fa4c7"
+      },
+      "status": "PASS",
+      "title_zh": "QSEED LUT 轴向阈值选择"
+    },
+    "47": {
+      "checks": 238328,
+      "comparison_result": "FC panel.py 生成单光标面，独立逐像素枚举，跨桌面 seam 不重复/截断且第二光标面保持 inactive。",
+      "comparison_type": "independent_behavior_oracle",
+      "compile": {
+        "sha256_context": "2d8f6822317ed527a7ba7afef3989fabf855c90789438149424df546470882ae"
+      },
+      "input": "12 个 X × 7 个 Y × 3 个 glyph X 偏移 × 2 个 glyph Y 偏移，32×23 光标",
+      "limits": "FC 生成源码的宿主行为；没有真实显示器、AUX、DSI、DPU、Apple 目标运行时或实际模式切换。",
+      "mismatches": 0,
+      "probe_sha256": "a5be20a7fefcafb148cc5fedd2d7627c84dcca79868df5b44aa01ed8162ffd00",
+      "purpose": "FC 全宽光标单 DMA4 映射及裁剪",
+      "runtime": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": [
+        "DpuCursor.h:plan"
+      ],
+      "source_digests": {
+        "sha256_context": "82211af6e6b50c595ed269f83b6e06dbc399798b527281d8822501a6505fa4c7"
+      },
+      "status": "PASS",
+      "title_zh": "FC 全宽光标单 DMA4 映射及裁剪"
+    },
+    "48": {
+      "checks": 288,
+      "comparison_result": "stage 显隐与普通像素重绘两类必要掩码；不提交硬件寄存器。",
+      "comparison_type": "independent_behavior_oracle",
+      "compile": {
+        "sha256_context": "2d8f6822317ed527a7ba7afef3989fabf855c90789438149424df546470882ae"
+      },
+      "input": "六种屏内/边缘/屏外位置前后交叉、dirty/地址变化/初始状态",
+      "limits": "FC 生成源码的宿主行为；没有真实显示器、AUX、DSI、DPU、Apple 目标运行时或实际模式切换。",
+      "mismatches": 0,
+      "probe_sha256": "a5be20a7fefcafb148cc5fedd2d7627c84dcca79868df5b44aa01ed8162ffd00",
+      "purpose": "光标 stage/pipe flush 请求转换",
+      "runtime": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": [
+        "DpuCursor.h:flushMask"
+      ],
+      "source_digests": {
+        "sha256_context": "82211af6e6b50c595ed269f83b6e06dbc399798b527281d8822501a6505fa4c7"
+      },
+      "status": "PASS",
+      "title_zh": "光标 stage/pipe flush 请求转换"
+    },
+    "49": {
+      "checks": 76,
+      "comparison_result": "对原始样本排序与统计；不主张帧率或性能提升。",
+      "comparison_type": "independent_behavior_oracle",
+      "compile": {
+        "sha256_context": "2d8f6822317ed527a7ba7afef3989fabf855c90789438149424df546470882ae"
+      },
+      "input": "覆盖 250µs 分桶边界、长时溢出桶、发布 band 切点并清零",
+      "limits": "FC 生成源码的宿主行为；没有真实显示器、AUX、DSI、DPU、Apple 目标运行时或实际模式切换。",
+      "mismatches": 0,
+      "probe_sha256": "a5be20a7fefcafb148cc5fedd2d7627c84dcca79868df5b44aa01ed8162ffd00",
+      "purpose": "帧间隔分布的百分位与 band",
+      "runtime": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": [
+        "DpuCadence.h:Hist::add,pct,bands,clear"
+      ],
+      "source_digests": {
+        "sha256_context": "82211af6e6b50c595ed269f83b6e06dbc399798b527281d8822501a6505fa4c7"
+      },
+      "status": "PASS",
+      "title_zh": "帧间隔分布的百分位与 band"
+    },
+    "50": {
+      "checks": 338,
+      "comparison_result": "抽象计数读回、独立微秒速率换算；关门停止后续读，不访问实际时钟。",
+      "comparison_type": "independent_behavior_oracle",
+      "compile": {
+        "sha256_context": "2d8f6822317ed527a7ba7afef3989fabf855c90789438149424df546470882ae"
+      },
+      "input": "4 个帧差 × 3 起始计数 × 4 时基（含 U32 wrap 与无单调增量），两种 gate 关闭",
+      "limits": "FC 生成源码的宿主行为；没有真实显示器、AUX、DSI、DPU、Apple 目标运行时或实际模式切换。",
+      "mismatches": 0,
+      "probe_sha256": "a5be20a7fefcafb148cc5fedd2d7627c84dcca79868df5b44aa01ed8162ffd00",
+      "purpose": "双路刷新计数差与休眠时间窗",
+      "runtime": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": [
+        "SleepScanout.h:measureRateGate"
+      ],
+      "source_digests": {
+        "sha256_context": "82211af6e6b50c595ed269f83b6e06dbc399798b527281d8822501a6505fa4c7"
+      },
+      "status": "PASS",
+      "title_zh": "双路刷新计数差与休眠时间窗"
+    },
+    "51": {
+      "candidate": {
+        "checks": 142,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 142,
+      "comparison_result": {
+        "after": {
+          "checks": 142,
+          "mismatches": 0
+        },
+        "before": {
+          "checks": 142,
+          "mismatches": 68
+        },
+        "oracle": "真实旧生成头、真实候选头，以排序无关的最大可用速率、独立关联 offer 和兜底值对照。",
+        "postimage_sha256": "631a58eb668b8af759c5e0cec32cb38730fd3a5775a3488e99a2615db2eaaaef",
+        "preimage_sha256": "15718c881f181977d72666be0500c4ab2ed8501983402143bbddebd0223a446d",
+        "upstream_lane_receipt_sha256": "a4c8b2a9a740926d33fe5ef1a322726cacb6ddbfff4a1ec2f121e5b834d2973d"
+      },
+      "comparison_type": "actual_historical_source_differential",
+      "compile_flags": [
+        "-std=c++20",
+        "-O1",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-no-pie",
+        "-fno-pie"
+      ],
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "24 种合法排列；固定 CCK/成员选择器/空列表；两频段合法 rate vocabulary 与关联 offer 上限对比。",
+      "limits": "仅报告的 Mb/s 整数上限；不是无线吞吐或实际协商验证。",
+      "mismatches": 0,
+      "purpose": "同一传统 BSS 的报告上限不应因 Supported/Extended Rate 的顺序变化而变低；能力成员选择器并非数据速率。",
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": {
+        "wifi-scan/wifi/y700-macos/drivers/soc/wifi/Sm8750Wifi/WifiDot11.h": "6639b0dc8d7cfd1c47f4ad07245bcaee90ff4d46bebd85039a6ec85ea7a385e1",
+        "wifi-scan/wifi/y700-macos/drivers/soc/wifi/Sm8750Wifi/WifiHtVht.h": "631a58eb668b8af759c5e0cec32cb38730fd3a5775a3488e99a2615db2eaaaef",
+        "wifi-scan/wifi/y700-macos/drivers/soc/wifi/Sm8750Wifi/WifiWmi.h": "53099fd2ca384c7afb10c71512a3780261da4744d51273e0d3236ed6aa99f986"
+      },
+      "source_files": {
+        "sha256_context": "0e978a7dc37bc428b40a2c1cec8868f077f075ceb4964646a852e02874b011e7"
+      },
+      "status": "PASS",
+      "test_sha256": "d69603a72ac8658387252e7d7a9e3984e3134ddb7728ad4ed2b84a309b73a8bf",
+      "test_source": "radio51_60.cpp",
+      "title_zh": "Wi-Fi 传统速率会否随列表顺序漂移",
+      "transitive_dependencies": {
+        "sha256_context": "8ce570e974964c57af05e552348a68d93a98e2c6c1313b7027a4b18acc99b6a1"
+      }
+    },
+    "52": {
+      "candidate": {
+        "checks": 72,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 72,
+      "comparison_result": "独立 HE tone 数及 MCS7/9/11 符号速率整数算式，0.8us GI。",
+      "comparison_type": "independent_reference_or_invariant",
+      "compile_flags": [
+        "-std=c++20",
+        "-O1",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-no-pie",
+        "-fno-pie"
+      ],
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "20/40/80/160 MHz × 1/2 NSS × 3×3 对端收发速率代码。",
+      "limits": "只测试合法合成 capability 与算术，无真实链路、速率自适应或实际 PHY。",
+      "mismatches": 0,
+      "purpose": "160 MHz 采用 wideNss 与独立宽频 MCS，不得错用窄频空间流。",
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": {
+        "wifi-scan/wifi/y700-macos/drivers/soc/wifi/Sm8750Wifi/WifiHe.h": "5b2021c63982903e3ff7836195adb29a43033f0388eff38b8e3d98b342ef3de8",
+        "wifi-scan/wifi/y700-macos/drivers/soc/wifi/Sm8750Wifi/WifiHtVht.h": "631a58eb668b8af759c5e0cec32cb38730fd3a5775a3488e99a2615db2eaaaef"
+      },
+      "source_files": {
+        "sha256_context": "2b778d65e7e4ca4adeb61c72c75fcc507cf4002cb937745c34fb275b0d16b30f"
+      },
+      "status": "PASS",
+      "test_sha256": "d69603a72ac8658387252e7d7a9e3984e3134ddb7728ad4ed2b84a309b73a8bf",
+      "test_source": "radio51_60.cpp",
+      "title_zh": "HE 宽频空间流与报表速率",
+      "transitive_dependencies": {
+        "sha256_context": "8ce570e974964c57af05e552348a68d93a98e2c6c1313b7027a4b18acc99b6a1"
+      }
+    },
+    "53": {
+      "candidate": {
+        "checks": 34704,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 34704,
+      "comparison_result": "从全不支持位图开始，逐流降位并在首个缺口停止。",
+      "comparison_type": "independent_reference_or_invariant",
+      "compile_flags": [
+        "-std=c++20",
+        "-O1",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-no-pie",
+        "-fno-pie"
+      ],
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "0..65535 步长17 的 MCS map × 0..8 链。",
+      "limits": "只测试能力映射。",
+      "mismatches": 0,
+      "purpose": "不允许跳过未支持的空间流，也不得超过硬件链数。",
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": {
+        "wifi-scan/wifi/y700-macos/drivers/soc/wifi/Sm8750Wifi/WifiHe.h": "5b2021c63982903e3ff7836195adb29a43033f0388eff38b8e3d98b342ef3de8"
+      },
+      "source_files": {
+        "wifi-scan/wifi/y700-macos/drivers/soc/wifi/Sm8750Wifi/WifiHe.h": "5b2021c63982903e3ff7836195adb29a43033f0388eff38b8e3d98b342ef3de8"
+      },
+      "status": "PASS",
+      "test_sha256": "d69603a72ac8658387252e7d7a9e3984e3134ddb7728ad4ed2b84a309b73a8bf",
+      "test_source": "radio51_60.cpp",
+      "title_zh": "HE MCS 空间流前缀",
+      "transitive_dependencies": {
+        "sha256_context": "8ce570e974964c57af05e552348a68d93a98e2c6c1313b7027a4b18acc99b6a1"
+      }
+    },
+    "54": {
+      "candidate": {
+        "checks": 158,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 158,
+      "comparison_result": "20 MHz 四子信道的±10/30 MHz几何，160 MHz两个80 MHz中心相差80 MHz。",
+      "comparison_type": "independent_reference_or_invariant",
+      "compile_flags": [
+        "-std=c++20",
+        "-O1",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-no-pie",
+        "-fno-pie"
+      ],
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "两组160 MHz中心 × 八个20 MHz主信道，传统与现代编码；6组80 MHz中心 × 21个偏移。",
+      "limits": "不表示监管许可、RF工作或可接入任意信道。",
+      "mismatches": 0,
+      "purpose": "两种连续160 MHz beacon 表达必须定位同一主80 MHz；普通80 MHz 只接受真实组成中心。",
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": {
+        "wifi-scan/wifi/y700-macos/drivers/soc/wifi/Sm8750Wifi/WifiHe.h": "5b2021c63982903e3ff7836195adb29a43033f0388eff38b8e3d98b342ef3de8"
+      },
+      "source_files": {
+        "wifi-scan/wifi/y700-macos/drivers/soc/wifi/Sm8750Wifi/WifiHe.h": "5b2021c63982903e3ff7836195adb29a43033f0388eff38b8e3d98b342ef3de8"
+      },
+      "status": "PASS",
+      "test_sha256": "d69603a72ac8658387252e7d7a9e3984e3134ddb7728ad4ed2b84a309b73a8bf",
+      "test_source": "radio51_60.cpp",
+      "title_zh": "HE/VHT 主80 MHz中心几何",
+      "transitive_dependencies": {
+        "sha256_context": "8ce570e974964c57af05e552348a68d93a98e2c6c1313b7027a4b18acc99b6a1"
+      }
+    },
+    "55": {
+      "candidate": {
+        "checks": 4097,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 4097,
+      "comparison_result": "独立保留掩码，对保留 MPDU 代码和接收 STBC 作规范化。",
+      "comparison_type": "independent_reference_or_invariant",
+      "compile_flags": [
+        "-std=c++20",
+        "-O1",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-no-pie",
+        "-fno-pie"
+      ],
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "4096 个确定的32位能力样本及缺省0。",
+      "limits": "仅能力字段映射。",
+      "mismatches": 0,
+      "purpose": "将固件报告映射到本实现支持的位，保留已有接收特性且不暴露未支持的发射特性。",
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": {
+        "wifi-scan/wifi/y700-macos/drivers/soc/wifi/Sm8750Wifi/WifiHtVht.h": "631a58eb668b8af759c5e0cec32cb38730fd3a5775a3488e99a2615db2eaaaef"
+      },
+      "source_files": {
+        "wifi-scan/wifi/y700-macos/drivers/soc/wifi/Sm8750Wifi/WifiHtVht.h": "631a58eb668b8af759c5e0cec32cb38730fd3a5775a3488e99a2615db2eaaaef"
+      },
+      "status": "PASS",
+      "test_sha256": "d69603a72ac8658387252e7d7a9e3984e3134ddb7728ad4ed2b84a309b73a8bf",
+      "test_source": "radio51_60.cpp",
+      "title_zh": "VHT 广告能力取舍",
+      "transitive_dependencies": {
+        "sha256_context": "8ce570e974964c57af05e552348a68d93a98e2c6c1313b7027a4b18acc99b6a1"
+      }
+    },
+    "56": {
+      "candidate": {
+        "checks": 257,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 257,
+      "comparison_result": "无帧查看 count/roundFrames；首次有观测才按年龄淘汰。",
+      "comparison_type": "independent_reference_or_invariant",
+      "compile_flags": [
+        "-std=c++20",
+        "-O1",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-no-pie",
+        "-fno-pie"
+      ],
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "先记录两个 BSS，128 个空扫描轮次，再加入一个可见网络。",
+      "limits": "只测试缓存规则，无无线覆盖判断。",
+      "mismatches": 0,
+      "purpose": "无有效帧并不证明原有网络消失。",
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": {
+        "wifi-scan/wifi/y700-macos/drivers/soc/wifi/Sm8750Wifi/WifiWmi.h": "53099fd2ca384c7afb10c71512a3780261da4744d51273e0d3236ed6aa99f986"
+      },
+      "source_files": {
+        "wifi-scan/wifi/y700-macos/drivers/soc/wifi/Sm8750Wifi/WifiWmi.h": "53099fd2ca384c7afb10c71512a3780261da4744d51273e0d3236ed6aa99f986"
+      },
+      "status": "PASS",
+      "test_sha256": "d69603a72ac8658387252e7d7a9e3984e3134ddb7728ad4ed2b84a309b73a8bf",
+      "test_source": "radio51_60.cpp",
+      "title_zh": "Wi-Fi 空白扫描不清空缓存",
+      "transitive_dependencies": {
+        "sha256_context": "8ce570e974964c57af05e552348a68d93a98e2c6c1313b7027a4b18acc99b6a1"
+      }
+    },
+    "57": {
+      "candidate": {
+        "checks": 252,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 252,
+      "comparison_result": "按 ID 集合维护独立成员与 age，逐轮核对 count 和保护项。",
+      "comparison_type": "independent_reference_or_invariant",
+      "compile_flags": [
+        "-std=c++20",
+        "-O1",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-no-pie",
+        "-fno-pie"
+      ],
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "keep 阈值2..5、三个已连接候选、三个 suspect 候选、逐轮老化。",
+      "limits": "不发起连接、重连或网络扫描。",
+      "mismatches": 0,
+      "purpose": "已连接网络受保护，未连接且 suspect 的过期阈值更短。",
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": {
+        "wifi-scan/wifi/y700-macos/drivers/soc/wifi/Sm8750Wifi/WifiWmi.h": "53099fd2ca384c7afb10c71512a3780261da4744d51273e0d3236ed6aa99f986"
+      },
+      "source_files": {
+        "wifi-scan/wifi/y700-macos/drivers/soc/wifi/Sm8750Wifi/WifiWmi.h": "53099fd2ca384c7afb10c71512a3780261da4744d51273e0d3236ed6aa99f986"
+      },
+      "status": "PASS",
+      "test_sha256": "d69603a72ac8658387252e7d7a9e3984e3134ddb7728ad4ed2b84a309b73a8bf",
+      "test_source": "radio51_60.cpp",
+      "title_zh": "Wi-Fi 缓存保留已连接网络",
+      "transitive_dependencies": {
+        "sha256_context": "8ce570e974964c57af05e552348a68d93a98e2c6c1313b7027a4b18acc99b6a1"
+      }
+    },
+    "58": {
+      "candidate": {
+        "checks": 60,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 60,
+      "comparison_result": "独立选 victim 及严格信号/年龄比较；查计数和成员。",
+      "comparison_type": "independent_reference_or_invariant",
+      "compile_flags": [
+        "-std=c++20",
+        "-O1",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-no-pie",
+        "-fno-pie"
+      ],
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "容量2、keep on/off、两个老化模式和同轮、4个新候选强度。",
+      "limits": "仅合成 BSS 缓存。",
+      "mismatches": 0,
+      "purpose": "先保旧连接；其余优先替换旧条目，同一轮不以较弱新观测替换较强条目。",
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": {
+        "wifi-scan/wifi/y700-macos/drivers/soc/wifi/Sm8750Wifi/WifiWmi.h": "53099fd2ca384c7afb10c71512a3780261da4744d51273e0d3236ed6aa99f986"
+      },
+      "source_files": {
+        "wifi-scan/wifi/y700-macos/drivers/soc/wifi/Sm8750Wifi/WifiWmi.h": "53099fd2ca384c7afb10c71512a3780261da4744d51273e0d3236ed6aa99f986"
+      },
+      "status": "PASS",
+      "test_sha256": "d69603a72ac8658387252e7d7a9e3984e3134ddb7728ad4ed2b84a309b73a8bf",
+      "test_source": "radio51_60.cpp",
+      "title_zh": "Wi-Fi 满容量淘汰次序",
+      "transitive_dependencies": {
+        "sha256_context": "8ce570e974964c57af05e552348a68d93a98e2c6c1313b7027a4b18acc99b6a1"
+      }
+    },
+    "59": {
+      "candidate": {
+        "checks": 480,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 480,
+      "comparison_result": "独立 RU 数与 length 算式、固定 little endian MCS 偏移、尾标和解析结果。",
+      "comparison_type": "independent_reference_or_invariant",
+      "compile_flags": [
+        "-std=c++20",
+        "-O1",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-no-pie",
+        "-fno-pie"
+      ],
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "2种带宽、4种 NSS 前缀、15种 RU mask，生成合法 IE 后解析。",
+      "limits": "不测试硬件 PPE 时序。",
+      "mismatches": 0,
+      "purpose": "80/160 MHz capability 的 PPE 位段不得错位或覆盖输出尾标。",
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": {
+        "wifi-scan/wifi/y700-macos/drivers/soc/wifi/Sm8750Wifi/WifiHe.h": "5b2021c63982903e3ff7836195adb29a43033f0388eff38b8e3d98b342ef3de8"
+      },
+      "source_files": {
+        "wifi-scan/wifi/y700-macos/drivers/soc/wifi/Sm8750Wifi/WifiHe.h": "5b2021c63982903e3ff7836195adb29a43033f0388eff38b8e3d98b342ef3de8"
+      },
+      "status": "PASS",
+      "test_sha256": "d69603a72ac8658387252e7d7a9e3984e3134ddb7728ad4ed2b84a309b73a8bf",
+      "test_source": "radio51_60.cpp",
+      "title_zh": "HE PPE IE 布局",
+      "transitive_dependencies": {
+        "sha256_context": "8ce570e974964c57af05e552348a68d93a98e2c6c1313b7027a4b18acc99b6a1"
+      }
+    },
+    "60": {
+      "candidate": {
+        "checks": 192,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 192,
+      "comparison_result": "按事件比较独立期望 SSID、强度、beacon/probe 次数及表长。",
+      "comparison_type": "independent_reference_or_invariant",
+      "compile_flags": [
+        "-std=c++20",
+        "-O1",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-no-pie",
+        "-fno-pie"
+      ],
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "SSID 长度1..32、空/全零隐藏、beacon/probe/弱观测、显式改名。",
+      "limits": "所有标识为本地构造，不关联真实网络。",
+      "mismatches": 0,
+      "purpose": "同 BSSID 的隐藏 beacon 不应覆盖已显示的名称，显式改名应更新整条 cache 元信息。",
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": {
+        "wifi-scan/wifi/y700-macos/drivers/soc/wifi/Sm8750Wifi/WifiWmi.h": "53099fd2ca384c7afb10c71512a3780261da4744d51273e0d3236ed6aa99f986"
+      },
+      "source_files": {
+        "wifi-scan/wifi/y700-macos/drivers/soc/wifi/Sm8750Wifi/WifiWmi.h": "53099fd2ca384c7afb10c71512a3780261da4744d51273e0d3236ed6aa99f986"
+      },
+      "status": "PASS",
+      "test_sha256": "d69603a72ac8658387252e7d7a9e3984e3134ddb7728ad4ed2b84a309b73a8bf",
+      "test_source": "radio51_60.cpp",
+      "title_zh": "Wi-Fi 隐藏名合并与改名",
+      "transitive_dependencies": {
+        "sha256_context": "8ce570e974964c57af05e552348a68d93a98e2c6c1313b7027a4b18acc99b6a1"
+      }
+    },
+    "61": {
+      "candidate": {
+        "checks": 450,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 450,
+      "comparison_result": "独立拼接 wire 字节、缓冲区末端哨兵、短容量保持原值。",
+      "comparison_type": "independent_reference_or_invariant",
+      "compile_flags": [
+        "-std=c++20",
+        "-O1",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-no-pie",
+        "-fno-pie"
+      ],
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "5 handle、5 flags、6种普通 payload长度直到2064。",
+      "limits": "无 UART/RF/实机蓝牙。",
+      "mismatches": 0,
+      "purpose": "完整 payload 与 handle/flags 必须按小端组成，短容量拒绝且不写。",
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": {
+        "bluetooth/source/y700-macos/drivers/soc/bluetooth/HciH4.h": "f2be2490f418c22c4e6d2b6a7e32f259c3987c3dca4543d45e67e2982b1c93ee"
+      },
+      "source_files": {
+        "bluetooth/source/y700-macos/drivers/soc/bluetooth/HciH4.h": "f2be2490f418c22c4e6d2b6a7e32f259c3987c3dca4543d45e67e2982b1c93ee"
+      },
+      "status": "PASS",
+      "test_sha256": "abfa50a31c70eeb7ad598bbe7783421639fa95563f052f71bf65a861c7a9df84",
+      "test_source": "radio61_70.cpp",
+      "title_zh": "Bluetooth H4 ACL 编码长度与对齐",
+      "transitive_dependencies": {
+        "sha256_context": "3679ab400ba89a455e8ec1a70a785522a90b99985b86572dfb497c5750a65f05"
+      }
+    },
+    "62": {
+      "candidate": {
+        "checks": 7690,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 7690,
+      "comparison_result": "固定完整 packet 列表与事件数/字节计数。",
+      "comparison_type": "independent_reference_or_invariant",
+      "compile_flags": [
+        "-std=c++20",
+        "-O1",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-no-pie",
+        "-fno-pie"
+      ],
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "混合 command/ACL/SCO/event/ISO/独立 IBS，穷举交替两种 chunk 切分。",
+      "limits": "仅主机字节流。",
+      "mismatches": 0,
+      "purpose": "切换五类普通 H4 类型的头长度，包内 IBS 字节必须保留普通数据。",
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": {
+        "bluetooth/source/y700-macos/drivers/soc/bluetooth/HciH4.h": "f2be2490f418c22c4e6d2b6a7e32f259c3987c3dca4543d45e67e2982b1c93ee"
+      },
+      "source_files": {
+        "bluetooth/source/y700-macos/drivers/soc/bluetooth/HciH4.h": "f2be2490f418c22c4e6d2b6a7e32f259c3987c3dca4543d45e67e2982b1c93ee"
+      },
+      "status": "PASS",
+      "test_sha256": "abfa50a31c70eeb7ad598bbe7783421639fa95563f052f71bf65a861c7a9df84",
+      "test_source": "radio61_70.cpp",
+      "title_zh": "Bluetooth H4 混合包类型及 IBS",
+      "transitive_dependencies": {
+        "sha256_context": "3679ab400ba89a455e8ec1a70a785522a90b99985b86572dfb497c5750a65f05"
+      }
+    },
+    "63": {
+      "candidate": {
+        "checks": 168,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 168,
+      "comparison_result": "只允许新事件出现；比较 packet/bytes/idle 的独立值。",
+      "comparison_type": "independent_reference_or_invariant",
+      "compile_flags": [
+        "-std=c++20",
+        "-O1",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-no-pie",
+        "-fno-pie"
+      ],
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "所有 ACL 半包前缀 × 下一合法事件各个分片尺寸。",
+      "limits": "无真实连接/控制器重置。",
+      "mismatches": 0,
+      "purpose": "显式 reset 丢弃旧 session 的不完整帧，同时保留累计计数。",
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": {
+        "bluetooth/source/y700-macos/drivers/soc/bluetooth/HciH4.h": "f2be2490f418c22c4e6d2b6a7e32f259c3987c3dca4543d45e67e2982b1c93ee"
+      },
+      "source_files": {
+        "bluetooth/source/y700-macos/drivers/soc/bluetooth/HciH4.h": "f2be2490f418c22c4e6d2b6a7e32f259c3987c3dca4543d45e67e2982b1c93ee"
+      },
+      "status": "PASS",
+      "test_sha256": "abfa50a31c70eeb7ad598bbe7783421639fa95563f052f71bf65a861c7a9df84",
+      "test_source": "radio61_70.cpp",
+      "title_zh": "Bluetooth H4 断开后清空半包",
+      "transitive_dependencies": {
+        "sha256_context": "3679ab400ba89a455e8ec1a70a785522a90b99985b86572dfb497c5750a65f05"
+      }
+    },
+    "64": {
+      "candidate": {
+        "checks": 540,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 540,
+      "comparison_result": "独立构造标准事件头及返回段，核对字节指针和类型判定。",
+      "comparison_type": "independent_reference_or_invariant",
+      "compile_flags": [
+        "-std=c++20",
+        "-O1",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-no-pie",
+        "-fno-pie"
+      ],
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "5普通命令、4 credit、3 status、3返回参数长度。",
+      "limits": "仅合成事件，不执行命令。",
+      "mismatches": 0,
+      "purpose": "普通完成和状态 event 的 credit/opcode/status 字段不得错位。",
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": {
+        "bluetooth/source/y700-macos/drivers/soc/bluetooth/HciH4.h": "f2be2490f418c22c4e6d2b6a7e32f259c3987c3dca4543d45e67e2982b1c93ee"
+      },
+      "source_files": {
+        "bluetooth/source/y700-macos/drivers/soc/bluetooth/HciH4.h": "f2be2490f418c22c4e6d2b6a7e32f259c3987c3dca4543d45e67e2982b1c93ee"
+      },
+      "status": "PASS",
+      "test_sha256": "abfa50a31c70eeb7ad598bbe7783421639fa95563f052f71bf65a861c7a9df84",
+      "test_source": "radio61_70.cpp",
+      "title_zh": "Bluetooth HCI 命令状态/完成字段",
+      "transitive_dependencies": {
+        "sha256_context": "3679ab400ba89a455e8ec1a70a785522a90b99985b86572dfb497c5750a65f05"
+      }
+    },
+    "65": {
+      "candidate": {
+        "checks": 160,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 160,
+      "comparison_result": "按优先级独立状态表核对 READY/BLOCK/ERR 与 errno。",
+      "comparison_type": "independent_reference_or_invariant",
+      "compile_flags": [
+        "-std=c++20",
+        "-O1",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-no-pie",
+        "-fno-pie"
+      ],
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "开/关、closing、五种 boot、blocking/nonblocking、四个 rx_len。",
+      "limits": "仅状态机，不访问节点或真实线程。",
+      "mismatches": 0,
+      "purpose": "已有缓冲在终止边界可读；空缓冲区分等待、待启动、终止错误。",
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": {
+        "bluetooth/source/y700-macos/drivers/soc/bluetooth/Sm8750BtTtyState.h": "488e84f4f3e3a5e259f38bcea0270f02a2ee3c50b96f74fe863ea919060bcddb"
+      },
+      "source_files": {
+        "bluetooth/source/y700-macos/drivers/soc/bluetooth/Sm8750BtTtyState.h": "488e84f4f3e3a5e259f38bcea0270f02a2ee3c50b96f74fe863ea919060bcddb"
+      },
+      "status": "PASS",
+      "test_sha256": "abfa50a31c70eeb7ad598bbe7783421639fa95563f052f71bf65a861c7a9df84",
+      "test_source": "radio61_70.cpp",
+      "title_zh": "Bluetooth TTY 读缓冲与关闭语义",
+      "transitive_dependencies": {
+        "sha256_context": "3679ab400ba89a455e8ec1a70a785522a90b99985b86572dfb497c5750a65f05"
+      }
+    },
+    "66": {
+      "candidate": {
+        "checks": 1152,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 1152,
+      "comparison_result": "使用 64 位加法的独立容量判定与错误状态表。",
+      "comparison_type": "independent_reference_or_invariant",
+      "compile_flags": [
+        "-std=c++20",
+        "-O1",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-no-pie",
+        "-fno-pie"
+      ],
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "开/关、closing、三种 boot、blocking/nonblocking、容量 1/64/1024、合法已占用和请求量。",
+      "limits": "没有实际 TTY 写入或阻塞计时。",
+      "mismatches": 0,
+      "purpose": "软件写入只在整次请求放得下且启动完成时 ready；其余按阻塞或终止错误返回。",
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": {
+        "bluetooth/source/y700-macos/drivers/soc/bluetooth/Sm8750BtTtyState.h": "488e84f4f3e3a5e259f38bcea0270f02a2ee3c50b96f74fe863ea919060bcddb"
+      },
+      "source_files": {
+        "bluetooth/source/y700-macos/drivers/soc/bluetooth/Sm8750BtTtyState.h": "488e84f4f3e3a5e259f38bcea0270f02a2ee3c50b96f74fe863ea919060bcddb"
+      },
+      "status": "PASS",
+      "test_sha256": "abfa50a31c70eeb7ad598bbe7783421639fa95563f052f71bf65a861c7a9df84",
+      "test_source": "radio61_70.cpp",
+      "title_zh": "Bluetooth TTY 写容量与等待",
+      "transitive_dependencies": {
+        "sha256_context": "3679ab400ba89a455e8ec1a70a785522a90b99985b86572dfb497c5750a65f05"
+      }
+    },
+    "67": {
+      "candidate": {
+        "checks": 480,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 480,
+      "comparison_result": "跨函数关系：select ready 等价于 read_step/write_step(need=1) 不再阻塞。",
+      "comparison_type": "independent_reference_or_invariant",
+      "compile_flags": [
+        "-std=c++20",
+        "-O1",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-no-pie",
+        "-fno-pie"
+      ],
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "开/关、closing、5 boot、3接收尺寸、4发送占用、读/写判定。",
+      "limits": "关系验证不是系统级 select 调用。",
+      "mismatches": 0,
+      "purpose": "select readiness 应和阻塞一步的能读/能写/终止返回保持一致，pending 启动不假唤醒。",
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": {
+        "bluetooth/source/y700-macos/drivers/soc/bluetooth/Sm8750BtTtyState.h": "488e84f4f3e3a5e259f38bcea0270f02a2ee3c50b96f74fe863ea919060bcddb"
+      },
+      "source_files": {
+        "bluetooth/source/y700-macos/drivers/soc/bluetooth/Sm8750BtTtyState.h": "488e84f4f3e3a5e259f38bcea0270f02a2ee3c50b96f74fe863ea919060bcddb"
+      },
+      "status": "PASS",
+      "test_sha256": "abfa50a31c70eeb7ad598bbe7783421639fa95563f052f71bf65a861c7a9df84",
+      "test_source": "radio61_70.cpp",
+      "title_zh": "Bluetooth TTY readiness 与错误唤醒一致性",
+      "transitive_dependencies": {
+        "sha256_context": "3679ab400ba89a455e8ec1a70a785522a90b99985b86572dfb497c5750a65f05"
+      }
+    },
+    "68": {
+      "candidate": {
+        "checks": 11968,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 11968,
+      "comparison_result": "独立无界 vector/已交付前缀账本，检查每批数据与队列长度。",
+      "comparison_type": "independent_reference_or_invariant",
+      "compile_flags": [
+        "-std=c++20",
+        "-O1",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-no-pie",
+        "-fno-pie"
+      ],
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "4种发送步长×4种接收 quota，各320 次确定状态操作。",
+      "limits": "不触及设备、并发或 UART。",
+      "mismatches": 0,
+      "purpose": "反复回绕/部分 drain 时 FIFO 顺序不变，不够容量的整个 enqueue 必须保持原队列。",
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": {
+        "bluetooth/source/y700-macos/drivers/soc/bluetooth/ErhaiBtHciShim.h": "05885f7a8ceaec9aa19476501a074bfe536a736859c10f36a5fd994da28582d7"
+      },
+      "source_files": {
+        "bluetooth/source/y700-macos/drivers/soc/bluetooth/ErhaiBtHciShim.h": "05885f7a8ceaec9aa19476501a074bfe536a736859c10f36a5fd994da28582d7"
+      },
+      "status": "PASS",
+      "test_sha256": "abfa50a31c70eeb7ad598bbe7783421639fa95563f052f71bf65a861c7a9df84",
+      "test_source": "radio61_70.cpp",
+      "title_zh": "Bluetooth 回复环形队列",
+      "transitive_dependencies": {
+        "sha256_context": "3679ab400ba89a455e8ec1a70a785522a90b99985b86572dfb497c5750a65f05"
+      }
+    },
+    "69": {
+      "candidate": {
+        "checks": 2184,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 2184,
+      "comparison_result": "独立最小/窗口关系、wire little endian、disable→params→enable 的合成完成顺序。",
+      "comparison_type": "independent_reference_or_invariant",
+      "compile_flags": [
+        "-std=c++20",
+        "-O1",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-no-pie",
+        "-fno-pie"
+      ],
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "7 interval×6 window×4 dup code×初始 active on/off。",
+      "limits": "仅命令转换与本地状态，不实际扫描。",
+      "mismatches": 0,
+      "purpose": "普通 SRS 扫描参数下的最小 interval/window、裁剪与最终使能须保持正确。",
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": {
+        "bluetooth/source/y700-macos/drivers/soc/bluetooth/ErhaiBtHciShim.h": "05885f7a8ceaec9aa19476501a074bfe536a736859c10f36a5fd994da28582d7"
+      },
+      "source_files": {
+        "bluetooth/source/y700-macos/drivers/soc/bluetooth/ErhaiBtHciShim.h": "05885f7a8ceaec9aa19476501a074bfe536a736859c10f36a5fd994da28582d7"
+      },
+      "status": "PASS",
+      "test_sha256": "abfa50a31c70eeb7ad598bbe7783421639fa95563f052f71bf65a861c7a9df84",
+      "test_source": "radio61_70.cpp",
+      "title_zh": "Bluetooth LE 扫描窗口长度转换",
+      "transitive_dependencies": {
+        "sha256_context": "3679ab400ba89a455e8ec1a70a785522a90b99985b86572dfb497c5750a65f05"
+      }
+    },
+    "70": {
+      "candidate": {
+        "checks": 231,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 231,
+      "comparison_result": "固定无关 event、合成拒绝、期望 active 和唯一回执。",
+      "comparison_type": "independent_reference_or_invariant",
+      "compile_flags": [
+        "-std=c++20",
+        "-O1",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-no-pie",
+        "-fno-pie"
+      ],
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "初始活动/非活动，所有可达拒绝阶段，delivery limit1..7。",
+      "limits": "本地传输状态，不执行控制器指令。",
+      "mismatches": 0,
+      "purpose": "短读下无关完成事件可原样转交，任一阶段明确拒绝则停止后续并只回复一次。",
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "source": {
+        "bluetooth/source/y700-macos/drivers/soc/bluetooth/ErhaiBtHciShim.h": "05885f7a8ceaec9aa19476501a074bfe536a736859c10f36a5fd994da28582d7"
+      },
+      "source_files": {
+        "bluetooth/source/y700-macos/drivers/soc/bluetooth/ErhaiBtHciShim.h": "05885f7a8ceaec9aa19476501a074bfe536a736859c10f36a5fd994da28582d7"
+      },
+      "status": "PASS",
+      "test_sha256": "abfa50a31c70eeb7ad598bbe7783421639fa95563f052f71bf65a861c7a9df84",
+      "test_source": "radio61_70.cpp",
+      "title_zh": "Bluetooth LE 转换中无关事件与拒绝",
+      "transitive_dependencies": {
+        "sha256_context": "3679ab400ba89a455e8ec1a70a785522a90b99985b86572dfb497c5750a65f05"
+      }
+    },
+    "71": {
+      "candidate": {
+        "checks": 388,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 388,
+      "comparison_result": "按原 slot 的 OCS/回调状态和唯一次数独立核对",
+      "comparison_type": "independent mathematical / state ledger oracle",
+      "compile_flags": [
+        "-std=c++20",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-O1",
+        "-g",
+        "-pthread",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-pie",
+        "-no-pie"
+      ],
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "2/4/8/16 槽，以 2s 映射至普通非重叠请求表位，乱序完成，混合 OCS",
+      "limits": "真实生成 C++ 头文件；唯一端口/时钟/资源/队列边界为主机 fixture；不触及设备、内核调度或 GPU。",
+      "mismatches": 0,
+      "purpose": "UFS 请求表 entry→slot 对应",
+      "round": 71,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1",
+        "timeout_seconds": 90
+      },
+      "source": {
+        "storage/source/y700-macos/drivers/soc/ufs/UfsAsyncQueue.h": "07dd6066822d20a9ae20ea169b6b08780eea4893b95d248faa1111c69809ae20"
+      },
+      "source_file": "storage/source/y700-macos/drivers/soc/ufs/UfsAsyncQueue.h",
+      "source_sha256": "07dd6066822d20a9ae20ea169b6b08780eea4893b95d248faa1111c69809ae20",
+      "status": "PASS",
+      "test_file": "storage.cpp",
+      "title_zh": "UFS 请求表 entry→slot 对应"
+    },
+    "72": {
+      "candidate": {
+        "checks": 108,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 108,
+      "comparison_result": "按先前/新增请求的 prepared、held、requeued、完成次数区分",
+      "comparison_type": "independent mathematical / state ledger oracle",
+      "compile_flags": [
+        "-std=c++20",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-O1",
+        "-g",
+        "-pthread",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-pie",
+        "-no-pie"
+      ],
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "恢复 prepareRequeue 锁外回调中提交新 slot，两个 entry 偏移，已有两槽",
+      "limits": "真实生成 C++ 头文件；唯一端口/时钟/资源/队列边界为主机 fixture；不触及设备、内核调度或 GPU。",
+      "mismatches": 0,
+      "purpose": "恢复准备窗口中的普通新请求",
+      "round": 72,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1",
+        "timeout_seconds": 90
+      },
+      "source": {
+        "storage/source/y700-macos/drivers/soc/ufs/UfsAsyncQueue.h": "07dd6066822d20a9ae20ea169b6b08780eea4893b95d248faa1111c69809ae20"
+      },
+      "source_file": "storage/source/y700-macos/drivers/soc/ufs/UfsAsyncQueue.h",
+      "source_sha256": "07dd6066822d20a9ae20ea169b6b08780eea4893b95d248faa1111c69809ae20",
+      "status": "PASS",
+      "test_file": "storage.cpp",
+      "title_zh": "恢复准备窗口中的普通新请求"
+    },
+    "73": {
+      "candidate": {
+        "checks": 152,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 152,
+      "comparison_result": "旧请求的原失败原因和仍 live 标志、新请求的不同归属与不可继续提交",
+      "comparison_type": "independent mathematical / state ledger oracle",
+      "compile_flags": [
+        "-std=c++20",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-O1",
+        "-g",
+        "-pthread",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-pie",
+        "-no-pie"
+      ],
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "停止/未停止×超时/普通 fatal 软件原因，已有及期间新增的直接/回调请求",
+      "limits": "真实生成 C++ 头文件；唯一端口/时钟/资源/队列边界为主机 fixture；不触及设备、内核调度或 GPU。",
+      "mismatches": 0,
+      "purpose": "恢复失败的请求归属与 live 状态",
+      "round": 73,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1",
+        "timeout_seconds": 90
+      },
+      "source": {
+        "storage/source/y700-macos/drivers/soc/ufs/UfsAsyncQueue.h": "07dd6066822d20a9ae20ea169b6b08780eea4893b95d248faa1111c69809ae20"
+      },
+      "source_file": "storage/source/y700-macos/drivers/soc/ufs/UfsAsyncQueue.h",
+      "source_sha256": "07dd6066822d20a9ae20ea169b6b08780eea4893b95d248faa1111c69809ae20",
+      "status": "PASS",
+      "test_file": "storage.cpp",
+      "title_zh": "恢复失败的请求归属与 live 状态"
+    },
+    "74": {
+      "candidate": {
+        "checks": 243,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 243,
+      "comparison_result": "设备时间算两命令提交到 IRQ 之和，callback latency 仅计延迟回调并不重复入账",
+      "comparison_type": "independent mathematical / state ledger oracle",
+      "compile_flags": [
+        "-std=c++20",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-O1",
+        "-g",
+        "-pthread",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-pie",
+        "-no-pie"
+      ],
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "直接等待+延迟回调，同 IRQ，两组延时各取零/1/大于1",
+      "limits": "真实生成 C++ 头文件；唯一端口/时钟/资源/队列边界为主机 fixture；不触及设备、内核调度或 GPU。",
+      "mismatches": 0,
+      "purpose": "设备耗时与延迟回调的统计边界",
+      "round": 74,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1",
+        "timeout_seconds": 90
+      },
+      "source": {
+        "storage/source/y700-macos/drivers/soc/ufs/UfsAsyncQueue.h": "07dd6066822d20a9ae20ea169b6b08780eea4893b95d248faa1111c69809ae20"
+      },
+      "source_file": "storage/source/y700-macos/drivers/soc/ufs/UfsAsyncQueue.h",
+      "source_sha256": "07dd6066822d20a9ae20ea169b6b08780eea4893b95d248faa1111c69809ae20",
+      "status": "PASS",
+      "test_file": "storage.cpp",
+      "title_zh": "设备耗时与延迟回调的统计边界"
+    },
+    "75": {
+      "candidate": {
+        "checks": 268,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 268,
+      "comparison_result": "拒绝不产生成功租约、下一次获取；单次最后退场 arm 和释放正确记账",
+      "comparison_type": "independent mathematical / state ledger oracle",
+      "compile_flags": [
+        "-std=c++20",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-O1",
+        "-g",
+        "-pthread",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-pie",
+        "-no-pie"
+      ],
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "相继 1–8 次正常拒绝 hold，下一次可用，2tick/us，普通请求退场",
+      "limits": "真实生成 C++ 头文件；唯一端口/时钟/资源/队列边界为主机 fixture；不触及设备、内核调度或 GPU。",
+      "mismatches": 0,
+      "purpose": "CPU QoS hold 失败后恢复",
+      "round": 75,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1",
+        "timeout_seconds": 90
+      },
+      "source": {
+        "storage/source/y700-macos/drivers/soc/ufs/UfsCpuQos.h": "2caae831dd59828ede0d140f444e059fb1bbfe1b701c6e4015d9aa722555ef3f"
+      },
+      "source_file": "storage/source/y700-macos/drivers/soc/ufs/UfsCpuQos.h",
+      "source_sha256": "2caae831dd59828ede0d140f444e059fb1bbfe1b701c6e4015d9aa722555ef3f",
+      "status": "PASS",
+      "test_file": "storage.cpp",
+      "title_zh": "CPU QoS hold 失败后恢复"
+    },
+    "76": {
+      "candidate": {
+        "checks": 312,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 312,
+      "comparison_result": "quiesce 一次释放、不继续 hold；resume 恢复一个租约；定时器不重复释放",
+      "comparison_type": "independent mathematical / state ledger oracle",
+      "compile_flags": [
+        "-std=c++20",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-O1",
+        "-g",
+        "-pthread",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-pie",
+        "-no-pie"
+      ],
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "1–8 个普通命令跨软件 quiesce/resume；陈旧定时器及重复状态调用",
+      "limits": "真实生成 C++ 头文件；唯一端口/时钟/资源/队列边界为主机 fixture；不触及设备、内核调度或 GPU。",
+      "mismatches": 0,
+      "purpose": "CPU QoS quiesce 与恢复时在途计数",
+      "round": 76,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1",
+        "timeout_seconds": 90
+      },
+      "source": {
+        "storage/source/y700-macos/drivers/soc/ufs/UfsCpuQos.h": "2caae831dd59828ede0d140f444e059fb1bbfe1b701c6e4015d9aa722555ef3f"
+      },
+      "source_file": "storage/source/y700-macos/drivers/soc/ufs/UfsCpuQos.h",
+      "source_sha256": "2caae831dd59828ede0d140f444e059fb1bbfe1b701c6e4015d9aa722555ef3f",
+      "status": "PASS",
+      "test_file": "storage.cpp",
+      "title_zh": "CPU QoS quiesce 与恢复时在途计数"
+    },
+    "77": {
+      "candidate": {
+        "checks": 16,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 16,
+      "comparison_result": {
+        "candidate_sha256": "0271f8da3a6a3303eec636428d611460f81be3dd480f8a942786734c9a1ff151",
+        "fixed_stage": true,
+        "historical": {
+          "checks": 16,
+          "exit": 2,
+          "mismatches": 4,
+          "stderr": [
+            "behavior mismatch 161",
+            "behavior mismatch 161",
+            "behavior mismatch 161",
+            "behavior mismatch 161"
+          ]
+        },
+        "historical_sha256": "9927ee0d7d4a05527afc1d7bd4e36ff1e9e41bdcb24d2a58bb49e892fecae9c6",
+        "oracle": "独立绝对 expiry=16000ms；对旧真实 FC8 头逐字节重放，非构造 mutant"
+      },
+      "comparison_type": "真实旧 1.1 FC8 生成字节，与已修正实际候选的差分",
+      "compile_flags": [
+        "-std=c++20",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-O1",
+        "-g",
+        "-pthread",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-pie",
+        "-no-pie"
+      ],
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "两次给还分别采样 2000/1000ms，但先新后旧入锁；4 组 trim 时间",
+      "limits": "真实生成 C++ 头文件；唯一端口/时钟/资源/队列边界为主机 fixture；不触及设备、内核调度或 GPU。",
+      "mismatches": 0,
+      "purpose": "Memoryless 缓冲池逆时间入列后的最早到期",
+      "round": 77,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1",
+        "timeout_seconds": 90
+      },
+      "source": {
+        "fc8-user-driver/driver/MemorylessPool.h": "0271f8da3a6a3303eec636428d611460f81be3dd480f8a942786734c9a1ff151"
+      },
+      "source_file": "fc8-user-driver/driver/MemorylessPool.h",
+      "source_sha256": "0271f8da3a6a3303eec636428d611460f81be3dd480f8a942786734c9a1ff151",
+      "status": "PASS",
+      "test_file": "storage.cpp",
+      "title_zh": "Memoryless 缓冲池逆时间入列后的最早到期"
+    },
+    "78": {
+      "candidate": {
+        "checks": 84,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 84,
+      "comparison_result": "空 optional 可重试；编译拒绝必须缓存；不同 key 不互相污染",
+      "comparison_type": "independent mathematical / state ledger oracle",
+      "compile_flags": [
+        "-std=c++20",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-O1",
+        "-g",
+        "-pthread",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-pie",
+        "-no-pie"
+      ],
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "每组 1–8 次 nullopt 暂时失败、已完成指针、engaged nullptr 拒绝",
+      "limits": "真实生成 C++ 头文件；唯一端口/时钟/资源/队列边界为主机 fixture；不触及设备、内核调度或 GPU。",
+      "mismatches": 0,
+      "purpose": "pipeline variant 内存不足与编译拒绝语义",
+      "round": 78,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1",
+        "timeout_seconds": 90
+      },
+      "source": {
+        "fc8-user-driver/driver/PipelineVariants.h": "46478026af745132a1c41b5d193b09b5ebda12cce0670c30ad39acfd7a82da37"
+      },
+      "source_file": "fc8-user-driver/driver/PipelineVariants.h",
+      "source_sha256": "46478026af745132a1c41b5d193b09b5ebda12cce0670c30ad39acfd7a82da37",
+      "status": "PASS",
+      "test_file": "storage.cpp",
+      "title_zh": "pipeline variant 内存不足与编译拒绝语义"
+    },
+    "79": {
+      "candidate": {
+        "checks": 60,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 60,
+      "comparison_result": "同一 key 的所有并发调用取得同一决胜结果，后续缓存命中；不锁住 maker",
+      "comparison_type": "independent mathematical / state ledger oracle",
+      "compile_flags": [
+        "-std=c++20",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-O1",
+        "-g",
+        "-pthread",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-pie",
+        "-no-pie"
+      ],
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "12 次真实 4 主机线程 barrier 同时进入 maker；各返回不同普通指针",
+      "limits": "真实生成 C++ 头文件；唯一端口/时钟/资源/队列边界为主机 fixture；不触及设备、内核调度或 GPU。",
+      "mismatches": 0,
+      "purpose": "pipeline variant 同 key 并发选出唯一结果",
+      "round": 79,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1",
+        "timeout_seconds": 90
+      },
+      "source": {
+        "fc8-user-driver/driver/PipelineVariants.h": "46478026af745132a1c41b5d193b09b5ebda12cce0670c30ad39acfd7a82da37"
+      },
+      "source_file": "fc8-user-driver/driver/PipelineVariants.h",
+      "source_sha256": "46478026af745132a1c41b5d193b09b5ebda12cce0670c30ad39acfd7a82da37",
+      "status": "PASS",
+      "test_file": "storage.cpp",
+      "title_zh": "pipeline variant 同 key 并发选出唯一结果"
+    },
+    "80": {
+      "candidate": {
+        "checks": 896,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 896,
+      "comparison_result": "独立串行表及继承前序 value 的拒绝任务，核对已完成顺序和三资源最大待完成值",
+      "comparison_type": "independent mathematical / state ledger oracle",
+      "compile_flags": [
+        "-std=c++20",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-O1",
+        "-g",
+        "-pthread",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-pie",
+        "-no-pie"
+      ],
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "16 种八个任务的普通零值拒绝模式；逐值完成、三种资源",
+      "limits": "真实生成 C++ 头文件；唯一端口/时钟/资源/队列边界为主机 fixture；不触及设备、内核调度或 GPU。",
+      "mismatches": 0,
+      "purpose": "retirement 资源 newest 不包含已完成或拒绝工作",
+      "round": 80,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1",
+        "timeout_seconds": 90
+      },
+      "source": {
+        "fc8-user-driver/driver/Retirement.h": "d80c5daf1cbd634799107a3e20260861dc806be353102bd8db6a07575a60ca11"
+      },
+      "source_file": "fc8-user-driver/driver/Retirement.h",
+      "source_sha256": "d80c5daf1cbd634799107a3e20260861dc806be353102bd8db6a07575a60ca11",
+      "status": "PASS",
+      "test_file": "storage.cpp",
+      "title_zh": "retirement 资源 newest 不包含已完成或拒绝工作"
+    },
+    "81": {
+      "candidate": {
+        "checks": 24815,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 24815,
+      "comparison_result": "逐位枚举分别累加 8/4 字节，核对真实 offset/记录末端",
+      "comparison_type": "independent mathematical / state ledger oracle",
+      "compile_flags": {
+        "sha256_context": "eb08a2d77c935d5e0bc882f2a398d09f255319ab3da16ae92da30678ffc8d6fe"
+      },
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "固定 seed 1024 组 buffer+stride 稀疏位图（31 slot）",
+      "limits": "真实生产头文件 CPU-only 记录字段；空 Vulkan include 并未替代任何使用的声明，无 shader/Metal/硬件执行。",
+      "mismatches": 0,
+      "purpose": "shader 稀疏 buffer/stride 记录",
+      "round": 81,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1",
+        "timeout_seconds": 90
+      },
+      "source": {
+        "fc8-user-driver/shader_abi.h": "8dc1f876544a8a1f8ebdd797eb4c9e22ef0210678874d245197a4fe775f34cfd"
+      },
+      "source_file": "fc8-user-driver/shader_abi.h",
+      "source_sha256": "8dc1f876544a8a1f8ebdd797eb4c9e22ef0210678874d245197a4fe775f34cfd",
+      "status": "PASS",
+      "test_file": "storage_abi.cpp",
+      "title_zh": "shader 稀疏 buffer/stride 记录"
+    },
+    "82": {
+      "candidate": {
+        "checks": 66048,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 66048,
+      "comparison_result": "逐位置遍历独立累加，验证 63/64 边界与高半 bank 前缀",
+      "comparison_type": "independent mathematical / state ledger oracle",
+      "compile_flags": {
+        "sha256_context": "eb08a2d77c935d5e0bc882f2a398d09f255319ab3da16ae92da30678ffc8d6fe"
+      },
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "固定 seed 512 组双 64-bit texture mask，逐一遍历 128 slot",
+      "limits": "真实生产头文件 CPU-only 记录字段；空 Vulkan include 并未替代任何使用的声明，无 shader/Metal/硬件执行。",
+      "mismatches": 0,
+      "purpose": "shader texture 两个 64-bit bank 的连续记录",
+      "round": 82,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1",
+        "timeout_seconds": 90
+      },
+      "source": {
+        "fc8-user-driver/shader_abi.h": "8dc1f876544a8a1f8ebdd797eb4c9e22ef0210678874d245197a4fe775f34cfd"
+      },
+      "source_file": "fc8-user-driver/shader_abi.h",
+      "source_sha256": "8dc1f876544a8a1f8ebdd797eb4c9e22ef0210678874d245197a4fe775f34cfd",
+      "status": "PASS",
+      "test_file": "storage_abi.cpp",
+      "title_zh": "shader texture 两个 64-bit bank 的连续记录"
+    },
+    "83": {
+      "candidate": {
+        "checks": 26800,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 26800,
+      "comparison_result": "独立逐项字节账本：4-byte sampler/共享内存/stride 与完整 TextureCodes",
+      "comparison_type": "independent mathematical / state ledger oracle",
+      "compile_flags": {
+        "sha256_context": "eb08a2d77c935d5e0bc882f2a398d09f255319ab3da16ae92da30678ffc8d6fe"
+      },
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "400组含恒定 sampler 高位、稀疏 threadgroup、动态 stride 和 coded texture",
+      "limits": "真实生产头文件 CPU-only 记录字段；空 Vulkan include 并未替代任何使用的声明，无 shader/Metal/硬件执行。",
+      "mismatches": 0,
+      "purpose": "shader sampler/共享内存/coded 区段不重叠",
+      "round": 83,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1",
+        "timeout_seconds": 90
+      },
+      "source": {
+        "fc8-user-driver/shader_abi.h": "8dc1f876544a8a1f8ebdd797eb4c9e22ef0210678874d245197a4fe775f34cfd"
+      },
+      "source_file": "fc8-user-driver/shader_abi.h",
+      "source_sha256": "8dc1f876544a8a1f8ebdd797eb4c9e22ef0210678874d245197a4fe775f34cfd",
+      "status": "PASS",
+      "test_file": "storage_abi.cpp",
+      "title_zh": "shader sampler/共享内存/coded 区段不重叠"
+    },
+    "84": {
+      "candidate": {
+        "checks": 52800,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 52800,
+      "comparison_result": "ofCommands 后独立验证 16-byte buffer 表、stride、grid 所有权及保留资源",
+      "comparison_type": "independent mathematical / state ledger oracle",
+      "compile_flags": {
+        "sha256_context": "eb08a2d77c935d5e0bc882f2a398d09f255319ab3da16ae92da30678ffc8d6fe"
+      },
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "800 组正常 buffer、stride、grid 和共享内存位图",
+      "limits": "真实生产头文件 CPU-only 记录字段；空 Vulkan include 并未替代任何使用的声明，无 shader/Metal/硬件执行。",
+      "mismatches": 0,
+      "purpose": "shader 间接命令表和直接记录语义",
+      "round": 84,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1",
+        "timeout_seconds": 90
+      },
+      "source": {
+        "fc8-user-driver/shader_abi.h": "8dc1f876544a8a1f8ebdd797eb4c9e22ef0210678874d245197a4fe775f34cfd"
+      },
+      "source_file": "fc8-user-driver/shader_abi.h",
+      "source_sha256": "8dc1f876544a8a1f8ebdd797eb4c9e22ef0210678874d245197a4fe775f34cfd",
+      "status": "PASS",
+      "test_file": "storage_abi.cpp",
+      "title_zh": "shader 间接命令表和直接记录语义"
+    },
+    "85": {
+      "candidate": {
+        "checks": 3600,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 3600,
+      "comparison_result": "按 4/8 byte ABI 边界计算预期大小和 offset；核对类型字节数",
+      "comparison_type": "independent mathematical / state ledger oracle",
+      "compile_flags": {
+        "sha256_context": "eb08a2d77c935d5e0bc882f2a398d09f255319ab3da16ae92da30678ffc8d6fe"
+      },
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "20×12 个前缀长度×5种尾部记录（无、grid、positions、tiles、tessellation）",
+      "limits": "真实生产头文件 CPU-only 记录字段；空 Vulkan include 并未替代任何使用的声明，无 shader/Metal/硬件执行。",
+      "mismatches": 0,
+      "purpose": "shader 尾部 Grid/PassArguments/Tessellation 对齐",
+      "round": 85,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1",
+        "timeout_seconds": 90
+      },
+      "source": {
+        "fc8-user-driver/shader_abi.h": "8dc1f876544a8a1f8ebdd797eb4c9e22ef0210678874d245197a4fe775f34cfd"
+      },
+      "source_file": "fc8-user-driver/shader_abi.h",
+      "source_sha256": "8dc1f876544a8a1f8ebdd797eb4c9e22ef0210678874d245197a4fe775f34cfd",
+      "status": "PASS",
+      "test_file": "storage_abi.cpp",
+      "title_zh": "shader 尾部 Grid/PassArguments/Tessellation 对齐"
+    },
+    "86": {
+      "candidate": {
+        "checks": 98304,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 98304,
+      "comparison_result": "按两个 16-bit 半字独立解析层、viewport 和 valid bit",
+      "comparison_type": "independent mathematical / state ledger oracle",
+      "compile_flags": {
+        "sha256_context": "eb08a2d77c935d5e0bc882f2a398d09f255319ab3da16ae92da30678ffc8d6fe"
+      },
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "全部 2048 layer×16 viewport，双视图互补字段",
+      "limits": "真实生产头文件 CPU-only 记录字段；空 Vulkan include 并未替代任何使用的声明，无 shader/Metal/硬件执行。",
+      "mismatches": 0,
+      "purpose": "两视图 layer/viewport ID 编码",
+      "round": 86,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1",
+        "timeout_seconds": 90
+      },
+      "source": {
+        "fc8-user-driver/shader_abi.h": "8dc1f876544a8a1f8ebdd797eb4c9e22ef0210678874d245197a4fe775f34cfd"
+      },
+      "source_file": "fc8-user-driver/shader_abi.h",
+      "source_sha256": "8dc1f876544a8a1f8ebdd797eb4c9e22ef0210678874d245197a4fe775f34cfd",
+      "status": "PASS",
+      "test_file": "storage_abi.cpp",
+      "title_zh": "两视图 layer/viewport ID 编码"
+    },
+    "87": {
+      "candidate": {
+        "checks": 48,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 48,
+      "comparison_result": "Python 无符号模 2^64 的 FNV-1a 后混合与低值保留字段对照，不声称无碰撞",
+      "comparison_type": "independent mathematical / state ledger oracle",
+      "compile_flags": {
+        "sha256_context": "eb08a2d77c935d5e0bc882f2a398d09f255319ab3da16ae92da30678ffc8d6fe"
+      },
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "16 个普通名称，ASCII/UTF-8/空名；Python 独立生成 golden",
+      "limits": "真实生产头文件 CPU-only 记录字段；空 Vulkan include 并未替代任何使用的声明，无 shader/Metal/硬件执行。",
+      "mismatches": 0,
+      "purpose": "shader 函数句柄字节语义",
+      "round": 87,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1",
+        "timeout_seconds": 90
+      },
+      "source": {
+        "fc8-user-driver/shader_abi.h": "8dc1f876544a8a1f8ebdd797eb4c9e22ef0210678874d245197a4fe775f34cfd"
+      },
+      "source_file": "fc8-user-driver/shader_abi.h",
+      "source_sha256": "8dc1f876544a8a1f8ebdd797eb4c9e22ef0210678874d245197a4fe775f34cfd",
+      "status": "PASS",
+      "test_file": "storage_abi.cpp",
+      "title_zh": "shader 函数句柄字节语义"
+    },
+    "88": {
+      "candidate": {
+        "checks": 6048,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 6048,
+      "comparison_result": "解码 ID 两半，以累积固定间距列出逐级普通写 descriptor 槽",
+      "comparison_type": "independent mathematical / state ledger oracle",
+      "compile_flags": {
+        "sha256_context": "eb08a2d77c935d5e0bc882f2a398d09f255319ab3da16ae92da30678ffc8d6fe"
+      },
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "六基槽×六间距×1–12 mip；全部合法小索引",
+      "limits": "真实生产头文件 CPU-only 记录字段；空 Vulkan include 并未替代任何使用的声明，无 shader/Metal/硬件执行。",
+      "mismatches": 0,
+      "purpose": "纹理 descriptor ID 与 writable level 间距",
+      "round": 88,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1",
+        "timeout_seconds": 90
+      },
+      "source": {
+        "fc8-user-driver/shader_abi.h": "8dc1f876544a8a1f8ebdd797eb4c9e22ef0210678874d245197a4fe775f34cfd"
+      },
+      "source_file": "fc8-user-driver/shader_abi.h",
+      "source_sha256": "8dc1f876544a8a1f8ebdd797eb4c9e22ef0210678874d245197a4fe775f34cfd",
+      "status": "PASS",
+      "test_file": "storage_abi.cpp",
+      "title_zh": "纹理 descriptor ID 与 writable level 间距"
+    },
+    "89": {
+      "candidate": {
+        "checks": 1024,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 1024,
+      "comparison_result": "独立几何字节账本：header/表/绑定/stride/draw/tail 的字段和长度",
+      "comparison_type": "independent mathematical / state ledger oracle",
+      "compile_flags": {
+        "sha256_context": "eb08a2d77c935d5e0bc882f2a398d09f255319ab3da16ae92da30678ffc8d6fe"
+      },
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "4×4 合法 buffer 数×16 pipeline/buffer/stride/patch 组合",
+      "limits": "真实生产头文件 CPU-only 记录字段；空 Vulkan include 并未替代任何使用的声明，无 shader/Metal/硬件执行。",
+      "mismatches": 0,
+      "purpose": "draw command 记录布局的继承组合",
+      "round": 89,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1",
+        "timeout_seconds": 90
+      },
+      "source": {
+        "fc8-user-driver/shader_abi.h": "8dc1f876544a8a1f8ebdd797eb4c9e22ef0210678874d245197a4fe775f34cfd"
+      },
+      "source_file": "fc8-user-driver/shader_abi.h",
+      "source_sha256": "8dc1f876544a8a1f8ebdd797eb4c9e22ef0210678874d245197a4fe775f34cfd",
+      "status": "PASS",
+      "test_file": "storage_abi.cpp",
+      "title_zh": "draw command 记录布局的继承组合"
+    },
+    "90": {
+      "candidate": {
+        "checks": 1024,
+        "exit": 0,
+        "mismatches": 0,
+        "stderr": []
+      },
+      "checks": 1024,
+      "comparison_result": "按结构大小、共享内存字和末尾字段计算 16 字节对齐，检查独立表位置",
+      "comparison_type": "independent mathematical / state ledger oracle",
+      "compile_flags": {
+        "sha256_context": "eb08a2d77c935d5e0bc882f2a398d09f255319ab3da16ae92da30678ffc8d6fe"
+      },
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "input": "0–31 threadgroup buffers×4个普通 buffer 数×继承或不继承",
+      "limits": "真实生产头文件 CPU-only 记录字段；空 Vulkan include 并未替代任何使用的声明，无 shader/Metal/硬件执行。",
+      "mismatches": 0,
+      "purpose": "dispatch command 记录布局及动态表对齐",
+      "round": 90,
+      "runtime_flags": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1",
+        "timeout_seconds": 90
+      },
+      "source": {
+        "fc8-user-driver/shader_abi.h": "8dc1f876544a8a1f8ebdd797eb4c9e22ef0210678874d245197a4fe775f34cfd"
+      },
+      "source_file": "fc8-user-driver/shader_abi.h",
+      "source_sha256": "8dc1f876544a8a1f8ebdd797eb4c9e22ef0210678874d245197a4fe775f34cfd",
+      "status": "PASS",
+      "test_file": "storage_abi.cpp",
+      "title_zh": "dispatch command 记录布局及动态表对齐"
+    },
+    "91": {
+      "base_unchanged_fc": "7fd1e81b41c9795f7cb82776fdac843db0c66813",
+      "checks": 54,
+      "comparison_result": "以公开250ms阈值和6种方向为独立参照",
+      "comparison_type": "independent_contract_oracle",
+      "extra_comparison": {
+        "call_path": "SensorsStream.c now(e) -> ssNow/nowMs (Sm8750Sensors.cpp) -> mach_absolute_time; local arrival time, not SSC event stamp.",
+        "call_path_sources": {
+          "repo/y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsStream.c": "72418ef04e791a4744fe3fdcd782be048c3aa1a992725ad241645bd6a919f097",
+          "repo/y700-macos/drivers/soc/sensors/Sm8750Sensors/Sm8750Sensors.cpp": "d9744ce73c76a728787dbb17f2488b523dcff7e5f97804ed02d004a9520aa68d"
+        },
+        "kind": "host_synthetic_discontinuity_outside_monotonic_caller",
+        "not_counted_in_normal_round": true,
+        "production_bug": false,
+        "real_caller_monotonic": true,
+        "result": {
+          "checks": 72,
+          "exit": 2,
+          "log": "mismatch line=51\nmismatch line=56\nmismatch line=51\nmismatch line=56\nmismatch line=51\nmismatch line=56\nmismatch line=51\nmismatch line=56\nround=91 checks=72 mismatches=36",
+          "log_sha256": "c9ceb54300426d19419fc5135b3ca7de38ee996236e53d710de5a705f748c3e1",
+          "mismatches": 36
+        }
+      },
+      "flags": {
+        "sha256_context": "96fa92c78ebe8c9c8499f094bf5a88ea5f14d1d5fad05a0ee095c494902c8610"
+      },
+      "input": "6个重力方向×3个接近2^32ms的起点；第249/250ms判定",
+      "limits": "纯方向状态机，不代表物理传感器采样或系统实际旋转。 额外合成时钟回退反例单列；实际调用者使用单调时钟，未证当前生产路径可达。",
+      "mismatches": 0,
+      "probe_sha256": "c4a6677fd5933c96182bc0bc6a6c1919b43ff47f9d78637522b0399978612548",
+      "purpose": "姿态候选稳定期跨32位毫秒边界",
+      "result": {
+        "checks": 54,
+        "exit": 0,
+        "log": "round=91 checks=54 mismatches=0",
+        "log_sha256": "a46d770620118df565e47103c9e22a90e327c96d2adaa0818709c7b7aea0b13a",
+        "mismatches": 0
+      },
+      "round": 91,
+      "source": {
+        "repo/y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsOrient.c": "6f65dd1610942d138632388099aadfe59a0de5d46858dbc966530f18a02ca66f",
+        "repo/y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsOrient.h": "bf9103d67dab911350cffbbb4be5f214357f546ec2e220173f013a977f72079c"
+      },
+      "source_files": {
+        "sha256_context": "8d7265c487f8f4359826bd83544996db2e41f90a2d9298c793a0209c6fe3c70b"
+      },
+      "status": "PASS",
+      "title_zh": "姿态候选稳定期跨32位毫秒边界",
+      "toolchain": {
+        "cc": "gcc (Debian 14.2.0-19) 14.2.0",
+        "cxx": "g++ (Debian 14.2.0-19) 14.2.0"
+      }
+    },
+    "92": {
+      "base_unchanged_fc": "7fd1e81b41c9795f7cb82776fdac843db0c66813",
+      "checks": 72,
+      "comparison_result": "独立期望时间线与角度表",
+      "comparison_type": "independent_contract_oracle",
+      "extra_comparison": {
+        "call_path": "sm8750-rotated.m nowMs uses CLOCK_UPTIME_RAW -> par_step (AutoRotate.c) -> ps_rotation_step.",
+        "call_path_sources": {
+          "repo/y700-macos/drivers/soc/sensors/Sm8750Rotate/AutoRotate.c": "77ed4a55f580092d1dd73948ed0331b79f21b58694d7eb846a5eecdf10519501",
+          "repo/y700-macos/drivers/soc/sensors/Sm8750Rotate/daemon/sm8750-rotated.m": "880ddc69bba68dd8ef19488dc23f7a53fcdef85d03d6c2fb86d4cb98cd611060"
+        },
+        "kind": "host_synthetic_discontinuity_outside_monotonic_caller",
+        "not_counted_in_normal_round": true,
+        "production_bug": false,
+        "real_caller_monotonic": true,
+        "result": {
+          "checks": 48,
+          "exit": 2,
+          "log": "mismatch line=77\nmismatch line=79\nmismatch line=77\nmismatch line=79\nmismatch line=77\nmismatch line=79\nmismatch line=77\nmismatch line=79\nround=92 checks=48 mismatches=24",
+          "log_sha256": "0bbce89a4bddd0a62e7c0b5759933c9c1ba7d4387c34160e30cf8c90ca5f6695",
+          "mismatches": 24
+        }
+      },
+      "flags": {
+        "sha256_context": "96fa92c78ebe8c9c8499f094bf5a88ea5f14d1d5fad05a0ee095c494902c8610"
+      },
+      "input": "四边×三组64位时间起点；先600ms稳定后再次请求，检验1000ms最小发布间隔",
+      "limits": "只测试旋转请求策略，不调用显示服务。 额外合成时钟回退反例单列；实际调用者使用单调时钟，未证当前生产路径可达。",
+      "mismatches": 0,
+      "probe_sha256": "c4a6677fd5933c96182bc0bc6a6c1919b43ff47f9d78637522b0399978612548",
+      "purpose": "显示旋转策略两级计时相互约束",
+      "result": {
+        "checks": 72,
+        "exit": 0,
+        "log": "round=92 checks=72 mismatches=0",
+        "log_sha256": "7291523f6d1291070b82562c1da2837cfc90441b816ba05d598fa23f03a3ee6d",
+        "mismatches": 0
+      },
+      "round": 92,
+      "source": {
+        "generated/ErhaiSensorsBoard.h": "56e86239e081dfdb0bf22f567d5d3d2fe3e08eda591ca42d0cebb1bdba73d2ac",
+        "repo/y700-macos/boards/erhai/board.toml": "07dbbb46b85e671764dd8dcceaee426c1e38a13516d74bcd54897dbe2086348c",
+        "repo/y700-macos/drivers/common/include/Sm8750DspMemory.h": "fd4be4704b28b23265d8b3240ddda5ab5d980ed220e2f74790b9a2c8aeb4a58e",
+        "repo/y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsPolicy.c": "800ed0058b169944936b6252cf2ae5dae42ed4cb74463de028f1e1993b4aec25",
+        "repo/y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsPolicy.h": "7f7c9d4abd6f079ff91a9223d11d10a88981363cbdfbf15d6bcac39fd4267437",
+        "repo/y700-macos/drivers/soc/sensors/board-header.py": "79dcd73f31172d3afc56384ff37c7874f265b0ab3a3d859f0d515f2011965b5d"
+      },
+      "source_files": {
+        "sha256_context": "04fa51edab70c45270e3ab19240fab13a0227180718aea15e7d30269745109bd"
+      },
+      "status": "PASS",
+      "title_zh": "显示旋转策略两级计时相互约束",
+      "toolchain": {
+        "cc": "gcc (Debian 14.2.0-19) 14.2.0",
+        "cxx": "g++ (Debian 14.2.0-19) 14.2.0"
+      }
+    },
+    "93": {
+      "base_unchanged_fc": "7fd1e81b41c9795f7cb82776fdac843db0c66813",
+      "checks": 49152,
+      "comparison_result": "二进制偶数尾数整数参照",
+      "comparison_type": "independent_contract_oracle",
+      "flags": {
+        "sha256_context": "96fa92c78ebe8c9c8499f094bf5a88ea5f14d1d5fad05a0ee095c494902c8610"
+      },
+      "input": "6种2的幂分母×8192个精确半途分子，奇偶尾数交替",
+      "limits": "仅 IEEE-754 binary32 转换，不宣称传感器实际采样率。",
+      "mismatches": 0,
+      "probe_sha256": "c4a6677fd5933c96182bc0bc6a6c1919b43ff47f9d78637522b0399978612548",
+      "purpose": "采样率比值恰在两个浮点值中点",
+      "result": {
+        "checks": 49152,
+        "exit": 0,
+        "log": "round=93 checks=49152 mismatches=0",
+        "log_sha256": "4e3b1e417843d5082cd645b2f4606f15f6d09e62f62bab3fc5b56d5b03fb9132",
+        "mismatches": 0
+      },
+      "round": 93,
+      "source": {
+        "repo/y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsFixed.c": "dba273ef2b9bc3fb8e01089612e7800bedcf5a75bd77dd36353db748915b8d15",
+        "repo/y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsFixed.h": "81d537c44e495d09aab63e01a949908de191f8ab2582591116137ad8cd7e2f2d"
+      },
+      "source_files": {
+        "sha256_context": "a4d8348d3296a6dd1d2a440936566ff2477e458a722c4854200a7d65c76ea365"
+      },
+      "status": "PASS",
+      "title_zh": "采样率比值恰在两个浮点值中点",
+      "toolchain": {
+        "cc": "gcc (Debian 14.2.0-19) 14.2.0",
+        "cxx": "g++ (Debian 14.2.0-19) 14.2.0"
+      }
+    },
+    "94": {
+      "base_unchanged_fc": "7fd1e81b41c9795f7cb82776fdac843db0c66813",
+      "checks": 91206,
+      "comparison_result": "long double独立算术，逐点严格比较而非旧测试±1容差",
+      "comparison_type": "independent_contract_oracle",
+      "flags": {
+        "sha256_context": "96fa92c78ebe8c9c8499f094bf5a88ea5f14d1d5fad05a0ee095c494902c8610"
+      },
+      "input": "有符号半途点及其相邻float；300–1100hPa每1/8hPa及相邻float",
+      "limits": "合成数值；不代表气压计精度。",
+      "mismatches": 0,
+      "probe_sha256": "c4a6677fd5933c96182bc0bc6a6c1919b43ff47f9d78637522b0399978612548",
+      "purpose": "气压定点换算精确舍入",
+      "result": {
+        "checks": 91206,
+        "exit": 0,
+        "log": "round=94 checks=91206 mismatches=0",
+        "log_sha256": "446c4a3bf1c0de40c693e3eca052c8f4bcba120aa49116db9bbe6f3550ea43e0",
+        "mismatches": 0
+      },
+      "round": 94,
+      "source": {
+        "repo/y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsFixed.c": "dba273ef2b9bc3fb8e01089612e7800bedcf5a75bd77dd36353db748915b8d15",
+        "repo/y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsFixed.h": "81d537c44e495d09aab63e01a949908de191f8ab2582591116137ad8cd7e2f2d"
+      },
+      "source_files": {
+        "sha256_context": "a4d8348d3296a6dd1d2a440936566ff2477e458a722c4854200a7d65c76ea365"
+      },
+      "status": "PASS",
+      "title_zh": "气压定点换算精确舍入",
+      "toolchain": {
+        "cc": "gcc (Debian 14.2.0-19) 14.2.0",
+        "cxx": "g++ (Debian 14.2.0-19) 14.2.0"
+      }
+    },
+    "95": {
+      "base_unchanged_fc": "7fd1e81b41c9795f7cb82776fdac843db0c66813",
+      "checks": 9408,
+      "comparison_result": "数学逆排列及符号逆变换",
+      "comparison_type": "independent_contract_oracle",
+      "flags": {
+        "sha256_context": "96fa92c78ebe8c9c8499f094bf5a88ea5f14d1d5fad05a0ee095c494902c8610"
+      },
+      "input": "所有6个排列×8个符号组合；每种195组非饱和值",
+      "limits": "非饱和普通值；未涉及INT32_MIN饱和值或物理标定。",
+      "mismatches": 0,
+      "probe_sha256": "c4a6677fd5933c96182bc0bc6a6c1919b43ff47f9d78637522b0399978612548",
+      "purpose": "轴变换与逆变换保持三分量",
+      "result": {
+        "checks": 9408,
+        "exit": 0,
+        "log": "round=95 checks=9408 mismatches=0",
+        "log_sha256": "43b5c3e144697f5ca6ee86a885962e30b6abeceb1a61d46ba07daea07f961ecf",
+        "mismatches": 0
+      },
+      "round": 95,
+      "source": {
+        "repo/y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsFixed.c": "dba273ef2b9bc3fb8e01089612e7800bedcf5a75bd77dd36353db748915b8d15",
+        "repo/y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsFixed.h": "81d537c44e495d09aab63e01a949908de191f8ab2582591116137ad8cd7e2f2d"
+      },
+      "source_files": {
+        "sha256_context": "a4d8348d3296a6dd1d2a440936566ff2477e458a722c4854200a7d65c76ea365"
+      },
+      "status": "PASS",
+      "title_zh": "轴变换与逆变换保持三分量",
+      "toolchain": {
+        "cc": "gcc (Debian 14.2.0-19) 14.2.0",
+        "cxx": "g++ (Debian 14.2.0-19) 14.2.0"
+      }
+    },
+    "96": {
+      "base_unchanged_fc": "7fd1e81b41c9795f7cb82776fdac843db0c66813",
+      "checks": 127998,
+      "comparison_result": "64位归一化除法+单调性",
+      "comparison_type": "independent_contract_oracle",
+      "flags": {
+        "sha256_context": "96fa92c78ebe8c9c8499f094bf5a88ea5f14d1d5fad05a0ee095c494902c8610"
+      },
+      "input": "9个坐标轴长度，包括横竖长短边、单位长度和两端外侧；逐点遍历",
+      "limits": "只测试尺寸映射，不发送HID报告。",
+      "mismatches": 0,
+      "probe_sha256": "c4a6677fd5933c96182bc0bc6a6c1919b43ff47f9d78637522b0399978612548",
+      "purpose": "触摸屏坐标独立缩放/量化单调性",
+      "result": {
+        "checks": 127998,
+        "exit": 0,
+        "log": "round=96 checks=127998 mismatches=0",
+        "log_sha256": "f3f357220d81afc9bf00318fc3a703502102f9d171d35f8ad653043bca5c1f43",
+        "mismatches": 0
+      },
+      "round": 96,
+      "source": {
+        "generated/TouchBoard.h": "c32fd029df128611d4e1aa33cb49a82a1915ab3a701f833a455251b95c7c8dd8",
+        "repo/y700-macos/boards/erhai/board.toml": "07dbbb46b85e671764dd8dcceaee426c1e38a13516d74bcd54897dbe2086348c",
+        "repo/y700-macos/drivers/board/erhai/touch/TouchScreenHid.h": "76e4b73c299a0c4b1d6c48ff098167718d6f395c8c1382b7e9137ff7cb265458",
+        "repo/y700-macos/drivers/board/erhai/touch/board-header.py": "05007f6c00fb575d3f7b52b4df98e60ee92b37647a045a17806595df83154896"
+      },
+      "source_files": {
+        "sha256_context": "057efc958323fe259860a688c8ce8b525ffee03d5293165ca66b7cc59841fcea"
+      },
+      "status": "PASS",
+      "title_zh": "触摸屏坐标独立缩放/量化单调性",
+      "toolchain": {
+        "cc": "gcc (Debian 14.2.0-19) 14.2.0",
+        "cxx": "g++ (Debian 14.2.0-19) 14.2.0"
+      }
+    },
+    "97": {
+      "base_unchanged_fc": "7fd1e81b41c9795f7cb82776fdac843db0c66813",
+      "checks": 268,
+      "comparison_result": "独立HID短项扫描器与键盘/LED规范字段",
+      "comparison_type": "independent_contract_oracle",
+      "flags": {
+        "sha256_context": "96fa92c78ebe8c9c8499f094bf5a88ea5f14d1d5fad05a0ee095c494902c8610"
+      },
+      "input": "实际短项描述符全部字段，报告ID5/6、输入64/32bit、LED输出8bit、其他ID不存在",
+      "limits": "解析静态描述符，不声称 macOS IOHID 匹配驱动。",
+      "mismatches": 0,
+      "probe_sha256": "c4a6677fd5933c96182bc0bc6a6c1919b43ff47f9d78637522b0399978612548",
+      "purpose": "键盘HID输入、输出及消费键报告宽度独立解码",
+      "result": {
+        "checks": 268,
+        "exit": 0,
+        "log": "round=97 checks=268 mismatches=0",
+        "log_sha256": "32b6c101aaae53a9081fa60ef4711246cbc7d3639fdc0a6239aacf2fca618a09",
+        "mismatches": 0
+      },
+      "round": 97,
+      "source": {
+        "repo/y700-macos/drivers/board/erhai/keyboard/HidReports.h": "09aea9e23cf405db0e74749a0954bee79b69d6b49f883fa984130db6c25de7f4"
+      },
+      "source_files": {
+        "repo/y700-macos/drivers/board/erhai/keyboard/HidReports.h": "09aea9e23cf405db0e74749a0954bee79b69d6b49f883fa984130db6c25de7f4"
+      },
+      "status": "PASS",
+      "title_zh": "键盘HID输入、输出及消费键报告宽度独立解码",
+      "toolchain": {
+        "cc": "gcc (Debian 14.2.0-19) 14.2.0",
+        "cxx": "g++ (Debian 14.2.0-19) 14.2.0"
+      }
+    },
+    "98": {
+      "base_unchanged_fc": "7fd1e81b41c9795f7cb82776fdac843db0c66813",
+      "checks": 32700,
+      "comparison_result": "根据20次重检分离/6次正常连接阈值建期望",
+      "comparison_type": "independent_contract_oracle",
+      "flags": {
+        "sha256_context": "96fa92c78ebe8c9c8499f094bf5a88ea5f14d1d5fad05a0ee095c494902c8610"
+      },
+      "input": "25种高电平连续样本数×24种低电平样本数；每轮先30个低样本",
+      "limits": "虚拟线电平状态，不操作电源或连接设备。",
+      "mismatches": 0,
+      "probe_sha256": "c4a6677fd5933c96182bc0bc6a6c1919b43ff47f9d78637522b0399978612548",
+      "purpose": "键盘接驳失败后需新分离证据才重臂",
+      "result": {
+        "checks": 32700,
+        "exit": 0,
+        "log": "round=98 checks=32700 mismatches=0",
+        "log_sha256": "8bdaa0725c02cb3cd4f8c6766e7b7bca3713243ccded3e81937dd886a9d49976",
+        "mismatches": 0
+      },
+      "round": 98,
+      "source": {
+        "repo/y700-macos/drivers/board/erhai/keyboard/CoverAttach.h": "771d6f8acd91f268dced76ccc813c9f2ef111a70d2639a7cae677cd5a15cd85d"
+      },
+      "source_files": {
+        "repo/y700-macos/drivers/board/erhai/keyboard/CoverAttach.h": "771d6f8acd91f268dced76ccc813c9f2ef111a70d2639a7cae677cd5a15cd85d"
+      },
+      "status": "PASS",
+      "title_zh": "键盘接驳失败后需新分离证据才重臂",
+      "toolchain": {
+        "cc": "gcc (Debian 14.2.0-19) 14.2.0",
+        "cxx": "g++ (Debian 14.2.0-19) 14.2.0"
+      }
+    },
+    "99": {
+      "base_unchanged_fc": "7fd1e81b41c9795f7cb82776fdac843db0c66813",
+      "checks": 2048,
+      "comparison_result": "独立两槽快照与过渡账本",
+      "comparison_type": "independent_contract_oracle",
+      "flags": {
+        "sha256_context": "96fa92c78ebe8c9c8499f094bf5a88ea5f14d1d5fad05a0ee095c494902c8610"
+      },
+      "input": "1024种五记录序列，两个slot交替按下/抬起，比较发布快照及保留坐标",
+      "limits": "普通五触点以内报告，未读取串口。",
+      "mismatches": 0,
+      "probe_sha256": "c4a6677fd5933c96182bc0bc6a6c1919b43ff47f9d78637522b0399978612548",
+      "purpose": "触摸板批报内交叉重复触点不得丢失抬指",
+      "result": {
+        "checks": 2048,
+        "exit": 0,
+        "log": "round=99 checks=2048 mismatches=0",
+        "log_sha256": "d0f31c07e8f2833fc37226f1c97cdf22b8703cdf37d464e3bc3b053f6a973c12",
+        "mismatches": 0
+      },
+      "round": 99,
+      "source": {
+        "repo/y700-macos/drivers/board/erhai/keyboard/PogoContacts.h": "baf68fcf2e772a404abbf9050c95eb799cfe15e9748c4bcb44095d8ca17dcd17",
+        "repo/y700-macos/drivers/board/erhai/keyboard/PogoProtocol.h": "9184de57ee9fc6fda7553d19727eee52a5ef5e0823ebe2302572bf708acc1dee"
+      },
+      "source_files": {
+        "sha256_context": "8a9dae5bc4ad8cc9433b15c63f65f04a587a42b6906773231da63e56f9f871ed"
+      },
+      "status": "PASS",
+      "title_zh": "触摸板批报内交叉重复触点不得丢失抬指",
+      "toolchain": {
+        "cc": "gcc (Debian 14.2.0-19) 14.2.0",
+        "cxx": "g++ (Debian 14.2.0-19) 14.2.0"
+      }
+    }
+  },
+  "schema": 1,
+  "scope": "Linux host-only; not target integration/boot/runtime/device or release",
+  "shared_context": {
+    "04fa51edab70c45270e3ab19240fab13a0227180718aea15e7d30269745109bd": {
+      "generated/ErhaiSensorsBoard.h": "56e86239e081dfdb0bf22f567d5d3d2fe3e08eda591ca42d0cebb1bdba73d2ac",
+      "repo/y700-macos/boards/erhai/board.toml": "07dbbb46b85e671764dd8dcceaee426c1e38a13516d74bcd54897dbe2086348c",
+      "repo/y700-macos/drivers/common/include/Sm8750DspMemory.h": "fd4be4704b28b23265d8b3240ddda5ab5d980ed220e2f74790b9a2c8aeb4a58e",
+      "repo/y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsPolicy.c": "800ed0058b169944936b6252cf2ae5dae42ed4cb74463de028f1e1993b4aec25",
+      "repo/y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsPolicy.h": "7f7c9d4abd6f079ff91a9223d11d10a88981363cbdfbf15d6bcac39fd4267437",
+      "repo/y700-macos/drivers/soc/sensors/board-header.py": "79dcd73f31172d3afc56384ff37c7874f265b0ab3a3d859f0d515f2011965b5d"
+    },
+    "057efc958323fe259860a688c8ce8b525ffee03d5293165ca66b7cc59841fcea": {
+      "generated/TouchBoard.h": "c32fd029df128611d4e1aa33cb49a82a1915ab3a701f833a455251b95c7c8dd8",
+      "repo/y700-macos/boards/erhai/board.toml": "07dbbb46b85e671764dd8dcceaee426c1e38a13516d74bcd54897dbe2086348c",
+      "repo/y700-macos/drivers/board/erhai/touch/TouchScreenHid.h": "76e4b73c299a0c4b1d6c48ff098167718d6f395c8c1382b7e9137ff7cb265458",
+      "repo/y700-macos/drivers/board/erhai/touch/board-header.py": "05007f6c00fb575d3f7b52b4df98e60ee92b37647a045a17806595df83154896"
+    },
+    "0839e98ff69fc6fb0fd52df7b56f02347e7f3f80849035864a8fa330692e9ed1": {
+      "repo/y700-macos/drivers/board/erhai/touch/StylusHid.h": "047b2a7fe820a1d6fe9a08058bde846ddde11febed094b3ecdc374031b04bc1d",
+      "repo/y700-macos/drivers/common/include/TouchRotation.h": "271c3a91b2d50f01b555c0203063b1517992f49c0bbafdd7959990954c8467da"
+    },
+    "0e978a7dc37bc428b40a2c1cec8868f077f075ceb4964646a852e02874b011e7": {
+      "wifi-scan/wifi/y700-macos/drivers/soc/wifi/Sm8750Wifi/WifiDot11.h": "6639b0dc8d7cfd1c47f4ad07245bcaee90ff4d46bebd85039a6ec85ea7a385e1",
+      "wifi-scan/wifi/y700-macos/drivers/soc/wifi/Sm8750Wifi/WifiHtVht.h": "631a58eb668b8af759c5e0cec32cb38730fd3a5775a3488e99a2615db2eaaaef",
+      "wifi-scan/wifi/y700-macos/drivers/soc/wifi/Sm8750Wifi/WifiWmi.h": "53099fd2ca384c7afb10c71512a3780261da4744d51273e0d3236ed6aa99f986"
+    },
+    "1509580530cb90d4b112c8e41b4c959b02b1d474247a65d0de3593c7ad09e0fa": [
+      "g++",
+      "-std=c++20",
+      "-O1",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-fsanitize=address,undefined",
+      "-fno-sanitize-recover=all",
+      "-no-pie",
+      "-fno-pie",
+      "-MMD",
+      "-I <stage>/display/dp/drivers/soc/dp",
+      "-I <stage>/display/dp/drivers/soc/display/NativeGopDisplay",
+      "-I <stage>/power/candidate",
+      "-I <stage>/bluetooth/source/y700-macos/drivers/common/include",
+      "display_dp.cpp"
+    ],
+    "29cdb3a686281166c77c165c267268dfbaeef5bad8d830bb4dcb6f0e96b5731b": {
+      "stage/orientation/y700-macos/drivers/board/erhai/input/ErhaiButtons/HidReports.h": "caa52870861cf8cb8b5648763c346c9692026ee7f43ec9f8bbf84261bd4f2854",
+      "stage/orientation/y700-macos/drivers/board/erhai/input/ErhaiButtons/PowerKey.h": "068121142e94a5bb49863776b3a5a61d5cda3171b30b13c925f293cacfe27111"
+    },
+    "2b778d65e7e4ca4adeb61c72c75fcc507cf4002cb937745c34fb275b0d16b30f": {
+      "wifi-scan/wifi/y700-macos/drivers/soc/wifi/Sm8750Wifi/WifiHe.h": "5b2021c63982903e3ff7836195adb29a43033f0388eff38b8e3d98b342ef3de8",
+      "wifi-scan/wifi/y700-macos/drivers/soc/wifi/Sm8750Wifi/WifiHtVht.h": "631a58eb668b8af759c5e0cec32cb38730fd3a5775a3488e99a2615db2eaaaef"
+    },
+    "2d8f6822317ed527a7ba7afef3989fabf855c90789438149424df546470882ae": [
+      "g++",
+      "-std=c++20",
+      "-O1",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-fsanitize=address,undefined",
+      "-fno-sanitize-recover=all",
+      "-no-pie",
+      "-fno-pie",
+      "-MMD",
+      "-I <stage>/display/panel",
+      "-I <stage>/display/color",
+      "-I <stage>/display/dp/drivers/soc/display/Sm8750Dpu",
+      "display_panel.cpp"
+    ],
+    "2e1afad445189ae2c6729c72ddd658b67ef2ad13e5461477069a4ea27c78cc57": {
+      "repo/y700-macos/drivers/soc/video/VideoGeometry.h": "7476fa5b85cbe6f920c5a336d34cc143e36b5d6ee0215e958be7f01db4c1c8c6",
+      "repo/y700-macos/drivers/soc/video/vt/Sm8750VideoCaps.h": "09d9fcd74dd52550fb3398052044bcee31e75294c21c8b68dcbaed302b30a825"
+    },
+    "2fca364281f45a0cb79810379e8c752587d504623bb98bd8bdc26fd70839526f": {
+      "bluetooth/source/y700-macos/drivers/common/include/Sm8750AdspContract.h": "055d3ed84b690f5966125d7f1a16539d548b65b74a3a7cd9a29642cfd44c6e42",
+      "display/dp/drivers/soc/display/NativeGopDisplay/DpExt.h": "27a39ce0f30d8fd25ec08b798103429ebd8741945c39c5651bcd9de520380bc4",
+      "display/dp/drivers/soc/dp/DpEdid.h": "55cce76e2eb505d7e0e4e01eab2163d4da4ce3cc0add23754f515b6fea9f0ead",
+      "display/dp/drivers/soc/dp/DpExternalModes.h": "4f2c5c445559d054dcd2c0471160ce67a781a5c41d6217e7a1172d020df2bc7d",
+      "display/dp/drivers/soc/dp/DpHw.h": "4cde6ac5f02fe215774f355cfde35bbcd4890156f6e092e34f9a3667fe861990",
+      "display/dp/drivers/soc/dp/DpLinkTrain.h": "5c66063acd6f446e3310c602f54aa59a2c75f73fa2d13d3a4b8f03bfeab1d531",
+      "display/dp/drivers/soc/dp/DpPort.h": "6127208dd59e8fa7e4f7d9d5b26de8d656fdeffedc86b678b9fa2a33c1802f71",
+      "display/dp/drivers/soc/dp/DpRelock.h": "cb915f0d3a54ca5a944b899dc4c72b83e3bcced2199eb1aeaff85f3ef04b6808",
+      "display/dp/drivers/soc/dp/Wcd9390.h": "8fcd1be515ea9edf750ae2dd8bdb43b4823cb88a25cdf1e360939b90aaa6bcd5",
+      "display/dp/drivers/soc/dp/Y700Dp.h": "6ab2e97b1941fc6c75059b27fdc276e33c6b2146e4bb9a71ca1145bef06907fc",
+      "power/candidate/DockRoute.h": "fac25dc2c40fc3aa6261b374caa0c5ed078ce216d8bdf0838ce1e131f10c2f7e"
+    },
+    "3679ab400ba89a455e8ec1a70a785522a90b99985b86572dfb497c5750a65f05": {
+      "bluetooth/source/y700-macos/drivers/soc/bluetooth/ErhaiBtHciShim.h": "05885f7a8ceaec9aa19476501a074bfe536a736859c10f36a5fd994da28582d7",
+      "bluetooth/source/y700-macos/drivers/soc/bluetooth/HciH4.h": "f2be2490f418c22c4e6d2b6a7e32f259c3987c3dca4543d45e67e2982b1c93ee",
+      "bluetooth/source/y700-macos/drivers/soc/bluetooth/LeScanPolicy.h": "d0c8a02d660454b81f5a6f71473f88c99dadb51a837959b872d43f1264bd1146",
+      "bluetooth/source/y700-macos/drivers/soc/bluetooth/Sm8750BtTtyState.h": "488e84f4f3e3a5e259f38bcea0270f02a2ee3c50b96f74fe863ea919060bcddb"
+    },
+    "82211af6e6b50c595ed269f83b6e06dbc399798b527281d8822501a6505fa4c7": {
+      "display/color/SleepScanout.h": "b708182c7c0b79167a759581629b4e7dff02aa777461acf8af971fc6af7bfe61",
+      "display/dp/drivers/soc/display/Sm8750Dpu/DpuCadence.h": "bba703169100cef44d2dccfce4391b8b79d5f5022cbdfb215010473da7596c3c",
+      "display/dp/drivers/soc/display/Sm8750Dpu/DpuHw.h": "5bca0a7443ab49779d2b52c904d8c5dba6213b6b3cc4d5a0fd34253327e5c6ae",
+      "display/dp/drivers/soc/display/Sm8750Dpu/DpuPcc.h": "04cf364e2b05c9edfc46a739e8d7a64c7c038d741cc3092ba5e108e23a180e27",
+      "display/dp/drivers/soc/display/Sm8750Dpu/DpuSlices.h": "3863754eabd12b20dd40100359844db592d4f666ac009536f63fb77262ca0e33",
+      "display/dp/drivers/soc/display/Sm8750Dpu/DpuSurvey.h": "bf221f2b4e0ff4a7d1d4cb61f9af433257f510149cae261a2042e5cde1378889",
+      "display/panel/DpuCursor.h": "e504874041e6a2c2f65a71fc8fb517ec928a2f5b3a462250bf95582922790a26",
+      "display/panel/DpuScale.h": "2c6cb0c7ed97cb50735fd41e43019fe1018015b1c40eef177d078ffe6b3b8d6f",
+      "display/panel/DpuScaleLut.h": "da50f9595488ca5bb338438d76a4628b5f2790b65d33a6bdf4b88ed95a8ea41e",
+      "display/panel/ErhaiDpuBoard.h": "4b2c696aecd2eba06dea676f7eb4dc21caf79192851d8a4ccbd8748867db60a1"
+    },
+    "8a9dae5bc4ad8cc9433b15c63f65f04a587a42b6906773231da63e56f9f871ed": {
+      "repo/y700-macos/drivers/board/erhai/keyboard/PogoContacts.h": "baf68fcf2e772a404abbf9050c95eb799cfe15e9748c4bcb44095d8ca17dcd17",
+      "repo/y700-macos/drivers/board/erhai/keyboard/PogoProtocol.h": "9184de57ee9fc6fda7553d19727eee52a5ef5e0823ebe2302572bf708acc1dee"
+    },
+    "8ce570e974964c57af05e552348a68d93a98e2c6c1313b7027a4b18acc99b6a1": {
+      "generated/ErhaiWifiBoard.h": "d7fdbad7a5f5ae698d4fc7f02c9c70a10ee25e37fe7427b5e287b6ffc7a1cd47",
+      "wifi-scan/wifi/y700-macos/drivers/soc/wifi/Sm8750Wifi/WifiAssoc.h": "b8422e7dd4b6a54d09b464f44e2970d660062cd629257d07c2602111bc71451c",
+      "wifi-scan/wifi/y700-macos/drivers/soc/wifi/Sm8750Wifi/WifiAssocSnapshot.h": "3d8ad8f40e4703511e52cdf4ce11014e7d20b674fb766895ec04a5908d74b05d",
+      "wifi-scan/wifi/y700-macos/drivers/soc/wifi/Sm8750Wifi/WifiDot11.h": "6639b0dc8d7cfd1c47f4ad07245bcaee90ff4d46bebd85039a6ec85ea7a385e1",
+      "wifi-scan/wifi/y700-macos/drivers/soc/wifi/Sm8750Wifi/WifiHe.h": "5b2021c63982903e3ff7836195adb29a43033f0388eff38b8e3d98b342ef3de8",
+      "wifi-scan/wifi/y700-macos/drivers/soc/wifi/Sm8750Wifi/WifiHtVht.h": "631a58eb668b8af759c5e0cec32cb38730fd3a5775a3488e99a2615db2eaaaef",
+      "wifi-scan/wifi/y700-macos/drivers/soc/wifi/Sm8750Wifi/WifiHw.h": "4b0d159bcbdc9a8c0399ce146bce5d1069f807f16716bb55edc450605e316944",
+      "wifi-scan/wifi/y700-macos/drivers/soc/wifi/Sm8750Wifi/WifiWmi.h": "53099fd2ca384c7afb10c71512a3780261da4744d51273e0d3236ed6aa99f986"
+    },
+    "8d7265c487f8f4359826bd83544996db2e41f90a2d9298c793a0209c6fe3c70b": {
+      "repo/y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsOrient.c": "6f65dd1610942d138632388099aadfe59a0de5d46858dbc966530f18a02ca66f",
+      "repo/y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsOrient.h": "bf9103d67dab911350cffbbb4be5f214357f546ec2e220173f013a977f72079c"
+    },
+    "96fa92c78ebe8c9c8499f094bf5a88ea5f14d1d5fad05a0ee095c494902c8610": {
+      "c": [
+        "-std=c11",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-pie"
+      ],
+      "cxx": [
+        "-std=c++20",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-pie",
+        "-pthread",
+        "-no-pie"
+      ],
+      "runtime": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      }
+    },
+    "a4d8348d3296a6dd1d2a440936566ff2477e458a722c4854200a7d65c76ea365": {
+      "repo/y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsFixed.c": "dba273ef2b9bc3fb8e01089612e7800bedcf5a75bd77dd36353db748915b8d15",
+      "repo/y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsFixed.h": "81d537c44e495d09aab63e01a949908de191f8ab2582591116137ad8cd7e2f2d"
+    },
+    "e6cc50fe7510e3247b33480ffeaddc38f0ae2b5e1c16d3bbdc85ac8f678f78ff": {
+      "boards/erhai/board.toml": "07dbbb46b85e671764dd8dcceaee426c1e38a13516d74bcd54897dbe2086348c",
+      "drivers/soc/audio/AudioRecovery.h": "01004161d26ebb62e68f40c15303ecf34e3cd3a5a129ad0b87106f52847e039c",
+      "drivers/soc/audio/OutputVolume.h": "cea8e987554aee009c05dcab2ab8eecb2206bcaacf2bf737be6ee26101737234",
+      "drivers/soc/audio/Sm8750Audio/AudioControl.h": "b96c649a2e666756c0f9d7db0b9a17916c6ee8bd4e266b14c856615060f7c9ee",
+      "drivers/soc/audio/Sm8750Audio/AudioSequence.c": "f6a0528f231f179c5be9cf75b400ed05072ad4b543eb74046e0e0e32519d31c6",
+      "drivers/soc/audio/Sm8750Audio/AudioSequence.h": "ce3e5896b812770427f2b44d79b06b320912ed8c200b1f6a7b27ad1387372f10",
+      "drivers/soc/audio/Sm8750Audio/AudioTiming.h": "a0f48ec70d3c44d175e376f41d3d4746d6173a6e805dc827c8b2a29525da4d2f",
+      "drivers/soc/audio/Sm8750Audio/Sm8750AudioReach.c": "2e314a2a9087f16842bd9df34e82bbacb60b31f667b0b38cf1e81429135cbf83",
+      "drivers/soc/audio/Sm8750Audio/Sm8750AudioReach.h": "a8fdae70bd91e75c30a5c76531288009eea6905984ba15d08f589c8546cd8951",
+      "drivers/soc/audio/Sm8750Audio/Sm8750Gpr.c": "0fa15a92318b6297bcfd368bd5197aebcf28c24ecba7228a9e2e316ca59211b9",
+      "drivers/soc/audio/Sm8750Audio/Sm8750Gpr.h": "a144415be385070ff1f660d86396fa6557ad209b737efb93c67c3a028e9173dc",
+      "drivers/soc/audio/board-header.py": "20bc025814b30d857b88ec93e851d0bd9016631a6cbdd55d169cb6ebf05d72ad"
+    },
+    "eb08a2d77c935d5e0bc882f2a398d09f255319ab3da16ae92da30678ffc8d6fe": [
+      "-std=c++20",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-O1",
+      "-g",
+      "-pthread",
+      "-fsanitize=address,undefined",
+      "-fno-sanitize-recover=all",
+      "-fno-pie",
+      "-no-pie",
+      "-Wno-missing-field-initializers"
+    ]
+  },
+  "source_inputs": {
+    "elden": "7852d821cf7c3cbd8ce0e70f8d89fdf22c5aaf76",
+    "graphics101": "20f51840c8c2849e208c6e60def9065c5ec51d14",
+    "graphics110": "39d81f482b9b9487c342f113470ca6cd59a47a90",
+    "legacy": "c5dee36fa8637bc6b558168fc0609f5ae8750547",
+    "mesa": "410402205e4a54f6b596f30afbfa48903b2a574b",
+    "system101": "c19de4b5e850b762a1ce3d471b4d2b8133ddfad8",
+    "system110": "7e6ee045c7da64aacc8f24fb7ec8e6a7ea2e34e0"
+  },
+  "toolchain": {
+    "cc": {
+      "target": "x86_64-linux-gnu",
+      "version": "gcc (Debian 14.2.0-19) 14.2.0"
+    },
+    "cxx": {
+      "target": "x86_64-linux-gnu",
+      "version": "g++ (Debian 14.2.0-19) 14.2.0"
+    },
+    "python": "3.12.16"
+  },
+  "verified_host_scope": true
+}

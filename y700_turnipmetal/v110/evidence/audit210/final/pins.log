@@ -1,0 +1,3 @@
+PASS metadata census: system 104 commits/275 paths; TurnipMetal 32 commits/100 paths
+PASS context restrictions 3/3, receipt negatives 28/28, native programs 30
+PASS fixed public source identities and complete inventory, 0.656s

@@ -1,0 +1,17 @@
+scenario 1, boot attempts 1, completed serial 1
+scenario 2, boot attempts 1, completed serial 1
+scenario 4, boot attempts 1, completed serial 1
+scenario 5, boot attempts 1, completed serial 1
+scenario 6, boot attempts 1, completed serial 1
+scenario 7, boot attempts 1, completed serial 1
+scenario 16, boot attempts 1, completed serial 1
+scenario 17, boot attempts 1, completed serial 1
+scenario 22, boot attempts 1, completed serial 1
+repeat allocations 0
+damage bands 18, incorrect pixels 0
+PASS TM03 busy tile: bounded poll, newer swap, stop, pause/wake, static replay and late refresh abort
+PASS staged copyLoop: retirement, blank, queued swap, pending power, stop and repaint
+PASS staged bands: warm linear/scaled, 18 slices, OOM repaint, abort, private rows and stop
+QHD repeat allocations 0
+cursor OOM changed pixels 0
+PASS external staged bands, two-rect OOM, forced QHD-to-UHD repaint, 565, back pages and hotplug
