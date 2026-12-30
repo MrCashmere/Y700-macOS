@@ -1,0 +1,81 @@
+{
+  "base": "0cf0a10d1609b90449099c9ce27c41acef4d085c",
+  "formal": {
+    "blocked": {
+      "fc-panel-frame-personalities": "BLOCKED: needs Apple CF/IOKit framework runtime"
+    },
+    "expected_rejection": 3,
+    "normal_pass": 21
+  },
+  "formal_receipt_sha256": "33734135f70c375166f5e246b49db0b4c39ba34a94fab45d0cbaeb5a03819bbd",
+  "historical_rerun": {
+    "R1-R10": 10,
+    "R11-R110": 100,
+    "R111-R210": 100,
+    "R211-R310": 100,
+    "UniToolKit_candidate_status": 6,
+    "original_frame_analyzer_test_binary_exit": 0
+  },
+  "host_archive": {
+    "bytes": 424394,
+    "path_normalized_files": 16,
+    "raw_evidence_files": 593,
+    "sha256": "ecbed407e121c47ed13d4197b0343234d2a89dad4b0cbca9d09b673958784d07"
+  },
+  "lsan": "NOT RUN",
+  "new": {
+    "count": 200,
+    "failed": 0,
+    "ids": "R311-R510",
+    "pass": 200
+  },
+  "owner_stage_manifest": "a0da28a72485d446e3a90c626662ca98bc53897f7b918ea668987eddd7812c66",
+  "pins": {
+    "elden": "7852d821cf7c3cbd8ce0e70f8d89fdf22c5aaf76",
+    "graphics101": "20f51840c8c2849e208c6e60def9065c5ec51d14",
+    "graphics110": "39d81f482b9b9487c342f113470ca6cd59a47a90",
+    "legacy": "c5dee36fa8637bc6b558168fc0609f5ae8750547",
+    "mesa": "410402205e4a54f6b596f30afbfa48903b2a574b",
+    "system101": "c19de4b5e850b762a1ce3d471b4d2b8133ddfad8",
+    "system110": "7e6ee045c7da64aacc8f24fb7ec8e6a7ea2e34e0"
+  },
+  "real_device": "NOT RUN",
+  "round_index_sha256": "8dc5b477fabf3de2d6e3ffa5a0b532f1c40095e504b502a1852f99d1e46de729",
+  "scope": "FC ordinary portable code on Linux host; models and negative controls labeled; no hardware or target or release",
+  "source_package_toolkit_versions": [
+    "1.0.1",
+    "0.17.1",
+    "0.17.2"
+  ],
+  "target_link": "NOT RUN",
+  "tested": {
+    "commit": "73cb0f62c2248b2f8cb4bb5c7fc03c9a7b30c89c",
+    "tree": "79dcd05cb40de1d814021e12de7e60def0e47b04"
+  },
+  "toolchain": {
+    "compilers": {
+      "cc": {
+        "command": "gcc",
+        "target": "x86_64-linux-gnu",
+        "version": "gcc (Debian 14.2.0-19) 14.2.0"
+      },
+      "cxx": {
+        "command": "g++",
+        "target": "x86_64-linux-gnu",
+        "version": "g++ (Debian 14.2.0-19) 14.2.0"
+      },
+      "host_cc": {
+        "command": "gcc",
+        "target": "x86_64-linux-gnu",
+        "version": "gcc (Debian 14.2.0-19) 14.2.0"
+      },
+      "host_cxx": {
+        "command": "g++",
+        "target": "x86_64-linux-gnu",
+        "version": "g++ (Debian 14.2.0-19) 14.2.0"
+      }
+    },
+    "git": "git version 2.56.1",
+    "python": "3.12.16"
+  }
+}
