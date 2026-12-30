@@ -3,7 +3,7 @@
 
 **结论：可以按模块迁移，不应把 OnePlus 的两个 tag 当成 FC 的整套驱动。** 本分支交付可复验的源码生成、主机行为回放和拒绝错误配对的检查；不交付系统包。没有接平板，没有改动主分支、打标签或发 Release。
 
-[完整上游评估及六 SKU 矩阵](AUDIT.md) · [136 个提交、375 个变化路径](delta_inventory.json) · [图形编译器](graphics/README.md) · [颜色与用户态图形配对](formats/README.md) · [DP 链路](peripheral/README.md) · [Type-C 电源](board/README.md) · [蓝牙](radio/README.md) · [输入数字增益](media/README.md)
+[完整上游评估及六 SKU 矩阵](AUDIT.md) · [136 个提交、375 个变化路径](delta_inventory.json) · [图形编译器](graphics/README.md) · [颜色与用户态图形配对](formats/README.md) · [DP 链路](peripheral/README.md) · [Type-C 电源](board/README.md) · [蓝牙](radio/README.md) · [输入数字增益](media/README.md) · [Wi-Fi 计数](wifi/README.md) · [UFS 完成](storage/README.md) · [可选按键方向](timing/README.md) · [独立 CI](ci/README.md)
 
 ## 从源码路径看这次合了什么
 
@@ -17,6 +17,9 @@
 | 蓝牙直接扫描 | FC 的 H4 命令现在收到控制器匹配回复后才更新扫描状态；避免直接扫描命令挂起时忙循环，保留唤醒与 FC 原 credit 规则。| 真实 shim 198 场景、3,134 项，旧 1,136→新 0；真实 worker 判定另 8 场景/72 项，旧 24→新 0。 | 没有连接控制器、没有测试真实广播/功耗。|
 | 输入数字增益 | FC 已公布 −36 至 0 dB，实际 `CapturePipeline::popLocked` 却用线性百分比缩放；改用原有的 dB 曲线与边界。| 合成 PCM16 全值域×101 档和 FIFO/控制回放，旧 6,486,227 处不符，新 0/6,619,854，另有四个输入漂移反例。| 不录音、不改权限、不增加采集来源；未测真实麦克风。|
 | 真实软件图形链 | 用 LLVM 21.1.8、公开 Mesa 源码、FC 9001 和完整补丁顺序编译 Linux 编译器插件、IR3 与软件 Vulkan 驱动。| [225/225 无跳过，另 11/11 定向](graphics/air-evidence.json)。同一个软件后端只换真实 AIR 前端，符号零、bfloat、动态 memset 和短 LOD：旧 4 项失败、新 4 项通过；缺必需 bias 的反例两边都拒绝。| 软件 Vulkan 不等于 Y700 Adreno GPU；不能推断 Metal 或游戏实际运行。|
+| Wi-Fi 带宽统计 | FC RX/TX 的数据面计数和读取窗口同时改为 64 位。避免累计跨 4 GiB 时截断，并拒绝倒退时间污染基线；发生复位时重新建窗。 | 34 项旧 15 不符、新 0，另有 80,000 个宽运算参照以及 240,000 次独立窗口状态/并发判断，全过。| 不改变无线认证、扫描策略、AWDL 或吞吐。|
+| UFS 完成通知 | 在 FC 原有 IRQ 锁内登记完成/睡眠意图，锁外睡眠；没有可用工作线程时走已有回调路径。保留超时前收割和资源租约，不设新固定高优先级。 | 512 次确定性完成，4 线程 × 5,000 轮共 15,000 回调不重不漏。新调度器 50 场景/231 项全通过，旧回退对照 50/250 也通过；未虚构旧版丢数据。| 全是内存模型，不读写硬盘、不启用 WriteBooster、不宣称延迟或存储速度改善。|
+| 方向音量键 | 仅实验 profile 可选方向，FC 原机械方向与上游不同，默认固定模式不查姿态；按住跨旋转不换键。 | 7,024,640 个三事件序列，63,222,033 断言；对新增可选行为旧 2,990,912 不匹配，新 0。固定模式相对旧行为 0 差异；原 65,536 PMIC 样本保留。 | 未测机械键方向，未引入新的转屏 daemon、截图组合或显示档位。|
 | 独立版本查询 | UniToolKit 显式 `candidate-status --version 1.1.0` 标识为部分实验源码，拒绝把旧报告作为 1.1 验证。| 6 个只读 CLI 测试（含旧默认与拒绝错误报告）。| 不是新安装包版本。|
 
 **为何没有切换默认？** 历史默认源码仍为 **1.0.1 / TM100**，历史包匹配为 **0.17.1 / TM03**，工具版本为 **0.17.2**。1.1 是显式选择的源码命名空间；没有足够证据让它取代整机默认。未证明 FU、任一个 SKU 的目标运行、Apple framework 观察、睡眠恢复时序、硬件 GPU/USB/显示吞吐或保留用户数据的安装。连通过 490/490 的时间更改也不能证明真机一定有正确的中断。每一层明确列出剩余依赖，不把旧 161/161 CI 转记到新提交。
@@ -51,10 +54,14 @@ PYTHONPATH=UniToolKit python3 -B -m unitoolkit candidate-status --version 1.1.0 
 - `$OUT/verification.json` 及同目录日志区分 PASS、预期拒绝、BLOCKED。显示生产树在 `display/`，编译器 cohort 在 `graphics/`，FC8 兼容层在 `fc8-user-driver/`，FC 电源源码在 `power/`，蓝牙和音频各有自己的生成树。对同一份新生成显示树再跑六组历史面板、DP、光标、色彩、band、blank/wake 回归；将运行的过程中产生的测试文件留在临时副本，不改交付树。
 - Linux 不能运行 Apple CF/IOKit 的 panel-frame-personalities fixture，报告显式为 BLOCKED 而非跳过后计为 PASS。本轮 Linux 受 ptrace 限制时使用 `ASAN_OPTIONS=detect_leaks=0`，保留地址/未定义行为检查；未因此验证泄漏。
 - 完整 225 项的长构建单独调用 `--tm110 air`，需额外提供合法的 LLVM 21.1.8 开发工具与完整 Mesa 公共源；轻量 `all` 不会假装为你重新运行这组。详见 [AIR 复现入口](graphics/README.md)。
-- 单独运行 `--tm110 audit|display|graphics|formats|power|bluetooth|audio-gain|air --help` 可拆复。舍入对照、10-bit 拒绝、选用 FC8 是不同的 gate，不能用一个结果替另一个签字。
+- 单独运行 `--tm110 audit|display|graphics|formats|power|bluetooth|audio-gain|wifi|storage|orientation|air --help` 可拆复。舍入对照、10-bit 拒绝、选用 FC8 是不同的 gate，不能用一个结果替另一个签字。
+
+## 已封存的证据
+
+[首阶段机器收据](evidence/phase-1.json)固定在独立远端 `bcff487` 的精确源码树：14 项通过（含必须拒绝的一项），另 1 项 Apple framework 无运行条件。之后才加入 Wi-Fi、UFS、方向输入，不把较早证据当作这些模块的签字。分支的 Linux CI 同时核对宏观 lane 名单、12 个真实原生测试入口、每份日志 SHA 与 6 个 UniToolKit 行为测试。旧 161 个注册项经过独立盘点，未把历史成功状态充当本分支的宿主 CI。
 
 ## 下一步的证据门槛
 
 1. 想启用 10-bit：写通 FC 双 VIG 与独立外屏 DMA 的像素解释、色彩和输出协商，检查实际回读/色阶、颜色转换及 fallback；同时验证异步提交线程上的帧寿命、失效、取消和最后一帧归属。仅同名格式或相同结构体不够。
-2. 想宣布系统端完成：逐项移植尚未纳入的 Wi-Fi、外设、功耗/性能等，分别记录真实 FC 消费路径与负对照。供电状态模型不能替充电表；HCI 或通用参考测试不能替板级 transport。见 [AUDIT 的分类](AUDIT.md)。
+2. 想宣布系统端完成：逐项移植尚未纳入的 Wi-Fi 扫描生命周期、输入守护进程、外设以及功耗/性能等，分别记录真实 FC 消费路径与负对照。供电状态模型不能替充电表；HCI 或通用参考测试不能替板级 transport。见 [AUDIT 的分类](AUDIT.md)。
 3. 目标链接/实际运行所需的合法匹配 SDK/KDK 和目标平台、FC/FU 独立验证等尚不在这套主机证据中。保持 1536 MiB 既定预算，不凭上游峰值扩大，六个容量组合均不写“设备已通过”。

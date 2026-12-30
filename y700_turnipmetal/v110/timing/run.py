@@ -31,7 +31,12 @@ def read_fixed(repo,p):return git(repo,'show',BASE+':'+p)
 def stage(repo,up,root,mask):
     if git(up,'rev-parse','HEAD').decode().strip()!=UP or git(up,'status','--porcelain'):
         raise ValueError('need clean official system 1.1.0')
-    ref=git(up,'show','eab7b85:drivers/soc/input/ErhaiButtons/Buttons.h').decode()
+    ref=git(up,'show','eab7b85ccc8e548d4d5722307e09a2b97501ba13:drivers/soc/input/ErhaiButtons/Buttons.h').decode()
+    touch=read_fixed(repo,'y700-macos/drivers/board/erhai/touch/Nt36536.cpp').decode()
+    daemon=read_fixed(repo,'y700-macos/drivers/soc/sensors/Sm8750Rotate/daemon/sm8750-rotated.m').decode()
+    if ('setProperty(PAT_PROPERTY, degrees, 32)' not in touch or
+        'gTouch = {"ErhaiTouchHID",' not in daemon):
+        raise ValueError('unrecognized FC display-angle publication')
     latest=git(up,'show','HEAD:drivers/soc/input/ErhaiButtons/Buttons.h').decode()
     if 'releasePending' not in ref or 'struct VolumeKeys' not in ref or 'struct VolumeKeys' not in latest or 'void latch(' not in latest:raise ValueError('expected upstream direction contract')
     archive=git(repo,'archive',BASE,'--',DRIVER,'LICENSE','NOTICE',
