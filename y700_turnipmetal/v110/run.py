@@ -17,6 +17,21 @@ BASE=HERE.parent/'v100'
 ROOT=HERE.parents[1]
 LANES={'audit':'delta_inventory.py','display':'display.py','graphics':'graphics/run.py','formats':'formats/gate.py','power':'board/power.py','air':'graphics/lavapipe.py','audio-gain':'media/run.py','bluetooth':'radio/run.py'}
 
+def expected_status(result, expected):
+    if result['sanitizer_lines'] or result['exit'] != expected:
+        return 'FAIL'
+    return 'PASS (expected rejection)' if expected else 'PASS'
+
+def check_receipt_rules():
+    # Especially: an unexpectedly accepted unsafe pair (exit 0) is a failure.
+    for expected in (0,3):
+        for code in (0,1,3,124):
+            for diagnostics in (0,1):
+                status=expected_status({'exit':code,'sanitizer_lines':diagnostics},expected)
+                if status.startswith('PASS') != (code==expected and not diagnostics):
+                    raise RuntimeError('fail-closed evidence regression')
+    return 16
+
 def runall(argv,env):
     p=argparse.ArgumentParser(description='Rebuild and verify FC experimental 1.1 source lanes; requires all fixed public inputs locally.')
     for n in ('system101','system110','graphics101','graphics110','legacy','elden','mesa','out'):
@@ -42,6 +57,7 @@ def runall(argv,env):
         impl += [HERE.parent/'lab.py']
         return {str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in impl}
     result['integration_sources']=stamp()
+    result['receipt_contract_cases']=check_receipt_rules()
     result['sanitizer_environment']={'leak_check_disabled': 'detect_leaks=0' in env.get('ASAN_OPTIONS','')}
     report=out/'verification.json'
     def save():
@@ -55,8 +71,7 @@ def runall(argv,env):
     def gate(name,argv,expect=0):
         log=out/(name+'.log')
         r=strictlog.execute([sys.executable,'-B',*argv],log,env=env,timeout=1200)
-        if expect and r['exit']==expect and not r['sanitizer_lines']:
-            r['status']='PASS (expected rejection)'
+        r['status']=expected_status(r,expect)
         r['log_sha256']=hashlib.sha256(log.read_bytes()).hexdigest()
         result['lanes'][name]=r;save()
         print(name,r['status'],flush=True)
