@@ -1,0 +1,207 @@
+{
+  "scope": "沿用本项目生成入口的 FC 相机/视频；大量计数为字节比较，不是实机 ISP 或编解码。",
+  "candidate_group_result_sha256": "1bf11031d83f3fdc8f19406590e8a402e59e4c9ae00d3f56ce88a617a1060d2f",
+  "probe_sha256": "0d19ebd2edffbab99c7bbb077360ac605828c7ed0ec8b5046f75748823766b6d",
+  "rounds": [
+    {
+      "id": 151,
+      "title": "对焦控制器校准区间规范化",
+      "source": "Elden calibrated camera/ErhaiCameraAf.h::erhaiAfInit",
+      "cases": "6种远点DAC×7种近点DAC，含倒置、窄区间、越界以及旧状态污染",
+      "oracle": "1023界限、32最小跨度及默认120/760的独立整数区间模型",
+      "checks": 84,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 152,
+      "title": "手动对焦不受自动场景变化影响",
+      "source": "Elden calibrated camera/ErhaiCameraAf.h::erhaiAfSetManual,erhaiAfUpdate",
+      "cases": "7个指令DAC，40个不同合成亮度和清晰度样本",
+      "oracle": "明确1023饱和阈值与manual hold的稳定输出，每次保留输出哨兵",
+      "checks": 287,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 153,
+      "title": "机械稳定及流水线延迟期间不污染粗扫最大值",
+      "source": "Elden calibrated camera/ErhaiCameraAf.h::erhaiAfUpdate",
+      "cases": "5种settle帧×3个合法扫描范围，稳定窗口注入大幅虚假峰值",
+      "oracle": "独立步长计划与已确认粗扫最大值账本；不采纳settle帧",
+      "checks": 691,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 154,
+      "title": "锁定对焦重触发精确门槛及连续帧去抖",
+      "source": "Elden calibrated camera/ErhaiCameraAf.h::erhaiAfUpdate",
+      "cases": "7级清晰度×7级亮度跨阈值×3个先前streak；先插入正常帧再连续5个输入",
+      "oracle": "百分比界限75/145/22及五帧阈值，独立判定每次状态",
+      "checks": 1911,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 155,
+      "title": "锁定冷却期不产生动作且参考值只增",
+      "source": "Elden calibrated camera/ErhaiCameraAf.h::erhaiAfUpdate",
+      "cases": "3级初始清晰度×2级亮度，15帧非单调值",
+      "oracle": "独立前缀最大值、首次亮度和剩余冷却期账本",
+      "checks": 180,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 156,
+      "title": "同Bayer相位梯度及噪声门限定量核验",
+      "source": "Elden calibrated camera/EldenSharpness.h::erhaiIspFocusScoreLinearScalar",
+      "cases": "3宽×3高×3横斜率×3纵斜率×5噪声门槛的合成平面",
+      "oracle": "线性函数的步长4差分闭式公式，以及实际中心样本算术平均",
+      "checks": 810,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 157,
+      "title": "锐度ROI越过画面边缘与空交集",
+      "source": "Elden calibrated camera/EldenSharpness.h::erhaiIspFocusScoreLinearScalar",
+      "cases": "5种X×5种Y×4宽×4高；含最小ROI拒绝及完全出界",
+      "oracle": "枚举每一个可合法取±2邻点的中心；独立累计能量与均值",
+      "checks": 400,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 158,
+      "title": "相机租约只获取最旧的Ready槽",
+      "source": "FC CameraLease.h::leaseOldest",
+      "cases": "64种三槽状态组合×6种序号排列",
+      "oracle": "独立时间序选择与槽状态账本，其他槽保持不动",
+      "checks": 1536,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 159,
+      "title": "普通帧释放需要准确租约代次",
+      "source": "FC CameraLease.h::releaseLease",
+      "cases": "4种当前状态×5槽×3版本×3序列；重复释放",
+      "oracle": "明确Held、有效槽、ABI版本与准确序列四条件，重复释放无副作用",
+      "checks": 360,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 160,
+      "title": "ISP纵横比例中心裁剪与Bayer对齐",
+      "source": "FC calibrated ErhaiCameraIsp.h::erhaiIspCropRect",
+      "cases": "5宽×4高×5目标宽×4目标高，包括实际FC后摄宽2104",
+      "oracle": "枚举一边保持完整且另一边最大合法偶数长度，比较中心起点",
+      "checks": 800,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 161,
+      "title": "RAW10只解包请求行且保持旋转和padding",
+      "source": "FC calibrated ErhaiCameraIsp.h::erhaiIspUnpackRows",
+      "cases": "4宽×2高×2行padding×2旋转×4黑位，只执行子条带",
+      "oracle": "独立生成10位像素与四像素五字节MIPI布局；按坐标逆变换逐像素比较并验证未请求行及尾部",
+      "checks": 43392,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 162,
+      "title": "降噪历史的几何生命周期及重复释放",
+      "source": "FC calibrated ErhaiCameraIsp.h::erhaiIspDenoiseEnsure,DenoiseReset,DenoiseFree",
+      "cases": "3宽×3高；同几何、等大小转置、非法奇宽、清除及两次free",
+      "oracle": "内存地址与容量账本、几何变化使历史无效、失败时保留原历史",
+      "checks": 54,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 163,
+      "title": "Tone LUT首次并发读一致性",
+      "source": "FC calibrated ErhaiCameraIsp.h::erhaiIspToneLut4096",
+      "cases": "8个真实宿主线程barrier后首次读完整4096字节",
+      "oracle": "独立双精度Hermite基函数+sRGB数学参照允许1LSB舍入差，线程之间严格逐字节相等",
+      "checks": 32768,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 164,
+      "title": "视频平面末端几何整数边界",
+      "source": "FC vt/Sm8750VideoVTContract.h::extent",
+      "cases": "4偏移×5stride×5行数×4行宽×3容量，包含零和64位上限",
+      "oracle": "128位完整末端表达式独立比较",
+      "checks": 1200,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 165,
+      "title": "线性NV12/P010表面合同的拒绝条件",
+      "source": "FC vt/Sm8750VideoVTContract.h::surface",
+      "cases": "两位深×两宽×三padding×七场景；短容量、重叠、非线性、平面数/宽度或格式错误",
+      "oracle": "独立最后活跃行计算，恰好足够成功，每个单独变更拒绝",
+      "checks": 84,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 166,
+      "title": "奇数tile尺寸保留色度半采样且坐标为偶数",
+      "source": "FC vt/Sm8750VideoVTContract.h::placement",
+      "cases": "两位深×4X×4Y×5宽×5高；有效与边缘裁剪",
+      "oracle": "独立偶数坐标和矩形包含关系；画布为严格420双平面",
+      "checks": 800,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 167,
+      "title": "完整及tile分段复制与发布前cache-clean",
+      "source": "FC vt/Sm8750VideoVTSurface.h::copyPlaced,copyAndPublishSegments,copyTileAndPublishSegments",
+      "cases": "两位深×两模式×四片段跨度，合成源；奇数tile与有padding目标",
+      "oracle": "逐行构造预期完整数组并比较，所有实际修改的样本落在记录的clean区间内，仅一次finish",
+      "checks": 1382924,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 168,
+      "title": "分段复制窗口失败不发布半成品",
+      "source": "FC vt/Sm8750VideoVTSurface.h::copyPlaced",
+      "cases": "同几何，确定在首、中、末窗口回调拒绝，不向实际映射写入",
+      "oracle": "失败停止、无finish，所有目标字节仅可保持哨兵或为对应的预期像素；无真实缓存/映射",
+      "checks": 8580144,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 169,
+      "title": "视频完成标志只保留异步及丢帧语义",
+      "source": "FC vt/Sm8750VideoVTContract.h::completionInfo",
+      "cases": "256个普通flag组合×2图像状态×4返回码",
+      "oracle": "独立位0传递及无图像/错误置位1",
+      "checks": 2048,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 170,
+      "title": "公共复制入口预检不触发窗口或发布回调",
+      "source": "FC vt/Sm8750VideoVTSurface.h::copyAndPublishSegments",
+      "cases": "有效原生layout后7种单项无效几何/表面条件",
+      "oracle": "与R165单函数不同，检查真实复制入口的源/目标预检抑制所有副作用，目标逐字节不变",
+      "checks": 7,
+      "mismatches": 0,
+      "status": "PASS"
+    }
+  ]
+}
