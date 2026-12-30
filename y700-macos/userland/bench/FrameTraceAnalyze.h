@@ -298,12 +298,13 @@ static inline int erhaiTraceAnalyzeEntries(const ErhaiTraceEntry *gpu, size_t n_
             } else if (e->kind == kErhaiTraceShown) {
                 ++out->shown_frames;
                 if (e->b) ++out->flipped_frames; else ++out->copied_frames;
-                if (last_shown_t && e->t >= last_shown_t) {
+                if (out->shown_frames > 1 && e->t >= last_shown_t) {
                     double dt_ms = erhaiTicksToMs(e->t - last_shown_t, numer, denom);
                     erhaiVecPush(&v_frame, dt_ms);
                     if (dt_ms > out->long_frame_threshold_ms) ++out->long_frames;
                 }
-                if (!first_shown_t) first_shown_t = e->t;
+                // A decoded trace may legitimately start at tick zero. Count observations, not timestamp truthiness.
+                if (out->shown_frames == 1) first_shown_t = e->t;
                 last_shown_t = e->t;
                 if (c) {
                     if (c->has_submit && c->program_t >= c->submit_t)
