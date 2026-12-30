@@ -209,8 +209,42 @@ static void nameAndBufferTests(){
   REQUIRE(nameScanEvent(gNameScan,ev)&&gNameScan.ran==1); // success also one-shot
   nameScanEnd(gNameScan);
 }
+// R1: independent accounting of terminal events. A duplicate never earns
+// a second result and every requested/finished band has a classified outcome.
+static void terminalSummaryTests(){
+  for(unsigned first=0;first<3;++first)for(unsigned second=0;second<3;++second){
+    NameScan n{};n.kind=1;n.sent=true;n.scanId=kNameScanId;
+    const uint32_t types[]={kWmiScanEvDequeued,kWmiScanEvStartFailed,kWmiScanEvCompleted};
+    WmiScanEvent ev{};ev.scanId=kNameScanId;ev.type=types[first];ev.reason=kWmiScanReasonCompleted;
+    EXPECT(nameScanEvent(n,ev)&&n.done);
+    EXPECT(n.ran==unsigned(first==2)&&n.refused==unsigned(first!=2)&&!n.late);
+    ev.type=types[second];
+    EXPECT(nameScanEvent(n,ev)&&n.ran+n.refused+n.late==1);
+  }
+}
+// R2: zero previously means both wrapped serial and "no pending rider".
+// Exercise user-visible completion on the real liveAsk* state machine.
+static void serialWrapTests(){
+  for(bool ran:{false,true})for(bool named:{false,true})for(bool busy:{false,true}){
+    LiveAsks a{};a.serial=a.taken=a.answered=UINT32_MAX-1;
+    uint8_t names[kScanNamesMax][kSsidMax]={},lens[kScanNamesMax]={};
+    names[0][0]='Q';lens[0]=1;
+    uint32_t count=0,serving=0;
+    for(unsigned step=0;step<3;++step){
+      const uint32_t want=step==0?UINT32_MAX:step;
+      auto ticket=liveAskAdd(a,names,lens,named?1:0);
+      EXPECT(ticket==want);
+      auto state=liveAskTake(a,!busy,false,false,names,lens,count,serving);
+      if(busy){EXPECT(state==kLiveBusy);}
+      else if(named){EXPECT(state==kLiveNames);EXPECT(liveAskScanEnded(a,serving,ran)==want);}
+      else {EXPECT(state==kLiveArmBg);EXPECT(liveAskBgEnded(a,ran)==want);}
+      EXPECT(a.answered==want);
+      EXPECT(a.result==(busy?kLiveBusyError:ran?0:kLiveNoScanError));
+    }
+  }
+}
 int main(){
-  timerTests();callbackTests();nameAndBufferTests();
+  timerTests();callbackTests();nameAndBufferTests();terminalSummaryTests();serialWrapTests();
   std::printf("{\"checks\":%u,\"mismatches\":%u,\"failure_lines\":[",checks,mismatches);
   for(unsigned i=0;i<mismatches;++i)std::printf("%s%u",i?",":"",failed[i]);
   std::puts("]}");

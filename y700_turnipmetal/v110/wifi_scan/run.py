@@ -83,6 +83,14 @@ def adapt(driver):
     if (scanCompleted(ev)) ++n.ran;
     else ++n.refused;
     n.done = true;''')
+    # A dequeued request ran neither to success nor to timeout. Account it
+    # once as not run in the same worker summary as the other terminal refusals.
+    names=one(names, '    n.done = true;   // taken off the firmware\'s queue without running',
+        '    ++n.refused;\n    n.done = true;   // dequeued without running')
+    # Serial zero is a sentinel in both bgRide and liveAskEnd's return contract.
+    # Skip it on rollover; existing modulo comparisons still advance across it.
+    names=one(names,'  return ++a.serial;',
+        '  if (!++a.serial) ++a.serial; // reserve zero for no ask across rollover\n  return a.serial;')
     return cpp,names
 def splice(cpp):
     a=cpp.index('enum : uint32_t { kBgScanNone');b=cpp.index('bool bgScanEvent(',a)
