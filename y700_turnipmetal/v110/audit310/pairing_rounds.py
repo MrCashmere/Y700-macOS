@@ -46,7 +46,16 @@ def run(c):
     eq('Two failed withdrawals retain two independently retryable owners',sequence(now,12),(1,0,1,(0,0,0),acq+rel+rel))
     reset(now,4|16);now.apply_vote(1);now.apply_vote(0);before=now.observe(3);eq('Repeated release error prevents reacquisition from overwriting the pending handle',(now.apply_vote(1),now.observe(3)-before,rail(now),trace(now)[-1]),(0,0,(2,0,1),rel[0]))
     now.faults(0,0,0);eq('After recovery a new acquire clears old handle before issuing fresh votes',(now.apply_vote(1),trace(now)[-3:],rail(now)),(1,[rel[0]]+acq,(2,3,2)))
-    reset(now,2);now.apply_vote(1);eq('Partial acquisition unwinds the one successfully installed provider slot',(now.apply_vote(0),rail(now)),(1,(0,0,0)))
+    # One request failed; only its sibling's successful proxy exists. Force the first
+    # withdrawal of that sibling to fail too, then verify exact retry and isolation.
+    observed=[]
+    for f in (1|8,2|4):
+        reset(now,f);now.backend_vote(75,A,1)
+        first=now.apply_vote(1);held=rail(now);drop=now.apply_vote(0);pending=rail(now)
+        retry=now.apply_vote(0);observed.append((first,held,drop,pending,retry,rail(now),trace(now)[-1]))
+    eq('Either partially acquired rail can survive a failed withdrawal, be retried, and leave unrelated owner intact',observed,[
+        (0,(1,3,2),0,(1,3,2),1,(1,0,1),rel[1]),
+        (0,(2,0,2),0,(2,0,2),1,(1,0,1),rel[0])])
     def reason(fn):
         try:fn()
         except ValueError as e:return str(e)
