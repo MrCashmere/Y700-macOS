@@ -15,7 +15,7 @@ import tempfile
 HERE=Path(__file__).resolve().parent
 BASE=HERE.parent/'v100'
 ROOT=HERE.parents[1]
-LANES={'audit':'delta_inventory.py','display':'display.py','graphics':'graphics/run.py','formats':'formats/gate.py','power':'board/power.py','air':'graphics/lavapipe.py','audio-gain':'media/run.py','bluetooth':'radio/run.py'}
+LANES={'audit':'delta_inventory.py','display':'display.py','graphics':'graphics/run.py','formats':'formats/gate.py','power':'board/power.py','air':'graphics/lavapipe.py','audio-gain':'media/run.py','bluetooth':'radio/run.py','wifi':'wifi/run.py','storage':'storage/run.py','orientation':'timing/run.py'}
 
 def expected_status(result, expected):
     if result['sanitizer_lines'] or result['exit'] != expected:
@@ -88,6 +88,9 @@ def runall(argv,env):
     gate('fc-ucsi-role',[HERE/LANES['power'],'--system',paths['system110'],'--out',out/'power'])
     gate('fc-capture-gain',[HERE/LANES['audio-gain'],'--system',paths['system110'],'--out',out/'audio-gain'])
     gate('fc-bluetooth-scan',[HERE/LANES['bluetooth'],'--out',out/'bluetooth'])
+    gate('fc-wifi-byte-rates',[HERE/LANES['wifi'],*opts('system101 system110'),'--out',out/'wifi'])
+    gate('fc-ufs-completion',[HERE/LANES['storage'],'--system',paths['system101'],'--out',out/'storage'])
+    gate('fc-volume-orientation',[HERE/LANES['orientation'],'--system',paths['system110'],'--out',out/'orientation'])
     # Compare against the legacy host suite *on the new generated sources*. The
     # cursor lane consumes panel_model.inc from the panel lane. Tests can write
     # transient sources; never alter the production stage/manifest for the replay.

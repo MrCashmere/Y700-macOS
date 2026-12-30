@@ -1,0 +1,255 @@
+--- a/UfsAsyncQueue.h
++++ b/UfsAsyncQueue.h
+@@ -153,7 +153,8 @@
+ // Port:
+ //   void lockIrq(); void unlockIrq(); uint64_t now(); uint32_t readOcs(unsigned slot);
+ //   void wakeDirect(unsigned slot, int status, uint32_t ocs, bool live);
+-//   void scheduleDelivery(unsigned count);
++//   void scheduleDelivery(unsigned count); // wake up to count persistent workers, or schedule fallback calls
++//   void prepareDeliveryWait(); void deliveryWait(); // register under lockIrq, block only after its release
+ //   void armTimeout(uint64_t deadline); void cancelTimeout(); void lockTimeout(); void unlockTimeout();
+ //   void scheduleRecovery();            run the error handler (thread context); it ends with finishRecovery
+ //   void prepareRequeue(unsigned slot); a taken-back command's OCS and response reset for its second ring (no lock held)
+@@ -522,6 +523,18 @@
+     return delivered;
+   }
+ 
++  // Completion publication and the first part of sleeping share lockIrq.
++  // An IRQ arriving before registration is visible in readyHead/readyTail;
++  // one after registration can wake the thread even before it blocks.
++  void waitForCompletions ()
++  {
++    port.lockIrq ();
++    const bool empty = readyHead == readyTail;
++    if (empty) port.prepareDeliveryWait ();
++    port.unlockIrq ();
++    if (empty) port.deliveryWait ();
++  }
++
+   // Timeout watchdog callback (lazy one-shot; never periodic polling). A command past its deadline starts a recovery (Linux: the
+   // SCSI timeout, then ufshcd's host reset); the device-side task goes with the reset, so its tag and pages are reused only after it.
+   unsigned checkTimeouts (uint64_t now)
+--- a/NativeUfs.cpp
++++ b/NativeUfs.cpp
+@@ -468,6 +468,10 @@
+ static constexpr unsigned kDeliveryWorkers = 4;
+ static thread_call_t gDeliveryCalls[kDeliveryWorkers] = {};
+ static volatile uint32_t gDeliveryNext = 0;
++// Start dedicated callback workers only after the existing IRQ setup succeeds.
++// If none can be started, the already-installed deferred calls remain in use.
++static unsigned gDeliveryThreads = 0;
++static char gDeliveryEvent;
+ static thread_call_t gTimeoutCall = nullptr;
+ static IOLock *gTimeoutLock = nullptr;
+ static thread_call_t gRecoverCall = nullptr;
+@@ -578,6 +582,14 @@
+   }
+   void scheduleDelivery (unsigned count) {
+     if (!count) return;
++    const unsigned threads = __atomic_load_n (&gDeliveryThreads, __ATOMIC_ACQUIRE);
++    if (threads) {
++      // Wake sleepers after enqueue and after release of the queue lock.
++      if (count >= threads) thread_wakeup_prim (reinterpret_cast<event_t> (&gDeliveryEvent), FALSE, THREAD_AWAKENED);
++      else for (unsigned i = 0; i < count; ++i)
++        thread_wakeup_prim (reinterpret_cast<event_t> (&gDeliveryEvent), TRUE, THREAD_AWAKENED);
++      return;
++    }
+     const unsigned n = count < kDeliveryWorkers ? count : kDeliveryWorkers;
+     const uint32_t base = __atomic_fetch_add (&gDeliveryNext, n, __ATOMIC_RELAXED);
+     for (unsigned i = 0; i < n; ++i) {
+@@ -585,6 +597,8 @@
+       if (call) thread_call_enter (call);
+     }
+   }
++  void prepareDeliveryWait () { assert_wait (reinterpret_cast<event_t> (&gDeliveryEvent), THREAD_UNINT); }
++  void deliveryWait () { thread_block (THREAD_CONTINUE_NULL); }
+   void armTimeout (uint64_t deadline) {
+     if (gTimeoutCall) thread_call_enter_delayed (gTimeoutCall, deadline);
+   }
+@@ -653,6 +667,27 @@
+ static void hostDeliverCompletions (thread_call_param_t, thread_call_param_t)
+ {
+   gAsyncEngine.drainCompletions ();
++}
++
++static void hostDeliveryThread (void *, wait_result_t)
++{
++  for (;;) {
++    gAsyncEngine.drainCompletions ();
++    gAsyncEngine.waitForCompletions ();
++  }
++}
++
++static void hostStartDelivery (void)
++{
++  // No fixed/preempt-high priority change in the FC candidate. Retain normal
++  // kernel thread priority and only advertise workers that were started.
++  // On partial start the available subset can still drain the entire ring.
++  while (__atomic_load_n (&gDeliveryThreads, __ATOMIC_ACQUIRE) < kDeliveryWorkers) {
++    thread_t thread = nullptr;
++    if (kernel_thread_start (hostDeliveryThread, nullptr, &thread) != KERN_SUCCESS) return;
++    thread_deallocate (thread);
++    __atomic_add_fetch (&gDeliveryThreads, 1U, __ATOMIC_RELEASE);
++  }
+ }
+ 
+ static void hostTimeoutWatchdog (thread_call_param_t, thread_call_param_t)
+@@ -853,8 +888,12 @@
+   }
+   gIrqMode = true;
+   native_ufs_irq_mode = 1;
+-  IOLog ("NativeUfs: interrupt mode enabled (INTID %u, IE %08x, %u data slots + 1 recovery slot, %u delivery workers, cpu qos %u us)\n",
+-         kUfsIrq, kUfsIrqEnableMask, gSlotPool.poolCount (), kDeliveryWorkers, kUfsCpuQosLimitUs);
++  // reset() above is not locked. Do not start persistent threads while the
++  // IRQ initialization may still return and be retried. The legacy deferred
++  // callback can overlap startup safely: both drain the same locked ring.
++  hostStartDelivery ();
++  IOLog ("NativeUfs: interrupt mode enabled (INTID %u, IE %08x, %u data slots + 1 recovery slot, %u delivery workers, %u dedicated, cpu qos %u us)\n",
++         kUfsIrq, kUfsIrqEnableMask, gSlotPool.poolCount (), kDeliveryWorkers, __atomic_load_n (&gDeliveryThreads, __ATOMIC_ACQUIRE), kUfsCpuQosLimitUs);
+ }
+ 
+ // The request list on a coherent cacheable page of its own (RootTransportLayout.h): every entry serves a slot, and region A's slots
+--- a/tests/async_queue.cpp
++++ b/tests/async_queue.cpp
+@@ -14,6 +14,7 @@
+ #include <atomic>
+ #include <cassert>
+ #include <chrono>
++#include <condition_variable>
+ #include <cstdio>
+ #include <cstring>
+ #include <functional>
+@@ -132,6 +133,36 @@
+     assert (irqOwner.load (std::memory_order_acquire) != std::this_thread::get_id ());
+     ++deliveryScheduled;
+     lastDeliveryCount = count;
++    std::lock_guard<std::mutex> hold (sleepMu);
++    for (DeliverySleeper *s : sleepers) {
++      if (!count) break;
++      if (s->registered) { s->registered = false; --count; }
++    }
++    sleepCv.notify_all ();
++  }
++  // Only the test's sleeping/wakeup primitives are simulated, not queue operations.
++  struct DeliverySleeper { bool registered = false; };
++  std::vector<DeliverySleeper *> sleepers;
++  std::mutex sleepMu;
++  std::condition_variable sleepCv;
++  bool awake = false;
++  std::atomic<unsigned> registrations {0}, blocks {0};
++  static inline thread_local DeliverySleeper *self = nullptr;
++  void prepareDeliveryWait ()
++  {
++    assert (irqOwner.load (std::memory_order_acquire) == std::this_thread::get_id ());
++    std::lock_guard<std::mutex> hold (sleepMu);
++    assert (self && !self->registered);
++    self->registered = true;
++    ++registrations;
++  }
++  void deliveryWait ()
++  {
++    assert (irqOwner.load (std::memory_order_acquire) != std::this_thread::get_id ());
++    ++blocks;
++    std::this_thread::yield ();
++    std::unique_lock<std::mutex> hold (sleepMu);
++    assert (sleepCv.wait_for (hold, std::chrono::seconds (10), [this] { return awake || !self->registered; }));
+   }
+   void armTimeout (uint64_t deadline)
+   {
+@@ -765,6 +796,87 @@
+   }
+ }
+ 
++// Four delivery threads and an interrupt that queues a completion between a thread's last look and its sleep: every one is delivered.
++static void testDeliveryThreadsMissNoWake ()
++{
++  FakeMmio mmio;
++  FakePort port { mmio };
++  UfsSdbQueue<FakeMmio> queue { mmio };
++  UfsAsyncEngine<UfsSdbQueue<FakeMmio>, FakePort> engine (queue, port);
++  engine.reset (32);
++  queue.enableInterrupts ();
++  std::atomic<unsigned> delivered { 0 };
++  std::atomic<bool> stop { false };
++  FakePort::DeliverySleeper sleeper[4];
++  for (auto &s : sleeper) port.sleepers.push_back (&s);
++  std::vector<std::thread> threads;
++  for (auto &s : sleeper)
++    threads.emplace_back ([&, sleeperPtr = &s] {
++      FakePort::self = sleeperPtr;
++      while (!stop) { engine.drainCompletions (); engine.waitForCompletions (); }
++    });
++  const auto count = [] (void *ctx, int status, uint32_t, bool) {
++    assert (status == kUfsAsyncOk);
++    static_cast<std::atomic<unsigned> *> (ctx)->fetch_add (1);
++  };
++  constexpr unsigned kRounds = 5000;
++  unsigned submitted = 0;
++  for (unsigned round = 0; round < kRounds; ++round) {
++    const unsigned n = 1 + round % 5;
++    for (unsigned s = 0; s < n; ++s) { port.ocs[s] = 0; assert (engine.submit (s, s, 1000000, count, &delivered)); }
++    submitted += n;
++    mmio.db.fetch_and (~((1U << n) - 1U));
++    mmio.is |= kUfsIrqUtrcs;
++    assert (engine.handleInterrupt () == n);
++    const auto limit = std::chrono::steady_clock::now () + std::chrono::seconds (10);
++    while (delivered != submitted) { assert (std::chrono::steady_clock::now () < limit); std::this_thread::yield (); }
++  }
++  stop = true;
++  {
++    std::lock_guard<std::mutex> hold (port.sleepMu);
++    port.awake = true;
++  }
++  port.sleepCv.notify_all ();
++  for (auto &t : threads) t.join ();
++  assert (delivered == 15000 && submitted == delivered && engine.outstandingMask () == 0);
++  std::puts ("FC UFS dedicated stress: 5000 rounds / 15000 callbacks / 4 workers, exactly once PASS");
++}
++
++// Deterministically deliver on *both sides* of the wait registration boundary.
++static void testDeliveryWakeWindow ()
++{
++  for (const bool between : {false,true}) {
++    FakeMmio mmio;
++    FakePort port {mmio};
++    FakePort::DeliverySleeper sleeper;
++    port.sleepers.push_back (&sleeper);
++    FakePort::self = &sleeper;
++    UfsSdbQueue<FakeMmio> queue {mmio};
++    UfsAsyncEngine<UfsSdbQueue<FakeMmio>,FakePort> engine (queue,port);
++    engine.reset (32); queue.enableInterrupts ();
++    unsigned called = 0;
++    const auto done = [] (void *ctx,int result,uint32_t ocs,bool live) {
++      assert (result == kUfsAsyncOk && !ocs && !live);
++      ++*static_cast<unsigned *> (ctx);
++    };
++    for (unsigned i=0;i<256;++i) {
++      assert (engine.submit (0,0,1000000,done,&called));
++      auto publish = [&] {
++        mmio.db.fetch_and (~1U); mmio.is |= kUfsIrqUtrcs;
++        assert (engine.handleInterrupt () == 1);
++      };
++      if (between) port.onAfterUnlockIrq = publish; else publish ();
++      engine.waitForCompletions ();
++      assert (!sleeper.registered);
++      assert (called == i && engine.drainCompletions () == 1 && called == i+1);
++      assert (engine.drainCompletions () == 0);
++    }
++    assert (port.registrations == (between?256U:0U) && port.blocks == port.registrations);
++    FakePort::self = nullptr;
++  }
++  std::puts ("FC UFS deterministic wake window: 512 callbacks; no lost or duplicate callback PASS");
++}
++
+ static void testCpuQosLifecycle ()
+ {
+   FakeQosPort port;
+@@ -903,6 +1015,8 @@
+     assert (engine.drainCompletions () == 1 && doneRec.called && doneRec.status == kUfsAsyncOk);
+     assert (!liveRec.called);
+   }
++  testDeliveryWakeWindow ();
++  testDeliveryThreadsMissNoWake ();
+   testCpuQosLifecycle ();
+   std::printf ("ufs-async-queue: all tests passed\n");
+   return 0;

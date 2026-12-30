@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# Proposed workflow. Review, then copy to .github/workflows/tm110-host.yml.
+name: TM110 dedicated public host verification
+on:
+  push:
+    branches: [astra/turnipmetal-1.1.0-integration-20261230]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux-host:
+    if: github.repository == 'MrCashmere/Y700-macOS' && github.ref == 'refs/heads/astra/turnipmetal-1.1.0-integration-20261230'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      ASAN_OPTIONS: halt_on_error=1
+      UBSAN_OPTIONS: halt_on_error=1
+      CC: gcc-14
+      CXX: g++-14
+      Y700_HOST_CC: gcc-14
+      Y700_HOST_CXX: g++-14
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Verify host toolchain
+        run: |
+          "$CC" --version
+          "$CXX" --version
+          python3 --version
+          git --version
+      - name: Fetch immutable public source inputs
+        run: python3 -B y700_turnipmetal/v110/ci/host.py prepare --inputs "$RUNNER_TEMP/tm110-inputs"
+      - name: Verify local host source and read-only toolkit status
+        run: python3 -B y700_turnipmetal/v110/ci/host.py run --inputs "$RUNNER_TEMP/tm110-inputs" --out "$RUNNER_TEMP/tm110-host"
+      - name: Display failing lane log tails
+        if: failure()
+        shell: bash
+        run: |
+          shopt -s nullglob
+          for log in "$RUNNER_TEMP/tm110-host/"*.log; do
+            printf '\n%s\n' "${log##*/}"
+            tail -n 15 "$log"
+          done
