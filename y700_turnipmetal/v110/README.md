@@ -5,6 +5,8 @@
 
 [完整上游评估及六 SKU 矩阵](AUDIT.md) · [136 个提交、375 个变化路径](delta_inventory.json) · [图形编译器](graphics/README.md) · [颜色与用户态图形配对](formats/README.md) · [DP 链路](peripheral/README.md) · [Type-C 电源](board/README.md) · [蓝牙](radio/README.md) · [输入数字增益](media/README.md) · [Wi-Fi 计数](wifi/README.md) · [UFS 完成](storage/README.md) · [可选按键方向](timing/README.md) · [独立 CI](ci/README.md)
 
+[R211–310：FC ADSP/RPMh 接口、撤销失败回归与 310 轮复验](AUDIT_310.zh-CN.md) • [机器收据与原始离线记录](evidence/audit310/summary.json)
+
 ## 从源码路径看这次合了什么
 
 | 领域 | 实际变更 | 差分证据 | 不能推出什么 |

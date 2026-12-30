@@ -1,0 +1,84 @@
+{
+  "FC_source_sha256": "837e6aae421dfef128d38bd39336cbbd719c4d5902bfbe11ce3b84d1abb3e14c",
+  "adsp_stage_sha256": "a0da28a72485d446e3a90c626662ca98bc53897f7b918ea668987eddd7812c66",
+  "archive_entries": 320,
+  "archive_sha256": "0889f38d849264080e7701513148ce357cd0648f3dc855a66ec7f659f2f5634f",
+  "archive_size": 196821,
+  "baseline": "08b245f1e1c1708569c326307177928b47212013",
+  "compiler": {
+    "compilers": {
+      "cc": {
+        "command": "cc",
+        "target": "x86_64-linux-gnu",
+        "version": "cc (Debian 14.2.0-19) 14.2.0"
+      },
+      "cxx": {
+        "command": "g++",
+        "target": "x86_64-linux-gnu",
+        "version": "g++ (Debian 14.2.0-19) 14.2.0"
+      },
+      "host_cc": {
+        "command": "gcc",
+        "target": "x86_64-linux-gnu",
+        "version": "gcc (Debian 14.2.0-19) 14.2.0"
+      },
+      "host_cxx": {
+        "command": "g++",
+        "target": "x86_64-linux-gnu",
+        "version": "g++ (Debian 14.2.0-19) 14.2.0"
+      }
+    },
+    "git": "git version 2.56.1",
+    "python": "3.12.16"
+  },
+  "earlier_rerun": {
+    "R1-R10": 10,
+    "R11-R110": 100,
+    "R111-R210": 100,
+    "UniToolKit_candidate_status": 6
+  },
+  "formal": {
+    "blocked": [
+      "Apple CF/IOKit runtime"
+    ],
+    "expected_rejections": 3,
+    "passed": 21
+  },
+  "full_receipt_sha256": "51af4dcad0fd70de07501b35b672846b442e8e7dedbe08a02fc7b2ccbef27d01",
+  "identical_stage_via_three_exports": true,
+  "new_211_310": {
+    "blocked_host_scenarios": 0,
+    "failed": 0,
+    "historical_three_arg_counterexamples": [
+      297,
+      299
+    ],
+    "input_rejection_controls": [
+      305,
+      306,
+      307,
+      308,
+      310
+    ],
+    "not_100_hardware_features": true,
+    "old_abi_compiler_rejection": 291,
+    "passed_scenarios": 100
+  },
+  "round_receipt_sha256": "60794a74bdfc71b984ad5995fb70ae8f7ba192d6cba67ef9cb03aa47b7102c3b",
+  "schema": 1,
+  "scope": "TB322FC source-stage and Linux x86_64 host only, no target/device/package",
+  "seven_source_pins": {
+    "elden": "7852d821cf7c3cbd8ce0e70f8d89fdf22c5aaf76",
+    "graphics101": "20f51840c8c2849e208c6e60def9065c5ec51d14",
+    "graphics110": "39d81f482b9b9487c342f113470ca6cd59a47a90",
+    "legacy": "c5dee36fa8637bc6b558168fc0609f5ae8750547",
+    "mesa": "410402205e4a54f6b596f30afbfa48903b2a574b",
+    "system101": "c19de4b5e850b762a1ce3d471b4d2b8133ddfad8",
+    "system110": "7e6ee045c7da64aacc8f24fb7ec8e6a7ea2e34e0"
+  },
+  "tested": {
+    "commit": "f3995f598349c6118cba68d843d47c2393cae8de",
+    "tree": "9e14a5f8cdabef1374aaaeeb0408840a5b7c32f0"
+  },
+  "user_entry": "python3 -B y700_turnipmetal/lab.py --tm110"
+}

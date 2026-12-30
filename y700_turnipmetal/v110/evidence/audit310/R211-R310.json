@@ -1,0 +1,3230 @@
+{
+  "board": "TB322FC",
+  "compiled_inputs": {
+    "QcomRpmh.c": "679a55467e6ed4c7e75a8191f1d6da48637377088ef5e27879b1c99bc4a62314",
+    "QcomRpmh.h": "47e299744ff83989449d262f74f5dfd2ba1cdbf921b2886643735f2febb6ee21",
+    "consumer.inc": "3f58cfa36f96b79ed65b16e7d7263a708060fef0fe07fe20d8e51754ebcc4f77",
+    "ident.inc": "bc3f726da6513841e8e9cb80b638e0fc286fa2c35afa174ff6af28b6606570bd",
+    "provider-helpers.inc": "a93e730de318f8cc6bdb59eaf635798292728315b25a8f4ad9a0b4149dc8f49c"
+  },
+  "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+  "device": "NOT RUN",
+  "manifest_sha256": "a0da28a72485d446e3a90c626662ca98bc53897f7b918ea668987eddd7812c66",
+  "pins": {
+    "FC": "08b245f1e1c1708569c326307177928b47212013",
+    "system": "7e6ee045c7da64aacc8f24fb7ec8e6a7ea2e34e0"
+  },
+  "probe_source_digests": {
+    "candidate/consumer.inc": "3f58cfa36f96b79ed65b16e7d7263a708060fef0fe07fe20d8e51754ebcc4f77",
+    "consumer.inc": "3f58cfa36f96b79ed65b16e7d7263a708060fef0fe07fe20d8e51754ebcc4f77",
+    "ident.inc": "bc3f726da6513841e8e9cb80b638e0fc286fa2c35afa174ff6af28b6606570bd",
+    "prior/consumer.inc": "163b71893a90ae674b489843ae590dcd216fe698956f2cf53398bf4945f7ca9c",
+    "provider-function.inc": "b80a9ce38f52454d911d07ba42a1328a76ca8cf7919eb624e0a3355d06598dcb",
+    "reproduced/host/provider-helpers.inc": "a93e730de318f8cc6bdb59eaf635798292728315b25a8f4ad9a0b4149dc8f49c"
+  },
+  "python": "3.12.16",
+  "raw_compiler_sha256": "75ed277e413c0922ea84033bb34d0e9fc41f08ca9fee7a4fbe89d40e52883c86",
+  "rows": [
+    {
+      "actual": [
+        1,
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "expected": [
+        1,
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "id": 211,
+      "log_sha256": "215586ecb26f6ea2edc5a3bf6a316d6982e5013e99c92e7dac6301b7e7a3224a",
+      "source": "staged FC soccpProxy + real QcomRpmh.c, mock allocator/read/transport",
+      "status": "PASS",
+      "title": "Cold release does not read cmd-db or emit votes"
+    },
+    {
+      "actual": [
+        0,
+        [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "expected": [
+        0,
+        [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "id": 212,
+      "log_sha256": "e332c3bf5e1b3fabf428308d0b7c48764e71cdf097064096c877d81bb060c320",
+      "source": "staged FC soccpProxy + real QcomRpmh.c, mock allocator/read/transport",
+      "status": "PASS",
+      "title": "Allocation failure leaves both rail names empty"
+    },
+    {
+      "actual": [
+        0,
+        [
+          0,
+          1,
+          1,
+          1,
+          0,
+          0
+        ]
+      ],
+      "expected": [
+        0,
+        [
+          0,
+          1,
+          1,
+          1,
+          0,
+          0
+        ]
+      ],
+      "id": 213,
+      "log_sha256": "d50109a36d03bade7b19ba0f5598743844befbb44299d90559187d770734f6da",
+      "source": "staged FC soccpProxy + real QcomRpmh.c, mock allocator/read/transport",
+      "status": "PASS",
+      "title": "Read failure frees its one temporary buffer"
+    },
+    {
+      "actual": [
+        0,
+        []
+      ],
+      "expected": [
+        0,
+        []
+      ],
+      "id": 214,
+      "log_sha256": "d31d9d40af97fdc0d3fc98628ed0a2edbfda7a029520ef13020764d830378022",
+      "source": "staged FC soccpProxy + real QcomRpmh.c, mock allocator/read/transport",
+      "status": "PASS",
+      "title": "Missing CX prevents both votes"
+    },
+    {
+      "actual": [
+        0,
+        [
+          0,
+          0
+        ]
+      ],
+      "expected": [
+        0,
+        [
+          0,
+          0
+        ]
+      ],
+      "id": 215,
+      "log_sha256": "060cdce7999ad27f8c24af6e6024544a8df0c918bb633c75b2048050c9c6f8c1",
+      "source": "staged FC soccpProxy + real QcomRpmh.c, mock allocator/read/transport",
+      "status": "PASS",
+      "title": "Missing MX clears the earlier CX lookup"
+    },
+    {
+      "actual": [
+        0,
+        []
+      ],
+      "expected": [
+        0,
+        []
+      ],
+      "id": 216,
+      "log_sha256": "d31d9d40af97fdc0d3fc98628ed0a2edbfda7a029520ef13020764d830378022",
+      "source": "staged FC soccpProxy + real QcomRpmh.c, mock allocator/read/transport",
+      "status": "PASS",
+      "title": "CX without a voltage table fails before sending"
+    },
+    {
+      "actual": [
+        0,
+        1,
+        []
+      ],
+      "expected": [
+        0,
+        1,
+        []
+      ],
+      "id": 217,
+      "log_sha256": "bf334234adb3e1e070f684962a93f1a0e94f0f6e62900927fd7015d539c02113",
+      "source": "staged FC soccpProxy + real QcomRpmh.c, mock allocator/read/transport",
+      "status": "PASS",
+      "title": "MX without a table leaves no release outstanding"
+    },
+    {
+      "actual": [
+        1,
+        [
+          [
+            51,
+            205072,
+            2
+          ],
+          [
+            51,
+            283428,
+            3
+          ]
+        ]
+      ],
+      "expected": [
+        1,
+        [
+          [
+            51,
+            205072,
+            2
+          ],
+          [
+            51,
+            283428,
+            3
+          ]
+        ]
+      ],
+      "id": 218,
+      "log_sha256": "95c3e6ac768356bdf12149c562f964216dc5df5590062187587c8c7612d20e52",
+      "source": "staged FC soccpProxy + real QcomRpmh.c, mock allocator/read/transport",
+      "status": "PASS",
+      "title": "Both rail addresses and independently selected top indices"
+    },
+    {
+      "actual": [
+        1,
+        [
+          [
+            51,
+            205072,
+            3
+          ],
+          [
+            51,
+            283428,
+            1
+          ]
+        ]
+      ],
+      "expected": [
+        1,
+        [
+          [
+            51,
+            205072,
+            3
+          ],
+          [
+            51,
+            283428,
+            1
+          ]
+        ]
+      ],
+      "id": 219,
+      "log_sha256": "a7519e103c750dee391ca3475a8dd7f8a512eebbd3fb1c00e511c8086196fbaa",
+      "source": "staged FC soccpProxy + real QcomRpmh.c, mock allocator/read/transport",
+      "status": "PASS",
+      "title": "DB record order cannot swap CX/MX semantics"
+    },
+    {
+      "actual": [
+        1,
+        [
+          [
+            51,
+            205072,
+            2
+          ],
+          [
+            51,
+            283428,
+            3
+          ]
+        ]
+      ],
+      "expected": [
+        1,
+        [
+          [
+            51,
+            205072,
+            2
+          ],
+          [
+            51,
+            283428,
+            3
+          ]
+        ]
+      ],
+      "id": 220,
+      "log_sha256": "95c3e6ac768356bdf12149c562f964216dc5df5590062187587c8c7612d20e52",
+      "source": "staged FC soccpProxy + real QcomRpmh.c, mock allocator/read/transport",
+      "status": "PASS",
+      "title": "Zero-padded levels never select garbage after the terminator"
+    },
+    {
+      "actual": [
+        0,
+        [
+          [
+            51,
+            205072,
+            2
+          ],
+          [
+            51,
+            283428,
+            3
+          ]
+        ]
+      ],
+      "expected": [
+        0,
+        [
+          [
+            51,
+            205072,
+            2
+          ],
+          [
+            51,
+            283428,
+            3
+          ]
+        ]
+      ],
+      "id": 221,
+      "log_sha256": "e4e85b44aa7aa8762fd93316cd4279fe0ca32aca8781e05a3a3efeda35c3af37",
+      "source": "staged FC soccpProxy + real QcomRpmh.c, mock allocator/read/transport",
+      "status": "PASS",
+      "title": "First send failure still attempts second rail and reports failure"
+    },
+    {
+      "actual": [
+        0,
+        [
+          205072,
+          283428
+        ]
+      ],
+      "expected": [
+        0,
+        [
+          205072,
+          283428
+        ]
+      ],
+      "id": 222,
+      "log_sha256": "6e35bfe3498eb4e7f9a719556de96385df8f82829ca41ca51e81a9959d82e529",
+      "source": "staged FC soccpProxy + real QcomRpmh.c, mock allocator/read/transport",
+      "status": "PASS",
+      "title": "Second send failure retains the discovered pair until cleanup"
+    },
+    {
+      "actual": [
+        0,
+        1,
+        [
+          [
+            51,
+            205072,
+            2
+          ],
+          [
+            51,
+            283428,
+            3
+          ],
+          [
+            51,
+            205072,
+            0
+          ],
+          [
+            51,
+            283428,
+            0
+          ]
+        ]
+      ],
+      "expected": [
+        0,
+        1,
+        [
+          [
+            51,
+            205072,
+            2
+          ],
+          [
+            51,
+            283428,
+            3
+          ],
+          [
+            51,
+            205072,
+            0
+          ],
+          [
+            51,
+            283428,
+            0
+          ]
+        ]
+      ],
+      "id": 223,
+      "log_sha256": "4b0582c23a1b2aae596721073495f3f4824ded1e976a783778a395a4f5d8345d",
+      "source": "staged FC soccpProxy + real QcomRpmh.c, mock allocator/read/transport",
+      "status": "PASS",
+      "title": "Both failed sends can be followed by explicit two-rail cleanup"
+    },
+    {
+      "actual": [
+        1,
+        1,
+        [
+          [
+            51,
+            205072,
+            2
+          ],
+          [
+            51,
+            283428,
+            3
+          ],
+          [
+            51,
+            205072,
+            0
+          ],
+          [
+            51,
+            283428,
+            0
+          ]
+        ]
+      ],
+      "expected": [
+        1,
+        1,
+        [
+          [
+            51,
+            205072,
+            2
+          ],
+          [
+            51,
+            283428,
+            3
+          ],
+          [
+            51,
+            205072,
+            0
+          ],
+          [
+            51,
+            283428,
+            0
+          ]
+        ]
+      ],
+      "id": 224,
+      "log_sha256": "7c9db081e7867f21933f039318bb0b57d53176f59c34ba9c83c5b2eaf492b76d",
+      "source": "staged FC soccpProxy + real QcomRpmh.c, mock allocator/read/transport",
+      "status": "PASS",
+      "title": "Release uses zero on both rails under the same owner"
+    },
+    {
+      "actual": [
+        1,
+        0,
+        [
+          [
+            51,
+            205072,
+            2
+          ],
+          [
+            51,
+            283428,
+            3
+          ],
+          [
+            51,
+            205072,
+            0
+          ],
+          [
+            51,
+            283428,
+            0
+          ]
+        ]
+      ],
+      "expected": [
+        1,
+        0,
+        [
+          [
+            51,
+            205072,
+            2
+          ],
+          [
+            51,
+            283428,
+            3
+          ],
+          [
+            51,
+            205072,
+            0
+          ],
+          [
+            51,
+            283428,
+            0
+          ]
+        ]
+      ],
+      "id": 225,
+      "log_sha256": "f4eb873606ff0e88422482826d81375b75a7baa4f94105d011bb555c01042900",
+      "source": "staged FC soccpProxy + real QcomRpmh.c, mock allocator/read/transport",
+      "status": "PASS",
+      "title": "First release error is reported and does not suppress MX cleanup"
+    },
+    {
+      "actual": [
+        1,
+        0,
+        [
+          [
+            51,
+            205072,
+            2
+          ],
+          [
+            51,
+            283428,
+            3
+          ],
+          [
+            51,
+            205072,
+            0
+          ],
+          [
+            51,
+            283428,
+            0
+          ]
+        ]
+      ],
+      "expected": [
+        1,
+        0,
+        [
+          [
+            51,
+            205072,
+            2
+          ],
+          [
+            51,
+            283428,
+            3
+          ],
+          [
+            51,
+            205072,
+            0
+          ],
+          [
+            51,
+            283428,
+            0
+          ]
+        ]
+      ],
+      "id": 226,
+      "log_sha256": "f4eb873606ff0e88422482826d81375b75a7baa4f94105d011bb555c01042900",
+      "source": "staged FC soccpProxy + real QcomRpmh.c, mock allocator/read/transport",
+      "status": "PASS",
+      "title": "Second release error reported even though first succeeded"
+    },
+    {
+      "actual": [
+        1,
+        1,
+        [
+          0,
+          0
+        ]
+      ],
+      "expected": [
+        1,
+        1,
+        [
+          0,
+          0
+        ]
+      ],
+      "id": 227,
+      "log_sha256": "7f3b2bb0c5f82958b8e4c43ceab84c20d6eba8430f13940918bdd025da94dd7f",
+      "source": "staged FC soccpProxy + real QcomRpmh.c, mock allocator/read/transport",
+      "status": "PASS",
+      "title": "Successful release clears both stored resources"
+    },
+    {
+      "actual": [
+        1,
+        1,
+        1,
+        [
+          [
+            51,
+            205072,
+            2
+          ],
+          [
+            51,
+            283428,
+            3
+          ],
+          [
+            51,
+            205072,
+            0
+          ],
+          [
+            51,
+            283428,
+            0
+          ]
+        ]
+      ],
+      "expected": [
+        1,
+        1,
+        1,
+        [
+          [
+            51,
+            205072,
+            2
+          ],
+          [
+            51,
+            283428,
+            3
+          ],
+          [
+            51,
+            205072,
+            0
+          ],
+          [
+            51,
+            283428,
+            0
+          ]
+        ]
+      ],
+      "id": 228,
+      "log_sha256": "db12e0e9e555db0620e6a624ac9c6df4b0b2b0afa8d09e66160648f371fce60d",
+      "source": "staged FC soccpProxy + real QcomRpmh.c, mock allocator/read/transport",
+      "status": "PASS",
+      "title": "Second release of an idle pair is a no-op"
+    },
+    {
+      "actual": [
+        1,
+        [
+          [
+            51,
+            283428,
+            1
+          ],
+          [
+            51,
+            205072,
+            2
+          ]
+        ]
+      ],
+      "expected": [
+        1,
+        [
+          [
+            51,
+            283428,
+            1
+          ],
+          [
+            51,
+            205072,
+            2
+          ]
+        ]
+      ],
+      "id": 229,
+      "log_sha256": "51cfb6dcb13f36ecaf8ea1294650ef0afc31879064e35d5b08049bc7c58f772d",
+      "source": "staged FC soccpProxy + real QcomRpmh.c, mock allocator/read/transport",
+      "status": "PASS",
+      "title": "Reacquire resolves moved/reordered resources anew"
+    },
+    {
+      "actual": [
+        1,
+        [
+          [
+            51,
+            205072,
+            2
+          ],
+          [
+            51,
+            283428,
+            3
+          ]
+        ],
+        [
+          2,
+          2,
+          2
+        ]
+      ],
+      "expected": [
+        1,
+        [
+          [
+            51,
+            205072,
+            2
+          ],
+          [
+            51,
+            283428,
+            3
+          ]
+        ],
+        [
+          2,
+          2,
+          2
+        ]
+      ],
+      "id": 230,
+      "log_sha256": "4e9c5685852eebe00cf4c40e1d3b64d93ef232f127d51a9b90c62e899585c610",
+      "source": "staged FC soccpProxy + real QcomRpmh.c, mock allocator/read/transport",
+      "status": "PASS",
+      "title": "Transient lookup/read failure does not poison the next acquire"
+    },
+    {
+      "actual": [
+        5,
+        0,
+        0
+      ],
+      "expected": [
+        5,
+        0,
+        0
+      ],
+      "id": 231,
+      "log_sha256": "f53d053f0dc7c4b228b997d8ff46113102d9ac7a04d9ec391c085a492b71f09f",
+      "source": "actual ordinary provider body + three pinned helper bodies; host lock/transport/own-cache fixtures",
+      "status": "PASS",
+      "title": "Missing DRV ends before lock or transport"
+    },
+    {
+      "actual": [
+        49,
+        1,
+        0,
+        0
+      ],
+      "expected": [
+        49,
+        1,
+        0,
+        0
+      ],
+      "id": 232,
+      "log_sha256": "0d2dfe726acaff46becf737d1d31d632227266e0b7fe11d5330a57eadf55ac9a",
+      "source": "actual ordinary provider body + three pinned helper bodies; host lock/transport/own-cache fixtures",
+      "status": "PASS",
+      "title": "Contended lock returns timeout without sending or unlocking"
+    },
+    {
+      "actual": [
+        0,
+        1,
+        205072,
+        3,
+        1
+      ],
+      "expected": [
+        0,
+        1,
+        205072,
+        3,
+        1
+      ],
+      "id": 233,
+      "log_sha256": "95f398b47616a8a1cc865b5b6d7f429ce13cce03590a0ccf01ec4be85eda2d7a",
+      "source": "actual ordinary provider body + three pinned helper bodies; host lock/transport/own-cache fixtures",
+      "status": "PASS",
+      "title": "First vote sends exactly one acknowledged command"
+    },
+    {
+      "actual": [
+        0,
+        7
+      ],
+      "expected": [
+        0,
+        7
+      ],
+      "id": 234,
+      "log_sha256": "37803c79623d6356a2c67ee6e4cbe0ba6236381bf544122fe714e53deb3ec320",
+      "source": "actual ordinary provider body + three pinned helper bodies; host lock/transport/own-cache fixtures",
+      "status": "PASS",
+      "title": "Higher existing awake vote dominates the new proxy"
+    },
+    {
+      "actual": [
+        0,
+        4
+      ],
+      "expected": [
+        0,
+        4
+      ],
+      "id": 235,
+      "log_sha256": "c08800c4631a62107b91c4d7524a19b891fea7e6a60d67b6f451c01007d64b3b",
+      "source": "actual ordinary provider body + three pinned helper bodies; host lock/transport/own-cache fixtures",
+      "status": "PASS",
+      "title": "Unset awake marker contributes zero, not UINT_MAX"
+    },
+    {
+      "actual": [
+        2,
+        7
+      ],
+      "expected": [
+        2,
+        7
+      ],
+      "id": 236,
+      "log_sha256": "559bbed6702b5230d251228fed743439ecc40cf500f7143627040c81aa7fe59d",
+      "source": "actual ordinary provider body + three pinned helper bodies; host lock/transport/own-cache fixtures",
+      "status": "PASS",
+      "title": "Different consumers coexist on one rail"
+    },
+    {
+      "actual": [
+        2,
+        8,
+        3
+      ],
+      "expected": [
+        2,
+        8,
+        3
+      ],
+      "id": 237,
+      "log_sha256": "0c71ecb3408ee1b09309aa778ca0c0530d0937885cbf37ad5fdc5c3c218b7912",
+      "source": "actual ordinary provider body + three pinned helper bodies; host lock/transport/own-cache fixtures",
+      "status": "PASS",
+      "title": "One consumer owns independent entries on two rails"
+    },
+    {
+      "actual": [
+        1,
+        2,
+        2
+      ],
+      "expected": [
+        1,
+        2,
+        2
+      ],
+      "id": 238,
+      "log_sha256": "544adda47bc1d450b28a91c6b85ec3b91efa9cae641ede02da28fd1fe86ea45a",
+      "source": "actual ordinary provider body + three pinned helper bodies; host lock/transport/own-cache fixtures",
+      "status": "PASS",
+      "title": "Replacement of a nonzero vote uses its original slot"
+    },
+    {
+      "actual": [
+        1,
+        5
+      ],
+      "expected": [
+        1,
+        5
+      ],
+      "id": 239,
+      "log_sha256": "36278887bfd7501faed5c95d1f24a2e8ed68e11b7f00e2cd2a3be360ad017cc7",
+      "source": "actual ordinary provider body + three pinned helper bodies; host lock/transport/own-cache fixtures",
+      "status": "PASS",
+      "title": "Removing only the dominant proxy exposes the other vote"
+    },
+    {
+      "actual": [
+        0,
+        4
+      ],
+      "expected": [
+        0,
+        4
+      ],
+      "id": 240,
+      "log_sha256": "c08800c4631a62107b91c4d7524a19b891fea7e6a60d67b6f451c01007d64b3b",
+      "source": "actual ordinary provider body + three pinned helper bodies; host lock/transport/own-cache fixtures",
+      "status": "PASS",
+      "title": "Removing the final proxy restores the independent own vote"
+    },
+    {
+      "actual": 5,
+      "expected": 5,
+      "id": 241,
+      "log_sha256": "7ca5b4eb0771ec12f309a25429ff1b86a9c201540dc8672755e8fb7e4deb5436",
+      "source": "actual ordinary provider body + three pinned helper bodies; host lock/transport/own-cache fixtures",
+      "status": "PASS",
+      "title": "Later lower HLOS write cannot undercut a held proxy"
+    },
+    {
+      "actual": 8,
+      "expected": 8,
+      "id": 242,
+      "log_sha256": "9990fa193acac4db149a29f95f7cedb45e2f469d92264e4c53bd3b024778131f",
+      "source": "actual ordinary provider body + three pinned helper bodies; host lock/transport/own-cache fixtures",
+      "status": "PASS",
+      "title": "Later higher HLOS write passes through unchanged"
+    },
+    {
+      "actual": 1,
+      "expected": 1,
+      "id": 243,
+      "log_sha256": "60971bc8fd30511a9bc8db15d3d90b213f70a4d39f41083537ceb666113b2a7d",
+      "source": "actual ordinary provider body + three pinned helper bodies; host lock/transport/own-cache fixtures",
+      "status": "PASS",
+      "title": "A vote on another rail never raises an unrelated awake word"
+    },
+    {
+      "actual": [
+        3,
+        8,
+        8,
+        9
+      ],
+      "expected": [
+        3,
+        8,
+        8,
+        9
+      ],
+      "id": 244,
+      "log_sha256": "b37bc3170f5422e1974585486f4e08ee0542c77abfb2d31e8070923e88a264c5",
+      "source": "actual ordinary provider body + three pinned helper bodies; host lock/transport/own-cache fixtures",
+      "status": "PASS",
+      "title": "Ninth distinct voter fails closed without issuing ninth transfer"
+    },
+    {
+      "actual": [
+        0,
+        8,
+        15
+      ],
+      "expected": [
+        0,
+        8,
+        15
+      ],
+      "id": 245,
+      "log_sha256": "7a38a016b52df0d405cb61434d1b20c28c20250e056d28999717566e370f97b3",
+      "source": "actual ordinary provider body + three pinned helper bodies; host lock/transport/own-cache fixtures",
+      "status": "PASS",
+      "title": "An existing owner still updates when all slots occupied"
+    },
+    {
+      "actual": [
+        0,
+        8,
+        9
+      ],
+      "expected": [
+        0,
+        8,
+        9
+      ],
+      "id": 246,
+      "log_sha256": "38e7b90892016a892b7deea4983ed2e144fa53dc5fb45f210c29246fb8c5eeb7",
+      "source": "actual ordinary provider body + three pinned helper bodies; host lock/transport/own-cache fixtures",
+      "status": "PASS",
+      "title": "A released slot is reused by an unrelated rail"
+    },
+    {
+      "actual": [
+        5,
+        0,
+        1,
+        0,
+        1
+      ],
+      "expected": [
+        5,
+        0,
+        1,
+        0,
+        1
+      ],
+      "id": 247,
+      "log_sha256": "10656de04054c3fc66a156a20aec9859d836e5264405120dd210fa91e2d771b5",
+      "source": "actual ordinary provider body + three pinned helper bodies; host lock/transport/own-cache fixtures",
+      "status": "PASS",
+      "title": "Failed initial transport rolls back slot occupancy"
+    },
+    {
+      "actual": [
+        5,
+        7,
+        1,
+        1
+      ],
+      "expected": [
+        5,
+        7,
+        1,
+        1
+      ],
+      "id": 248,
+      "log_sha256": "c3260eaecf014bd2f50ae9fa6e4a534f7f0911aa8246c6d20dd0df532350ca63",
+      "source": "actual ordinary provider body + three pinned helper bodies; host lock/transport/own-cache fixtures",
+      "status": "PASS",
+      "title": "Failed replacement restores old level"
+    },
+    {
+      "actual": [
+        5,
+        7,
+        1
+      ],
+      "expected": [
+        5,
+        7,
+        1
+      ],
+      "id": 249,
+      "log_sha256": "00dba972375c14e94d488445198966702eec2f50bfebcbbac33448fe37943f2a",
+      "source": "actual ordinary provider body + three pinned helper bodies; host lock/transport/own-cache fixtures",
+      "status": "PASS",
+      "title": "Failed withdrawal retains the provider vote"
+    },
+    {
+      "actual": [
+        0,
+        0,
+        0,
+        3
+      ],
+      "expected": [
+        0,
+        0,
+        0,
+        3
+      ],
+      "id": 250,
+      "log_sha256": "badf60c03b928b18fabc5385bb473ac83a027bf4e13d72cf5c8bb7b64933270d",
+      "source": "actual ordinary provider body + three pinned helper bodies; host lock/transport/own-cache fixtures",
+      "status": "PASS",
+      "title": "An explicit retry after transport recovery frees the retained vote"
+    },
+    {
+      "actual": [
+        0,
+        2271560481,
+        [
+          0,
+          4660,
+          9029,
+          43981
+        ]
+      ],
+      "expected": [
+        0,
+        2271560481,
+        [
+          0,
+          4660,
+          9029,
+          43981
+        ]
+      ],
+      "id": 251,
+      "log_sha256": "33c10de5a61bf6d0e4e038973b0409d18b4d1b83e78039926f477806c394bcca",
+      "source": "emitted production QcomRpmh.c: qcom_cmd_db_find/qcom_rpmh_level_index; synthetic wire bytes",
+      "status": "PASS",
+      "title": "Exact named lookup decodes little-endian address and every 16-bit level"
+    },
+    {
+      "actual": [
+        -2,
+        39030,
+        []
+      ],
+      "expected": [
+        -2,
+        39030,
+        []
+      ],
+      "id": 252,
+      "log_sha256": "e8ca3a7a597fc47851dd8e1ceba2d832b3feae7a02ce1f96f787ab0f76364ea6",
+      "source": "emitted production QcomRpmh.c: qcom_cmd_db_find/qcom_rpmh_level_index; synthetic wire bytes",
+      "status": "PASS",
+      "title": "Missing resource leaves caller-owned output unchanged"
+    },
+    {
+      "actual": [
+        -1,
+        39030,
+        []
+      ],
+      "expected": [
+        -1,
+        39030,
+        []
+      ],
+      "id": 253,
+      "log_sha256": "edc5fc7e2116f796461113c6ba6838e64008f6a9032511d71febdccfb7d4f709",
+      "source": "emitted production QcomRpmh.c: qcom_cmd_db_find/qcom_rpmh_level_index; synthetic wire bytes",
+      "status": "PASS",
+      "title": "Unrecognized database magic returns NoDb"
+    },
+    {
+      "actual": [
+        -1,
+        39030,
+        []
+      ],
+      "expected": [
+        -1,
+        39030,
+        []
+      ],
+      "id": 254,
+      "log_sha256": "edc5fc7e2116f796461113c6ba6838e64008f6a9032511d71febdccfb7d4f709",
+      "source": "emitted production QcomRpmh.c: qcom_cmd_db_find/qcom_rpmh_level_index; synthetic wire bytes",
+      "status": "PASS",
+      "title": "Short header is rejected before any slave traversal"
+    },
+    {
+      "actual": [
+        -2,
+        39030,
+        []
+      ],
+      "expected": [
+        -2,
+        39030,
+        []
+      ],
+      "id": 255,
+      "log_sha256": "e8ca3a7a597fc47851dd8e1ceba2d832b3feae7a02ce1f96f787ab0f76364ea6",
+      "source": "emitted production QcomRpmh.c: qcom_cmd_db_find/qcom_rpmh_level_index; synthetic wire bytes",
+      "status": "PASS",
+      "title": "Exact 144-byte empty database is valid and reports missing"
+    },
+    {
+      "actual": [
+        0,
+        205072,
+        [
+          0,
+          88,
+          105
+        ]
+      ],
+      "expected": [
+        0,
+        205072,
+        [
+          0,
+          88,
+          105
+        ]
+      ],
+      "id": 256,
+      "log_sha256": "99cafa170e9f51277131e0ac3ba8f7881525eb5c74029125622579f70a72ea2f",
+      "source": "emitted production QcomRpmh.c: qcom_cmd_db_find/qcom_rpmh_level_index; synthetic wire bytes",
+      "status": "PASS",
+      "title": "All eight populated slave descriptors can be traversed"
+    },
+    {
+      "actual": [
+        -2,
+        39030,
+        []
+      ],
+      "expected": [
+        -2,
+        39030,
+        []
+      ],
+      "id": 257,
+      "log_sha256": "e8ca3a7a597fc47851dd8e1ceba2d832b3feae7a02ce1f96f787ab0f76364ea6",
+      "source": "emitted production QcomRpmh.c: qcom_cmd_db_find/qcom_rpmh_level_index; synthetic wire bytes",
+      "status": "PASS",
+      "title": "Zero slave terminator stops before later descriptors"
+    },
+    {
+      "actual": [
+        0,
+        283428,
+        [
+          0,
+          3
+        ]
+      ],
+      "expected": [
+        0,
+        283428,
+        [
+          0,
+          3
+        ]
+      ],
+      "id": 258,
+      "log_sha256": "04dea188dcbec64b3d2310be7aa5d2fbb10af998f7b76364a8d4d2d98670f920",
+      "source": "emitted production QcomRpmh.c: qcom_cmd_db_find/qcom_rpmh_level_index; synthetic wire bytes",
+      "status": "PASS",
+      "title": "Full eight-character wire resource IDs do not require a terminator"
+    },
+    {
+      "actual": [
+        -2,
+        39030,
+        []
+      ],
+      "expected": [
+        -2,
+        39030,
+        []
+      ],
+      "id": 259,
+      "log_sha256": "e8ca3a7a597fc47851dd8e1ceba2d832b3feae7a02ce1f96f787ab0f76364ea6",
+      "source": "emitted production QcomRpmh.c: qcom_cmd_db_find/qcom_rpmh_level_index; synthetic wire bytes",
+      "status": "PASS",
+      "title": "Padded short names do not prefix-match a longer wire ID"
+    },
+    {
+      "actual": [
+        -3,
+        39030,
+        []
+      ],
+      "expected": [
+        -3,
+        39030,
+        []
+      ],
+      "id": 260,
+      "log_sha256": "6a26a7e034904a77a73b5a304ac27f2a7b34166765c8ae0b10430c861c690159",
+      "source": "emitted production QcomRpmh.c: qcom_cmd_db_find/qcom_rpmh_level_index; synthetic wire bytes",
+      "status": "PASS",
+      "title": "Incomplete record array fails without modifying output"
+    },
+    {
+      "actual": [
+        -3,
+        39030,
+        []
+      ],
+      "expected": [
+        -3,
+        39030,
+        []
+      ],
+      "id": 261,
+      "log_sha256": "6a26a7e034904a77a73b5a304ac27f2a7b34166765c8ae0b10430c861c690159",
+      "source": "emitted production QcomRpmh.c: qcom_cmd_db_find/qcom_rpmh_level_index; synthetic wire bytes",
+      "status": "PASS",
+      "title": "A matching record cannot publish zero as a usable address"
+    },
+    {
+      "actual": [
+        0,
+        205072,
+        [
+          0,
+          8,
+          9
+        ]
+      ],
+      "expected": [
+        0,
+        205072,
+        [
+          0,
+          8,
+          9
+        ]
+      ],
+      "id": 262,
+      "log_sha256": "b0b095a523ee0d81d758bad465df7da8490bf288adef18338775a2b831b9d43d",
+      "source": "emitted production QcomRpmh.c: qcom_cmd_db_find/qcom_rpmh_level_index; synthetic wire bytes",
+      "status": "PASS",
+      "title": "Auxiliary list ending at last available byte is decoded"
+    },
+    {
+      "actual": [
+        -3,
+        39030,
+        []
+      ],
+      "expected": [
+        -3,
+        39030,
+        []
+      ],
+      "id": 263,
+      "log_sha256": "6a26a7e034904a77a73b5a304ac27f2a7b34166765c8ae0b10430c861c690159",
+      "source": "emitted production QcomRpmh.c: qcom_cmd_db_find/qcom_rpmh_level_index; synthetic wire bytes",
+      "status": "PASS",
+      "title": "Truncated auxiliary span is rejected without partial resource"
+    },
+    {
+      "actual": [
+        0,
+        205072,
+        []
+      ],
+      "expected": [
+        0,
+        205072,
+        []
+      ],
+      "id": 264,
+      "log_sha256": "a46398abe71c7a30ac923d822b62369fbf0b811a39d128ad5344c550fc7fd495",
+      "source": "emitted production QcomRpmh.c: qcom_cmd_db_find/qcom_rpmh_level_index; synthetic wire bytes",
+      "status": "PASS",
+      "title": "Zero-length auxiliary data publishes address but no levels"
+    },
+    {
+      "actual": [
+        0,
+        205072,
+        [
+          0,
+          7,
+          91
+        ]
+      ],
+      "expected": [
+        0,
+        205072,
+        [
+          0,
+          7,
+          91
+        ]
+      ],
+      "id": 265,
+      "log_sha256": "bc63b99876e631f1e31d9bf95b3188a640e993014b7e468b8e8c8f3d5bfe600d",
+      "source": "emitted production QcomRpmh.c: qcom_cmd_db_find/qcom_rpmh_level_index; synthetic wire bytes",
+      "status": "PASS",
+      "title": "Populated table stops at interior zero padding"
+    },
+    {
+      "actual": [
+        0,
+        205072,
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ]
+      ],
+      "expected": [
+        0,
+        205072,
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ]
+      ],
+      "id": 266,
+      "log_sha256": "7187c5288c04e8d8ee0c7dc033cc8f4382d6fb4042d2314a32e1a357915a8127",
+      "source": "emitted production QcomRpmh.c: qcom_cmd_db_find/qcom_rpmh_level_index; synthetic wire bytes",
+      "status": "PASS",
+      "title": "At most 16 supported levels are copied even when table has more"
+    },
+    {
+      "actual": [
+        [
+          -4,
+          39030
+        ],
+        [
+          -4,
+          39030
+        ]
+      ],
+      "expected": [
+        [
+          -4,
+          39030
+        ],
+        [
+          -4,
+          39030
+        ]
+      ],
+      "id": 267,
+      "log_sha256": "d8fefec7be672d2357872135ce396ad67cdf6f486975c0e5aa9610dc36cf2b09",
+      "source": "emitted production QcomRpmh.c: qcom_cmd_db_find/qcom_rpmh_level_index; synthetic wire bytes",
+      "status": "PASS",
+      "title": "Empty table returns NoLevel and leaves caller-owned index untouched"
+    },
+    {
+      "actual": [
+        [
+          0,
+          0
+        ]
+      ],
+      "expected": [
+        [
+          0,
+          0
+        ]
+      ],
+      "id": 268,
+      "log_sha256": "cb86c20b683098e2eae8759d011dc5532a75fea20205b15abecd647bba481f1d",
+      "source": "emitted production QcomRpmh.c: qcom_cmd_db_find/qcom_rpmh_level_index; synthetic wire bytes",
+      "status": "PASS",
+      "title": "Zero request always maps to index zero even for nonzero first threshold"
+    },
+    {
+      "id": 269,
+      "log_sha256": "98487ee91010009a5110f70c893525cefad9ca7547a9c437a9dbf47cc6437c68",
+      "source": "emitted production QcomRpmh.c: qcom_cmd_db_find/qcom_rpmh_level_index; synthetic wire bytes",
+      "status": "PASS",
+      "title": "Ceiling mapping picks first qualifying duplicate and saturates past maximum"
+    },
+    {
+      "actual": [
+        [
+          0,
+          3
+        ],
+        [
+          0,
+          3
+        ],
+        [
+          0,
+          3
+        ],
+        [
+          0,
+          3
+        ]
+      ],
+      "expected": [
+        [
+          0,
+          3
+        ],
+        [
+          0,
+          3
+        ],
+        [
+          0,
+          3
+        ],
+        [
+          0,
+          3
+        ]
+      ],
+      "id": 270,
+      "log_sha256": "be3210c3f453b88f3b6826256017655266b6a97896e126219b633eafd95562b6",
+      "source": "emitted production QcomRpmh.c: qcom_cmd_db_find/qcom_rpmh_level_index; synthetic wire bytes",
+      "status": "PASS",
+      "title": "Full u32 request selects largest table index without narrowing to u16"
+    },
+    {
+      "actual": [
+        [
+          672,
+          20,
+          4,
+          8,
+          16,
+          20,
+          24,
+          28,
+          48,
+          52,
+          56
+        ],
+        [
+          672,
+          20,
+          4,
+          8,
+          16,
+          20,
+          24,
+          28,
+          48,
+          52,
+          56
+        ],
+        [
+          672,
+          20,
+          4,
+          8,
+          16,
+          20,
+          24,
+          28,
+          48,
+          52,
+          56
+        ]
+      ],
+      "expected": [
+        [
+          672,
+          20,
+          4,
+          8,
+          16,
+          20,
+          24,
+          28,
+          48,
+          52,
+          56
+        ],
+        [
+          672,
+          20,
+          4,
+          8,
+          16,
+          20,
+          24,
+          28,
+          48,
+          52,
+          56
+        ],
+        [
+          672,
+          20,
+          4,
+          8,
+          16,
+          20,
+          24,
+          28,
+          48,
+          52,
+          56
+        ]
+      ],
+      "id": 271,
+      "log_sha256": "a1f9d4a74387dfbfa3083dc78ecf6539e57fd1f8f887990da0f730b573e5d9ec",
+      "source": "emitted FC QcomRpmh.c (pure command-description generation only; no register writes)",
+      "status": "PASS",
+      "title": "Legacy major 0–2 select the complete legacy layout"
+    },
+    {
+      "actual": [
+        [
+          672,
+          24,
+          4,
+          8,
+          32,
+          36,
+          40,
+          44,
+          52,
+          56,
+          60
+        ],
+        [
+          672,
+          24,
+          4,
+          8,
+          32,
+          36,
+          40,
+          44,
+          52,
+          56,
+          60
+        ],
+        [
+          672,
+          24,
+          4,
+          8,
+          32,
+          36,
+          40,
+          44,
+          52,
+          56,
+          60
+        ]
+      ],
+      "expected": [
+        [
+          672,
+          24,
+          4,
+          8,
+          32,
+          36,
+          40,
+          44,
+          52,
+          56,
+          60
+        ],
+        [
+          672,
+          24,
+          4,
+          8,
+          32,
+          36,
+          40,
+          44,
+          52,
+          56,
+          60
+        ],
+        [
+          672,
+          24,
+          4,
+          8,
+          32,
+          36,
+          40,
+          44,
+          52,
+          56,
+          60
+        ]
+      ],
+      "id": 272,
+      "log_sha256": "60c8b34ea86d8e8e16037d9bc3f97f479c26ee9dd2abf65f967e3649fe2f7a1b",
+      "source": "emitted FC QcomRpmh.c (pure command-description generation only; no register writes)",
+      "status": "PASS",
+      "title": "Modern major 3,4,255 select the complete modern layout"
+    },
+    {
+      "actual": [
+        [
+          [
+            672,
+            20,
+            4,
+            8,
+            16,
+            20,
+            24,
+            28,
+            48,
+            52,
+            56
+          ],
+          [
+            672,
+            20,
+            4,
+            8,
+            16,
+            20,
+            24,
+            28,
+            48,
+            52,
+            56
+          ],
+          [
+            672,
+            20,
+            4,
+            8,
+            16,
+            20,
+            24,
+            28,
+            48,
+            52,
+            56
+          ]
+        ],
+        [
+          [
+            672,
+            24,
+            4,
+            8,
+            32,
+            36,
+            40,
+            44,
+            52,
+            56,
+            60
+          ],
+          [
+            672,
+            24,
+            4,
+            8,
+            32,
+            36,
+            40,
+            44,
+            52,
+            56,
+            60
+          ],
+          [
+            672,
+            24,
+            4,
+            8,
+            32,
+            36,
+            40,
+            44,
+            52,
+            56,
+            60
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          [
+            672,
+            20,
+            4,
+            8,
+            16,
+            20,
+            24,
+            28,
+            48,
+            52,
+            56
+          ],
+          [
+            672,
+            20,
+            4,
+            8,
+            16,
+            20,
+            24,
+            28,
+            48,
+            52,
+            56
+          ],
+          [
+            672,
+            20,
+            4,
+            8,
+            16,
+            20,
+            24,
+            28,
+            48,
+            52,
+            56
+          ]
+        ],
+        [
+          [
+            672,
+            24,
+            4,
+            8,
+            32,
+            36,
+            40,
+            44,
+            52,
+            56,
+            60
+          ],
+          [
+            672,
+            24,
+            4,
+            8,
+            32,
+            36,
+            40,
+            44,
+            52,
+            56,
+            60
+          ],
+          [
+            672,
+            24,
+            4,
+            8,
+            32,
+            36,
+            40,
+            44,
+            52,
+            56,
+            60
+          ]
+        ]
+      ],
+      "id": 273,
+      "log_sha256": "4ed7d086432a9c39b208fc8ef47ab44afe3afe934787a55f3e6436bc7f5350b0",
+      "source": "emitted FC QcomRpmh.c (pure command-description generation only; no register writes)",
+      "status": "PASS",
+      "title": "Unrelated ID bytes cannot select a different register generation"
+    },
+    {
+      "id": 274,
+      "log_sha256": "3171834ff5c391e8507e0c9d7acd600b3fe062b206804ec838d4400253f7b9a0",
+      "source": "emitted FC QcomRpmh.c (pure command-description generation only; no register writes)",
+      "status": "PASS",
+      "title": "Empty batch returns no command and leaves entire output alone"
+    },
+    {
+      "id": 275,
+      "log_sha256": "3171834ff5c391e8507e0c9d7acd600b3fe062b206804ec838d4400253f7b9a0",
+      "source": "emitted FC QcomRpmh.c (pure command-description generation only; no register writes)",
+      "status": "PASS",
+      "title": "Five commands exceed the encoder contract without partial output"
+    },
+    {
+      "id": 276,
+      "log_sha256": "228910b68bd55eb63a2c8804a5404950d2f857dbf54614a013ae217bd6b3bd2b",
+      "source": "emitted FC QcomRpmh.c (pure command-description generation only; no register writes)",
+      "status": "PASS",
+      "title": "One-word-short capacity is refused for every supported command count"
+    },
+    {
+      "id": 277,
+      "log_sha256": "6283338ed6910c75e4a694904db2bf70b7b23772ff7d187b8677bb6c5ca1ef77",
+      "source": "emitted FC QcomRpmh.c (pure command-description generation only; no register writes)",
+      "status": "PASS",
+      "title": "Exact-fit capacity emits only the declared number of words"
+    },
+    {
+      "id": 278,
+      "log_sha256": "74658224f2e5d67e53f34b980615c0208d9307586d8e2dfe742313f5b3af450c",
+      "source": "emitted FC QcomRpmh.c (pure command-description generation only; no register writes)",
+      "status": "PASS",
+      "title": "Control-clear precedes reprogramming and moves with chosen TCS"
+    },
+    {
+      "id": 279,
+      "log_sha256": "400b5a29f99eb2e46c81764d21e8778b812e138bb086ac07cf7497757543b612",
+      "source": "emitted FC QcomRpmh.c (pure command-description generation only; no register writes)",
+      "status": "PASS",
+      "title": "IRQ-clear is global and selects exactly the TCS bit"
+    },
+    {
+      "id": 280,
+      "log_sha256": "4a821b0ce1eb96f357aa0c0a07f20c13d94541dbfabf1aaa4e6cf82861e7e967",
+      "source": "emitted FC QcomRpmh.c (pure command-description generation only; no register writes)",
+      "status": "PASS",
+      "title": "Every command describes acknowledged 4-byte write"
+    },
+    {
+      "id": 281,
+      "log_sha256": "a9655554ff703e3e796f43dc80f400f3fe5a1c2951acbcdaace18d9f8832ccc3",
+      "source": "emitted FC QcomRpmh.c (pure command-description generation only; no register writes)",
+      "status": "PASS",
+      "title": "Physical address payload order tracks the incoming array"
+    },
+    {
+      "id": 282,
+      "log_sha256": "bba727e7eb0e43615094b5bc44e961c4848cf60828984abbf2cefcc8329bf458",
+      "source": "emitted FC QcomRpmh.c (pure command-description generation only; no register writes)",
+      "status": "PASS",
+      "title": "Data words retain their unsigned values and are not reordered"
+    },
+    {
+      "id": 283,
+      "log_sha256": "0cd4e343c663c0ed4bc80a8a7aea9fef510cdaf72402234f09060a264aaa4429",
+      "source": "emitted FC QcomRpmh.c (pure command-description generation only; no register writes)",
+      "status": "PASS",
+      "title": "Wait-for-completion mask contains precisely the active command slots"
+    },
+    {
+      "id": 284,
+      "log_sha256": "eb98221f2b8868f4deaf62ff8aca6270f09a57bef7b36a541ed4d339a2a6c95c",
+      "source": "emitted FC QcomRpmh.c (pure command-description generation only; no register writes)",
+      "status": "PASS",
+      "title": "Command-enable is emitted after wait mask and before active mode"
+    },
+    {
+      "id": 285,
+      "log_sha256": "68c1e86ad11b548a6989931f9827af3360c73b8bdd0a1ec695840d5e50c3ae5b",
+      "source": "emitted FC QcomRpmh.c (pure command-description generation only; no register writes)",
+      "status": "PASS",
+      "title": "Control first selects active mode without trigger and then sets trigger"
+    },
+    {
+      "id": 286,
+      "log_sha256": "ae0777ddfcfa20ee28ddf34901da483b336114d8da3e7816231f4566036747f4",
+      "source": "emitted FC QcomRpmh.c (pure command-description generation only; no register writes)",
+      "status": "PASS",
+      "title": "Finish below capacity three cannot publish partial cleanup"
+    },
+    {
+      "actual": [
+        [
+          8,
+          1
+        ],
+        [
+          8,
+          2
+        ],
+        [
+          8,
+          4
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          16
+        ],
+        [
+          8,
+          32
+        ],
+        [
+          8,
+          64
+        ],
+        [
+          8,
+          1
+        ],
+        [
+          8,
+          2
+        ],
+        [
+          8,
+          4
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          16
+        ],
+        [
+          8,
+          32
+        ],
+        [
+          8,
+          64
+        ]
+      ],
+      "expected": [
+        [
+          8,
+          1
+        ],
+        [
+          8,
+          2
+        ],
+        [
+          8,
+          4
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          16
+        ],
+        [
+          8,
+          32
+        ],
+        [
+          8,
+          64
+        ],
+        [
+          8,
+          1
+        ],
+        [
+          8,
+          2
+        ],
+        [
+          8,
+          4
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          16
+        ],
+        [
+          8,
+          32
+        ],
+        [
+          8,
+          64
+        ]
+      ],
+      "id": 287,
+      "log_sha256": "c4c139d4cbb2782845721ead6c4a322b9033bbe533961a1304b6e4c9bf927856",
+      "source": "emitted FC QcomRpmh.c (pure command-description generation only; no register writes)",
+      "status": "PASS",
+      "title": "Finish first acknowledges only the completed TCS interrupt"
+    },
+    {
+      "actual": [
+        [
+          [
+            20,
+            0
+          ],
+          [
+            28,
+            0
+          ]
+        ],
+        [
+          [
+            692,
+            0
+          ],
+          [
+            700,
+            0
+          ]
+        ],
+        [
+          [
+            1364,
+            0
+          ],
+          [
+            1372,
+            0
+          ]
+        ],
+        [
+          [
+            2036,
+            0
+          ],
+          [
+            2044,
+            0
+          ]
+        ],
+        [
+          [
+            2708,
+            0
+          ],
+          [
+            2716,
+            0
+          ]
+        ],
+        [
+          [
+            3380,
+            0
+          ],
+          [
+            3388,
+            0
+          ]
+        ],
+        [
+          [
+            4052,
+            0
+          ],
+          [
+            4060,
+            0
+          ]
+        ],
+        [
+          [
+            36,
+            0
+          ],
+          [
+            44,
+            0
+          ]
+        ],
+        [
+          [
+            708,
+            0
+          ],
+          [
+            716,
+            0
+          ]
+        ],
+        [
+          [
+            1380,
+            0
+          ],
+          [
+            1388,
+            0
+          ]
+        ],
+        [
+          [
+            2052,
+            0
+          ],
+          [
+            2060,
+            0
+          ]
+        ],
+        [
+          [
+            2724,
+            0
+          ],
+          [
+            2732,
+            0
+          ]
+        ],
+        [
+          [
+            3396,
+            0
+          ],
+          [
+            3404,
+            0
+          ]
+        ],
+        [
+          [
+            4068,
+            0
+          ],
+          [
+            4076,
+            0
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          [
+            20,
+            0
+          ],
+          [
+            28,
+            0
+          ]
+        ],
+        [
+          [
+            692,
+            0
+          ],
+          [
+            700,
+            0
+          ]
+        ],
+        [
+          [
+            1364,
+            0
+          ],
+          [
+            1372,
+            0
+          ]
+        ],
+        [
+          [
+            2036,
+            0
+          ],
+          [
+            2044,
+            0
+          ]
+        ],
+        [
+          [
+            2708,
+            0
+          ],
+          [
+            2716,
+            0
+          ]
+        ],
+        [
+          [
+            3380,
+            0
+          ],
+          [
+            3388,
+            0
+          ]
+        ],
+        [
+          [
+            4052,
+            0
+          ],
+          [
+            4060,
+            0
+          ]
+        ],
+        [
+          [
+            36,
+            0
+          ],
+          [
+            44,
+            0
+          ]
+        ],
+        [
+          [
+            708,
+            0
+          ],
+          [
+            716,
+            0
+          ]
+        ],
+        [
+          [
+            1380,
+            0
+          ],
+          [
+            1388,
+            0
+          ]
+        ],
+        [
+          [
+            2052,
+            0
+          ],
+          [
+            2060,
+            0
+          ]
+        ],
+        [
+          [
+            2724,
+            0
+          ],
+          [
+            2732,
+            0
+          ]
+        ],
+        [
+          [
+            3396,
+            0
+          ],
+          [
+            3404,
+            0
+          ]
+        ],
+        [
+          [
+            4068,
+            0
+          ],
+          [
+            4076,
+            0
+          ]
+        ]
+      ],
+      "id": 288,
+      "log_sha256": "a45cad8ac2f1f296f907dd1a8dff9cee10d12aeaa04b61c14407cfdf069f4cd5",
+      "source": "emitted FC QcomRpmh.c (pure command-description generation only; no register writes)",
+      "status": "PASS",
+      "title": "Finish clears only the per-TCS control and command-enable registers"
+    },
+    {
+      "id": 289,
+      "log_sha256": "1d03c90aabe4afe934228a88cf3ab7e38283503c92fe6a73ca52182b15d81601",
+      "source": "emitted FC QcomRpmh.c (pure command-description generation only; no register writes)",
+      "status": "PASS",
+      "title": "Finish returns three writes and preserves caller tail"
+    },
+    {
+      "actual": [
+        [],
+        [
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "expected": [
+        [],
+        [
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "id": 290,
+      "log_sha256": "fbd5a2551005f452314ab99dbec32286db0da122508490dc7a79caa95466888d",
+      "source": "emitted FC QcomRpmh.c (pure command-description generation only; no register writes)",
+      "status": "PASS",
+      "title": "All seven modeled TCS command/control banks stay disjoint"
+    },
+    {
+      "actual": [
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true
+      ],
+      "id": 291,
+      "log_sha256": "3828483b5b073e2002f568b070a3b1440a15dfc06be33de0baa2833e506e44ab",
+      "source": "paired FC source + pinned ordinary provider, or identified source-stage control",
+      "status": "PASS",
+      "title": "Historical FC declaration conflicts with current provider at compile time"
+    },
+    {
+      "actual": "",
+      "expected": "",
+      "id": 292,
+      "log_sha256": "b8b118f14f36297391fdc80bb2d6bd79f3bf9a3307ea3b2717842b304e50ea57",
+      "source": "paired FC source + pinned ordinary provider, or identified source-stage control",
+      "status": "PASS",
+      "title": "Emitted FC declaration compiles against the same provider prototype"
+    },
+    {
+      "actual": [
+        1,
+        [
+          2,
+          3,
+          2
+        ]
+      ],
+      "expected": [
+        1,
+        [
+          2,
+          3,
+          2
+        ]
+      ],
+      "id": 293,
+      "log_sha256": "a4979246d1e383364b5a5ca69a3420da639b9831a8f950229f76ed5378e7df5e",
+      "source": "paired FC source + pinned ordinary provider, or identified source-stage control",
+      "status": "PASS",
+      "title": "Integrated acquire reaches the real eight-slot aggregator"
+    },
+    {
+      "actual": [
+        1,
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "expected": [
+        1,
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "id": 294,
+      "log_sha256": "2011dd546c542417a474057873bf1756e4972b37f2c9653e31d88e3179ee5a9c",
+      "source": "paired FC source + pinned ordinary provider, or identified source-stage control",
+      "status": "PASS",
+      "title": "Clean withdrawal removes both actual provider slots"
+    },
+    {
+      "actual": [
+        6,
+        0,
+        1
+      ],
+      "expected": [
+        6,
+        0,
+        1
+      ],
+      "id": 295,
+      "log_sha256": "add9df9dd85ba18bc346688144544c9d6692414808784eada29352df6cc6f576",
+      "source": "paired FC source + pinned ordinary provider, or identified source-stage control",
+      "status": "PASS",
+      "title": "SoCCP withdrawal does not release an independent voter"
+    },
+    {
+      "actual": [
+        9,
+        1,
+        9
+      ],
+      "expected": [
+        9,
+        1,
+        9
+      ],
+      "id": 296,
+      "log_sha256": "2031b936c5fab2413c63314b18720d7171cdf22137400e3d1ac2fbec954d76cc",
+      "source": "paired FC source + pinned ordinary provider, or identified source-stage control",
+      "status": "PASS",
+      "title": "High HLOS MX vote survives integrated acquire/release"
+    },
+    {
+      "actual": [
+        1,
+        0,
+        1,
+        [
+          2,
+          0,
+          1
+        ],
+        [
+          [
+            51,
+            205072,
+            2
+          ],
+          [
+            51,
+            283428,
+            3
+          ],
+          [
+            51,
+            205072,
+            0
+          ],
+          [
+            51,
+            283428,
+            0
+          ]
+        ]
+      ],
+      "expected": [
+        1,
+        0,
+        1,
+        [
+          2,
+          0,
+          1
+        ],
+        [
+          [
+            51,
+            205072,
+            2
+          ],
+          [
+            51,
+            283428,
+            3
+          ],
+          [
+            51,
+            205072,
+            0
+          ],
+          [
+            51,
+            283428,
+            0
+          ]
+        ]
+      ],
+      "id": 297,
+      "log_sha256": "1441f99c2bd8dea80f2bced6d5efbd73e58c000dbd9fa065ea71fd91705933ab",
+      "source": "paired FC source + pinned ordinary provider, or identified source-stage control",
+      "status": "PASS",
+      "title": "Prior three-arg caller falsely succeeds on retry while CX remains retained"
+    },
+    {
+      "actual": [
+        1,
+        0,
+        1,
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          [
+            51,
+            205072,
+            2
+          ],
+          [
+            51,
+            283428,
+            3
+          ],
+          [
+            51,
+            205072,
+            0
+          ],
+          [
+            51,
+            283428,
+            0
+          ],
+          [
+            51,
+            205072,
+            0
+          ]
+        ]
+      ],
+      "expected": [
+        1,
+        0,
+        1,
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          [
+            51,
+            205072,
+            2
+          ],
+          [
+            51,
+            283428,
+            3
+          ],
+          [
+            51,
+            205072,
+            0
+          ],
+          [
+            51,
+            283428,
+            0
+          ],
+          [
+            51,
+            205072,
+            0
+          ]
+        ]
+      ],
+      "id": 298,
+      "log_sha256": "5d9457a2b7c20ee28394b0ffd40e7a80cea0cee1dbf2abc27d56325955c4c4d6",
+      "source": "paired FC source + pinned ordinary provider, or identified source-stage control",
+      "status": "PASS",
+      "title": "Corrected caller retries only the failed CX release"
+    },
+    {
+      "actual": [
+        1,
+        0,
+        1,
+        [
+          0,
+          3,
+          1
+        ],
+        [
+          [
+            51,
+            205072,
+            2
+          ],
+          [
+            51,
+            283428,
+            3
+          ],
+          [
+            51,
+            205072,
+            0
+          ],
+          [
+            51,
+            283428,
+            0
+          ]
+        ]
+      ],
+      "expected": [
+        1,
+        0,
+        1,
+        [
+          0,
+          3,
+          1
+        ],
+        [
+          [
+            51,
+            205072,
+            2
+          ],
+          [
+            51,
+            283428,
+            3
+          ],
+          [
+            51,
+            205072,
+            0
+          ],
+          [
+            51,
+            283428,
+            0
+          ]
+        ]
+      ],
+      "id": 299,
+      "log_sha256": "7cd5e59dfd9d868d35a9e331250180e65664521ee2c0e56d5cf51a677c66ef19",
+      "source": "paired FC source + pinned ordinary provider, or identified source-stage control",
+      "status": "PASS",
+      "title": "Prior caller also forgets an outstanding MX when CX release succeeds"
+    },
+    {
+      "actual": [
+        1,
+        0,
+        1,
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          [
+            51,
+            205072,
+            2
+          ],
+          [
+            51,
+            283428,
+            3
+          ],
+          [
+            51,
+            205072,
+            0
+          ],
+          [
+            51,
+            283428,
+            0
+          ],
+          [
+            51,
+            283428,
+            0
+          ]
+        ]
+      ],
+      "expected": [
+        1,
+        0,
+        1,
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          [
+            51,
+            205072,
+            2
+          ],
+          [
+            51,
+            283428,
+            3
+          ],
+          [
+            51,
+            205072,
+            0
+          ],
+          [
+            51,
+            283428,
+            0
+          ],
+          [
+            51,
+            283428,
+            0
+          ]
+        ]
+      ],
+      "id": 300,
+      "log_sha256": "c971a4270d9ce4f4726cc70b99a8d9b2bbb2f3ba7948ea871500f2ae7dfcdeb4",
+      "source": "paired FC source + pinned ordinary provider, or identified source-stage control",
+      "status": "PASS",
+      "title": "MX-only retained handle can be retried even after CX was cleared"
+    },
+    {
+      "actual": [
+        1,
+        0,
+        1,
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          [
+            51,
+            205072,
+            2
+          ],
+          [
+            51,
+            283428,
+            3
+          ],
+          [
+            51,
+            205072,
+            0
+          ],
+          [
+            51,
+            283428,
+            0
+          ],
+          [
+            51,
+            205072,
+            0
+          ],
+          [
+            51,
+            283428,
+            0
+          ]
+        ]
+      ],
+      "expected": [
+        1,
+        0,
+        1,
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          [
+            51,
+            205072,
+            2
+          ],
+          [
+            51,
+            283428,
+            3
+          ],
+          [
+            51,
+            205072,
+            0
+          ],
+          [
+            51,
+            283428,
+            0
+          ],
+          [
+            51,
+            205072,
+            0
+          ],
+          [
+            51,
+            283428,
+            0
+          ]
+        ]
+      ],
+      "id": 301,
+      "log_sha256": "ccaae6b16332992beaed94af455dbe0355d7d6231f508c5af82848f6b6acd3cb",
+      "source": "paired FC source + pinned ordinary provider, or identified source-stage control",
+      "status": "PASS",
+      "title": "Two failed withdrawals retain two independently retryable owners"
+    },
+    {
+      "actual": [
+        0,
+        0,
+        [
+          2,
+          0,
+          1
+        ],
+        [
+          51,
+          205072,
+          0
+        ]
+      ],
+      "expected": [
+        0,
+        0,
+        [
+          2,
+          0,
+          1
+        ],
+        [
+          51,
+          205072,
+          0
+        ]
+      ],
+      "id": 302,
+      "log_sha256": "6e1311f3e0171df1a1bac2e2c89d143eb9cdc7f5357a88575752126b729745ee",
+      "source": "paired FC source + pinned ordinary provider, or identified source-stage control",
+      "status": "PASS",
+      "title": "Repeated release error prevents reacquisition from overwriting the pending handle"
+    },
+    {
+      "actual": [
+        1,
+        [
+          [
+            51,
+            205072,
+            0
+          ],
+          [
+            51,
+            205072,
+            2
+          ],
+          [
+            51,
+            283428,
+            3
+          ]
+        ],
+        [
+          2,
+          3,
+          2
+        ]
+      ],
+      "expected": [
+        1,
+        [
+          [
+            51,
+            205072,
+            0
+          ],
+          [
+            51,
+            205072,
+            2
+          ],
+          [
+            51,
+            283428,
+            3
+          ]
+        ],
+        [
+          2,
+          3,
+          2
+        ]
+      ],
+      "id": 303,
+      "log_sha256": "233dd0272506eaaa862dfb862cec7e24c5421edc306f151a8a421d9c6969d969",
+      "source": "paired FC source + pinned ordinary provider, or identified source-stage control",
+      "status": "PASS",
+      "title": "After recovery a new acquire clears old handle before issuing fresh votes"
+    },
+    {
+      "actual": [
+        [
+          0,
+          [
+            1,
+            3,
+            2
+          ],
+          0,
+          [
+            1,
+            3,
+            2
+          ],
+          1,
+          [
+            1,
+            0,
+            1
+          ],
+          [
+            51,
+            283428,
+            0
+          ]
+        ],
+        [
+          0,
+          [
+            2,
+            0,
+            2
+          ],
+          0,
+          [
+            2,
+            0,
+            2
+          ],
+          1,
+          [
+            1,
+            0,
+            1
+          ],
+          [
+            51,
+            205072,
+            0
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          0,
+          [
+            1,
+            3,
+            2
+          ],
+          0,
+          [
+            1,
+            3,
+            2
+          ],
+          1,
+          [
+            1,
+            0,
+            1
+          ],
+          [
+            51,
+            283428,
+            0
+          ]
+        ],
+        [
+          0,
+          [
+            2,
+            0,
+            2
+          ],
+          0,
+          [
+            2,
+            0,
+            2
+          ],
+          1,
+          [
+            1,
+            0,
+            1
+          ],
+          [
+            51,
+            205072,
+            0
+          ]
+        ]
+      ],
+      "id": 304,
+      "log_sha256": "c2971f60acb2b5a30d8427fcdcee5edc655200f1c2562e024f3ac0d67d65b5ea",
+      "source": "paired FC source + pinned ordinary provider, or identified source-stage control",
+      "status": "PASS",
+      "title": "Either partially acquired rail can survive a failed withdrawal, be retried, and leave unrelated owner intact"
+    },
+    {
+      "actual": "not FC ADSP range",
+      "expected": "not FC ADSP range",
+      "id": 305,
+      "log_sha256": "296849c61a16764017f86dee5062bc2e1e74ba34b47b50853a66940d63d278a1",
+      "source": "paired FC source + pinned ordinary provider, or identified source-stage control",
+      "status": "PASS",
+      "title": "Reject foreign FC carveout even if sensor and ADSP declarations agree"
+    },
+    {
+      "actual": "FC reservation mismatch",
+      "expected": "FC reservation mismatch",
+      "id": 306,
+      "log_sha256": "13f53298b61bbe570df48a4c797ab001e101c3c9ace7153feb9e045910b51222",
+      "source": "paired FC source + pinned ordinary provider, or identified source-stage control",
+      "status": "PASS",
+      "title": "Reject mismatched sensor reservation independently of valid ADSP declaration"
+    },
+    {
+      "actual": "rail, voter or release mismatch",
+      "expected": "rail, voter or release mismatch",
+      "id": 307,
+      "log_sha256": "252a1a98e68a28d49b9804352708eeaae7994467d535514c0eac5ff29eb90d23",
+      "source": "paired FC source + pinned ordinary provider, or identified source-stage control",
+      "status": "PASS",
+      "title": "Guard rejects old UINT_MAX release with otherwise correct three-argument shape"
+    },
+    {
+      "actual": "rail, voter or release mismatch",
+      "expected": "rail, voter or release mismatch",
+      "id": 308,
+      "log_sha256": "252a1a98e68a28d49b9804352708eeaae7994467d535514c0eac5ff29eb90d23",
+      "source": "paired FC source + pinned ordinary provider, or identified source-stage control",
+      "status": "PASS",
+      "title": "Guard rejects swapped power requests even though parameter types still compile"
+    },
+    {
+      "id": 309,
+      "log_sha256": "0a6481d2b9b7451e4fafe17918b0acd6e338158c1cb309f38f383c561de57b7d",
+      "source": "paired FC source + pinned ordinary provider, or identified source-stage control",
+      "status": "PASS",
+      "title": "Second independent source export is byte-identical including complete manifest and notices"
+    },
+    {
+      "actual": [
+        "new external output required",
+        true
+      ],
+      "expected": [
+        "new external output required",
+        true
+      ],
+      "id": 310,
+      "log_sha256": "cdaa2eb5c777e4bf8a94e50e581b721bc5db142621687bb35b6fbbb58d5576f8",
+      "source": "paired FC source + pinned ordinary provider, or identified source-stage control",
+      "status": "PASS",
+      "title": "Existing output is refused without changing its contents"
+    }
+  ],
+  "scope": "host offline only",
+  "tested": {
+    "commit": "f3995f598349c6118cba68d843d47c2393cae8de",
+    "tree": "9e14a5f8cdabef1374aaaeeb0408840a5b7c32f0"
+  }
+}

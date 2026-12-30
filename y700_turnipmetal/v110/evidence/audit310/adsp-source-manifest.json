@@ -1,0 +1,36 @@
+{
+  "baseline": "08b245f1e1c1708569c326307177928b47212013",
+  "board": "TB322FC",
+  "caller_calls": 4,
+  "device": "NOT RUN",
+  "fc_adsp_range": [
+    2665480192,
+    61341696
+  ],
+  "files": {
+    "LICENSE.downstream": "ebe1a7f4dea1f2300521cf6c8f9cbad3d4d76d0659c8ca0fee2645b02139499a",
+    "LICENSE.provider": "b303915473e179a187988231d18594e3fdb7f862813ff847dfda3220a435258a",
+    "LICENSE.upstream": "ebe1a7f4dea1f2300521cf6c8f9cbad3d4d76d0659c8ca0fee2645b02139499a",
+    "LICENSES/APSL-2.0.txt": "e5881019d8766c1e88a5fe1dbca4ba40c78011d41fcb18f6e9f50df60182685b",
+    "NOTICE.downstream": "1998a4fc285a33cbfc4ed9b40f4df9f4d47e57d565557e7d2f861275e9d82e06",
+    "NOTICE.upstream": "6c9e46d7b306e7982569d746464c27eea70e148fe7ec3e9a48a2e6d0c2627055",
+    "fc/QcomRpmh.c": "679a55467e6ed4c7e75a8191f1d6da48637377088ef5e27879b1c99bc4a62314",
+    "fc/QcomRpmh.h": "47e299744ff83989449d262f74f5dfd2ba1cdbf921b2886643735f2febb6ee21",
+    "fc/Sm8750Adsp.cpp": "837e6aae421dfef128d38bd39336cbbd719c4d5902bfbe11ce3b84d1abb3e14c",
+    "fc/board.toml": "07dbbb46b85e671764dd8dcceaee426c1e38a13516d74bcd54897dbe2086348c",
+    "host/provider-helpers.inc": "a93e730de318f8cc6bdb59eaf635798292728315b25a8f4ad9a0b4149dc8f49c"
+  },
+  "inputs_sha256": {
+    "FC board": "07dbbb46b85e671764dd8dcceaee426c1e38a13516d74bcd54897dbe2086348c",
+    "FC historical caller": "626a7b8a504f3da2a6ea34407ebb26045c1ca8571c85368f6edc4f33a6a154a7",
+    "provider patch": "4cf2751c20a27d81a02615bf6607a787b207372d5467bfbd22cada5d377063d8",
+    "provider series": "f46defa0bebf3742c15fb6874fa9b380820e72ade92f943964b004056173c3b5",
+    "system ordinary consumer": "799185fe9c9bb4a633f1c34d766fa7cf0acc6f7f176fa416c685727a25bfb5ac"
+  },
+  "release": 0,
+  "schema": 1,
+  "scope": "source overlay only",
+  "target_link": "BLOCKED",
+  "upstream": "7e6ee045c7da64aacc8f24fb7ec8e6a7ea2e34e0",
+  "voter": 51
+}

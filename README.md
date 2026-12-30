@@ -4,6 +4,8 @@
 
 本分支提供 [FC 1.1.0 源码适配、复验命令与已知缺口](y700_turnipmetal/v110/README.md)及[逐功能迁移矩阵](y700_turnipmetal/v110/AUDIT.md)。运行 `python3 -B y700_turnipmetal/lab.py --tm110` 查看显式入口。下方 **1.0.1 仍是历史默认源码入口**；`UniToolKit candidate-status --version 1.1.0` 只读查询实验状态，不改变 0.17.1/TM03 的历史包匹配。
 
+**[FC ADSP/RPMh：R211–310 离线报告](y700_turnipmetal/v110/AUDIT_310.zh-CN.md)**：1.1 显式源码入口已按 owner 分开申请/撤回两条电源票，保留失败的撤销以供重试。新增 100 轮及历史 210 轮均在同一源码提交复验；不是对开机、Wi-Fi 或 GPU 实机恢复的确认。
+
 已在实际生成的内外屏、DP AUX、Type-C 角色、蓝牙、音频、Wi-Fi 计数/扫描生命周期、UFS 完成队列、方向键、拒绝刷新事务及图形编译器上做离线对照。FC8 用户态路径保留，新 10-bit 条件配对与异步队列为独立宿主实验，必须单独拒绝尚未验证的目标能力。**没有可安装的 1.1.0，也没有证明 TB322FC/FU 可启动、能快充或已支持 10-bit / HDR。** 没有新 Release、OTA 或设备验证。
 
 联想拯救者 Y700 第四代（elden / Snapdragon 8 Elite）的实验性 macOS 移植，目标机型为国行 TB322FC。项目[源码版本为 1.0.1](VERSION)，默认源码图形栈为 [TM100（1.0.1）](y700_turnipmetal/v100/README.md)，[已有系统候选匹配版本 I 系列 v0.17.1](CANDIDATE_VERSION) 与 [TurnipMetal 03](y700_turnipmetal/README.md#turnipmetal-03) 保留。[UniToolKit v0.17.2](UniToolKit/README.md) 提供 Windows、macOS 和 Linux 本地采集与打包工具。
