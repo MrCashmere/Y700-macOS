@@ -1,6 +1,20 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Use I's actual flip engine and a model of the CTL, timing and memory path.
 #include "panel_model.inc"
+
+// These host-only scenes deliberately leave scanout/cache mappings alive
+// through their final assertions. Release them via the model's normal
+// eviction path before the backing FakeSurfaces leave scope. Returning
+// to the boot image alone does not evict the retained cache.
+static void releasePanelFixture(Rig &rig) {
+    rig.letGo();
+    CHECK(!rig.hw.liveCookies);
+    CHECK(!rig.hw.testBuf.refs && !rig.hw.testBuf.md.wired);
+}
+
+static void checkSurfaceReleased(const FakeSurface &surface) {
+    CHECK(!surface.refs && !surface.uses && !surface.md.wired && !surface.md.readOnly);
+}
 #include "test_scale_panel.inc"
 #ifdef Y700_TM03
 #include "test_scale_gop.inc"
@@ -45,6 +59,8 @@ int main() {
             CHECK(p.f.request(frame,true)==kSm8750DpuFlipShown && p.f.slots.shown==shown);
             CHECK(!p.f.st.decodeErrors && p.dpu.writes.size()==writes);
         }
+        releasePanelFixture(p);
+        checkSurfaceReleased(surface);
     }
     if (failures) return 1;
     puts("PASS panel UBWC eight transient VIG status faults, peer errors preserved on flip and watch");
@@ -54,7 +70,12 @@ int main() {
     constexpr uint32_t off = 4096;
     FakeSurface a(0x8d0000000ull, image.bytes + off), b(0x8e0000000ull, 7616ull*3040);
     Rig r;
-    if (!r.ready()) return 2;
+    if (!r.ready()) {
+        releasePanelFixture(r);
+        checkSurfaceReleased(a);
+        checkSurfaceReleased(b);
+        return 2;
+    }
     CHECK(r.f.ubwcReady && r.f.path.count == 2 && r.f.path.flushMask == 3);
     auto q = req(&a, image.pitch, y700frame::kUbwc);
     q.planes = 1;
@@ -76,7 +97,12 @@ int main() {
     CHECK(r.f.request(q, true) == kSm8750DpuFlipSize);
     ++a.length;
     CHECK(r.f.request(q, true) == kSm8750DpuFlipShown && q.latched);
-    if (r.f.slots.shown < 0) return 3;
+    if (r.f.slots.shown < 0) {
+        releasePanelFixture(r);
+        checkSurfaceReleased(a);
+        checkSurfaceReleased(b);
+        return 3;
+    }
     const uint32_t meta = sm::slotIova(r.f.slots.shown) + off;
     for (unsigned i = 0; i != 2; ++i) {
         CHECK(r.dpu.act(i,kSrcXy) == i*952 && r.dpu.act(i,kOutXy) == i*952);
@@ -132,6 +158,12 @@ int main() {
     Rig shifted(1);
     CHECK(shifted.ready() && !shifted.f.ubwcReady);
     CHECK(shifted.f.request(q,true) == kSm8750DpuFlipFormat);
+    releasePanelFixture(shifted);
+    releasePanelFixture(idle);
+    releasePanelFixture(r);
+    checkSurfaceReleased(a);
+    checkSurfaceReleased(b);
+    checkSurfaceReleased(glyph);
     if (failures) return 1;
     puts("PASS TB322FC VIG0/1 shared UBWC, layout bounds, SMMU endpoints, late latch, linear restore and decoder fallback");
 }

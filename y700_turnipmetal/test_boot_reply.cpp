@@ -167,6 +167,13 @@ int main() {
     CHECK(!d.f.unlatched && d.f.slots.shown < 0 && d.f.slots.pending < 0);
     CHECK(d.send(frame) == kSm8750DpuFlipOff && a.refs > 0);
     CHECK(d.dpu.writes.size() == writes && d.smmu.writes.size() == mappings);
+    // The read-only late-retirement behavior above intentionally keeps
+    // the former scanout pinned. End the host fixture only after verifying
+    // that it did not write the DPU/SMMU or release that ownership early.
+    d.letGo();
+    CHECK(!d.hw.liveCookies && !d.hw.testBuf.refs && !d.hw.testBuf.md.wired);
+    for (const auto *surface : {&a,&b,&glyph})
+        CHECK(!surface->refs && !surface->uses && !surface->md.wired && !surface->md.readOnly);
     if (failures) return 1;
     puts("PASS staged flip service: pending boot, failed revert, pause and read-only late retirement");
 }

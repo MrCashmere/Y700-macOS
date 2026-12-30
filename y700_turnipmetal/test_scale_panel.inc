@@ -125,7 +125,12 @@ static void testPanelScale() {
         const auto due = start+n*1000000/kModes[1].hz;
         r.hw.nextFrame = due;
         show(n%2 ? scaled : next);
-        if (failures) return;
+        if (failures) {
+            releasePanelFixture(r);
+            checkSurfaceReleased(a);
+            checkSurfaceReleased(b);
+            return;
+        }
         CHECK(r.hw.nowUs() == due);
     }
     show(compact);
@@ -235,6 +240,8 @@ static void testPanelScale() {
     verify(boot);
     r.f.revert("scale test cleanup");
     CHECK(!r.f.smmuOn && !r.hw.liveCookies);
+    for (const auto *surface : {&a,&b,&packed,&tiles,&linear,&full,&large})
+        checkSurfaceReleased(*surface);
 
     // CTL_FLUSH can clear despite one missing scaler write. Do not
     // acknowledge the bad frame or recycle the displayed surface.

@@ -626,6 +626,18 @@ def test(out):
       set(b + kOutXy, v ? 952 : 0);''')
     model = model.replace('2400u << 16 | 1696', '3040u << 16 | 952').replace('6784', '3808')
     model = once(once(model, 'r.width = 3392;', 'r.width = 1904;'), 'r.height = 2400;', 'r.height = 3040;')
+    # Explicit host fixture teardown, mirroring the pinned legacy Rig::letGo.
+    # Do not install a destructor: some backing FakeSurfaces are declared
+    # after the Rig and would already be destroyed at that point.
+    model = once(model, '    return f.ladder(s, m, identity) && f.state == State::ready;\n  }', '''    return f.ladder(s, m, identity) && f.state == State::ready;
+  }
+  void letGo()
+  {
+    for (unsigned i = 0; i < sm::kSlots; ++i)
+      if (f.slots.slot[i].key) f.evict(i);
+    for (unsigned i = 0; i < sm::kCursorSlots; ++i)
+      if (f.cursorSlots.slot[i].key) f.evictCursor(i);
+  }''')
     (out/'panel_model.inc').write_text(model)
     body = (out/'DpuFlip.cpp').read_text()
     (out/'FlipFunction.inc').write_text(section(body, 'void flipPanelEnd(', 'bool vsyncFunction('))
