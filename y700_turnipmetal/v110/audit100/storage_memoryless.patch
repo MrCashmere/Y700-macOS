@@ -1,0 +1,17 @@
+--- a/driver/MemorylessPool.h
++++ b/driver/MemorylessPool.h
+@@ -117,8 +117,12 @@
+     };
+ 
+     Duration nextDelayLocked(TimePoint now) const {
+-        if (now <= _idleEntries.front().since) return _idle;
+-        const auto elapsed = now - _idleEntries.front().since;
++        // Concurrent give() callers may sample Clock::now() before entering the lock.
++        // Insertion order need not be timestamp order when selecting the next expiry.
++        const auto oldest = std::min_element(_idleEntries.begin(), _idleEntries.end(),
++            [](const Idle &a, const Idle &b) { return a.since < b.since; });
++        if (now <= oldest->since) return _idle;
++        const auto elapsed = now - oldest->since;
+         return elapsed >= _idle ? Duration::zero() : (_idle - elapsed);
+     }
+ 

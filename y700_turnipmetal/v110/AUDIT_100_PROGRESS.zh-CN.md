@@ -51,3 +51,28 @@ R31–R50 第二次完成后的独立重放：[逐轮结果](evidence/audit100/b
 |48|光标 stage/pipe flush 请求转换|288|0|
 |49|帧间隔分布的百分位与 band|76|0|
 |50|双路刷新计数差与休眠时间窗|338|0|
+
+R71–R90：[结果](evidence/audit100/batch-r71-r90.json)。R77 旧真实FC8预像16次检查4次错，修复后16/16，原 formats FC8 与 hazard 入口亦跑完。
+
+|轮|独立风险面|断言/用例|差异|
+|---|---|---:|---:|
+|71|UFS 请求表 entry→slot 对应|388|0|
+|72|恢复准备窗口中的普通新请求|108|0|
+|73|恢复失败的请求归属与 live 状态|152|0|
+|74|设备耗时与延迟回调的统计边界|243|0|
+|75|CPU QoS hold 失败后恢复|268|0|
+|76|CPU QoS quiesce 与恢复时在途计数|312|0|
+|77|Memoryless 缓冲池逆时间入列后的最早到期|16|0|
+|78|pipeline variant 内存不足与编译拒绝语义|84|0|
+|79|pipeline variant 同 key 并发选出唯一结果|60|0|
+|80|retirement 资源 newest 不包含已完成或拒绝工作|896|0|
+|81|shader 稀疏 buffer/stride 记录|24815|0|
+|82|shader texture 两个 64-bit bank 的连续记录|66048|0|
+|83|shader sampler/共享内存/coded 区段不重叠|26800|0|
+|84|shader 间接命令表和直接记录语义|52800|0|
+|85|shader 尾部 Grid/PassArguments/Tessellation 对齐|3600|0|
+|86|两视图 layer/viewport ID 编码|98304|0|
+|87|shader 函数句柄字节语义|48|0|
+|88|纹理 descriptor ID 与 writable level 间距|6048|0|
+|89|draw command 记录布局的继承组合|1024|0|
+|90|dispatch command 记录布局及动态表对齐|1024|0|

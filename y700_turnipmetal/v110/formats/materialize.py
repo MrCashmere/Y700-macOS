@@ -35,6 +35,14 @@ def prepare(repo,root):
         if any(not (i.isfile() or i.isdir()) for i in tar): raise ValueError('non-regular archive entry')
         tar.extractall(root,filter='data')
     sp.run(['git','apply','--no-index','--whitespace=error',V100/'memoryless.patch'],cwd=root,check=True)
+    # FC-only R77: default Clock::now() is sampled before give's mutex.
+    # In reverse publication order, next trim must use the oldest timestamp.
+    pool=root/'driver/MemorylessPool.h'
+    if hashlib.sha256(pool.read_bytes()).hexdigest()!='9927ee0d7d4a05527afc1d7bd4e36ff1e9e41bdcb24d2a58bb49e892fecae9c6':
+        raise ValueError('unreviewed FC memoryless pool preimage')
+    sp.run(['git','apply','--no-index','--whitespace=error',HERE.parent/'audit100/storage_memoryless.patch'],cwd=root,check=True)
+    if hashlib.sha256(pool.read_bytes()).hexdigest()!='0271f8da3a6a3303eec636428d611460f81be3dd480f8a942786734c9a1ff151':
+        raise ValueError('unexpected FC memoryless oldest-expiry result')
     sys.path.insert(0,str(V100))
     try:
         import metal4
