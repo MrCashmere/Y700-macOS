@@ -32,8 +32,19 @@ ROWS = {
     38:('初连基准 VIC16 与无 VIC16 回退', '4 个时序全部 24 排列；有/无标准 1080p60', ['Y700Dp.h:select'], '与顺序无关的基准偏好及近 60Hz 单像素优先。'),
     39:('失败模式仅隐藏完全相同 raster', '新连/原连、同 ID 旧/新 timing 的交叉组合', ['Y700Dp.h:Menu::finish,queue,begin'], '实际状态机；同一失败时序被拒，不同 raster 或新连恢复选项。'),
     40:('短失锁与物理拓扑变化的有界等待', '17 个健康恢复时刻 × 在场状况；世代失效与拓扑变化回调', ['DpRelock.h:waitStable'], '独立 2/15 个等待窗口计数，拓扑或世代失效必须放弃。'),
+    41:('S31.32 色彩矩阵编码兼容', '九位置 × 七幅值、正数/补码/可选 sign-magnitude', ['DpuPcc.h:decodeS3132'], 'long double 最近舍入；严格补码路径拒绝旧 sign-magnitude 表示。'),
+    42:('有符号色彩矩阵乘法和饱和', '3600 组确定性 ±4 Q16.16 矩阵、精确半步、三组限幅', ['DpuPcc.h:multiply'], '独立 dot product 求和/除法最近舍入与上下限比较，包含负半步。'),
+    43:('Gamma 复制曲线白点拟合', '三参考通道、三曲线形状、四幅度比例、零表或不等比例/非单调曲线', ['DpuPcc.h:fitGamma'], '整数可整除缩放基准，非白点曲线拒绝；不模拟 HAL。'),
+    44:('PCC S3.15 量化符号', '全部 −1024…1024 与 ±4 饱和附近值；允许/禁止负系数', ['DpuPcc.h:pccWords'], '独立最近舍入、18bit 补码、饱和及负值钳制计数，而非色温测试。'),
+    45:('面板缩放跨 seam 全局采样相位', '7 种合法 source 宽 × 9 切分位置（含极窄切分）', ['DpuScale.h:axis'], '根据 ROI+fetch+preload 独立还原全局采样坐标，比较两边相位与抓取边界。'),
+    46:('QSEED LUT 轴向阈值选择', '九组倍率门槛的前/中/后，两个方向全组合', ['DpuScale.h:lutRow'], '独立有理数阈值列表 upper_bound；交换横纵轴不变。'),
+    47:('FC 全宽光标单 DMA4 映射及裁剪', '12 个 X × 7 个 Y × 3 个 glyph X 偏移 × 2 个 glyph Y 偏移，32×23 光标', ['DpuCursor.h:plan'], 'FC panel.py 生成单光标面，独立逐像素枚举，跨桌面 seam 不重复/截断且第二光标面保持 inactive。'),
+    48:('光标 stage/pipe flush 请求转换', '六种屏内/边缘/屏外位置前后交叉、dirty/地址变化/初始状态', ['DpuCursor.h:flushMask'], 'stage 显隐与普通像素重绘两类必要掩码；不提交硬件寄存器。'),
+    49:('帧间隔分布的百分位与 band', '覆盖 250µs 分桶边界、长时溢出桶、发布 band 切点并清零', ['DpuCadence.h:Hist::add,pct,bands,clear'], '对原始样本排序与统计；不主张帧率或性能提升。'),
+    50:('双路刷新计数差与休眠时间窗', '4 个帧差 × 3 起始计数 × 4 时基（含 U32 wrap 与无单调增量），两种 gate 关闭', ['SleepScanout.h:measureRateGate'], '抽象计数读回、独立微秒速率换算；关门停止后续读，不访问实际时钟。'),
 }
-GROUPS = [('dp',range(31,41),[DP,GOP,'power/candidate',AUDIO_ABI])]
+GROUPS = [('dp',range(31,41),[DP,GOP,'power/candidate',AUDIO_ABI]),
+          ('panel',range(41,51),[PANEL,COLOR,DPU])]
 
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()

@@ -75,7 +75,7 @@ static void r34(){
  for(unsigned v:{1u,4u,16u,63u,64u,95u,107u,193u}){
   Bytes e{};e[0]=2;e[1]=3;e[2]=8;e[4]=0x43;e[5]=uint8_t(v);e[6]=uint8_t(v<=64?v+128:v);e[7]=uint8_t(v);
   auto info=parse(base(),e);CHECK(info.hasVic(uint8_t(v)));CHECK(info.nativeVic(uint8_t(v))==(v<=64));
-  CHECK(info.modeCount==(edid_detail::vicTiming(uint8_t(v)).pixelKhz?2u:1u));
+  CHECK(info.modeCount==((v==16||v==95||v==107)?2u:1u));
  }
 }
 static void r35(){

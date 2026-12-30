@@ -40,6 +40,7 @@ DEPTH = {'system110': 105, 'graphics110': 33, 'legacy': 1, 'elden': 1, 'mesa': 1
 PROGRAMS = {
     'audit100/audio.cpp':'audit100 R11–30 (supplementary)',
     'audit100/display_dp.cpp':'audit100 R31–40 (supplementary)',
+    'audit100/display_panel.cpp':'audit100 R41–50 (supplementary)',
     'selfcheck/probe.cpp':'selfcheck (supplementary, requires full receipt)',
     'frame_host.cpp':'display-and-link',
     'peripheral/aux-replay.cpp':'display-and-link',
