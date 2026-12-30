@@ -1,0 +1,209 @@
+--- a/y700_refresh/dpu_refresh.cpp
++++ b/y700_refresh/dpu_refresh.cpp
+@@ -152,7 +152,10 @@
+ // NativeGopDisplay calibrates over 64 consecutive frame periods. Allow
+ // 96 edges once after attachment and a successful mode transaction.
+ uint32_t firstWindow = 1;
++// Under dpuFlipTransactionLock; default currentHz alone is not confirmation.
++bool timingPublished = false;
+ void publishRate(uint32_t hz) {
++    timingPublished = true;
+     y700_bw_mode(y700refresh::findByHz(hz)->vtotal(), hz, true);
+     clearHistory();
+     __atomic_store_n(&gRegs.currentHz, hz, __ATOMIC_RELEASE);
+@@ -380,84 +383,120 @@
+         return kIOReturnNotReady;
+     }
+ 
+-    timingUnconfirmed = true;
+-    const uint32_t dsiActV = m->dsiActiveV();
+-    const uint32_t dsiTot = m->dsiTotal();
+-    for (unsigned i = 0; i < 2; ++i) {
+-        const uintptr_t dsi = gRegs.dsi[i];
+-        wr32(dsi + kDsiTimingDbMode, 1u);
++    // Do not attempt a previous-mode transaction if an earlier one was already
++    // uncertain. Keep the current board mode table and one conservative vote.
++    const auto *prior = timingUnconfirmed || !timingPublished ? nullptr :
++        y700refresh::findByHz(__atomic_load_n(&gRegs.currentHz,__ATOMIC_ACQUIRE));
++    enum class Outcome { confirmed, readableMismatch, uncertain };
++    const auto program = [&](const y700refresh::HardwareMode *requested, uint64_t attemptStartUs) {
++        timingUnconfirmed = true;
++        const uint32_t dsiActV = requested->dsiActiveV();
++        const uint32_t dsiTot = requested->dsiTotal();
++        for (unsigned i = 0; i < 2; ++i) {
++            const uintptr_t dsi = gRegs.dsi[i];
++            wr32(dsi + kDsiTimingDbMode, 1u);
++            dsb();
++            wr32(dsi + kDsiActiveH, y700refresh::kDsiActiveH);
++            wr32(dsi + kDsiActiveV, dsiActV);
++            wr32(dsi + kDsiTotal, dsiTot);
++            wr32(dsi + kDsiActiveHsync, y700refresh::kDsiActiveHsync);
++            wr32(dsi + kDsiVsyncHpos, y700refresh::kDsiVsyncHpos);
++            wr32(dsi + kDsiVsyncVpos, y700refresh::kDsiVsyncVpos);
++            wr32(dsi + kDsiTimingFlush, 1u);
++            dsb();
++        }
++
++        // 4. Program INTF1 & INTF2 timing registers + programmable fetch start.
++        const uint32_t hsyncCtl = requested->intfHsyncCtl();
++        const uint32_t vsyncPeriod = requested->intfVsyncPeriod();
++        const uint32_t vsyncWidth = requested->intfVsyncWidth();
++        const uint32_t dispVStart = requested->intfDispVStart();
++        const uint32_t dispVEnd = requested->intfDispVEnd();
++        const uint32_t progFetch = requested->intfProgFetch();
++        for (unsigned i = 0; i < 2; ++i) {
++            const uintptr_t intf = gRegs.intf[i];
++            wr32(intf + kIntfHsyncCtl, hsyncCtl);
++            wr32(intf + kIntfVsyncPeriod, vsyncPeriod);
++            wr32(intf + kIntfVsyncWidth, vsyncWidth);
++            wr32(intf + kIntfDispVStart, dispVStart);
++            wr32(intf + kIntfDispVEnd, dispVEnd);
++            wr32(intf + kIntfProgFetch, progFetch);
++            const uint32_t cfg = intfConfig[i];
++            if (!(cfg & 0x80000000u)) wr32(intf + kIntfConfig, cfg | 0x80000000u);
++        }
+         dsb();
+-        wr32(dsi + kDsiActiveH, y700refresh::kDsiActiveH);
+-        wr32(dsi + kDsiActiveV, dsiActV);
+-        wr32(dsi + kDsiTotal, dsiTot);
+-        wr32(dsi + kDsiActiveHsync, y700refresh::kDsiActiveHsync);
+-        wr32(dsi + kDsiVsyncHpos, y700refresh::kDsiVsyncHpos);
+-        wr32(dsi + kDsiVsyncVpos, y700refresh::kDsiVsyncVpos);
+-        wr32(dsi + kDsiTimingFlush, 1u);
++
++        // 5. Trigger CTL0 INTF + PERIPH flush atomically (ctl_hw_flush_cfg_tbl_v1: bits 31 & 30).
++        const uint32_t frameBefore = rd32(gRegs.intf[0] + kIntfFrameCount);
++        const uint32_t peerBefore = rd32(gRegs.intf[1] + kIntfFrameCount);
++        wr32(gRegs.ctl0 + kCtlIntfFlush, kIntf12Mask);
++        wr32(gRegs.ctl0 + kCtlPeriphFlush, kIntf12Mask);
+         dsb();
+-    }
+-
+-    // 4. Program INTF1 & INTF2 timing registers + programmable fetch start.
+-    const uint32_t hsyncCtl = m->intfHsyncCtl();
+-    const uint32_t vsyncPeriod = m->intfVsyncPeriod();
+-    const uint32_t vsyncWidth = m->intfVsyncWidth();
+-    const uint32_t dispVStart = m->intfDispVStart();
+-    const uint32_t dispVEnd = m->intfDispVEnd();
+-    const uint32_t progFetch = m->intfProgFetch();
+-    for (unsigned i = 0; i < 2; ++i) {
+-        const uintptr_t intf = gRegs.intf[i];
+-        wr32(intf + kIntfHsyncCtl, hsyncCtl);
+-        wr32(intf + kIntfVsyncPeriod, vsyncPeriod);
+-        wr32(intf + kIntfVsyncWidth, vsyncWidth);
+-        wr32(intf + kIntfDispVStart, dispVStart);
+-        wr32(intf + kIntfDispVEnd, dispVEnd);
+-        wr32(intf + kIntfProgFetch, progFetch);
+-        const uint32_t cfg = intfConfig[i];
+-        if (!(cfg & 0x80000000u)) wr32(intf + kIntfConfig, cfg | 0x80000000u);
+-    }
+-    dsb();
+-
+-    // 5. Trigger CTL0 INTF + PERIPH flush atomically (ctl_hw_flush_cfg_tbl_v1: bits 31 & 30).
+-    const uint32_t frameBefore = rd32(gRegs.intf[0] + kIntfFrameCount);
+-    const uint32_t peerBefore = rd32(gRegs.intf[1] + kIntfFrameCount);
+-    wr32(gRegs.ctl0 + kCtlIntfFlush, kIntf12Mask);
+-    wr32(gRegs.ctl0 + kCtlPeriphFlush, kIntf12Mask);
+-    dsb();
+-    wr32(gRegs.ctl0 + kCtlFlush, kCtlFlushIntfPeriph);
+-    dsb();
+-
+-    // 6. Wait for CTL0 flush bits 31|30 to clear at the next VSync (up to 40 ms).
+-    bool latched = false;
+-    for (unsigned i = 0; i < 200; ++i) {
+-        if (!(rd32(gRegs.ctl0 + kCtlFlush) & kCtlFlushIntfPeriph)) {
+-            latched = true;
+-            break;
+-        }
+-        IODelay(200);
+-    }
+-
+-    // 7. Ensure at least one VSync edge has passed before clearing DSI_VIDEO_TIMING_DB_MODE
+-    //    (mirrors msm_drm.ko dsi_conn_post_kickoff -> dsi_ctrl_timing_db_update(false)).
+-    uint32_t frameAfter = frameBefore;
+-    const bool advanced = latched && waitForBothFrames(frameBefore,peerBefore,frameAfter);
+-    IODelay(500);
+-    wr32(gRegs.dsi[0] + kDsiTimingDbMode, 0u);
+-    wr32(gRegs.dsi[1] + kDsiTimingDbMode, 0u);
+-    dsb();
+-
+-    const uint32_t rbPeriod = rd32(gRegs.intf[0] + kIntfVsyncPeriod);
+-    const uint32_t rbDsiTot = rd32(gRegs.dsi[0] + kDsiTotal);
+-    const uint32_t elapsedUs = static_cast<uint32_t>(nowUs() - t0);
+-    const bool confirmed = advanced && refreshActive(intfConfig,countMode) && checkTiming(*m) == TimingCheck::matched;
+-    if (!confirmed) IOLog("Y700 TM03 dual refresh unconfirmed at %u Hz\n", hz);
+-    timingUnconfirmed = !confirmed;
+-    if (confirmed) publishRate(hz);
+-
++        wr32(gRegs.ctl0 + kCtlFlush, kCtlFlushIntfPeriph);
++        dsb();
++
++        // 6. Wait for CTL0 flush bits 31|30 to clear at the next VSync (up to 40 ms).
++        bool latched = false;
++        for (unsigned i = 0; i < 200; ++i) {
++            if (!(rd32(gRegs.ctl0 + kCtlFlush) & kCtlFlushIntfPeriph)) {
++                latched = true;
++                break;
++            }
++            IODelay(200);
++        }
++
++        // 7. Ensure at least one VSync edge has passed before clearing DSI_VIDEO_TIMING_DB_MODE
++        //    (mirrors msm_drm.ko dsi_conn_post_kickoff -> dsi_ctrl_timing_db_update(false)).
++        uint32_t frameAfter = frameBefore;
++        const bool advanced = latched && waitForBothFrames(frameBefore,peerBefore,frameAfter);
++        IODelay(500);
++        wr32(gRegs.dsi[0] + kDsiTimingDbMode, 0u);
++        wr32(gRegs.dsi[1] + kDsiTimingDbMode, 0u);
++        dsb();
++
++        const uint32_t rbPeriod = rd32(gRegs.intf[0] + kIntfVsyncPeriod);
++        const uint32_t rbDsiTot = rd32(gRegs.dsi[0] + kDsiTotal);
++        const uint32_t elapsedUs = static_cast<uint32_t>(nowUs() - attemptStartUs);
++        const bool active = advanced && refreshActive(intfConfig,countMode);
++        const auto state = active ? checkTiming(*requested) : TimingCheck::unreadable;
++        const bool confirmed = state == TimingCheck::matched;
++        timingUnconfirmed = !confirmed;
++        IOLog("Y700RefreshDPU: %u Hz latched=%u %u us line=%u frame=%u->%u period=%08x dsi=%08x pfetch=%08x\n",
++              requested->hz, unsigned(latched), elapsedUs, curLine, frameBefore, frameAfter, rbPeriod, rbDsiTot, progFetch);
++        if (confirmed) return Outcome::confirmed;
++        return active && state == TimingCheck::different ? Outcome::readableMismatch : Outcome::uncertain;
++    };
++    const auto first = program(m,t0);
++    if (first == Outcome::confirmed) {
++        publishRate(hz);
++    } else if (first == Outcome::readableMismatch && prior && prior->hz != hz) {
++        // First transfer latched and both producers advanced. Refuse restoration
++        // on bus-read failures or a new state change. Do not wait for another
++        // scan window if it is already unsafe; a later explicit retry is safer.
++        const auto readable = [&] {
++            for (unsigned i=0; i<2; ++i) {
++                constexpr uint32_t intfOffsets[] = {kIntfHsyncCtl,kIntfVsyncPeriod,kIntfVsyncWidth,
++                                                     kIntfDispVStart,kIntfDispVEnd,kIntfProgFetch};
++                for (const auto offset : intfOffsets)
++                    if (rd32(gRegs.intf[i]+offset) == ~0u) return false;
++                constexpr uint32_t dsiOffsets[] = {kDsiTotal,kDsiActiveV,kDsiActiveH,kDsiActiveHsync,
++                                                    kDsiVsyncHpos,kDsiVsyncVpos,kDsiTimingDbMode};
++                for (const auto offset : dsiOffsets)
++                    if (rd32(gRegs.dsi[i]+offset) == ~0u) return false;
++            }
++            return true;
++        };
++        if (readable() && refreshActive(intfConfig,countMode) &&
++            !rd32(gRegs.ctl0+kCtlFlush) && activeWindow(curLine)) {
++            // The original prepare retained max(old,new). Both outputs remain
++            // protected by the same lock and shared vote until readback proves
++            // the previous rate actually runs. Never publish the refused mode.
++            if (program(prior,nowUs()) == Outcome::confirmed) publishRate(prior->hz);
++        }
++    }
++    if (timingUnconfirmed) IOLog("Y700 TM110 dual refresh unconfirmed at %u Hz\n", hz);
+     IOLockUnlock(lock);
+-
+-    IOLog("Y700RefreshDPU: %u Hz latched=%u %u us line=%u frame=%u->%u period=%08x dsi=%08x pfetch=%08x\n",
+-          hz, unsigned(latched), elapsedUs, curLine, frameBefore, frameAfter, rbPeriod, rbDsiTot, progFetch);
+-    return confirmed ? kIOReturnSuccess : kIOReturnNotReady;
++    return first == Outcome::confirmed ? kIOReturnSuccess : kIOReturnNotReady;
+ }
+ 
+ } // namespace
