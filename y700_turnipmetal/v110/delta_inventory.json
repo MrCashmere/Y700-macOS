@@ -1,0 +1,2951 @@
+{
+  "system": {
+    "base": "c19de4b5e850b762a1ce3d471b4d2b8133ddfad8",
+    "target": "7e6ee045c7da64aacc8f24fb7ec8e6a7ea2e34e0",
+    "commit_count": 104,
+    "changed_endpoint_path_count": 275,
+    "area_counts": {
+      "audio": 13,
+      "bluetooth": 8,
+      "board-and-pins": 2,
+      "display-composition": 31,
+      "display-port": 14,
+      "docs-and-provenance": 22,
+      "gpu-soc": 20,
+      "input-and-sensors": 32,
+      "out-of-scope-metadata": 64,
+      "power-and-usbc": 18,
+      "reference-tooling": 17,
+      "ufs": 6,
+      "usb": 16,
+      "wifi": 12
+    },
+    "commits": [
+      {
+        "sha": "208ab480a5cc17067ae044598d2491603b25f2bb",
+        "subject": "docs: apps for iPhone and iPad, USB 2.0 cables, the radio file comparison",
+        "changed_paths_by_area": {
+          "docs-and-provenance": 4
+        }
+      },
+      {
+        "sha": "324779232c062392bfafb4d9594d48d727cda974",
+        "subject": "pr-check: print the git command that failed",
+        "changed_paths_by_area": {
+          "reference-tooling": 1
+        }
+      },
+      {
+        "sha": "1a4f7b3e8c0a32acc32d3c391ce80909769a1165",
+        "subject": "tests: select GPU and display tests when the TurnipMetal helper changes",
+        "changed_paths_by_area": {
+          "reference-tooling": 1
+        }
+      },
+      {
+        "sha": "a06e24a8814353c20beb71dd30b9897b1ffcac1d",
+        "subject": "bench: decode macOS battery temperature in hundredths of a degree",
+        "changed_paths_by_area": {
+          "reference-tooling": 3
+        }
+      },
+      {
+        "sha": "d9254280a43ec5135228539680534bad29aa5bf1",
+        "subject": "wifi: keep the byte counts in status reports past 4 GiB",
+        "changed_paths_by_area": {
+          "wifi": 3
+        }
+      },
+      {
+        "sha": "97f4c928fe565dc997e2094dded82fb2d189da36",
+        "subject": "gpu: log the ring and IRQ fences on SMMU faults",
+        "changed_paths_by_area": {
+          "gpu-soc": 5
+        }
+      },
+      {
+        "sha": "772fedec1975bbd53398a6cc9468bfc208b2f70f",
+        "subject": "gpu: guard GX MMIO in A830Irq::setUserEnabled and attach",
+        "changed_paths_by_area": {
+          "gpu-soc": 2
+        }
+      },
+      {
+        "sha": "ff75edc147a1b227255934d231569521e521427e",
+        "subject": "gpu: check the AHB fence after each half of a 64-bit register",
+        "changed_paths_by_area": {
+          "gpu-soc": 3
+        }
+      },
+      {
+        "sha": "813306612b56dfdebbae891fa71478097bfae084",
+        "subject": "gpu: fence the context switch registers of Gen8",
+        "changed_paths_by_area": {
+          "gpu-soc": 4
+        }
+      },
+      {
+        "sha": "c98454b044f72acd112cb1fb792dafaeddb489a9",
+        "subject": "bluetooth: let the worker wait for translated HCI replies",
+        "changed_paths_by_area": {
+          "bluetooth": 3
+        }
+      },
+      {
+        "sha": "ce8360151293c1e19fd2cf034ee948bbfb56e373",
+        "subject": "bluetooth: keep the RX FIFO tail when parking a full H4 stream",
+        "changed_paths_by_area": {
+          "bluetooth": 4
+        }
+      },
+      {
+        "sha": "e9aecf0b5af2fb13aceb58524926af1626778050",
+        "subject": "bluetooth: track direct scan changes on command completion",
+        "changed_paths_by_area": {
+          "bluetooth": 2
+        }
+      },
+      {
+        "sha": "8a93513af622676bb0d4acb321c6c01a80dab7a6",
+        "subject": "audio: apply the microphone gain published to Core Audio",
+        "changed_paths_by_area": {
+          "audio": 2,
+          "reference-tooling": 1
+        }
+      },
+      {
+        "sha": "c761a702a7697b3edcc353e1a8ea02416387cecb",
+        "subject": "installer: let users go back from Wi-Fi before installation starts",
+        "changed_paths_by_area": {
+          "out-of-scope-metadata": 5
+        }
+      },
+      {
+        "sha": "beba1579ea7a047b7faa310df2af3fe0be2c22a2",
+        "subject": "installer: show busy label and disable button on reboot and power off",
+        "changed_paths_by_area": {
+          "out-of-scope-metadata": 2
+        }
+      },
+      {
+        "sha": "e15203270ff66b614f403e095fdabced546571e3",
+        "subject": "usb: scope DWC_usb31 Gen 1 host cap to boards/erhai/board.toml",
+        "changed_paths_by_area": {
+          "board-and-pins": 1,
+          "reference-tooling": 1,
+          "usb": 5
+        }
+      },
+      {
+        "sha": "5285bba316c6fd3ab5533c1765e284e4086a565a",
+        "subject": "image: disable Apple Music HLS streaming via noHLS preference",
+        "changed_paths_by_area": {
+          "docs-and-provenance": 2,
+          "out-of-scope-metadata": 2
+        }
+      },
+      {
+        "sha": "d580cd2737941f7cb86542f735679b40deaa2962",
+        "subject": "usb, image: tidy the 5 Gbps host cap and the Music preference",
+        "changed_paths_by_area": {
+          "board-and-pins": 1,
+          "docs-and-provenance": 2,
+          "out-of-scope-metadata": 2,
+          "usb": 1
+        }
+      },
+      {
+        "sha": "140c90ea7b02afd40d731e578a44ef127d986a8b",
+        "subject": "bluetooth: wait for GENI UART transmit progress",
+        "changed_paths_by_area": {
+          "bluetooth": 5
+        }
+      },
+      {
+        "sha": "eab7b85ccc8e548d4d5722307e09a2b97501ba13",
+        "subject": "input: follow the displayed rotation for the tablet volume keys",
+        "changed_paths_by_area": {
+          "input-and-sensors": 2
+        }
+      },
+      {
+        "sha": "f7690e4cbca077bf85d3a5d144d05a09bbda91e7",
+        "subject": "input: test volume keys across screen rotations and lost HID releases",
+        "changed_paths_by_area": {
+          "input-and-sensors": 1
+        }
+      },
+      {
+        "sha": "4768de0981956a62ee194f05f64f22eb3c1e7f19",
+        "subject": "sensors: send the displayed panel angle to ErhaiButtons",
+        "changed_paths_by_area": {
+          "input-and-sensors": 1
+        }
+      },
+      {
+        "sha": "99331e481e921dc66d8beecd07b71fb02007fefb",
+        "subject": "input: latch volume direction from the buttons service",
+        "changed_paths_by_area": {
+          "input-and-sensors": 2
+        }
+      },
+      {
+        "sha": "80444a0e9f2108e7441ef3e7db230bedb9a5337f",
+        "subject": "tests: verify volume mapping through holds and turns",
+        "changed_paths_by_area": {
+          "input-and-sensors": 1
+        }
+      },
+      {
+        "sha": "5bea1c180a4f1a48018a32a26e43470cb74ed686",
+        "subject": "docs: describe volume button rotation at level 3",
+        "changed_paths_by_area": {
+          "input-and-sensors": 1
+        }
+      },
+      {
+        "sha": "8f4911fbf1dc81de8ded04777ffabff7de4f35bb",
+        "subject": "kernel: check a program's signed pointers without trapping",
+        "changed_paths_by_area": {
+          "out-of-scope-metadata": 3
+        }
+      },
+      {
+        "sha": "9245ff50d5b63890fdcf7eff389dc01bf01b9d99",
+        "subject": "kernel: write the cache back when many pages stop being cacheable",
+        "changed_paths_by_area": {
+          "out-of-scope-metadata": 3
+        }
+      },
+      {
+        "sha": "fb8f5aa1b41fcd0dc588c422f5bfd74ee7369a8f",
+        "subject": "kernel: external power ends the low battery condition",
+        "changed_paths_by_area": {
+          "out-of-scope-metadata": 3
+        }
+      },
+      {
+        "sha": "8f658a67f989f79f9d65e75cdb969903375bd477",
+        "subject": "kernel: invalidate TLB ranges with one instruction",
+        "changed_paths_by_area": {
+          "out-of-scope-metadata": 3
+        }
+      },
+      {
+        "sha": "8632196d031baccf21b294fec32e515375fb5240",
+        "subject": "kernel: log a compressed page that does not decode",
+        "changed_paths_by_area": {
+          "out-of-scope-metadata": 3
+        }
+      },
+      {
+        "sha": "2fd44752b0f32f144bd8672d7c25466dd49c9917",
+        "subject": "image: remove a listed job that runs already",
+        "changed_paths_by_area": {
+          "out-of-scope-metadata": 2
+        }
+      },
+      {
+        "sha": "6544300dadba1bdb82b40c69c8ecd38451fa62d1",
+        "subject": "kernel, image: XProtect and EndpointSecurity run again",
+        "changed_paths_by_area": {
+          "docs-and-provenance": 2,
+          "out-of-scope-metadata": 5
+        }
+      },
+      {
+        "sha": "848ba02e97fd22514b42e72eacf7fe3f992c52a5",
+        "subject": "bluetooth: sleep while a held scan command waits for its answer",
+        "changed_paths_by_area": {
+          "bluetooth": 3
+        }
+      },
+      {
+        "sha": "71069384fb57d41c0e42a79d89b9ca1fb2d89fcb",
+        "subject": "wifi: report an enterprise network as joined at association",
+        "changed_paths_by_area": {
+          "wifi": 3
+        }
+      },
+      {
+        "sha": "d86c31cb9387281d2f22fe01c85b44be523b9803",
+        "subject": "wifi: scan beside an association only when asked or when the signal weakens",
+        "changed_paths_by_area": {
+          "wifi": 1
+        }
+      },
+      {
+        "sha": "6c62c82c4010312c9ceab38d8a9576af101cceef",
+        "subject": "wifi: AirDrop follows the system's channel schedule, off Wi-Fi's radio",
+        "changed_paths_by_area": {
+          "wifi": 7
+        }
+      },
+      {
+        "sha": "6d61acd81ae16768d64a16d3b2b22bd046ae9ea7",
+        "subject": "ufs: deliver completions on threads of their own",
+        "changed_paths_by_area": {
+          "ufs": 4
+        }
+      },
+      {
+        "sha": "11e111c395ee5956727172b93c0a22a33b5ba5f5",
+        "subject": "ufs: turn on the device's WriteBooster",
+        "changed_paths_by_area": {
+          "ufs": 3
+        }
+      },
+      {
+        "sha": "5895e287470613c8a456d03501d0a97af3976bce",
+        "subject": "kernel: say who reset the tablet, from the power chip's own log",
+        "changed_paths_by_area": {
+          "docs-and-provenance": 2,
+          "out-of-scope-metadata": 4,
+          "reference-tooling": 1
+        }
+      },
+      {
+        "sha": "3027f2865152d646f13c5cee95958ff04949dfbf",
+        "subject": "usb: leave the power chip's reset log to the kernel",
+        "changed_paths_by_area": {
+          "board-and-pins": 1,
+          "usb": 4
+        }
+      },
+      {
+        "sha": "fb47694a300438899c5e001203c158c0c64b5e85",
+        "subject": "build: check the security hooks' types when the collection is linked",
+        "changed_paths_by_area": {
+          "reference-tooling": 4
+        }
+      },
+      {
+        "sha": "5cb08d17419e84ac6156480425824815cead17ef",
+        "subject": "kernel: accurate text recognition works again",
+        "changed_paths_by_area": {
+          "out-of-scope-metadata": 3
+        }
+      },
+      {
+        "sha": "67d2670026cc6d2dd5ff26192a2086e56dc747ad",
+        "subject": "kernel: the console's last lines outlive a reset no kernel path made",
+        "changed_paths_by_area": {
+          "out-of-scope-metadata": 4
+        }
+      },
+      {
+        "sha": "53bd3aeacd7606ec65bc8ec6670758798a313c35",
+        "subject": "pr-check: a thread may wait for work without a timeout",
+        "changed_paths_by_area": {
+          "reference-tooling": 2
+        }
+      },
+      {
+        "sha": "239f0fe48dd1a8e0e4a97b1ad2af68800ab1c7cd",
+        "subject": "usb: the VBUS/session override follows what is on the USB-C port",
+        "changed_paths_by_area": {
+          "power-and-usbc": 2,
+          "usb": 8
+        }
+      },
+      {
+        "sha": "806807bac5cf358ffb999017d699f15f761264f5",
+        "subject": "power: no contract error while the tablet supplies the port",
+        "changed_paths_by_area": {
+          "power-and-usbc": 2
+        }
+      },
+      {
+        "sha": "a0013b3df7914b7dd6a4c88262600c3f73fe853e",
+        "subject": "power: write the firmware's VBUS commands at once; charge by UCSI's direction",
+        "changed_paths_by_area": {
+          "board-and-pins": 1,
+          "power-and-usbc": 8,
+          "reference-tooling": 1
+        }
+      },
+      {
+        "sha": "34fcef158ed23570b7c8761306ffc762e99ab07e",
+        "subject": "power: end the charge session before a shutdown or restart",
+        "changed_paths_by_area": {
+          "power-and-usbc": 4
+        }
+      },
+      {
+        "sha": "60bc27ea6f83bd1d4903818d5ba973cd3e615360",
+        "subject": "usb: Apple's HID driver extension before the generic HID match",
+        "changed_paths_by_area": {
+          "usb": 1
+        }
+      },
+      {
+        "sha": "da957aeec1397d4844e959feb2d99f478fa55beb",
+        "subject": "dp: a lost answer during link training fails that rate, not the training",
+        "changed_paths_by_area": {
+          "display-port": 3
+        }
+      },
+      {
+        "sha": "c895f5c457fc502561156e0d6fe14ea903c39bc9",
+        "subject": "installer: the network can be changed before a release check",
+        "changed_paths_by_area": {
+          "docs-and-provenance": 2,
+          "out-of-scope-metadata": 4
+        }
+      },
+      {
+        "sha": "a9bddf1f4b7326411b3577da07ccaca32803186a",
+        "subject": "installer: back up abl and engineering_cdt beside the boot triplet",
+        "changed_paths_by_area": {
+          "docs-and-provenance": 2,
+          "out-of-scope-metadata": 5
+        }
+      },
+      {
+        "sha": "b3096760479fd9305dc744a40495b645475274ef",
+        "subject": "installer: resume a reinstall with its own saved menu",
+        "changed_paths_by_area": {
+          "out-of-scope-metadata": 2
+        }
+      },
+      {
+        "sha": "a2d3a8acf866e66d9855b9bba37a0691a3965526",
+        "subject": "installer: verify system disk metadata before advancing in-place assembly",
+        "changed_paths_by_area": {
+          "out-of-scope-metadata": 3,
+          "reference-tooling": 1
+        }
+      },
+      {
+        "sha": "0f8744683ff6abf8ad5e0dd0bcca82a70bd9d769",
+        "subject": "installer: clean up tmpfs work dirs and reuse same-macOS OTA downloads",
+        "changed_paths_by_area": {
+          "out-of-scope-metadata": 4,
+          "reference-tooling": 1
+        }
+      },
+      {
+        "sha": "d4a523b67c2371f464c3cb678e4c4930c904ecc2",
+        "subject": "installer: offer another network when the release check fails",
+        "changed_paths_by_area": {
+          "docs-and-provenance": 2,
+          "out-of-scope-metadata": 3
+        }
+      },
+      {
+        "sha": "33dc48b079b14cae0fbaed21758069d8c376000a",
+        "subject": "installer: one description of the partitions, and which slot Android is in",
+        "changed_paths_by_area": {
+          "docs-and-provenance": 2,
+          "out-of-scope-metadata": 11,
+          "reference-tooling": 1
+        }
+      },
+      {
+        "sha": "7b5734b8b78ac658241a6306eb44813981aaea3f",
+        "subject": "installer: one backup, complete once its record is written",
+        "changed_paths_by_area": {
+          "docs-and-provenance": 6,
+          "out-of-scope-metadata": 4
+        }
+      },
+      {
+        "sha": "883164175b92cae38b45f6962a2d31e7678ce837",
+        "subject": "installer: an installation leaves an Android that starts",
+        "changed_paths_by_area": {
+          "docs-and-provenance": 8,
+          "out-of-scope-metadata": 9
+        }
+      },
+      {
+        "sha": "2c8efa693832cbb644ebd4e8da49823a542c466f",
+        "subject": "installer: what a stage writes, and what a reinstall keeps",
+        "changed_paths_by_area": {
+          "out-of-scope-metadata": 4,
+          "reference-tooling": 1
+        }
+      },
+      {
+        "sha": "6f20045f8d2fa465d5243dac7564e894e8accda1",
+        "subject": "image: the system's preferences come from one table",
+        "changed_paths_by_area": {
+          "out-of-scope-metadata": 4,
+          "reference-tooling": 2
+        }
+      },
+      {
+        "sha": "ff054a798114b202e854e42ab50d45fc737119d2",
+        "subject": "notice: name the author of two contributions that came by upstream",
+        "changed_paths_by_area": {
+          "display-port": 1,
+          "docs-and-provenance": 1,
+          "out-of-scope-metadata": 1
+        }
+      },
+      {
+        "sha": "c5805e01108040e2f9c1493e1e437dfef8cd4b2f",
+        "subject": "docs: what to do when Migration Assistant keeps asking for a restart",
+        "changed_paths_by_area": {
+          "docs-and-provenance": 2
+        }
+      },
+      {
+        "sha": "1daefc5e80f79091a4d87b2f032ef9ef835234b3",
+        "subject": "installer: one trial boot for installations and updates",
+        "changed_paths_by_area": {
+          "docs-and-provenance": 2,
+          "out-of-scope-metadata": 1
+        }
+      },
+      {
+        "sha": "b29c776a55cd4c8026379e93a7960882b277db61",
+        "subject": "dp: give the test display two modes and a plug",
+        "changed_paths_by_area": {
+          "display-port": 9
+        }
+      },
+      {
+        "sha": "29240b18f7b24397d24eebccffcfc7662f98d986",
+        "subject": "dp: stop scanout before announcing a disconnect",
+        "changed_paths_by_area": {
+          "display-port": 2
+        }
+      },
+      {
+        "sha": "afffc36025014f36cceeb7fab31e6f22a4c39b13",
+        "subject": "display: an external mode change ends once the display runs in it",
+        "changed_paths_by_area": {
+          "display-composition": 1,
+          "display-port": 6
+        }
+      },
+      {
+        "sha": "527347ec72c673227ebb1e409caef2bd87e78da1",
+        "subject": "display: offer a refused frame again only when its reason passes",
+        "changed_paths_by_area": {
+          "display-composition": 5
+        }
+      },
+      {
+        "sha": "71ff7eb683bc84ba22bde5e2fa61e2a470dd2a4c",
+        "subject": "dp: read an EDID item by item",
+        "changed_paths_by_area": {
+          "display-port": 4
+        }
+      },
+      {
+        "sha": "b8dd03fd08424f04adb6c3b3fbf2d4f79dea6cef",
+        "subject": "display: program every swap the family queues",
+        "changed_paths_by_area": {
+          "display-composition": 2
+        }
+      },
+      {
+        "sha": "3d34a5daf55665987df024d56c9536fe59052219",
+        "subject": "display: restore VBL timestamps for IOMFB FrameInfo notifications",
+        "changed_paths_by_area": {
+          "display-composition": 1
+        }
+      },
+      {
+        "sha": "8adcd9662fd8acf0bc572e0d4f740c5ba4b5893e",
+        "subject": "boot: pass display scale in Boot_Video and clear screen before DarwinBoot",
+        "changed_paths_by_area": {
+          "out-of-scope-metadata": 6,
+          "reference-tooling": 2
+        }
+      },
+      {
+        "sha": "ab3cc32e14f61d0a6d3be242d4a472df92479e5a",
+        "subject": "display: leave the screen to XNU until the first frame",
+        "changed_paths_by_area": {
+          "display-composition": 5
+        }
+      },
+      {
+        "sha": "ab1b60ab0a56e40fef42873757a31089b62958e5",
+        "subject": "display: apply the True Tone and Night Shift matrix in linear light",
+        "changed_paths_by_area": {
+          "display-composition": 12,
+          "docs-and-provenance": 2
+        }
+      },
+      {
+        "sha": "fce57b5ddb011012a2b1cff62f71dfa3295db01e",
+        "subject": "display: a panel mode that is refused leaves nothing in the registers",
+        "changed_paths_by_area": {
+          "display-composition": 5
+        }
+      },
+      {
+        "sha": "365fcd74a976733e3254ee7bb736dc29089187b7",
+        "subject": "display: a panel that is asleep takes its new mode as it wakes",
+        "changed_paths_by_area": {
+          "display-composition": 3
+        }
+      },
+      {
+        "sha": "1afb1f97e1a09fcbd860c6da0e1c2bc864560e9a",
+        "subject": "power: a SoCCP image that hangs its own start is left alone next boot",
+        "changed_paths_by_area": {
+          "audio": 1,
+          "board-and-pins": 1,
+          "power-and-usbc": 1,
+          "usb": 1
+        }
+      },
+      {
+        "sha": "bb886b85a65f605029a6175b88dcc19a29043183",
+        "subject": "installer: each model of the board goes by its own name",
+        "changed_paths_by_area": {
+          "board-and-pins": 1,
+          "display-composition": 2,
+          "out-of-scope-metadata": 8,
+          "reference-tooling": 2
+        }
+      },
+      {
+        "sha": "292fbeccce2211fc42d32bde9c6d43f68ad249a2",
+        "subject": "osk: a modifier tapped twice is pressed twice",
+        "changed_paths_by_area": {
+          "input-and-sensors": 2
+        }
+      },
+      {
+        "sha": "5d7229a54befafdd4f37c872b8ac83462125d6b6",
+        "subject": "touch: the touch screen sleeps under a closed keyboard cover",
+        "changed_paths_by_area": {
+          "display-composition": 2,
+          "input-and-sensors": 1
+        }
+      },
+      {
+        "sha": "f5622223824700cae9069e023ca75560da193cf3",
+        "subject": "keyboard: a starting cover's keys and late frames no longer count wrong",
+        "changed_paths_by_area": {
+          "input-and-sensors": 6
+        }
+      },
+      {
+        "sha": "fe3b8042a2db45cd47290db3f3e84b2ada8d09dd",
+        "subject": "osk: one on-screen keyboard for the desktop and the locked screen",
+        "changed_paths_by_area": {
+          "docs-and-provenance": 4,
+          "input-and-sensors": 6,
+          "out-of-scope-metadata": 4,
+          "reference-tooling": 3
+        }
+      },
+      {
+        "sha": "ca2a842a7e95b34d5a38b721ca2fb94912dadadf",
+        "subject": "osk: the keyboard splits for two thumbs",
+        "changed_paths_by_area": {
+          "docs-and-provenance": 2,
+          "input-and-sensors": 3
+        }
+      },
+      {
+        "sha": "99d2b9a1c38a434be5ad628b9edae93be050b299",
+        "subject": "input: power and the volume key beside it take a screenshot",
+        "changed_paths_by_area": {
+          "board-and-pins": 1,
+          "docs-and-provenance": 2,
+          "input-and-sensors": 11,
+          "reference-tooling": 1
+        }
+      },
+      {
+        "sha": "191108ba0a40d8ef4b6da939aa29d71de9ed789f",
+        "subject": "pen-charger: the scan line follows the display",
+        "changed_paths_by_area": {
+          "input-and-sensors": 4
+        }
+      },
+      {
+        "sha": "3aa7924f2389f43c8e5011aae9dac7e1919c3486",
+        "subject": "keyboard: the attached cover's battery level, and no scan for a known cover",
+        "changed_paths_by_area": {
+          "docs-and-provenance": 4,
+          "input-and-sensors": 4,
+          "out-of-scope-metadata": 1
+        }
+      },
+      {
+        "sha": "9c7b9d6a6e612fe26d92a7ccda5ac9e6721b8c54",
+        "subject": "kernel: wake through the PDC when a key of the keyboard cover is pressed",
+        "changed_paths_by_area": {
+          "out-of-scope-metadata": 5,
+          "reference-tooling": 1
+        }
+      },
+      {
+        "sha": "0670e75cc655c6261a37c975cf20a836aeb85870",
+        "subject": "keyboard: keep a sleeping cover powered so that a key can wake the tablet",
+        "changed_paths_by_area": {
+          "input-and-sensors": 3,
+          "power-and-usbc": 3
+        }
+      },
+      {
+        "sha": "b1ba68ed1184aba1df7bfaf1a9f985404f209d5a",
+        "subject": "build: let a key of the keyboard cover end a sleep",
+        "changed_paths_by_area": {
+          "docs-and-provenance": 6,
+          "reference-tooling": 2
+        }
+      },
+      {
+        "sha": "65ccd093113c1e0a474a735bb6f8f29d8a122086",
+        "subject": "display: input ends the 30 Hz of a still picture",
+        "changed_paths_by_area": {
+          "display-composition": 3,
+          "input-and-sensors": 4
+        }
+      },
+      {
+        "sha": "313cbcadf8ce2152f8128bc23ef287633cdd4013",
+        "subject": "audio: a read-only tap of the microphone beside the HAL's client",
+        "changed_paths_by_area": {
+          "audio": 4,
+          "reference-tooling": 1
+        }
+      },
+      {
+        "sha": "6ce731f9e3119aa19ac75872ce34584ad8df0c9a",
+        "subject": "audio: \"Hey Siri\", with a HAL plug-in in the always-on processor's place",
+        "changed_paths_by_area": {
+          "audio": 6,
+          "board-and-pins": 1,
+          "docs-and-provenance": 4,
+          "out-of-scope-metadata": 1,
+          "reference-tooling": 3
+        }
+      },
+      {
+        "sha": "3b47a26e7951103e2ed6e8d33bb5f15270974c6d",
+        "subject": "gpu: a video keeps its low clock when the interface draws in between",
+        "changed_paths_by_area": {
+          "gpu-soc": 2
+        }
+      },
+      {
+        "sha": "67ddc545f1500a0e416f9f02e0585a38b0fc5bba",
+        "subject": "policy: Low Power Mode lets the GPU go to 607 MHz",
+        "changed_paths_by_area": {
+          "docs-and-provenance": 6,
+          "power-and-usbc": 3
+        }
+      },
+      {
+        "sha": "b371cdd38f9e59a06b6b9ff6277bf3a29d1b0c3c",
+        "subject": "display: compressed frames have ten bits a colour",
+        "changed_paths_by_area": {
+          "display-composition": 4
+        }
+      },
+      {
+        "sha": "7d9bf091d88f200efbf143bf8e887a005660f9f8",
+        "subject": "gop-shot: read a compressed frame's ten bits",
+        "changed_paths_by_area": {
+          "display-composition": 2
+        }
+      },
+      {
+        "sha": "287efc0b91c4467efebe640c30e385c12d47c537",
+        "subject": "docs: the comparison every release goes through",
+        "changed_paths_by_area": {
+          "docs-and-provenance": 2
+        }
+      },
+      {
+        "sha": "d6047cebe0b1a6c67625f7049b8ea8469be66189",
+        "subject": "kernel: start the CPUs one at a time",
+        "changed_paths_by_area": {
+          "out-of-scope-metadata": 3
+        }
+      },
+      {
+        "sha": "c457af4a146a926ff89837d91d87a1f9b753f421",
+        "subject": "gpu: the clock tells work, videos and animations apart",
+        "changed_paths_by_area": {
+          "gpu-soc": 6
+        }
+      },
+      {
+        "sha": "57b156f4061573cc9b0f89579052e925c0304062",
+        "subject": "release: 1.1.0",
+        "changed_paths_by_area": {
+          "board-and-pins": 1,
+          "docs-and-provenance": 3
+        }
+      },
+      {
+        "sha": "9e4321f128e8b0f7a559642815cc8a88e78ccbdc",
+        "subject": "docs: power is compared in what the tablet is used for",
+        "changed_paths_by_area": {
+          "docs-and-provenance": 2
+        }
+      },
+      {
+        "sha": "bbb9db780dce207d0d554fb6b605237aba616910",
+        "subject": "docs: the links to TurnipMetal follow its renamed documents",
+        "changed_paths_by_area": {
+          "docs-and-provenance": 8,
+          "reference-tooling": 2
+        }
+      },
+      {
+        "sha": "8ed68e31231446f45a7b70cc3523e67bff9c4104",
+        "subject": "docs: the 1.1.0 changelog says what changed in Bluetooth",
+        "changed_paths_by_area": {
+          "docs-and-provenance": 2
+        }
+      },
+      {
+        "sha": "7e6ee045c7da64aacc8f24fb7ec8e6a7ea2e34e0",
+        "subject": "build: a prebuilt kernel is linked without its headers",
+        "changed_paths_by_area": {
+          "reference-tooling": 2
+        }
+      }
+    ],
+    "changed_endpoint_paths": [
+      {
+        "path": "CHANGELOG.en.md",
+        "status": "M",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "CHANGELOG.md",
+        "status": "M",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "CONTRIBUTING.en.md",
+        "status": "M",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "CONTRIBUTING.md",
+        "status": "M",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "NOTICE",
+        "status": "M",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "README.en.md",
+        "status": "M",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "README.md",
+        "status": "M",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "VERSION",
+        "status": "M",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "boards/erhai/board.toml",
+        "status": "M",
+        "area": "board-and-pins"
+      },
+      {
+        "path": "boot/darwin/DarwinBundle.c",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "boot/darwin/DarwinBundle.h",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "boot/darwin/DarwinLoader.c",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "boot/darwin/DarwinLoader.inf",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "boot/darwin/tests/identity.c",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "boot/installer/device",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "boot/installer/init",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "boot/installer/ui/samples.jsonl",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "boot/installer/ui/test-protocol",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "boot/installer/ui/ui.c",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "docs/ARCHITECTURE.en.md",
+        "status": "M",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "docs/ARCHITECTURE.md",
+        "status": "M",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "docs/BUILD.en.md",
+        "status": "M",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "docs/BUILD.md",
+        "status": "M",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "docs/CAPABILITIES.en.md",
+        "status": "M",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "docs/CAPABILITIES.md",
+        "status": "M",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "docs/FAQ.en.md",
+        "status": "M",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "docs/FAQ.md",
+        "status": "M",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "docs/INSTALL.en.md",
+        "status": "M",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "docs/INSTALL.md",
+        "status": "M",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "docs/METAL.en.md",
+        "status": "M",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "docs/METAL.md",
+        "status": "M",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "docs/VOICE-TRIGGER.en.md",
+        "status": "A",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "docs/VOICE-TRIGGER.md",
+        "status": "A",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "drivers/board/erhai/keyboard/CoverAttach.h",
+        "status": "M",
+        "area": "input-and-sensors"
+      },
+      {
+        "path": "drivers/board/erhai/keyboard/ErhaiKeyboard.cpp",
+        "status": "M",
+        "area": "input-and-sensors"
+      },
+      {
+        "path": "drivers/board/erhai/keyboard/ErhaiKeyboard.json",
+        "status": "M",
+        "area": "input-and-sensors"
+      },
+      {
+        "path": "drivers/board/erhai/keyboard/KeyState.h",
+        "status": "M",
+        "area": "input-and-sensors"
+      },
+      {
+        "path": "drivers/board/erhai/keyboard/KeyboardUart.cpp",
+        "status": "M",
+        "area": "input-and-sensors"
+      },
+      {
+        "path": "drivers/board/erhai/keyboard/KeyboardUart.h",
+        "status": "M",
+        "area": "input-and-sensors"
+      },
+      {
+        "path": "drivers/board/erhai/keyboard/PogoProtocol.h",
+        "status": "M",
+        "area": "input-and-sensors"
+      },
+      {
+        "path": "drivers/board/erhai/keyboard/TrackpadMT.h",
+        "status": "M",
+        "area": "input-and-sensors"
+      },
+      {
+        "path": "drivers/board/erhai/keyboard/tests/cover-state.cpp",
+        "status": "M",
+        "area": "input-and-sensors"
+      },
+      {
+        "path": "drivers/board/erhai/keyboard/tests/native-trackpad.cpp",
+        "status": "M",
+        "area": "input-and-sensors"
+      },
+      {
+        "path": "drivers/board/erhai/pen-charger/Cps8601Regs.h",
+        "status": "M",
+        "area": "input-and-sensors"
+      },
+      {
+        "path": "drivers/board/erhai/pen-charger/ErhaiPenCharger.cpp",
+        "status": "M",
+        "area": "input-and-sensors"
+      },
+      {
+        "path": "drivers/board/erhai/pen-charger/PenChargerSession.h",
+        "status": "M",
+        "area": "input-and-sensors"
+      },
+      {
+        "path": "drivers/board/erhai/pen-charger/tests/pen_charger.cpp",
+        "status": "M",
+        "area": "input-and-sensors"
+      },
+      {
+        "path": "drivers/board/erhai/pump/ErhaiPump.cpp",
+        "status": "M",
+        "area": "power-and-usbc"
+      },
+      {
+        "path": "drivers/board/erhai/touch/ErhaiTouch.json",
+        "status": "M",
+        "area": "input-and-sensors"
+      },
+      {
+        "path": "drivers/board/erhai/touch/Nt36536.cpp",
+        "status": "M",
+        "area": "input-and-sensors"
+      },
+      {
+        "path": "drivers/common/crypto/ORIGIN.toml",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "drivers/common/include/Sm8750DisplayFollow.h",
+        "status": "M",
+        "area": "display-composition"
+      },
+      {
+        "path": "drivers/common/include/Sm8750DpClient.h",
+        "status": "M",
+        "area": "display-port"
+      },
+      {
+        "path": "drivers/common/include/Sm8750PowerContract.h",
+        "status": "M",
+        "area": "power-and-usbc"
+      },
+      {
+        "path": "drivers/common/include/tests/display_follow_host.cpp",
+        "status": "M",
+        "area": "display-composition"
+      },
+      {
+        "path": "drivers/common/policy/Sm8750Policy/Policy.h",
+        "status": "M",
+        "area": "power-and-usbc"
+      },
+      {
+        "path": "drivers/common/policy/Sm8750Policy/Sm8750Policy.cpp",
+        "status": "M",
+        "area": "power-and-usbc"
+      },
+      {
+        "path": "drivers/common/policy/Sm8750Policy/tests/policy_host.cpp",
+        "status": "M",
+        "area": "power-and-usbc"
+      },
+      {
+        "path": "drivers/soc/adsp/compile.py",
+        "status": "M",
+        "area": "audio"
+      },
+      {
+        "path": "drivers/soc/audio/CapturePipeline.cpp",
+        "status": "M",
+        "area": "audio"
+      },
+      {
+        "path": "drivers/soc/audio/Sm8750Audio/AudioInputTap.h",
+        "status": "A",
+        "area": "audio"
+      },
+      {
+        "path": "drivers/soc/audio/Sm8750Audio/README.md",
+        "status": "M",
+        "area": "audio"
+      },
+      {
+        "path": "drivers/soc/audio/Sm8750Audio/Sm8750AudioDevice.cpp",
+        "status": "M",
+        "area": "audio"
+      },
+      {
+        "path": "drivers/soc/audio/tests/input_tap.cpp",
+        "status": "A",
+        "area": "audio"
+      },
+      {
+        "path": "drivers/soc/audio/tests/output_volume.cpp",
+        "status": "M",
+        "area": "audio"
+      },
+      {
+        "path": "drivers/soc/bluetooth/BtBringup.h",
+        "status": "M",
+        "area": "bluetooth"
+      },
+      {
+        "path": "drivers/soc/bluetooth/ErhaiBtHciShim.h",
+        "status": "M",
+        "area": "bluetooth"
+      },
+      {
+        "path": "drivers/soc/bluetooth/ErhaiBtUartIrq.h",
+        "status": "M",
+        "area": "bluetooth"
+      },
+      {
+        "path": "drivers/soc/bluetooth/Sm8750Bluetooth.cpp",
+        "status": "M",
+        "area": "bluetooth"
+      },
+      {
+        "path": "drivers/soc/bluetooth/tests/bt_bringup_host.cpp",
+        "status": "M",
+        "area": "bluetooth"
+      },
+      {
+        "path": "drivers/soc/bluetooth/tests/hci_shim.cpp",
+        "status": "M",
+        "area": "bluetooth"
+      },
+      {
+        "path": "drivers/soc/bluetooth/tests/sleep_resume_host.cpp",
+        "status": "M",
+        "area": "bluetooth"
+      },
+      {
+        "path": "drivers/soc/bluetooth/tests/uart_irq.cpp",
+        "status": "M",
+        "area": "bluetooth"
+      },
+      {
+        "path": "drivers/soc/display/NativeGopDisplay/GopCompose.h",
+        "status": "M",
+        "area": "display-composition"
+      },
+      {
+        "path": "drivers/soc/display/NativeGopDisplay/GopExternal.h",
+        "status": "M",
+        "area": "display-composition"
+      },
+      {
+        "path": "drivers/soc/display/NativeGopDisplay/NativeGopDisplay.cpp",
+        "status": "M",
+        "area": "display-composition"
+      },
+      {
+        "path": "drivers/soc/display/NativeGopDisplay/UPSTREAM",
+        "status": "M",
+        "area": "display-composition"
+      },
+      {
+        "path": "drivers/soc/display/NativeGopDisplay/tests/gop_host.cpp",
+        "status": "M",
+        "area": "display-composition"
+      },
+      {
+        "path": "drivers/soc/display/Sm8750Dpu/DpuCold.h",
+        "status": "M",
+        "area": "display-composition"
+      },
+      {
+        "path": "drivers/soc/display/Sm8750Dpu/DpuFlip.cpp",
+        "status": "M",
+        "area": "display-composition"
+      },
+      {
+        "path": "drivers/soc/display/Sm8750Dpu/DpuFlip.h",
+        "status": "M",
+        "area": "display-composition"
+      },
+      {
+        "path": "drivers/soc/display/Sm8750Dpu/DpuFlipKernel.h",
+        "status": "M",
+        "area": "display-composition"
+      },
+      {
+        "path": "drivers/soc/display/Sm8750Dpu/DpuHw.h",
+        "status": "M",
+        "area": "display-composition"
+      },
+      {
+        "path": "drivers/soc/display/Sm8750Dpu/DpuNightShift.h",
+        "status": "M",
+        "area": "display-composition"
+      },
+      {
+        "path": "drivers/soc/display/Sm8750Dpu/DpuPcc.h",
+        "status": "M",
+        "area": "display-composition"
+      },
+      {
+        "path": "drivers/soc/display/Sm8750Dpu/DpuSlices.cpp",
+        "status": "M",
+        "area": "display-composition"
+      },
+      {
+        "path": "drivers/soc/display/Sm8750Dpu/DpuSlices.h",
+        "status": "M",
+        "area": "display-composition"
+      },
+      {
+        "path": "drivers/soc/display/Sm8750Dpu/DpuTiming.h",
+        "status": "M",
+        "area": "display-composition"
+      },
+      {
+        "path": "drivers/soc/display/Sm8750Dpu/DpuUbwc.h",
+        "status": "M",
+        "area": "display-composition"
+      },
+      {
+        "path": "drivers/soc/display/Sm8750Dpu/DpuUcsc.h",
+        "status": "A",
+        "area": "display-composition"
+      },
+      {
+        "path": "drivers/soc/display/Sm8750Dpu/README.md",
+        "status": "M",
+        "area": "display-composition"
+      },
+      {
+        "path": "drivers/soc/display/Sm8750Dpu/Sm8750DpuFlipClient.h",
+        "status": "M",
+        "area": "display-composition"
+      },
+      {
+        "path": "drivers/soc/display/Sm8750Dpu/UPSTREAM",
+        "status": "M",
+        "area": "display-composition"
+      },
+      {
+        "path": "drivers/soc/display/Sm8750Dpu/tests/dpu_flip_host.cpp",
+        "status": "M",
+        "area": "display-composition"
+      },
+      {
+        "path": "drivers/soc/display/Sm8750Dpu/tests/dpu_model.h",
+        "status": "M",
+        "area": "display-composition"
+      },
+      {
+        "path": "drivers/soc/display/Sm8750Dpu/tests/dpu_pcc_host.cpp",
+        "status": "M",
+        "area": "display-composition"
+      },
+      {
+        "path": "drivers/soc/display/Sm8750Dpu/tests/dpu_refresh_host.cpp",
+        "status": "M",
+        "area": "display-composition"
+      },
+      {
+        "path": "drivers/soc/display/Sm8750Dpu/tests/panel_writes.cpp",
+        "status": "M",
+        "area": "display-composition"
+      },
+      {
+        "path": "drivers/soc/display/dpu/board-header.py",
+        "status": "M",
+        "area": "display-composition"
+      },
+      {
+        "path": "drivers/soc/display/tests/cold-path.cpp",
+        "status": "M",
+        "area": "display-composition"
+      },
+      {
+        "path": "drivers/soc/dp/DpEdid.h",
+        "status": "M",
+        "area": "display-port"
+      },
+      {
+        "path": "drivers/soc/dp/DpHotplug.h",
+        "status": "M",
+        "area": "display-port"
+      },
+      {
+        "path": "drivers/soc/dp/DpLinkTrain.h",
+        "status": "M",
+        "area": "display-port"
+      },
+      {
+        "path": "drivers/soc/dp/DpOutput.h",
+        "status": "M",
+        "area": "display-port"
+      },
+      {
+        "path": "drivers/soc/dp/DpSource.h",
+        "status": "M",
+        "area": "display-port"
+      },
+      {
+        "path": "drivers/soc/dp/DpTestSink.h",
+        "status": "A",
+        "area": "display-port"
+      },
+      {
+        "path": "drivers/soc/dp/README.en.md",
+        "status": "M",
+        "area": "display-port"
+      },
+      {
+        "path": "drivers/soc/dp/README.md",
+        "status": "M",
+        "area": "display-port"
+      },
+      {
+        "path": "drivers/soc/dp/Sm8750Dp.cpp",
+        "status": "M",
+        "area": "display-port"
+      },
+      {
+        "path": "drivers/soc/dp/tests/DpHandoffModel.h",
+        "status": "M",
+        "area": "display-port"
+      },
+      {
+        "path": "drivers/soc/dp/tests/dp_d0_host.cpp",
+        "status": "M",
+        "area": "display-port"
+      },
+      {
+        "path": "drivers/soc/dp/tests/dp_d6_handoff_host.cpp",
+        "status": "M",
+        "area": "display-port"
+      },
+      {
+        "path": "drivers/soc/dp/tests/dp_edid_aux_stress_host.cpp",
+        "status": "M",
+        "area": "display-port"
+      },
+      {
+        "path": "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Dcvs.cpp",
+        "status": "M",
+        "area": "gpu-soc"
+      },
+      {
+        "path": "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Dcvs.h",
+        "status": "M",
+        "area": "gpu-soc"
+      },
+      {
+        "path": "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Gmu.cpp",
+        "status": "M",
+        "area": "gpu-soc"
+      },
+      {
+        "path": "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Gmu.h",
+        "status": "M",
+        "area": "gpu-soc"
+      },
+      {
+        "path": "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Governor.h",
+        "status": "M",
+        "area": "gpu-soc"
+      },
+      {
+        "path": "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Irq.cpp",
+        "status": "M",
+        "area": "gpu-soc"
+      },
+      {
+        "path": "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Regs.h",
+        "status": "M",
+        "area": "gpu-soc"
+      },
+      {
+        "path": "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Smmu.cpp",
+        "status": "M",
+        "area": "gpu-soc"
+      },
+      {
+        "path": "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Smmu.h",
+        "status": "M",
+        "area": "gpu-soc"
+      },
+      {
+        "path": "drivers/soc/gpu/Sm8750Gpu/adreno830/Adreno830Start.cpp",
+        "status": "M",
+        "area": "gpu-soc"
+      },
+      {
+        "path": "drivers/soc/gpu/Sm8750Gpu/adreno830/NativeAdrenoRing.cpp",
+        "status": "M",
+        "area": "gpu-soc"
+      },
+      {
+        "path": "drivers/soc/gpu/Sm8750Gpu/adreno830/tests/A830SmmuModel.h",
+        "status": "M",
+        "area": "gpu-soc"
+      },
+      {
+        "path": "drivers/soc/gpu/Sm8750Gpu/adreno830/tests/GpuMachine.h",
+        "status": "M",
+        "area": "gpu-soc"
+      },
+      {
+        "path": "drivers/soc/gpu/Sm8750Gpu/adreno830/tests/test_a830gmu.cpp",
+        "status": "M",
+        "area": "gpu-soc"
+      },
+      {
+        "path": "drivers/soc/gpu/Sm8750Gpu/adreno830/tests/test_a830irq.cpp",
+        "status": "M",
+        "area": "gpu-soc"
+      },
+      {
+        "path": "drivers/soc/gpu/Sm8750Gpu/adreno830/tests/test_a830smmu.cpp",
+        "status": "M",
+        "area": "gpu-soc"
+      },
+      {
+        "path": "drivers/soc/gpu/Sm8750Gpu/board/Sm8750Gpu.cpp",
+        "status": "M",
+        "area": "gpu-soc"
+      },
+      {
+        "path": "drivers/soc/gpu/tests/GpuDesk.h",
+        "status": "M",
+        "area": "gpu-soc"
+      },
+      {
+        "path": "drivers/soc/gpu/tests/a830-rings.cpp",
+        "status": "M",
+        "area": "gpu-soc"
+      },
+      {
+        "path": "drivers/soc/gpu/tests/opp-policy.cpp",
+        "status": "M",
+        "area": "gpu-soc"
+      },
+      {
+        "path": "drivers/soc/input/ErhaiButtons/Buttons.h",
+        "status": "M",
+        "area": "input-and-sensors"
+      },
+      {
+        "path": "drivers/soc/input/ErhaiButtons/ErhaiButtons.cpp",
+        "status": "M",
+        "area": "input-and-sensors"
+      },
+      {
+        "path": "drivers/soc/input/ErhaiButtons/KeyCombo.h",
+        "status": "A",
+        "area": "input-and-sensors"
+      },
+      {
+        "path": "drivers/soc/input/ErhaiButtons/tests/buttons_host.cpp",
+        "status": "M",
+        "area": "input-and-sensors"
+      },
+      {
+        "path": "drivers/soc/power/ChargeFacts.h",
+        "status": "M",
+        "area": "power-and-usbc"
+      },
+      {
+        "path": "drivers/soc/power/ChargeLevers.h",
+        "status": "M",
+        "area": "power-and-usbc"
+      },
+      {
+        "path": "drivers/soc/power/ChargeModel.h",
+        "status": "M",
+        "area": "power-and-usbc"
+      },
+      {
+        "path": "drivers/soc/power/ErhaiPower.cpp",
+        "status": "M",
+        "area": "power-and-usbc"
+      },
+      {
+        "path": "drivers/soc/power/OtgSource.h",
+        "status": "A",
+        "area": "power-and-usbc"
+      },
+      {
+        "path": "drivers/soc/power/PumpLink.h",
+        "status": "M",
+        "area": "power-and-usbc"
+      },
+      {
+        "path": "drivers/soc/power/Sm8750Power/ChargeContract.h",
+        "status": "M",
+        "area": "power-and-usbc"
+      },
+      {
+        "path": "drivers/soc/power/Sm8750Power/Sm8750Adsp.cpp",
+        "status": "M",
+        "area": "power-and-usbc"
+      },
+      {
+        "path": "drivers/soc/power/Sm8750Power/tests/contract_host.cpp",
+        "status": "M",
+        "area": "power-and-usbc"
+      },
+      {
+        "path": "drivers/soc/power/UsbcWake.h",
+        "status": "M",
+        "area": "power-and-usbc"
+      },
+      {
+        "path": "drivers/soc/power/tests/charge.cpp",
+        "status": "M",
+        "area": "power-and-usbc"
+      },
+      {
+        "path": "drivers/soc/power/tests/otg.cpp",
+        "status": "A",
+        "area": "power-and-usbc"
+      },
+      {
+        "path": "drivers/soc/power/tests/wired/WiredSim.h",
+        "status": "M",
+        "area": "power-and-usbc"
+      },
+      {
+        "path": "drivers/soc/sensors/Sm8750Rotate/README.md",
+        "status": "M",
+        "area": "input-and-sensors"
+      },
+      {
+        "path": "drivers/soc/sensors/Sm8750Rotate/daemon/sm8750-rotated.m",
+        "status": "M",
+        "area": "input-and-sensors"
+      },
+      {
+        "path": "drivers/soc/ufs/NativeUfs.cpp",
+        "status": "M",
+        "area": "ufs"
+      },
+      {
+        "path": "drivers/soc/ufs/UfsAsyncQueue.h",
+        "status": "M",
+        "area": "ufs"
+      },
+      {
+        "path": "drivers/soc/ufs/UfsReset.h",
+        "status": "M",
+        "area": "ufs"
+      },
+      {
+        "path": "drivers/soc/ufs/tests/async_queue.cpp",
+        "status": "M",
+        "area": "ufs"
+      },
+      {
+        "path": "drivers/soc/ufs/tests/auto_hibern8.cpp",
+        "status": "M",
+        "area": "ufs"
+      },
+      {
+        "path": "drivers/soc/ufs/tests/reset.cpp",
+        "status": "M",
+        "area": "ufs"
+      },
+      {
+        "path": "drivers/soc/usb/Sm8750Dwc3/Dwc3Gadget.h",
+        "status": "M",
+        "area": "usb"
+      },
+      {
+        "path": "drivers/soc/usb/Sm8750Dwc3/README.md",
+        "status": "M",
+        "area": "usb"
+      },
+      {
+        "path": "drivers/soc/usb/Sm8750Dwc3/Sm8750Dwc3.cpp",
+        "status": "M",
+        "area": "usb"
+      },
+      {
+        "path": "drivers/soc/usb/Sm8750Dwc3/UsbCold.h",
+        "status": "M",
+        "area": "usb"
+      },
+      {
+        "path": "drivers/soc/usb/Sm8750Dwc3/tests/usb_cold_host.cpp",
+        "status": "M",
+        "area": "usb"
+      },
+      {
+        "path": "drivers/soc/usb/Sm8750Dwc3/tests/usb_gadget_host.cpp",
+        "status": "M",
+        "area": "usb"
+      },
+      {
+        "path": "drivers/soc/usb/host/Sm8750UsbHost/HostTrace.h",
+        "status": "M",
+        "area": "usb"
+      },
+      {
+        "path": "drivers/soc/usb/host/Sm8750UsbHost/Sm8750UsbHost.cpp",
+        "status": "M",
+        "area": "usb"
+      },
+      {
+        "path": "drivers/soc/usb/host/Sm8750UsbHost/UsbHostHw.h",
+        "status": "M",
+        "area": "usb"
+      },
+      {
+        "path": "drivers/soc/usb/host/Sm8750UsbHost/XhciHost.h",
+        "status": "M",
+        "area": "usb"
+      },
+      {
+        "path": "drivers/soc/usb/host/Sm8750UsbHost/tests/xhcihost_host.cpp",
+        "status": "M",
+        "area": "usb"
+      },
+      {
+        "path": "drivers/soc/usb/host/Sm8750UsbHostStackA2.json",
+        "status": "M",
+        "area": "usb"
+      },
+      {
+        "path": "drivers/soc/usb/host/board-header.py",
+        "status": "M",
+        "area": "usb"
+      },
+      {
+        "path": "drivers/soc/usb/host/tests/host_session.cpp",
+        "status": "M",
+        "area": "usb"
+      },
+      {
+        "path": "drivers/soc/usb/host/tests/host_trace.cpp",
+        "status": "M",
+        "area": "usb"
+      },
+      {
+        "path": "drivers/soc/usb/host/tests/lpm_ucsi.cpp",
+        "status": "M",
+        "area": "usb"
+      },
+      {
+        "path": "drivers/soc/wifi/Sm8750AirLink/Sm8750AirLinkInterface.cpp",
+        "status": "M",
+        "area": "wifi"
+      },
+      {
+        "path": "drivers/soc/wifi/Sm8750AirLink/Sm8750AirLinkState.h",
+        "status": "M",
+        "area": "wifi"
+      },
+      {
+        "path": "drivers/soc/wifi/Sm8750AirLink/tests/airlink_state_host.cpp",
+        "status": "M",
+        "area": "wifi"
+      },
+      {
+        "path": "drivers/soc/wifi/Sm8750Wifi/Sm8750Wifi.cpp",
+        "status": "M",
+        "area": "wifi"
+      },
+      {
+        "path": "drivers/soc/wifi/Sm8750Wifi/Sm8750Wifi80211.h",
+        "status": "M",
+        "area": "wifi"
+      },
+      {
+        "path": "drivers/soc/wifi/Sm8750Wifi/WifiApple80211.h",
+        "status": "M",
+        "area": "wifi"
+      },
+      {
+        "path": "drivers/soc/wifi/Sm8750Wifi/WifiAwdlBridge.h",
+        "status": "M",
+        "area": "wifi"
+      },
+      {
+        "path": "drivers/soc/wifi/Sm8750Wifi/WifiDp.h",
+        "status": "M",
+        "area": "wifi"
+      },
+      {
+        "path": "drivers/soc/wifi/Sm8750Wifi/tests/apple80211_host.cpp",
+        "status": "M",
+        "area": "wifi"
+      },
+      {
+        "path": "drivers/soc/wifi/Sm8750Wifi/tests/awdl_bridge_host.cpp",
+        "status": "M",
+        "area": "wifi"
+      },
+      {
+        "path": "drivers/soc/wifi/Sm8750Wifi/tests/dp_host.cpp",
+        "status": "M",
+        "area": "wifi"
+      },
+      {
+        "path": "drivers/soc/wifi/include/Sm8750WifiRadio.h",
+        "status": "M",
+        "area": "wifi"
+      },
+      {
+        "path": "image/build_volumes.py",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "image/disabled-jobs",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "image/macos_release.py",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "image/project-links.sh",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "image/seed_settings.py",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "image/system-settings",
+        "status": "A",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "image/system_disk.py",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "kernel/config/desktop-kc-keep.txt",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "kernel/patches/xnu-12377.121.6/local/arm64-check-a-program-s-signed-pointers-without-trapping.patch",
+        "status": "A",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "kernel/patches/xnu-12377.121.6/local/arm64-check-a-program-s-signed-pointers-without-trapping.patch.license",
+        "status": "A",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "kernel/patches/xnu-12377.121.6/local/arm64-invalidate-TLB-ranges-with-one-instruction.patch",
+        "status": "A",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "kernel/patches/xnu-12377.121.6/local/arm64-invalidate-TLB-ranges-with-one-instruction.patch.license",
+        "status": "A",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "kernel/patches/xnu-12377.121.6/local/arm64-keep-the-panic-string-and-the-console-before-it-across.patch",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "kernel/patches/xnu-12377.121.6/local/arm64-print-what-a-CPU-that-stops-taking-interrupts-was-doin.patch",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "kernel/patches/xnu-12377.121.6/local/arm64-say-who-reset-the-tablet-from-the-PMIC-s-own-log.patch",
+        "status": "A",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "kernel/patches/xnu-12377.121.6/local/arm64-say-who-reset-the-tablet-from-the-PMIC-s-own-log.patch.license",
+        "status": "A",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "kernel/patches/xnu-12377.121.6/local/arm64-start-the-CPUs-one-at-a-time.patch",
+        "status": "A",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "kernel/patches/xnu-12377.121.6/local/arm64-start-the-CPUs-one-at-a-time.patch.license",
+        "status": "A",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "kernel/patches/xnu-12377.121.6/local/arm64-wake-the-reader-of-the-ramoops-console-ring.patch",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "kernel/patches/xnu-12377.121.6/local/arm64-wake-when-a-key-of-the-keyboard-cover-is-pressed.patch",
+        "status": "A",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "kernel/patches/xnu-12377.121.6/local/arm64-wake-when-a-key-of-the-keyboard-cover-is-pressed.patch.license",
+        "status": "A",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "kernel/patches/xnu-12377.121.6/local/mac-the-Darwin-26-service-port-derive-check.patch",
+        "status": "A",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "kernel/patches/xnu-12377.121.6/local/mac-the-Darwin-26-service-port-derive-check.patch.license",
+        "status": "A",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "kernel/patches/xnu-12377.121.6/local/pmrd-external-power-ends-the-low-battery-condition.patch",
+        "status": "A",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "kernel/patches/xnu-12377.121.6/local/pmrd-external-power-ends-the-low-battery-condition.patch.license",
+        "status": "A",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "kernel/patches/xnu-12377.121.6/local/sysctl-tell-text-recognition-that-this-is-a-virtual-machine.patch",
+        "status": "A",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "kernel/patches/xnu-12377.121.6/local/sysctl-tell-text-recognition-that-this-is-a-virtual-machine.patch.license",
+        "status": "A",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "kernel/patches/xnu-12377.121.6/local/vm-log-a-compressed-page-that-does-not-decode.patch",
+        "status": "A",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "kernel/patches/xnu-12377.121.6/local/vm-log-a-compressed-page-that-does-not-decode.patch.license",
+        "status": "A",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "kernel/patches/xnu-12377.121.6/local/vm-write-the-cache-back-when-many-pages-stop-being-cacheable.patch",
+        "status": "A",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "kernel/patches/xnu-12377.121.6/local/vm-write-the-cache-back-when-many-pages-stop-being-cacheable.patch.license",
+        "status": "A",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "kernel/patches/xnu-12377.121.6/series",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "pins/turnipmetal.lock.toml",
+        "status": "M",
+        "area": "board-and-pins"
+      },
+      {
+        "path": "tests/build/test_board_dir.py",
+        "status": "M",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "tests/build/test_build_cache.py",
+        "status": "M",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "tests/build/test_kc_hooks.py",
+        "status": "A",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "tests/host-tests.toml",
+        "status": "M",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "tests/image/test_project_links.py",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "tests/image/test_seed_settings.py",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "tests/image/test_tablet_assembly.py",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "tests/installer/test_install.py",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "tests/installer/test_slots.py",
+        "status": "A",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "tests/installer/test_tablet.py",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "tests/installer/test_transport.py",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "tests/kernel/test_panic_record.c",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "tests/kernel/test_pdc_wake.c",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "tests/kernel/test_pm_wake_and_cancel.c",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "tests/kernel/test_pmic_log.c",
+        "status": "A",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "tests/tools/test_pr_check.py",
+        "status": "M",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "tools/boot-build-kc.py",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "tools/boot-stage-darwin.py",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "tools/build",
+        "status": "M",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "tools/build-support/desktop.py",
+        "status": "M",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "tools/build-support/drivers.py",
+        "status": "M",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "tools/build-support/kc/kc-hooks.py",
+        "status": "A",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "tools/build-support/tablet.py",
+        "status": "M",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "tools/build-support/utilities.py",
+        "status": "M",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "tools/installer-build",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "tools/installer/layout.py",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "tools/installer/main.py",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "tools/installer/setup_server.py",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "tools/installer/slots.py",
+        "status": "A",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "tools/installer/tablet.py",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "tools/installer/transport.py",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "tools/pr-check",
+        "status": "M",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "userland/aop-audio-plugin/AopRingBuffer.h",
+        "status": "A",
+        "area": "audio"
+      },
+      {
+        "path": "userland/aop-audio-plugin/ErhaiAOPAudioPlugin.m",
+        "status": "A",
+        "area": "audio"
+      },
+      {
+        "path": "userland/aop-audio-plugin/PlatformClient.h",
+        "status": "A",
+        "area": "audio"
+      },
+      {
+        "path": "userland/aop-audio-plugin/build.py",
+        "status": "A",
+        "area": "audio"
+      },
+      {
+        "path": "userland/aop-audio-plugin/tests/aop_ring_host.c",
+        "status": "A",
+        "area": "audio"
+      },
+      {
+        "path": "userland/aop-audio-plugin/tests/platform_client.c",
+        "status": "A",
+        "area": "audio"
+      },
+      {
+        "path": "userland/bench/BatteryTemperature.h",
+        "status": "A",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "userland/bench/README.en.md",
+        "status": "M",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "userland/bench/README.md",
+        "status": "M",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "userland/bench/erhai-bench.c",
+        "status": "M",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "userland/bench/tests/test_bench_host.c",
+        "status": "M",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "userland/cover/entitlements.plist",
+        "status": "M",
+        "area": "out-of-scope-metadata"
+      },
+      {
+        "path": "userland/cover/erhai-cover.m",
+        "status": "M",
+        "area": "input-and-sensors"
+      },
+      {
+        "path": "userland/gop-shot/Decompress.m",
+        "status": "M",
+        "area": "display-composition"
+      },
+      {
+        "path": "userland/gop-shot/GopShot.h",
+        "status": "M",
+        "area": "display-composition"
+      },
+      {
+        "path": "userland/osk/OskPolicy.h",
+        "status": "M",
+        "area": "input-and-sensors"
+      },
+      {
+        "path": "userland/osk/ScreenshotKeys.h",
+        "status": "A",
+        "area": "input-and-sensors"
+      },
+      {
+        "path": "userland/osk/TouchKeyboard.m",
+        "status": "M",
+        "area": "input-and-sensors"
+      },
+      {
+        "path": "userland/osk/TouchKeys.h",
+        "status": "M",
+        "area": "input-and-sensors"
+      },
+      {
+        "path": "userland/osk/build.py",
+        "status": "M",
+        "area": "input-and-sensors"
+      },
+      {
+        "path": "userland/osk/erhai-osk.m",
+        "status": "M",
+        "area": "input-and-sensors"
+      },
+      {
+        "path": "userland/osk/org.erhai.touchkeyboard.plist",
+        "status": "A",
+        "area": "input-and-sensors"
+      },
+      {
+        "path": "userland/osk/tests/osk_policy.cpp",
+        "status": "M",
+        "area": "input-and-sensors"
+      },
+      {
+        "path": "userland/osk/tests/touch_keys.cpp",
+        "status": "M",
+        "area": "input-and-sensors"
+      }
+    ]
+  },
+  "turnipmetal": {
+    "base": "20f51840c8c2849e208c6e60def9065c5ec51d14",
+    "target": "39d81f482b9b9487c342f113470ca6cd59a47a90",
+    "commit_count": 32,
+    "changed_endpoint_path_count": 100,
+    "area_counts": {
+      "air-compiler": 13,
+      "docs-and-provenance": 25,
+      "mesa": 17,
+      "metal-runtime-and-pixel-contract": 15,
+      "reference-tooling": 30
+    },
+    "commits": [
+      {
+        "sha": "863cf340c258dd731765f3b79533c4fcbecdc8fc",
+        "subject": "docs: the driver passes 360 conformance cases",
+        "changed_paths_by_area": {
+          "docs-and-provenance": 4
+        }
+      },
+      {
+        "sha": "9800a18bd7751120d14d04333ea1735c7b4d87b3",
+        "subject": "docs: the front page opens in Chinese",
+        "changed_paths_by_area": {
+          "docs-and-provenance": 3
+        }
+      },
+      {
+        "sha": "49e45f857c9bebd2d9587f30dd1f632e32763c64",
+        "subject": "docs: the documents are named as in the main repository",
+        "changed_paths_by_area": {
+          "docs-and-provenance": 17,
+          "reference-tooling": 1
+        }
+      },
+      {
+        "sha": "c35951b8c3da639da73e462207cbd0da9e099158",
+        "subject": "bench: metal-bench compares two drivers",
+        "changed_paths_by_area": {
+          "docs-and-provenance": 2,
+          "reference-tooling": 4
+        }
+      },
+      {
+        "sha": "ef78c3635fea0957b187b750ac0f136547130393",
+        "subject": "tools: the main repository's rules, checks and templates",
+        "changed_paths_by_area": {
+          "docs-and-provenance": 4,
+          "reference-tooling": 9
+        }
+      },
+      {
+        "sha": "947a1c796e1ee91ba28270e6281beddd90cdb341",
+        "subject": "docs: a version and a changelog",
+        "changed_paths_by_area": {
+          "docs-and-provenance": 4
+        }
+      },
+      {
+        "sha": "8bf43b3e26c638cefc23ae27c4b706320e30ee96",
+        "subject": "tests: check the shared multiplyAdd shader exactly once",
+        "changed_paths_by_area": {
+          "reference-tooling": 3
+        }
+      },
+      {
+        "sha": "771e7d3363e193e3d16ce9ca43d64ad881031af9",
+        "subject": "docs: NOTICE names AetherMetal, which three patches are based on",
+        "changed_paths_by_area": {
+          "docs-and-provenance": 1
+        }
+      },
+      {
+        "sha": "5e69cbcb31dba54c945bc9890ed1836fbc5807dd",
+        "subject": "tests: select compiler and backend checks for shared inputs",
+        "changed_paths_by_area": {
+          "reference-tooling": 2
+        }
+      },
+      {
+        "sha": "bfbdd3eb2d703ceb770dbf5789e8f5832b566d00",
+        "subject": "tests: let active callbacks finish when taking manual control",
+        "changed_paths_by_area": {
+          "reference-tooling": 3
+        }
+      },
+      {
+        "sha": "c4e384803ec248868a5ab697decb841e5d7571be",
+        "subject": "driver: avoid temporary retains on cached hazard lookups",
+        "changed_paths_by_area": {
+          "metal-runtime-and-pixel-contract": 1
+        }
+      },
+      {
+        "sha": "e90ed470b1f5ddc71897ca6e5eda2665e38ec751",
+        "subject": "compiler: accept texture samples that end at the LOD or bias",
+        "changed_paths_by_area": {
+          "air-compiler": 1,
+          "reference-tooling": 1
+        }
+      },
+      {
+        "sha": "8cf834d2ea814e59fc836ed82cc240804343ef82",
+        "subject": "compiler: preserve negative zero in round for half and float",
+        "changed_paths_by_area": {
+          "air-compiler": 1,
+          "reference-tooling": 1
+        }
+      },
+      {
+        "sha": "6f804adbe76d1197f6913250a88c1ae7a7df1911",
+        "subject": "compiler: distinguish bfloat arithmetic and comparisons from half",
+        "changed_paths_by_area": {
+          "air-compiler": 1,
+          "reference-tooling": 1
+        }
+      },
+      {
+        "sha": "54e1b305bc944b1d26e370d2a2580fd157e71c71",
+        "subject": "compiler: compute half remainders without rounding the product to half",
+        "changed_paths_by_area": {
+          "air-compiler": 4,
+          "docs-and-provenance": 2,
+          "reference-tooling": 1
+        }
+      },
+      {
+        "sha": "f3900ef3272042c3171f9ff51883919331447e5b",
+        "subject": "compiler: widen bfloat in one place and round it in one",
+        "changed_paths_by_area": {
+          "air-compiler": 6,
+          "reference-tooling": 2
+        }
+      },
+      {
+        "sha": "4c5b0aab5dc64a9be891ad0295f8831d707ba66f",
+        "subject": "tests: check that a bfloat multiply-add rounds in its own format",
+        "changed_paths_by_area": {
+          "reference-tooling": 1
+        }
+      },
+      {
+        "sha": "8f98dd929900479c14ead6ef0d9635aa201a8e65",
+        "subject": "compiler: LLVM's atomic instructions, through the same code as Metal's",
+        "changed_paths_by_area": {
+          "air-compiler": 6,
+          "reference-tooling": 1
+        }
+      },
+      {
+        "sha": "e492e032f432b4a3c9b82a8ee4860a5892fbb0a7",
+        "subject": "compiler: fill memory of a length that only the function knows",
+        "changed_paths_by_area": {
+          "air-compiler": 3,
+          "reference-tooling": 1
+        }
+      },
+      {
+        "sha": "45a9f31ad42f4b5b40da6ad9811bad38fe123987",
+        "subject": "mesa: an address out of loops is looked at once, not after each replacement",
+        "changed_paths_by_area": {
+          "mesa": 3,
+          "reference-tooling": 1
+        }
+      },
+      {
+        "sha": "c81d26c4175bfe849bfc520973f54c265e85407f",
+        "subject": "mesa: the bounds of values in loops build on those that are known",
+        "changed_paths_by_area": {
+          "mesa": 3,
+          "reference-tooling": 1
+        }
+      },
+      {
+        "sha": "af1d4647f20ac2355d86063f589250eace3db623",
+        "subject": "mesa: values within a live-in of the spiller say what they are",
+        "changed_paths_by_area": {
+          "mesa": 3
+        }
+      },
+      {
+        "sha": "531f2113e128ad62f1cfe910aebcefc5a6ff9151",
+        "subject": "mesa: the spiller frees what blocks recorded when it was read",
+        "changed_paths_by_area": {
+          "mesa": 3
+        }
+      },
+      {
+        "sha": "7588e360fb2c9f24478a74c6baaa825f271126da",
+        "subject": "mesa: the last step of ir3 keeps one state for each block, not two",
+        "changed_paths_by_area": {
+          "mesa": 3
+        }
+      },
+      {
+        "sha": "9987c190b04858d152090fa9d7f066a31a85fe7d",
+        "subject": "mesa: scheduling frees the graph of each block",
+        "changed_paths_by_area": {
+          "mesa": 3
+        }
+      },
+      {
+        "sha": "b5cd711358b509408127825d26edabba6540ffd9",
+        "subject": "mesa: an if without an else no longer makes ir3 start over",
+        "changed_paths_by_area": {
+          "mesa": 3,
+          "reference-tooling": 1
+        }
+      },
+      {
+        "sha": "43e672916f1dfe32d30b163c8880217f54741fbb",
+        "subject": "mesa: keep private copies shared across device fences",
+        "changed_paths_by_area": {
+          "mesa": 3,
+          "reference-tooling": 1
+        }
+      },
+      {
+        "sha": "f976ea00d109c7e4907436921d8c19aae2511073",
+        "subject": "tests: copy only the serialized NIR in the compiler lab",
+        "changed_paths_by_area": {
+          "reference-tooling": 2
+        }
+      },
+      {
+        "sha": "1742d13b3c60e24b8de0e1f117b74b914a2fe15b",
+        "subject": "compiler: a line in the system's log for each function it refuses",
+        "changed_paths_by_area": {
+          "air-compiler": 5,
+          "docs-and-provenance": 2,
+          "reference-tooling": 2
+        }
+      },
+      {
+        "sha": "ade33df5b56ad145a64df4a7e13c2f2c9304c161",
+        "subject": "driver: a frame is presented from the queue's thread, after the commit",
+        "changed_paths_by_area": {
+          "metal-runtime-and-pixel-contract": 3,
+          "reference-tooling": 1
+        }
+      },
+      {
+        "sha": "5a74bacf245355744dcac9abbd8e92332e4bd87e",
+        "subject": "driver: the compositor's frames have ten bits a colour",
+        "changed_paths_by_area": {
+          "docs-and-provenance": 2,
+          "metal-runtime-and-pixel-contract": 11,
+          "reference-tooling": 2
+        }
+      },
+      {
+        "sha": "39d81f482b9b9487c342f113470ca6cd59a47a90",
+        "subject": "release: 1.1.0",
+        "changed_paths_by_area": {
+          "docs-and-provenance": 3
+        }
+      }
+    ],
+    "changed_endpoint_paths": [
+      {
+        "path": ".github/ISSUE_TEMPLATE/bug_report.yml",
+        "status": "A",
+        "area": "reference-tooling"
+      },
+      {
+        "path": ".github/ISSUE_TEMPLATE/config.yml",
+        "status": "A",
+        "area": "reference-tooling"
+      },
+      {
+        "path": ".github/ISSUE_TEMPLATE/design.yml",
+        "status": "A",
+        "area": "reference-tooling"
+      },
+      {
+        "path": ".github/ISSUE_TEMPLATE/feature_request.yml",
+        "status": "A",
+        "area": "reference-tooling"
+      },
+      {
+        "path": ".github/pull_request_template.md",
+        "status": "A",
+        "area": "reference-tooling"
+      },
+      {
+        "path": ".github/pull_request_template.md.license",
+        "status": "A",
+        "area": "reference-tooling"
+      },
+      {
+        "path": ".github/workflows/pr-check.yml",
+        "status": "A",
+        "area": "reference-tooling"
+      },
+      {
+        "path": ".github/workflows/test.yml",
+        "status": "D",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "AGENTS.md",
+        "status": "A",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "CHANGELOG.en.md",
+        "status": "A",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "CHANGELOG.md",
+        "status": "A",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "CLAUDE.md",
+        "status": "A",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "CONTRIBUTING.en.md",
+        "status": "A",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "CONTRIBUTING.md",
+        "status": "M",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "CONTRIBUTING.zh-CN.md",
+        "status": "D",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "NOTICE",
+        "status": "M",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "README.en.md",
+        "status": "A",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "README.md",
+        "status": "M",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "README.zh-CN.md",
+        "status": "D",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "SurfacePixels.h",
+        "status": "M",
+        "area": "metal-runtime-and-pixel-contract"
+      },
+      {
+        "path": "VERSION",
+        "status": "A",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "VERSION.license",
+        "status": "A",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "bench/Benchmark.mm",
+        "status": "M",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "bench/Compare.h",
+        "status": "A",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "compiler/air.cpp",
+        "status": "M",
+        "area": "air-compiler"
+      },
+      {
+        "path": "compiler/air.h",
+        "status": "M",
+        "area": "air-compiler"
+      },
+      {
+        "path": "compiler/builtins.cpp",
+        "status": "M",
+        "area": "air-compiler"
+      },
+      {
+        "path": "compiler/builtins.h",
+        "status": "M",
+        "area": "air-compiler"
+      },
+      {
+        "path": "compiler/compiler.cpp",
+        "status": "M",
+        "area": "air-compiler"
+      },
+      {
+        "path": "compiler/compiler.h",
+        "status": "M",
+        "area": "air-compiler"
+      },
+      {
+        "path": "compiler/memory.cpp",
+        "status": "M",
+        "area": "air-compiler"
+      },
+      {
+        "path": "compiler/plugin.cpp",
+        "status": "M",
+        "area": "air-compiler"
+      },
+      {
+        "path": "compiler/precise.cpp",
+        "status": "M",
+        "area": "air-compiler"
+      },
+      {
+        "path": "compiler/precise.h",
+        "status": "M",
+        "area": "air-compiler"
+      },
+      {
+        "path": "compiler/texture.cpp",
+        "status": "M",
+        "area": "air-compiler"
+      },
+      {
+        "path": "compiler/translator.cpp",
+        "status": "M",
+        "area": "air-compiler"
+      },
+      {
+        "path": "compiler/translator.h",
+        "status": "M",
+        "area": "air-compiler"
+      },
+      {
+        "path": "docs/ARCHITECTURE.en.md",
+        "status": "A",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "docs/ARCHITECTURE.md",
+        "status": "M",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "docs/ARCHITECTURE.zh-CN.md",
+        "status": "D",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "docs/BUILDING.en.md",
+        "status": "A",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "docs/BUILDING.md",
+        "status": "M",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "docs/BUILDING.zh-CN.md",
+        "status": "D",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "docs/PORTING.en.md",
+        "status": "A",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "docs/PORTING.md",
+        "status": "M",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "docs/PORTING.zh-CN.md",
+        "status": "D",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "docs/TESTING.en.md",
+        "status": "A",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "docs/TESTING.md",
+        "status": "M",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "docs/TESTING.zh-CN.md",
+        "status": "D",
+        "area": "docs-and-provenance"
+      },
+      {
+        "path": "driver/CommandBuffer.h",
+        "status": "M",
+        "area": "metal-runtime-and-pixel-contract"
+      },
+      {
+        "path": "driver/CommandBuffer.mm",
+        "status": "M",
+        "area": "metal-runtime-and-pixel-contract"
+      },
+      {
+        "path": "driver/Draws.h",
+        "status": "M",
+        "area": "metal-runtime-and-pixel-contract"
+      },
+      {
+        "path": "driver/Draws.mm",
+        "status": "M",
+        "area": "metal-runtime-and-pixel-contract"
+      },
+      {
+        "path": "driver/Hazards.h",
+        "status": "M",
+        "area": "metal-runtime-and-pixel-contract"
+      },
+      {
+        "path": "driver/Pipeline.h",
+        "status": "M",
+        "area": "metal-runtime-and-pixel-contract"
+      },
+      {
+        "path": "driver/Pipeline.mm",
+        "status": "M",
+        "area": "metal-runtime-and-pixel-contract"
+      },
+      {
+        "path": "driver/Queue.mm",
+        "status": "M",
+        "area": "metal-runtime-and-pixel-contract"
+      },
+      {
+        "path": "driver/RenderPass.h",
+        "status": "M",
+        "area": "metal-runtime-and-pixel-contract"
+      },
+      {
+        "path": "driver/RenderPass.mm",
+        "status": "M",
+        "area": "metal-runtime-and-pixel-contract"
+      },
+      {
+        "path": "driver/Texture+Bytes.mm",
+        "status": "M",
+        "area": "metal-runtime-and-pixel-contract"
+      },
+      {
+        "path": "driver/Texture.h",
+        "status": "M",
+        "area": "metal-runtime-and-pixel-contract"
+      },
+      {
+        "path": "driver/Texture.mm",
+        "status": "M",
+        "area": "metal-runtime-and-pixel-contract"
+      },
+      {
+        "path": "driver/Transfers.mm",
+        "status": "M",
+        "area": "metal-runtime-and-pixel-contract"
+      },
+      {
+        "path": "mesa/0060-nir-search-Keep-the-known-low-zero-bits-when-an-inst.patch",
+        "status": "A",
+        "area": "mesa"
+      },
+      {
+        "path": "mesa/0060-nir-search-Keep-the-known-low-zero-bits-when-an-inst.patch.license",
+        "status": "A",
+        "area": "mesa"
+      },
+      {
+        "path": "mesa/0061-nir-range_analysis-Stop-at-phis-whose-result-is-know.patch",
+        "status": "A",
+        "area": "mesa"
+      },
+      {
+        "path": "mesa/0061-nir-range_analysis-Stop-at-phis-whose-result-is-know.patch.license",
+        "status": "A",
+        "area": "mesa"
+      },
+      {
+        "path": "mesa/0062-ir3-spill-Set-the-flags-of-values-within-a-live-in.patch",
+        "status": "A",
+        "area": "mesa"
+      },
+      {
+        "path": "mesa/0062-ir3-spill-Set-the-flags-of-values-within-a-live-in.patch.license",
+        "status": "A",
+        "area": "mesa"
+      },
+      {
+        "path": "mesa/0063-ir3-spill-Free-what-a-block-recorded-with-its-last-s.patch",
+        "status": "A",
+        "area": "mesa"
+      },
+      {
+        "path": "mesa/0063-ir3-spill-Free-what-a-block-recorded-with-its-last-s.patch.license",
+        "status": "A",
+        "area": "mesa"
+      },
+      {
+        "path": "mesa/0064-ir3-legalize-Keep-one-state-for-each-block.patch",
+        "status": "A",
+        "area": "mesa"
+      },
+      {
+        "path": "mesa/0064-ir3-legalize-Keep-one-state-for-each-block.patch.license",
+        "status": "A",
+        "area": "mesa"
+      },
+      {
+        "path": "mesa/0065-ir3-postsched-Free-the-graph-of-a-block-with-the-blo.patch",
+        "status": "A",
+        "area": "mesa"
+      },
+      {
+        "path": "mesa/0065-ir3-postsched-Free-the-graph-of-a-block-with-the-blo.patch.license",
+        "status": "A",
+        "area": "mesa"
+      },
+      {
+        "path": "mesa/0066-ir3-legalize-Go-on-when-opt_jump-removed-a-block.patch",
+        "status": "A",
+        "area": "mesa"
+      },
+      {
+        "path": "mesa/0066-ir3-legalize-Go-on-when-opt_jump-removed-a-block.patch.license",
+        "status": "A",
+        "area": "mesa"
+      },
+      {
+        "path": "mesa/0067-nir-copy_prop_vars-Skip-unrelated-arrays-at-barriers.patch",
+        "status": "A",
+        "area": "mesa"
+      },
+      {
+        "path": "mesa/0067-nir-copy_prop_vars-Skip-unrelated-arrays-at-barriers.patch.license",
+        "status": "A",
+        "area": "mesa"
+      },
+      {
+        "path": "mesa/series",
+        "status": "M",
+        "area": "mesa"
+      },
+      {
+        "path": "tests/backend/backend_test.cpp",
+        "status": "M",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "tests/build_trees.py",
+        "status": "M",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "tests/compare.cpp",
+        "status": "A",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "tests/compiler/air.py",
+        "status": "M",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "tests/compiler/lab.py",
+        "status": "M",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "tests/compiler/test_atomics.py",
+        "status": "A",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "tests/compiler/test_builtins.py",
+        "status": "M",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "tests/compiler/test_memory.py",
+        "status": "M",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "tests/compiler/test_plugin.py",
+        "status": "A",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "tests/compiler/test_stages.py",
+        "status": "M",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "tests/compiler/translate.cpp",
+        "status": "M",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "tests/conformance/cases/CommandBuffers.mm",
+        "status": "M",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "tests/conformance/cases/Surfaces.mm",
+        "status": "M",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "tests/conformance/host/check_shaders.py",
+        "status": "M",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "tests/conformance/host/test_check_shaders.py",
+        "status": "A",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "tests/host-tests.toml",
+        "status": "M",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "tests/kernel/HostSched.cpp",
+        "status": "M",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "tests/kernel/HostSched.h",
+        "status": "M",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "tests/kernel/sparse-memory.cpp",
+        "status": "M",
+        "area": "reference-tooling"
+      },
+      {
+        "path": "tools/pr-check",
+        "status": "A",
+        "area": "reference-tooling"
+      }
+    ]
+  }
+}
