@@ -120,6 +120,9 @@ def inventory(path):
 def exercise(out, system, *, legacy=True):
     verify_upstream(system)
     out.mkdir()
+    # The ordinary power lane must also produce and verify the FC ADSP caller overlay.
+    sp.run([sys.executable,'-B',str(HERE.parent/'adsp/stage.py'),'--system',str(system),
+            '--out',str(out/'adsp-source')],check=True)
     for label in ('prior','candidate'):
         stage(out/label,prior=(label=='prior'))
     old,new=inventory(out/'prior'),inventory(out/'candidate')
