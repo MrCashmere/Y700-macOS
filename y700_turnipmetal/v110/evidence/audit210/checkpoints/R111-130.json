@@ -1,0 +1,251 @@
+{
+  "scope": "preliminary generated FC display stage, not a completed global gate",
+  "source_baseline": "5d015be2c6bcbdfe6b213845c3de729773d7c4ee",
+  "group_result_sha256": "959e03f165e85432529fa7096d20e7892dfebf90b78f318cbed0174c011bdc37",
+  "summary": {
+    "scope": "generated TB322FC external-display portable headers; Linux host only; no target links, hardware access or device verification",
+    "stage_receipt_sha256": "22bb146933dcee881f3f131e11f5121479f902b0b100641d97c6002a1e4ea1ea",
+    "dependencies": {
+      "dp/drivers/soc/display/NativeGopDisplay/GopCompose.h": "810336d2789f131cc60ae4f4d283aaaecd54bd1ab4e16156d8303b9bc051bed9",
+      "dp/drivers/soc/display/NativeGopDisplay/DisplayCopy.h": "8e12d2ccea0ae05d899c1bd660bf4282c261947b5694a94c80f138aa1be8a9f9",
+      "dp/drivers/soc/display/NativeGopDisplay/DpExt.h": "27a39ce0f30d8fd25ec08b798103429ebd8741945c39c5651bcd9de520380bc4"
+    },
+    "probe_sha256": "79709143d57d7f7c07180119524d2f3d810fe69c782f8287db452b90fb6dc58f",
+    "compiler": "c++ (Debian 14.2.0-19) 14.2.0",
+    "compiler_target": "x86_64-linux-gnu",
+    "flags": [
+      "-std=c++20",
+      "-O1",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-fsanitize=address,undefined",
+      "-fno-sanitize-recover=all",
+      "-DY700_TURNIP_DP=1",
+      "-no-pie",
+      "-fno-pie"
+    ],
+    "rounds": [
+      {
+        "id": 111,
+        "title": "255 分母的全域整数最近舍入",
+        "source": "display/dp/drivers/soc/display/NativeGopDisplay/GopCompose.h::mul255",
+        "cases": "0..255 的全部因子对",
+        "oracle": "独立整数除法 (a*b+127)/255",
+        "checks": 65536,
+        "mismatches": 0,
+        "status": "PASS",
+        "log_sha256": "2e7fa3deea0bf0c530977b5a533c184783ca3ff3b8ed2367b822b4fcd463b205"
+      },
+      {
+        "id": 112,
+        "title": "透明层在不透明像素上的颜色通道舍入",
+        "source": "display/dp/drivers/soc/display/NativeGopDisplay/GopCompose.h::blendOver",
+        "cases": "全256个alpha值，每值128组独立确定性RGB；含透明和全不透明端点",
+        "oracle": "逐通道有理数混合、最近整数；不测试硬件光标",
+        "checks": 32768,
+        "mismatches": 0,
+        "status": "PASS",
+        "log_sha256": "69d710b08f70ec760222500cd3160a8c094f46753d7197f1b006a416a00e3c19"
+      },
+      {
+        "id": 113,
+        "title": "IEEE binary16 输入到8bit亮度",
+        "source": "display/dp/drivers/soc/display/NativeGopDisplay/GopCompose.h::halfToByte",
+        "cases": "全部65536种位模式，含次正规、无穷、NaN、负零",
+        "oracle": "独立 long double ldexp 解指数和四舍五入，负数/NaN钳制为0",
+        "checks": 65536,
+        "mismatches": 0,
+        "status": "PASS",
+        "log_sha256": "2e7fa3deea0bf0c530977b5a533c184783ca3ff3b8ed2367b822b4fcd463b205"
+      },
+      {
+        "id": 114,
+        "title": "扩展范围 b3a8 的三颜色通道次序及原地转换",
+        "source": "display/dp/drivers/soc/display/NativeGopDisplay/GopCompose.h::convertSpan",
+        "cases": "1024个代码，三通道互异排列并比较独立输出/原地输出",
+        "oracle": "384..894线性映射及独立位字段解码",
+        "checks": 2048,
+        "mismatches": 0,
+        "status": "PASS",
+        "log_sha256": "c3b36dedfb2ac041c24de8d98ee5b18fed3ba8e61af2b685b1dfefad20454af5"
+      },
+      {
+        "id": 115,
+        "title": "末行实际字节范围及无符号溢出边界",
+        "source": "display/dp/drivers/soc/display/NativeGopDisplay/GopCompose.h::surfaceRowsFit",
+        "cases": "长度、偏移、步幅、行大小及高度的9^5组，包括UINT64_MAX与空高",
+        "oracle": "128位乘法和分步加法覆盖最末实际可见字节；不分配任何超大缓冲区",
+        "checks": 59049,
+        "mismatches": 0,
+        "status": "PASS",
+        "log_sha256": "8395d8f38389fd41042e6315dcd1b879456dee1ed27cc7a76808c50ab187d49a"
+      },
+      {
+        "id": 116,
+        "title": "相交矩形按像素定义的裁剪",
+        "source": "display/dp/drivers/soc/display/NativeGopDisplay/GopCompose.h::intersect",
+        "cases": "正负坐标、空矩形及不同边长度与固定区域相交",
+        "oracle": "独立整数像素成员关系，两区域同时包含时才出现",
+        "checks": 176400,
+        "mismatches": 0,
+        "status": "PASS",
+        "log_sha256": "b04e037c68e0c36db38acc98c31e2555963f52c6633a0b33427eefe9f2ed490c"
+      },
+      {
+        "id": 117,
+        "title": "光标glyph无效范围必须回退",
+        "source": "display/dp/drivers/soc/display/NativeGopDisplay/GopCompose.h::glyphRect",
+        "cases": "越界起点、零面积、超过表面尺寸、错误hotspot及可裁剪尺寸",
+        "oracle": "按可见范围验证hotspot，合法为裁剪glyph，否则整个surface",
+        "checks": 11520,
+        "mismatches": 0,
+        "status": "PASS",
+        "log_sha256": "e61328fe36dfb9852cd74f939da4b9d59f21300960703c2353518f22e15001ba"
+      },
+      {
+        "id": 118,
+        "title": "旧/新光标损伤覆盖与分离区域",
+        "source": "display/dp/drivers/soc/display/NativeGopDisplay/GopCompose.h::cursorDamage",
+        "cases": "屏内移动、多种面积及空光标；枚举像素",
+        "oracle": "所有旧与新区域必须被覆盖；拆分成两个区域时不得多写像素",
+        "checks": 1730912,
+        "mismatches": 0,
+        "status": "PASS",
+        "log_sha256": "a6ba08ec868ea2f7eef22aabfc6fb1b7215d360dd2c77dae04350c5e238c2caf"
+      },
+      {
+        "id": 119,
+        "title": "脏区域报告的已知性与面板交界",
+        "source": "display/dp/drivers/soc/display/NativeGopDisplay/GopCompose.h::dirtyRegion",
+        "cases": "原生1904×3040、坐标/长度边界65535/65536/65537，报告位开关",
+        "oracle": "独立有效范围、交界面积和坐标",
+        "checks": 1494,
+        "mismatches": 0,
+        "status": "PASS",
+        "log_sha256": "85266d8c0ecf92d09ee441320085b43227ab701aae0d3aeeefef8e91205e7d75"
+      },
+      {
+        "id": 120,
+        "title": "实际三段逐行合成：基面缩小、光标离屏及混合",
+        "source": "display/dp/drivers/soc/display/NativeGopDisplay/GopCompose.h::composeRow",
+        "cases": "带行填充的13×7基面、5×4光标、15×10面板；多位置与子行，哨兵",
+        "oracle": "逐像素独立选择底层或黑色，再按透明度混合；未写区不变",
+        "checks": 52500,
+        "mismatches": 0,
+        "status": "PASS",
+        "log_sha256": "e3e35a8a4df1085b1c62d409c6f618899a5f9d0d1046b0648483eb655c761811"
+      },
+      {
+        "id": 121,
+        "title": "四层提交对surface引用增退账本",
+        "source": "display/dp/drivers/soc/display/NativeGopDisplay/GopCompose.h::applySwap",
+        "cases": "全部16种mask，每层旧/新指针各三个选择（含空）",
+        "oracle": "独立按层计算最终引用、是否新增或退回引用；同引用不重复计数",
+        "checks": 1259712,
+        "mismatches": 0,
+        "status": "PASS",
+        "log_sha256": "2436b619c09650346c65a37efc47a01cab29f6ef6da35c8cb05b8735f06cefa5"
+      },
+      {
+        "id": 122,
+        "title": "损伤序号间断一次性消费及32bit回绕",
+        "source": "display/dp/drivers/soc/display/NativeGopDisplay/GopCompose.h::SwapSequence",
+        "cases": "三种起点，全部256种八次连续/跳序",
+        "oracle": "独立前序+1判断，gap首次置位，take后必须被清除",
+        "checks": 12288,
+        "mismatches": 0,
+        "status": "PASS",
+        "log_sha256": "efdd990f82d205a3a95f032cfee4995752cfd97b28deed2b5b045d1c59b5d25e"
+      },
+      {
+        "id": 123,
+        "title": "损伤审计随机点的排除区域与配额",
+        "source": "display/dp/drivers/soc/display/NativeGopDisplay/GopCompose.h::auditPoints",
+        "cases": "包含1×1、1904×3040，多种配额与覆盖区域，确定种子",
+        "oracle": "边界及排除集合逐点判断；无排除区必须达到配额",
+        "checks": 6276,
+        "mismatches": 0,
+        "status": "PASS",
+        "log_sha256": "34182d3c5a58e75d90edcf86c6afbd63aa5b88961839a452ab35c7d1f428b5b5"
+      },
+      {
+        "id": 124,
+        "title": "刷新不得抢占尚未绘制的普通交换工作",
+        "source": "display/dp/drivers/soc/display/NativeGopDisplay/GopCompose.h::offer",
+        "cases": "1024种十次普通/刷新顺序",
+        "oracle": "独立状态：首次接纳、刷新遇普通丢弃、其他合并；被替换serial精确回报",
+        "checks": 20480,
+        "mismatches": 0,
+        "status": "PASS",
+        "log_sha256": "3a06cd5b15607564ec0f72d9b7a7860c59a625ea8ceb8f5601e855f0a7fdf4e5"
+      },
+      {
+        "id": 125,
+        "title": "合并等待工作仍覆盖双方未绘制损伤",
+        "source": "display/dp/drivers/soc/display/NativeGopDisplay/GopCompose.h::mergeJobs",
+        "cases": "三种kind全组合，全部frameAll与overlayChanged组合",
+        "oracle": "独立较大kind、最新serial以及每像素损伤覆盖",
+        "checks": 5544,
+        "mismatches": 0,
+        "status": "PASS",
+        "log_sha256": "1903496d9de3c2c77c72678963cfee023078059839be4ed7a29db0efa75ca843"
+      },
+      {
+        "id": 126,
+        "title": "延迟提交与被读引用的回收时序",
+        "source": "display/dp/drivers/soc/display/NativeGopDisplay/GopCompose.h::admitSwap",
+        "cases": "三种defer，是否读、是否刷新、是否有工作、是否释放读者引用",
+        "oracle": "独立按完成规则算等待serial、停止刷新及槽占用；不模拟线程调度",
+        "checks": 96,
+        "mismatches": 0,
+        "status": "PASS",
+        "log_sha256": "39ececc1ca7693c9f78fc9f39edf2582aa7c1803b1286e5e54ed0f66b7016b05"
+      },
+      {
+        "id": 127,
+        "title": "延迟完成队列绕环后仍按序返回并保存元数据",
+        "source": "display/dp/drivers/soc/display/NativeGopDisplay/GopCompose.h::InFlight",
+        "cases": "5槽队列在32组1000次确定事件中反复装入/退回并跨索引边界",
+        "oracle": "独立std::deque记录和完成serial门槛；校验ID、起始时间、容量和空状态",
+        "checks": 106647,
+        "mismatches": 0,
+        "status": "PASS",
+        "log_sha256": "8982e0004db1b2eef903b4e401f665513bcd32a8bd8db9b9fc2bae6b2514e673"
+      },
+      {
+        "id": 128,
+        "title": "层0关停后再出现必须进行完整合成",
+        "source": "display/dp/drivers/soc/display/NativeGopDisplay/GopCompose.h::Pipeline::swapJob",
+        "cases": "512条8步序列，普通显隐、脏区域允许开关",
+        "oracle": "独立记录是否曾关闭、刷新倒计时、工作content/serial计数",
+        "checks": 14080,
+        "mismatches": 0,
+        "status": "PASS",
+        "log_sha256": "6fd4c7208f6877a95fdd3c02d350f058c0eb32e5f803e979e27214558eead8cc"
+      },
+      {
+        "id": 129,
+        "title": "拒绝非法行写入后不得修改目标缓冲区",
+        "source": "display/dp/drivers/soc/display/NativeGopDisplay/DisplayCopy.h::writeRow",
+        "cases": "合法640×480、非法矩形边界及行坐标；仅执行被拒绝组",
+        "oracle": "独立矩形与目标边界，拒绝后完整缓冲区字节不变",
+        "checks": 568,
+        "mismatches": 0,
+        "status": "PASS",
+        "log_sha256": "0b2860e06d78f3b485f4c68c66c89428488839253708cb8bb015cc026773709b"
+      },
+      {
+        "id": 130,
+        "title": "RGB565快速存储路径的非对齐与尾像素",
+        "source": "display/dp/drivers/soc/display/NativeGopDisplay/DisplayCopy.h::store565",
+        "cases": "16种目标偏移、8种源偏移、长度0..40",
+        "oracle": "独立逐通道量化、LE字节写入及前后哨兵；不调用硬件",
+        "checks": 5248,
+        "mismatches": 0,
+        "status": "PASS",
+        "log_sha256": "e9293e6a1c6ceb5be8ec79840d7219e64549228db1b3d45c80d562ea79b41c11"
+      }
+    ]
+  }
+}
