@@ -87,7 +87,17 @@ int main(){
         }
     }
     for(U v:{0u,0x80000000u,0xbf000000u,0xbeffffffu,0x7f800000u,0xff800000u})run_round(v,32);
-    std::cout<<"{\"round_cases\":"<<folds<<",\"bfloat_cast_cases\":"<<bfcasts<<",\"bfloat_remainder_cases\":"<<bfrem
+    // Both bit-adjacent neighbors of representable binary32 half-integers, beyond sparse random sampling.
+    uint64_t midStart=folds,oldMid=old_fail,badMid=bad;
+    auto midpoint=[&](unsigned k){
+        U at=raw(float(k)+0.5f,32);
+        for(U mag:{at-1,at,at+1})for(U sign:{0u,0x80000000u})run_round(mag|sign,32);
+    };
+    for(unsigned k=0;k<1024;++k)midpoint(k);
+    for(unsigned e=10;e<=22;++e){unsigned edge=1u<<e;for(unsigned k:{edge-1,edge,edge+1})midpoint(k);}
+    std::cout<<"{\"midpoint_cases\":"<<folds-midStart<<",\"midpoint_old_mismatches\":"<<old_fail-oldMid
+             <<",\"midpoint_candidate_mismatches\":"<<bad-badMid<<","
+             <<"\"round_cases\":"<<folds<<",\"bfloat_cast_cases\":"<<bfcasts<<",\"bfloat_remainder_cases\":"<<bfrem
              <<",\"half_remainder_cases\":"<<halves<<",\"baseline_round_failures\":"<<old_fail<<",\"candidate_failures\":"<<bad<<"}\n";
     return bad || !old_fail;
 }

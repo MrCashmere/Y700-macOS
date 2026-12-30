@@ -11,7 +11,7 @@ SRC=HERE/'probe.cpp'
 # Each case uses only the listed transitive local headers, pinned byte for byte.
 CASES={
  3:('display/dp/drivers/soc/dp','DpLinkTrain.h',{'DpLinkTrain.h':'5c66063acd6f446e3310c602f54aa59a2c75f73fa2d13d3a4b8f03bfeab1d531','DpEdid.h':'55cce76e2eb505d7e0e4e01eab2163d4da4ce3cc0add23754f515b6fea9f0ead','DpPort.h':'6127208dd59e8fa7e4f7d9d5b26de8d656fdeffedc86b678b9fa2a33c1802f71','DpHw.h':'4cde6ac5f02fe215774f355cfde35bbcd4890156f6e092e34f9a3667fe861990','Wcd9390.h':'8fcd1be515ea9edf750ae2dd8bdb43b4823cb88a25cdf1e360939b90aaa6bcd5'},'out.validSymbolsDenominator = tuDenominator;', 'out.validSymbolsDenominator = tuDenominator + 1;',1),
- 4:('formats10-host-only','Layout.h',{'Layout.h':'970b68fcb8c86a75b3e227b53f0e133c470bea86d964b283faaebc5a78e0be98','SurfacePixels.h':'5c26b46faf4d4eeaa64c8fe8e3e30971a2ac5223f2a957801bfb8cce5ca73680'},'- 2*seamSamples*h*4','- 0*seamSamples*h*4',1),
+ 4:('display/color','Layout.h',{'Layout.h':'970b68fcb8c86a75b3e227b53f0e133c470bea86d964b283faaebc5a78e0be98','SurfacePixels.h':'5c26b46faf4d4eeaa64c8fe8e3e30971a2ac5223f2a957801bfb8cce5ca73680'},'- 2*seamSamples*h*4','- 0*seamSamples*h*4',1),
  5:('fc8-user-driver/driver','Hazards.h',{'Hazards.h':'118e2091c685ec3cf9084185bc95eff976154e8f685714c8183c57c1e13547a1'},'if (writes) forEachBit(state.readers','if (false && writes) forEachBit(state.readers',1),
  7:('power/candidate','ChargeContract.h',{'ChargeContract.h':'a46c4137c068a258cc4274f5541e92a9363326b8b95a6078d9ed02a34c8f2e9e'},'<= SM8750_CONTRACT_FRESH_MS;','< SM8750_CONTRACT_FRESH_MS;',2),
  8:('storage/source/y700-macos/drivers/soc/ufs','UfsAsyncQueue.h',{'UfsAsyncQueue.h':'07dd6066822d20a9ae20ea169b6b08780eea4893b95d248faa1111c69809ae20'},'if (busy > peak) peak = busy;', 'if (busy > peak) peak = busy - 1;',1),
@@ -53,9 +53,29 @@ def main():
     ref={'commit':host.git(ROOT,'rev-parse','HEAD'),'tree':host.git(ROOT,'rev-parse','HEAD^{tree}')}
     base=host.receipt(stage/'verification.json',ref)
     res={'schema':1,'downstream':ref,'source_inputs':base['source_inputs'],'toolchain':base['toolchain'],'full_v3_sha256':sha((stage/'verification.json').read_bytes()),'probe_sha256':sha(SRC.read_bytes()),'device_or_target':'NOT RUN','rounds':{}}
+    # Read only logs that the independent full receipt verifier just matched to this Git tree.
+    def lane(name):return json.loads((stage/(name+'.log')).read_text())
+    def metric(num,source,population,checks,bad,negative,label):
+        if checks<=0 or bad!=0 or negative<=0:raise ValueError('failed or missing behavior evidence for '+str(num))
+        res['rounds'][num]={'lane':source,'log_sha256':base['lanes'][source]['log_sha256'],'population':population,
+                            'candidate':{'checks':checks,'mismatches':bad},'comparison':{'kind':label,'mismatches':negative}}
+    w=lane('fc-wifi-scan-lifecycle');au=lane('fc-capture-gain');o=lane('fc-volume-orientation');g=lane('compiler-cohort')
+    for n,k in ((1,'terminal'),(2,'wrap')):
+        metric(n,'fc-wifi-scan-lifecycle',k,w['after'][k+'_checks'],w['after'][k+'_mismatches'],
+               w['historical_c475cf2'][k+'_mismatches'],'actual c475cf2 generated FC preimage')
+    metric(6,'fc-capture-gain','changing gain during a partial FIFO read',au['after']['transition_checks'],au['after']['transition_mismatches'],
+           au['before']['transition_mismatches'],'historical FC pre-gain path, not a new c475cf2 regression')
+    metric(9,'fc-volume-orientation','long acknowledgment-loss sequences',o['long_events'],o['long_candidate_mismatches'],
+           o['long_legacy_mismatches'],'historical fixed-orientation mapping, not a new c475cf2 regression')
+    metric(10,'compiler-cohort','binary32 half-integers and adjacent values',g['midpoint_cases'],g['midpoint_candidate_mismatches'],
+           g['midpoint_old_mismatches'],'previous graphics101 scalar lowering, not a new c475cf2 regression')
+    cc=os.environ.get('Y700_HOST_CXX',os.environ.get('CXX','c++'))
+    res['probe_toolchain']={'version':sp.check_output([cc,'--version'],text=True).splitlines()[0],
+                            'target':sp.check_output([cc,'-dumpmachine'],text=True).strip()}
     with tempfile.TemporaryDirectory(prefix='fc-selfcheck-') as name:
         for num in CASES:
             res['rounds'][num]=row=exercise(stage,num,Path(name))
             print(num,row['candidate']['checks'],'checks;',row['control']['mismatches'],'intentional counterexamples',flush=True)
+    if set(res['rounds'])!=set(range(1,11)):raise ValueError('incomplete ten-round report')
     out.mkdir();(out/'verification.json').write_text(json.dumps(res,indent=2,sort_keys=True)+'\n')
 if __name__=='__main__':main()

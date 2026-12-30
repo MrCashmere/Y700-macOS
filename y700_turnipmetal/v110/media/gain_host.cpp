@@ -73,7 +73,23 @@ int main() {
     EXPECT(popLocked(dest.data(),10)==1 && frames==0 && rd==2);
     EXPECT(dest[0]==-32764 && dest[1]==-32763);
     EXPECT(dest[4]==1234);
+    // Changing the control must apply to the next unread sample, including a wrapped FIFO.
+    unsigned long long transitionChecks=0,transitionBad=0;
+    for(unsigned start:{0u,7u,fifoFrames-2}) for(unsigned split:{1u,3u,8u})
+    for(unsigned first:{0u,1u,41u,99u,100u}) for(unsigned second:{0u,17u,65u,100u})
+    for(unsigned muted=0;muted<4;++muted){
+        const unsigned wanted=13;load(start,wanted,32756);
+        std::fill(dest.begin(),dest.begin()+wanted*channels+2,1234);
+        controlLocked(int(first),int(muted&1));EXPECT(popLocked(dest.data(),split)==split);
+        controlLocked(int(second),int((muted>>1)&1));EXPECT(popLocked(dest.data()+split*channels,wanted)==wanted-split);
+        EXPECT(frames==0 && rd==(start+wanted)%fifoFrames && dest[wanted*channels]==1234);
+        for(unsigned i=0;i<wanted*channels;++i){
+            bool head=i<split*channels;int gain=(muted&(head?1:2))?0:gainFor(head?first:second);
+            ++transitionChecks;transitionBad+=dest[i]!=oracle(int16_t(-12+int(i)),gain);
+        }
+    }
+    checks+=transitionChecks;mismatches+=transitionBad;
     requestLocked(false); EXPECT(!want && frames==0);
-    std::printf("{\"checks\":%llu,\"sample_mismatches\":%llu}\n",checks,mismatches);
+    std::printf("{\"checks\":%llu,\"sample_mismatches\":%llu,\"transition_checks\":%llu,\"transition_mismatches\":%llu}\n",checks,mismatches,transitionChecks,transitionBad);
     return mismatches==0 ? 0 : 2;
 }

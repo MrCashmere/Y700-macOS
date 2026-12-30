@@ -101,3 +101,13 @@ python3 -B y700_turnipmetal/v110/ci/host.py receipt \
 1. 想启用 10-bit：在上述条件回放之外，先获得可信 per-surface 生产者编码，核对真实压缩面、截图和外屏协商；异步须证明真实 Apple command buffer/CAMetalLayer commit 返回与 handler 调用的生命周期，包括 eager 和重入负例。仅同名格式或相同结构体不够。
 2. 想宣布系统端完成：逐项核对 Wi-Fi 跨 scanId 代际、真实弱信号/显式扫描结果、输入守护进程、外设以及功耗/性能等，分别记录真实 FC 消费路径与负对照。供电状态模型不能替充电表；HCI 或通用参考测试不能替板级 transport。见 [AUDIT 的分类](AUDIT.md)。
 3. 目标链接/实际运行所需的合法匹配 SDK/KDK 和目标平台、FC/FU 独立验证等尚不在这套主机证据中。保持 1536 MiB 既定预算，不凭上游峰值扩大，六个容量组合均不写“设备已通过”。
+
+### Ten-round independent source check (TB322FC, host only)
+
+From the **same clean checkout** and environment used to run `lab.py --tm110 all` with the seven pinned inputs:
+
+```sh
+python3 -B y700_turnipmetal/lab.py --tm110 selfcheck --stage /path/to/fresh-full-output --out /path/to/new-ten-round-output
+```
+
+The full receipt, Git commit/tree and complete lane logs must match. The additional gate recompiles five native FC roles against byte-pinned headers, runs five isolated semantic counterexamples, and extracts five other round results from the already verified full-suite logs. Round 1/2 compare the actual previous 1.1 FC bytes. Other historical FC/graphics references and deliberately incorrect semantic controls are separately labeled. No driver from a negative control is published. Host checks do not validate a device, Apple framework runtime, target link, installation, or display, Wi-Fi, storage, charging and GPU performance.

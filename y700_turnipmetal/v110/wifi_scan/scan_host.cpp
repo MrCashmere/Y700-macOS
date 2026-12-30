@@ -244,8 +244,10 @@ static void serialWrapTests(){
   }
 }
 int main(){
-  timerTests();callbackTests();nameAndBufferTests();terminalSummaryTests();serialWrapTests();
-  std::printf("{\"checks\":%u,\"mismatches\":%u,\"failure_lines\":[",checks,mismatches);
+  timerTests();callbackTests();nameAndBufferTests();unsigned c0=checks,m0=mismatches;terminalSummaryTests();
+  unsigned c1=checks,m1=mismatches;serialWrapTests();
+  std::printf("{\"terminal_checks\":%u,\"terminal_mismatches\":%u,\"wrap_checks\":%u,\"wrap_mismatches\":%u,\"other_mismatches\":%u,",c1-c0,m1-m0,checks-c1,mismatches-m1,m0);
+  std::printf("\"checks\":%u,\"mismatches\":%u,\"failure_lines\":[",checks,mismatches);
   for(unsigned i=0;i<mismatches;++i)std::printf("%s%u",i?",":"",failed[i]);
   std::puts("]}");
   return mismatches?2:0;

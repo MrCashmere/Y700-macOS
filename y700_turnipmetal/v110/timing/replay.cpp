@@ -110,6 +110,21 @@ int main(){
         }
     }
     CHECK(newMismatch==0 && unexpectedRead==0 && oldMismatch>0 && defaultMismatch==0);
+    // Longer than the exhaustive three-event prefix: dropped HID acknowledgments span up to
+    // 11 successive reports, through changes of rotation and through separate physical key presses.
+    unsigned long long longEvents=0,longBad=0,longLegacyBad=0;
+    for(auto mask:masks)for(unsigned seed=1;seed<=32;++seed){
+        Driver cur{VolumeDirection{mask},PowerKey{},0,0,0,0},old{VolumeDirection{},PowerKey{},0,0,0,0};
+        Oracle model{mask};uint32_t state=seed;
+        for(unsigned j=0;j<128;++j){
+            state=state*1664525u+1013904223u;
+            const uint8_t down=uint8_t((state>>28)&B)|((j%4==0 && (state&1))?P:0);
+            currentAngle=angles[(state>>7)%7];bool ack=(j%12==11)||((j%12<2)&&(state&2));
+            const auto expect=model.step(down,ack,currentAngle);++longEvents;
+            longBad+=cur.step(down,ack)!=expect;longLegacyBad+=old.step(down,ack,true)!=expect;
+        }
+    }
+    CHECK(longBad==0 && longLegacyBad>0);
     // Explicit 4-step failed-release regression: after rotation the new
     // physical key would reuse the old still-pressed HID usage.
     Driver x{VolumeDirection{9},PowerKey{},0,0,0,0};
@@ -133,6 +148,6 @@ int main(){
         bool ok=m==0||m==3||m==6||m==12||m==9;
         CHECK(VolumeDirection::validMask(m)==ok);
     }
-    std::printf("{\"event_sequences\":%llu,\"assertions\":%llu,\"old_mismatches\":%llu,\"new_mismatches\":%llu,\"unexpected_property_queries\":%llu,\"fixed_profile_old_mismatches\":%llu,\"emitted_mask\":%u}\n",
-      (unsigned long long)cases,(unsigned long long)assertions,(unsigned long long)oldMismatch,(unsigned long long)newMismatch,(unsigned long long)unexpectedRead,(unsigned long long)defaultMismatch,unsigned(kFcVolumeSwapMask));
+    std::printf("{\"long_events\":%llu,\"long_candidate_mismatches\":%llu,\"long_legacy_mismatches\":%llu,\"event_sequences\":%llu,\"assertions\":%llu,\"old_mismatches\":%llu,\"new_mismatches\":%llu,\"unexpected_property_queries\":%llu,\"fixed_profile_old_mismatches\":%llu,\"emitted_mask\":%u}\n",
+      longEvents,longBad,longLegacyBad,(unsigned long long)cases,(unsigned long long)assertions,(unsigned long long)oldMismatch,(unsigned long long)newMismatch,(unsigned long long)unexpectedRead,(unsigned long long)defaultMismatch,unsigned(kFcVolumeSwapMask));
 }

@@ -29,7 +29,7 @@ def one(src,a,b):
 def fn(src,name):
     a=src.index(name);b=src.index('\n}',a)+2
     return src[a:b]
-def adapt(driver):
+def adapt(driver, *, historical=False):
     for k,want in INPUTS.items():
         if (driver/k).is_symlink() or sha(driver/k)!=want:raise ValueError('unexpected prior FC Wi-Fi stage: '+k)
     cpp=(driver/'Sm8750Wifi.cpp').read_text();names=(driver/'WifiNameScan.h').read_text()
@@ -83,6 +83,13 @@ def adapt(driver):
     if (scanCompleted(ev)) ++n.ran;
     else ++n.refused;
     n.done = true;''')
+    if historical:
+        # Byte identities independently recorded by a clean c475cf2 full v3 rebuild.
+        wanted=['efbf7f8cd48d1bad0aa3a7d5b25cccbc884c2ce22737e49c64d57fe11e65c305',
+                '8ef778a8b6e2804fbb103aff6a11ca0bbafec92883c2f48d600d8be310313f90']
+        if [hashlib.sha256(x.encode()).hexdigest() for x in (cpp,names)]!=wanted:
+            raise ValueError('c475cf2 FC Wi-Fi preimage differs')
+        return cpp,names
     # A dequeued request ran neither to success nor to timeout. Account it
     # once as not run in the same worker summary as the other terminal refusals.
     names=one(names, '    n.done = true;   // taken off the firmware\'s queue without running',
@@ -145,7 +152,12 @@ def main():
         sp.run([sys.executable,'-B',driver.parent/'board-header.py',prior/'wifi/y700-macos/boards/erhai/board.toml',
                 work/'ErhaiWifiBoard.h'],check=True)
         before=exercise(driver,(driver/'Sm8750Wifi.cpp').read_text(),(driver/'WifiNameScan.h').read_text(),work,'old')
+        previous=exercise(driver,*adapt(driver,historical=True),work,'c475cf2')
         after=exercise(driver,cpp,names,work,'new')
+        if (previous['terminal_mismatches'],previous['wrap_mismatches'],previous['other_mismatches'])!=(6,40,0):
+            raise RuntimeError('historical 1.1 regression population changed')
+        if (after['terminal_checks'],after['wrap_checks'])!=(27,108):
+            raise RuntimeError('new Wi-Fi regression population changed')
         probe=work/'drift';probe.mkdir()
         for key in INPUTS:shutil.copyfile(driver/key,probe/key)
         adapt(probe)
@@ -162,7 +174,7 @@ def main():
     candidate=out/DRIVER
     (candidate/'Sm8750Wifi.cpp').write_text(cpp)
     (candidate/'WifiNameScan.h').write_text(names)
-    result=dict(status='PASS_FC_HOST_REPLAY',reference_change=REF,system=SYSTEM,before=before,after=after,input_digests=INPUTS,drift_rejections=rejected,
+    result=dict(status='PASS_FC_HOST_REPLAY',reference_change=REF,system=SYSTEM,before=before,historical_c475cf2=previous,after=after,input_digests=INPUTS,drift_rejections=rejected,
                 output_digests={k:sha(candidate/k) for k in INPUTS},hardware=False,network=False,Apple80211_runtime=False,
                 scope='ordinary FC worker scan callbacks and portable lifetime/state logic',
                 preserved='FC liveScanTurn body and initial/idle/signal arms unchanged; full associated requested scan ages results and keeps current BSSID',
