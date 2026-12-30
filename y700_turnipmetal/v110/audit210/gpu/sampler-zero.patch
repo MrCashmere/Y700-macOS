@@ -1,0 +1,20 @@
+--- a/backend/heap.cc
++++ b/backend/heap.cc
+@@ -11,7 +11,16 @@
+ 
+ size_t SamplerHash::operator()(const shader::SamplerState &state) const {
+     static_assert(std::is_trivially_copyable_v<shader::SamplerState> && sizeof(shader::SamplerState) == 24, "hashed as bytes");
+-    return _mesa_hash_data(&state, sizeof(state));
++    // SamplerState equality treats +0 and -0 in its three float fields as equal.
++    // Hash only a canonical copy; retain the caller's state and all nonzero bits.
++    shader::SamplerState canonical = state;
++    auto zero = [](float &value) {
++        if (std::bit_cast<uint32_t>(value) == 0x80000000u) value = 0.0f;
++    };
++    zero(canonical.lodMin);
++    zero(canonical.lodMax);
++    zero(canonical.lodBias);
++    return _mesa_hash_data(&canonical, sizeof(canonical));
+ }
+ 
+ uint64_t heapAddress(Device *d) { return state(d).heap.address.load(std::memory_order_acquire); }

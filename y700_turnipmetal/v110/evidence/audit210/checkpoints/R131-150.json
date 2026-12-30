@@ -1,0 +1,207 @@
+{
+  "scope": "FC8 生成源码；R150 精确对比 832 项：旧码 384 错、修复后 0。无 GPU 或目标链接。",
+  "candidate_group_result_sha256": "faf123c9d2cde3e3a361eab18a6a051e45409aa87f59dddae07b41b40f571922",
+  "probe_sha256": "4ccf811134f98adfb47e1d8c79d762d969095db38e01fe694e8217eea0e4bb87",
+  "rounds": [
+    {
+      "id": 131,
+      "title": "共享事件已经达到的回调必须同步调用",
+      "source": "driver/Notifications.h::add",
+      "cases": "5组已达事件值（零、32位边界、64位上限）与所有不高于其的阈值",
+      "oracle": "调用者线程身份、回调已执行、无线程生成",
+      "checks": 30,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 132,
+      "title": "共享事件分配 alarm 失败不得保留请求",
+      "source": "driver/Notifications.h::add/placeFor",
+      "cases": "连续1–12次 alarm 分配失败后一次成功",
+      "oracle": "失败回调未执行、无工作线程；后续确切成功一次",
+      "checks": 126,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 133,
+      "title": "同值通知各自执行并保持注册顺序",
+      "source": "driver/Notifications.h::run",
+      "cases": "同一阈值的2、9、64、257个监听者",
+      "oracle": "等值 multimap 插入顺序；阈值前无回调，阈值后各一次",
+      "checks": 672,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 134,
+      "title": "同一事件多生产者同时注册",
+      "source": "driver/Notifications.h::add/run",
+      "cases": "2/4/8个主机线程同时为相同事件注册64个逐级阈值；逐级推进",
+      "oracle": "集合账本每级恰为应到达的各生产者 ID，无重复",
+      "checks": 387,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 135,
+      "title": "通知回调可再注册未来通知",
+      "source": "driver/Notifications.h::run/add",
+      "cases": "2、4、16步回调内部向同事件注册下一值",
+      "oracle": "独立整数次序与注册成功账本；回调没有锁死",
+      "checks": 66,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 136,
+      "title": "刚进入 kernel wait 前已达事件不会丢失",
+      "source": "driver/Notifications.h::run",
+      "cases": "24次确定暂停在 fake kernel wait 入口；此时完成事件再释放",
+      "oracle": "暂停时无回调，解除后只回调原 ID 一次",
+      "checks": 120,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 137,
+      "title": "通知持有对象仅在回调之后释放",
+      "source": "driver/Notifications.h::run",
+      "cases": "16个 weak_ptr 探针，注册后释放调用方自己的引用",
+      "oracle": "通知前对象存活，回调读到 ID，回调后引用释放",
+      "checks": 64,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 138,
+      "title": "不同 sleeper 的回调不彼此阻塞",
+      "source": "driver/Notifications.h::placeFor/run",
+      "cases": "12次一号 sleeper 第一回调受控阻塞；3个不同事件超过 fake kernel 两点容量",
+      "oracle": "第二 sleeper 仍先完成独立事件；释放后第一组其余回调可达",
+      "checks": 108,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 139,
+      "title": "追加更晚监听不必再次唤醒 kernel",
+      "source": "driver/Notifications.h::add",
+      "cases": "睡眠明确开始后追加2/9/64组逐增阈值",
+      "oracle": "alarm ring 计数不增长；目标达到后逐值有序交付",
+      "checks": 159,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 140,
+      "title": "事件失去外部引用后仍保持通知所有权",
+      "source": "driver/Notifications.h::run/add",
+      "cases": "12例注册事件后释放调用方引用，临时恢复引用推进后再释放",
+      "oracle": "待处理期间强引用存在，回调后 weak_ptr 失效，ID 未丢",
+      "checks": 48,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 141,
+      "title": "最前部零值命令无需等未来完成",
+      "source": "driver/Retirement.h::push/finishDone",
+      "cases": "1/2/4/8/16/32/64个未提交命令先于一个值1的工作",
+      "oracle": "值0时仅清理前序未提交项，值1后最后项才完成",
+      "checks": 141,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 142,
+      "title": "已完成时间线必须等发布工作",
+      "source": "driver/Retirement.h::wait",
+      "cases": "工作1/3/16之前时间线已经完成；等待线程先进入，迟后发布",
+      "oracle": "未发布时等待不能返回，发布完成后等待及对应回调完成",
+      "checks": 9,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 143,
+      "title": "时间线提前全部完成时 wait 只清理调用者所需前缀",
+      "source": "driver/Retirement.h::push/wait",
+      "cases": "128种7命令提交/拒绝组合，分3批发布，时间线事先升到终值，再逐值等待",
+      "oracle": "独立自增有效序号账本：即使后来工作已完成，较早值的 wait 也只清理到自己的值；覆盖旧R80未测 wait 上界",
+      "checks": 576,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 144,
+      "title": "并发清理线程不可重复调用已完成命令",
+      "source": "driver/Retirement.h::finishDone",
+      "cases": "2/8/64个已完成命令，8个线程 barrier 并发清理",
+      "oracle": "完整每个ID恰一次、按提交顺序",
+      "checks": 77,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 145,
+      "title": "完成回调内部可发布下一批工作",
+      "source": "driver/Retirement.h::finishDone/push",
+      "cases": "2/8/64步回调链，时间线预先达到终值",
+      "oracle": "回调嵌套发布与外部清理不死锁，严格顺序",
+      "checks": 77,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 146,
+      "title": "后续完成回调阻塞不妨碍更早等待者",
+      "source": "driver/Retirement.h::wait",
+      "cases": "2/7/16个工作，最后一回调握有 finishing 锁；每个更早值独立线程等待",
+      "oracle": "最后回调未释放之前全部更早调用者返回；最终工作各一次",
+      "checks": 9,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 147,
+      "title": "compute imageblock offset 与尺寸编码互不重叠",
+      "source": "shader_abi.h::imageblockPlace",
+      "cases": "6组16对齐偏移至32752，7×7组合法宽高",
+      "oracle": "按字段位置独立整数除余解码",
+      "checks": 294,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 148,
+      "title": "不同 shader stage 的 push constant 地址布局",
+      "source": "shader_abi.h::recordAddressOffset/bufferTableOffset/pushConstantBytes",
+      "cases": "全部5种 Stage，直接与完整记录两种布局",
+      "oracle": "固定独立布局表，64位地址、记录尾偏移边界",
+      "checks": 22,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 149,
+      "title": "8个颜色附件编码在24bit内彼此独立",
+      "source": "shader_abi.h::CompileKey::setColorCode/colorCode",
+      "cases": "512组6种合法代码，每附件恰一次，顺序置换",
+      "oracle": "独立三位字段算术及全部8项读回",
+      "checks": 4608,
+      "mismatches": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 150,
+      "title": "Sampler 相等的正负零必须具有相同哈希",
+      "source": "backend/heap.cc::SamplerHash / shader_abi.h::SamplerState::operator==",
+      "cases": "64组正常 sampler 字段×3种 float LOD 位置，正负零；另核对其余有限非零输入及正零原hash；不包含 NaN",
+      "oracle": "相等 key 必须 hash 一致且可按等价键在 unordered_map 找回槽；非负零原有 hash 必须不变",
+      "checks": 832,
+      "mismatches": 0,
+      "status": "PASS"
+    }
+  ]
+}

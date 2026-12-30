@@ -43,6 +43,14 @@ def prepare(repo,root):
     sp.run(['git','apply','--no-index','--whitespace=error',HERE.parent/'audit100/storage_memoryless.patch'],cwd=root,check=True)
     if hashlib.sha256(pool.read_bytes()).hexdigest()!='0271f8da3a6a3303eec636428d611460f81be3dd480f8a942786734c9a1ff151':
         raise ValueError('unexpected FC memoryless oldest-expiry result')
+    # R150: SamplerState equality compares its three float fields numerically.
+    # Canonicalize signed zero in the hash copy only, not in the sampler itself.
+    heap=root/'backend/heap.cc'
+    if hashlib.sha256(heap.read_bytes()).hexdigest()!='95b63ed6981dce00f4df8675dd629fa97128cd5d5fdc4c3da5f1386224a0308c':
+        raise ValueError('unreviewed FC sampler key hash preimage')
+    sp.run(['git','apply','--no-index','--whitespace=error',HERE.parent/'audit210/gpu/sampler-zero.patch'],cwd=root,check=True)
+    if hashlib.sha256(heap.read_bytes()).hexdigest()!='4639ee6cc096212696bdd4e3fa2b13cc3dd0b6fff41e4dfd1395e2134aa0346d':
+        raise ValueError('unexpected FC sampler key hash postimage')
     sys.path.insert(0,str(V100))
     try:
         import metal4

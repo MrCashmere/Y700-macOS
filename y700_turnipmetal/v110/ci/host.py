@@ -38,6 +38,7 @@ DEPTH = {'system110': 105, 'graphics110': 33, 'legacy': 1, 'elden': 1, 'mesa': 1
 # Complete inventory of handwritten TM110 native replay executables.
 # Long LLVM/Mesa AIR replay is a separate optional lane, not represented as passed here.
 PROGRAMS = {
+    'audit210/gpu/probe.cpp':'audit210 R131–150 (supplementary)',
     'audit210/pixel/probe.cpp':'audit210 R111–130 (supplementary)',
     'audit100/storage.cpp':'audit100 R71–80 (supplementary)',
     'audit100/storage_abi.cpp':'audit100 R81–90 (supplementary)',
