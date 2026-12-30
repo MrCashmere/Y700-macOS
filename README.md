@@ -1,5 +1,11 @@
 # macOS on Lenovo Legion Y700 Gen 4
 
+## 1.1.0 实验分支（仅源码）
+
+本分支提供 [FC 1.1.0 源码适配、复验命令与已知缺口](y700_turnipmetal/v110/README.md)及[逐功能迁移矩阵](y700_turnipmetal/v110/AUDIT.md)。运行 `python3 -B y700_turnipmetal/lab.py --tm110` 查看显式入口。下方 **1.0.1 仍是历史默认源码入口**；`UniToolKit candidate-status --version 1.1.0` 只读查询实验状态，不改变 0.17.1/TM03 的历史包匹配。
+
+已在实际生成的内外屏、DP AUX 重试和 Type-C 供电角色路径及图形编译器上做离线对照。**没有可安装的 1.1.0，也没有证明 TB322FC/FU 可启动或能快充。** 不能将另一款平板的 10-bit/异步生产者直接混入 FC 的旧扫描输出。没有新 Release、OTA 或设备验证。
+
 联想拯救者 Y700 第四代（elden / Snapdragon 8 Elite）的实验性 macOS 移植，目标机型为国行 TB322FC。项目[源码版本为 1.0.1](VERSION)，默认源码图形栈为 [TM100（1.0.1）](y700_turnipmetal/v100/README.md)，[已有系统候选匹配版本 I 系列 v0.17.1](CANDIDATE_VERSION) 与 [TurnipMetal 03](y700_turnipmetal/README.md#turnipmetal-03) 保留。[UniToolKit v0.17.2](UniToolKit/README.md) 提供 Windows、macOS 和 Linux 本地采集与打包工具。
 
 ## 1.0.1 源码更新

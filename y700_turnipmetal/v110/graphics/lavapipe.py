@@ -24,6 +24,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     for arg in ("turnipmetal","mesa","llvm","out"):
         p.add_argument("--"+arg,type=Path,required=True)
+    p.add_argument("--previous",type=Path,help="optional fixed 1.0.1 source: compare old and new AIR front ends on the same Mesa")
     p.add_argument("--suite",choices=("focused","all"),default="all")
     a=p.parse_args()
     llvm=a.llvm.resolve(); mesa=a.mesa.resolve()
@@ -54,6 +55,15 @@ def main():
     if not log.rstrip().endswith("\nOK") or len(count)!=1 or int(count[0])!=(225 if a.suite=="all" else len(FOCUSED)):
         raise ValueError("incomplete, unexpected or skipped test suite")
     evidence["air"]["test_count"]=int(count[0])
+    if a.previous:
+        import compare
+        # Compilation helper inherits CC, JOBS etc. Feed the same pinned environment as the initial build.
+        before=dict(os.environ)
+        try:
+            os.environ.update(env)
+            evidence["paired"]=compare.exercise(a.previous.resolve(),root,llvm,lab,out,env)
+        finally:
+            os.environ.clear();os.environ.update(before)
     evidence["status"]="PASS"
     dest.write_text(json.dumps(evidence,indent=2)+"\n")
     print(json.dumps(evidence,indent=2))

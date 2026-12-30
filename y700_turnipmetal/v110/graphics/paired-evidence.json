@@ -1,0 +1,65 @@
+{
+  "status": "PASS",
+  "scope": "two real AIR front ends, identical 1.1.0 Mesa/lavapipe+FC9001; not a comparison of two complete graphics stacks",
+  "cases": {
+    "test_builtins.Builtins.test_round_signed_zero": {
+      "old": {
+        "exit": 1,
+        "sha256": "dcaa9005c385b975ffe39f4b7b0e8dad8db8a66e25c25269668a979d9fd9b946",
+        "reason": "want -0.0 (0x80000000)"
+      },
+      "new": {
+        "exit": 0,
+        "sha256": "ddded0776f21c168c4c3fc605ca4e887920492dc6d8105494dff82acc14ab126"
+      }
+    },
+    "test_builtins.Builtins.test_bfloat_arithmetic": {
+      "old": {
+        "exit": 1,
+        "sha256": "5fb139d297ef0c621d6a47f7e8da7555b7b82adf5b30adb251b2492e72f18952",
+        "reason": "AssertionError: Lists differ:"
+      },
+      "new": {
+        "exit": 0,
+        "sha256": "0447b0b849aa3574dfd26b7e8d45f7776ac5f0f5223c1666e421d06c3ea98ff6"
+      }
+    },
+    "test_memory.Clears.test_of_as_much_as_a_buffer_says": {
+      "old": {
+        "exit": 1,
+        "sha256": "84a3eb005311db259d62e67665d74306838e3983335c253d63d63f145ed92a94",
+        "reason": "llvm.memset.p1.i64 needs a constant operand"
+      },
+      "new": {
+        "exit": 0,
+        "sha256": "be5a4dadf40b9febe2e3d56eb19cca7a04f8965d5b64fc0fd25c59b34e664b1f"
+      }
+    },
+    "test_stages.CodedTextures.test_sample_ending_at_the_bias": {
+      "old": {
+        "exit": 1,
+        "sha256": "f953c5e988e132f8ac55967658105149dd644cdfb852f191a7e37f3c20f26d62",
+        "reason": "air.sample_texture_2d.v4f32 has too few operands"
+      },
+      "new": {
+        "exit": 0,
+        "sha256": "c3f616a73ec2f83ffc724f29e28c8f55cee1cb1460ad6f701d4674ca2b683f95"
+      }
+    },
+    "test_stages.CodedTextures.test_sample_still_requires_the_bias": {
+      "old": {
+        "exit": 0,
+        "sha256": "2b9e16ca9ec6310f74d85507f99ae055172ea43fde211c215a15853e754cce39"
+      },
+      "new": {
+        "exit": 0,
+        "sha256": "d97cc3cb983e0175b0cabc470e7882c2faf76f9d0d74c6550bc5dbbd69e5a09e"
+      }
+    }
+  },
+  "previous": "20f51840c8c2849e208c6e60def9065c5ec51d14",
+  "candidate": "39d81f482b9b9487c342f113470ca6cd59a47a90",
+  "old_compiler_so_sha256": "a94041ddd1eadb21d3c47c756fde60f0de8574a686181db640e0e4c8477a015a",
+  "new_compiler_so_sha256": "fd2ad31266435909caa15f12eb45b5c978e815908bfa5caff79484b563fc3e4b",
+  "identical_software_gpu_sha256": "1873912b02defe7b3cf6200cac7fafa7201f56c1a80aa842cd995c93a338d4c0"
+}

@@ -1,0 +1,290 @@
+--- a/ErhaiBtHciShim.h
++++ b/ErhaiBtHciShim.h
+@@ -116,6 +116,9 @@
+   // after Extended Advertising is active and respects Num_HCI_Command_Packets == 1.
+   enum class ScanTrans : uint8_t { Idle = 0, WaitDisable, WaitParams, WaitFinalEnable };
+   ScanTrans scanTrans = ScanTrans::Idle;
++  uint16_t pendingScanOpcode = 0;  // a standard scan command on the wire, not a translated one
++  bool scanHeld = false;           // the next scan command waits in txBuf for that one's answer
++  bool pendingScanEnable = false;
+   bool leScanActive = false;
+   uint8_t scanReplySub2 = 0x01u;
+   uint16_t scanReplyOpcode = 0;   // zero after the requesting tty closed
+@@ -136,13 +139,15 @@
+   void resetSession()
+   {
+     // Advance rxFramer across any controller bytes already pulled from gStream into hold/flush buffers
+-    // so H4 packet boundaries stay aligned across the next client session.
+-    for (size_t i = advRandFlushPos; i < advRandFlushLen; ++i) (void)filterRxByte(rxFramer, advRandFlush[i]);
++    // so H4 packet boundaries stay aligned across the next client session. advRandFlush can already
++    // contain a complete Command Status rejecting a direct scan; closing the client must not lose it.
++    for (size_t i = advRandFlushPos; i < advRandFlushLen; ++i) (void)filterRxByte(rxFramer, advRandFlush[i], this);
+     for (size_t i = 0; i < advRandHoldLen; ++i) (void)filterRxByte(rxFramer, advRandHold[i]);
+     for (size_t i = scanFlushPos; i < scanFlushLen; ++i) (void)filterRxByte(rxFramer, scanFlush[i]);
+     // A forwarded scan still owns the controller's command credit. Consume its reply, even across a split,
+     // without answering the next tty or sending further commands for the previous client.
+     scanReplyOpcode = 0;
++    scanHeld = false; // cancel only the old client's buffered (unsent) scan
+     if (txReady || synthTxLen) scanTrans = ScanTrans::Idle;
+     if (scanTrans == ScanTrans::Idle) {
+       for (size_t i = 0; i < scanHoldLen; ++i) (void)filterRxByte(rxFramer, scanHold[i]);
+@@ -192,6 +197,7 @@
+     leHandleCount = 0;
+     scanTrans = ScanTrans::Idle;
+     leScanActive = false;
++    pendingScanOpcode = 0;
+     synthTxLen = 0;
+     scanHoldLen = 0;
+     scanFlushPos = 0;
+@@ -247,6 +253,9 @@
+   bool isLeHandle(uint16_t handle) const { return findLeHandle(handle) >= 0; }
+ 
+   bool translating() const { return scanTrans != ScanTrans::Idle || advRandTrans != AdvRandTrans::Idle; }
++  bool waitingForController() const {
++    return translating() || (scanHeld && pendingScanOpcode);
++  }
+   // FC does not account a reply abandoned by a closed tty as its drain credit.
+   bool txPending() const
+   {
+@@ -255,7 +264,8 @@
+   }
+   bool hasTxWork(bool hostQueued = false) const
+   {
+-    return txReady || synthTxLen != 0 || (hostQueued && !translating());
++    // A whole command may already be in txBuf with no bytes left in the tty.
++    return txReady || synthTxLen != 0 || ((hostQueued || scanHeld) && !waitingForController());
+   }
+   bool hasDrainableRx() const
+   {
+@@ -370,7 +380,6 @@
+     } else if (opcode == 0x200cu && plen == 2u) {
+       if (params[0] > 1u) params[0] = 1u;
+       if (params[1] > 1u) params[1] = 1u;
+-      leScanActive = (params[0] != 0u);
+     } else if (opcode == 0x200du && plen == 25u) {
+       stripRandomOwnAddr(params[12], hasRandomAddress);
+     } else if ((opcode == 0x2036u && plen == 25u) || (opcode == 0x207fu && plen == 27u)) {
+@@ -394,7 +403,6 @@
+     } else if (opcode == 0x2042u && plen == 6u) {
+       if (params[0] > 1u) params[0] = 1u;
+       if (params[1] > 2u) params[1] = 1u;
+-      leScanActive = (params[0] != 0u);
+     } else if (opcode == 0x2043u && plen >= 10u) {
+       stripRandomOwnAddr(params[1], hasRandomAddress);
+     }
+@@ -485,7 +493,10 @@
+     } else if (f.hdr[0] == 0x04u && f.pos == 6) {
+       if (self && f.hdr[1] == 0x0eu && f.total >= 7u) {
+         const uint16_t ccOp = uint16_t(f.hdr[4]) | (uint16_t(f.hdr[5]) << 8);
+-        if (ccOp == 0x2035u) {
++        if (self->pendingScanOpcode && ccOp == self->pendingScanOpcode) {
++          if (b == 0x00u) self->leScanActive = self->pendingScanEnable;
++          self->pendingScanOpcode = 0;
++        } else if (ccOp == 0x2035u) {
+           if (self->pendingSetRandCount > 0u) {
+             const PendingSetRand slot = self->pendingSetRandQ[self->pendingSetRandHead];
+             self->pendingSetRandHead = uint8_t((self->pendingSetRandHead + 1u) % kPendingAdvQueueCap);
+@@ -520,7 +531,9 @@
+         }
+       } else if (self && f.hdr[1] == 0x0fu && f.total >= 7u) {
+         const uint16_t csOp = uint16_t(f.hdr[5]) | (uint16_t(b) << 8);
+-        if (csOp == 0x2035u && self->pendingSetRandCount > 0u) {
++        if (self->pendingScanOpcode && csOp == self->pendingScanOpcode && f.hdr[3] != 0u)
++          self->pendingScanOpcode = 0;
++        else if (csOp == 0x2035u && self->pendingSetRandCount > 0u) {
+           self->pendingSetRandHead = uint8_t((self->pendingSetRandHead + 1u) % kPendingAdvQueueCap);
+           --self->pendingSetRandCount;
+         } else if (csOp == 0x203cu && self->pendingRemoveCount > 0u) {
+@@ -715,15 +728,23 @@
+     }
+   }
+ 
++  // Bluetooth Core Vol 4 Part E 7.8.11 and 7.8.65.
++  static bool directScan(uint16_t opcode, uint8_t plen)
++  {
++    return (opcode == 0x200cu && plen == 2u) || (opcode == 0x2042u && plen == 6u);
++  }
++
++  static bool srsScanCommand(const uint8_t *p, uint8_t n) {
++    return ((n == 11u && p[1] == 0x01u) || (n >= 20u && p[1] == 0x39u)) && p[0] == 0x04u;
++  }
+   bool tryStartSrsScanTranslation(const uint8_t *params, uint8_t plen)
+   {
+-    if (plen == 11u && params[0] == 0x04u && params[1] == 0x01u) {
++    if (!srsScanCommand(params,plen)) return false;
++    if (params[1] == 0x01u) {
+       const uint16_t interval = uint16_t(params[7]) | (uint16_t(params[8]) << 8);
+       const uint16_t window = uint16_t(params[9]) | (uint16_t(params[10]) << 8);
+       startSrsScanTranslation(0x01u, params[2], params[3], params[4], params[5], params[6], interval, window);
+-      return true;
+-    }
+-    if (plen >= 20u && params[0] == 0x04u && params[1] == 0x39u) {
++    } else {
+       // MultiCore wire layout: [0..1]=04 39, [3]=common dup_filter, [9]=core0_en, [13]=priority,
+       // [16]=own_addr_type, [17]=filter_policy, [18]=scanning_phys, [19]=0,
+       // [20]=scan_type, [21..22]=interval, [23..24]=window, [25]=flags (when scanning_phys != 0).
+@@ -735,9 +756,8 @@
+         const uint16_t window = uint16_t(params[23]) | (uint16_t(params[24]) << 8);
+         startSrsScanTranslation(0x39u, 1u, y700::bt::multiCoreDuplicate(params, plen), params[20], params[16], params[17], interval, window);
+       }
+-      return true;
+-    }
+-    return false;
++    }
++    return true;
+   }
+ 
+   template <class Deliver>
+@@ -1092,7 +1112,8 @@
+       txReady = true;
+       return 1;
+     }
+-    if (translating()) return 0;
++    if (waitingForController()) return 0;
++    scanHeld = false;
+     for (;;) {
+       while (txDiscard > 0) {
+         const uint32_t want = txDiscard < kTxBufBytes ? uint32_t(txDiscard) : uint32_t(kTxBufBytes);
+@@ -1130,10 +1151,18 @@
+       sawLeMaskThisFrame = false;
+       if (txBuf[0] == 0x01u && txNeed >= 4u) {
+         const uint16_t opcode = uint16_t(txBuf[1]) | (uint16_t(txBuf[2]) << 8);
+-        if (opcode == 0xfdd0u && tryStartSrsScanTranslation(txBuf + 4, txBuf[3])) {
++        const bool srsScan = opcode == 0xfdd0u && srsScanCommand(txBuf+4,txBuf[3]);
++        const bool bcmScan = opcode == 0xfe29u && txBuf[3] == 9u;
++        // Leave the next scan in txBuf: its translation needs the result, and both may use 0x2042.
++        if (pendingScanOpcode && (srsScan || bcmScan || directScan(opcode, txBuf[3]))) {
++          scanHeld = true;
++          return 0;
++        }
++        if (srsScan) {
++          (void)tryStartSrsScanTranslation(txBuf + 4, txBuf[3]);
+           return 1;
+         }
+-        if (opcode == 0xfe29u && txBuf[3] == 9u) {
++        if (bcmScan) {
+           // Second power-on: bluetoothd already sent the scan parameters via 0x2041.
+           scanReplyOpcode = opcode;
+           scanTargetEnable = txBuf[4] ? 1u : 0u;
+@@ -1189,6 +1218,15 @@
+ 
+   void consumeForwarded(bool sent = true)
+   {
++    // FC can abandon a staged-but-unsent frame when the tty closes. Only a
++    // successfully forwarded direct command owns the reply from the controller.
++    if (sent && txReady && scanTrans == ScanTrans::Idle && txBuf[0] == 0x01u) {
++      const uint16_t opcode = uint16_t(txBuf[1]) | (uint16_t(txBuf[2]) << 8);
++      if (directScan(opcode, txBuf[3])) {
++        pendingScanOpcode = opcode;
++        pendingScanEnable = txBuf[4] != 0u;
++      }
++    }
+     if (!sent) scanTrans = ScanTrans::Idle;
+     txHave = 0;
+     txNeed = 0;
+--- a/tests/hci_shim.cpp
++++ b/tests/hci_shim.cpp
+@@ -881,6 +881,95 @@
+                                        4, 0x0e, 6, 1, 2, 0xfd, 1, 1, 2}));
+ }
+ 
++static void testDirectScanCompletion()
++{
++  ErhaiBtHciShim shim;
++  Fifo in;
++  std::vector<std::vector<uint8_t>> tx;
++  std::vector<uint8_t> rx;
++  auto send = [&] {
++    tx.clear();
++    drainAllTx(shim, in, tx, rx);
++  };
++  auto reply = [&](std::vector<uint8_t> event) {
++    rx.clear();
++    for (auto b : event)
++      assert(shim.forwardRealRx(&b, 1, [&](const uint8_t *p, size_t n) {
++        rx.insert(rx.end(), p, p + n);
++        return n;
++      }) == 1);
++    assert(rx == event);
++  };
++  const std::initializer_list<uint8_t> start = {1, 0x42, 0x20, 6, 1, 0, 0, 0, 0, 0};
++  const std::initializer_list<uint8_t> stop = {1, 0x42, 0x20, 6, 0, 0, 0, 0, 0, 0};
++  const std::vector<uint8_t> ok = {4, 0x0e, 4, 1, 0x42, 0x20, 0};
++  for (bool extended : {false, true}) {
++    shim.resetController();
++    const uint8_t op = extended ? 0x42 : 0x0c;
++    for (bool on : {true, false}) {
++      for (uint8_t status : {0x0c, 0}) {
++        if (extended) in.push(on ? start : stop);
++        else in.push({1, op, 0x20, 2, uint8_t(on), 0});
++        send();
++        assert(tx.size() == 1 && shim.leScanActive != on);
++        reply({4, 0x0e, 4, 1, 0x01, 0x0c, 0});
++        assert(shim.leScanActive != on);
++        reply({4, 0x0e, 4, 1, op, 0x20, status});
++        assert(shim.leScanActive == (status ? !on : on));
++      }
++    }
++  }
++
++  // An unrelated frame can pass. The second scan and then SRS must use the preceding result.
++  in.push(start);
++  in.push({1, 1, 0x10, 0});
++  in.push(stop);
++  in.push({1, 0xd0, 0xfd, 11, 4, 1, 1, 0, 1, 1, 0, 0x60, 0, 0x30, 0});
++  send();
++  assert(tx.size() == 2 && tx[1][1] == 1 && !shim.hasTxWork(true));  // sleeps until the answer
++  reply(ok);
++  assert(shim.hasTxWork(true));
++  send();
++  assert(tx.size() == 1 && tx[0] == std::vector<uint8_t>(stop));
++  reply({4, 0x0e, 4, 1, 0x42, 0x20, 0x0c});
++  send();
++  assert(tx.size() == 1 && tx[0] == std::vector<uint8_t>(stop));
++
++  // A sent command survives close; an unsent one does not.
++  shim.resetController();
++  in.push(start);
++  send();
++  shim.resetSession();
++  reply(ok);
++  assert(shim.leScanActive);
++  in.push(stop);
++  assert(shim.pullFrame([&](uint8_t *dst, uint32_t n) { return in.take(dst, n); }) == 1);
++  shim.resetSession();
++  reply(ok);
++  assert(shim.leScanActive);
++
++  // A rejected scan can be held behind the advertising reply filter as the client closes.
++  in.push(stop);
++  std::vector<uint8_t> adv = {1, 0x36, 0x20, 25};
++  adv.resize(4 + 25);
++  in.push(adv.data(), adv.size());
++  send();
++  assert(tx.size() == 2);
++  const uint8_t reject[] = {4, 0x0f, 4, 0x0c, 1, 0x42, 0x20};
++  assert(shim.forwardRealRx(reject, sizeof(reject), [](const uint8_t *, size_t) { return 1; }) == sizeof(reject));
++  shim.resetSession();
++  in.push(stop);
++  send();
++  assert(tx.size() == 1 && shim.leScanActive);
++  reply(ok);
++  in.push(start);
++  send();
++  assert(tx.size() == 1);
++  shim.resetController();
++  reply(ok);
++  assert(!shim.leScanActive);
++}
++
+ static void testSrsAtomicScanTranslation()
+ {
+   ErhaiBtHciShim shim;
+@@ -1438,6 +1527,7 @@
+   testLeAclPacketBoundarySanitization();
+   testLeEventMaskAndLinkReadySynthesis();
+   testPlacementNewAndPassiveBle50();
++  testDirectScanCompletion();
+   testSrsAtomicScanTranslation();
+   testExtAdvSetRandDeferredReplay();
+   std::puts("hci_shim: Broadcom VSCs, SRS atomic scan translation, deferred ExtAdv rand-addr replay, continuous RX framer, LE address/mask/PB sanitization, ready events, HFP/SCO routing, oversized drop and A2DP MTU PASS");

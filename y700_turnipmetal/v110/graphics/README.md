@@ -33,7 +33,7 @@ python3 -B y700_turnipmetal/v110/graphics/run.py \
 
 ## 真实 AIR → NIR → 软件 Vulkan（独立于快速回放）
 
-可用完整 Mesa 对象、LLVM **21.1.8 静态开发环境**及其依赖在 Linux 上运行。此构建只链接 Linux 主机库，不需要 Apple SDK 或设备。日志和测试数由命令实际生成；未安装这些前置条件时不得把它记为通过。
+可用完整 Mesa 对象、LLVM **21.1.8 静态开发环境**及其依赖在 Linux 上运行。此构建只链接 Linux 主机库，不需要 Apple SDK 或设备。本次实际完成两块主机库和两块 Mesa 库的源码构建；定向 11/11（2.353 秒），完整 225/225（103.728 秒），均无跳过。见[逐项用例及库摘要](air-evidence.json)。计时是本机运行时长，不是 Y700 性能；缺少依赖的其他主机不能据此标记自己的测试已完成。
 
 ```sh
 python3 -B y700_turnipmetal/v110/graphics/lavapipe.py \
@@ -42,3 +42,5 @@ python3 -B y700_turnipmetal/v110/graphics/lavapipe.py \
 ```
 
 `focused` 只跑 11 个定向用例，`all` 运行完整发现的 225 个测试方法；失败、不完整、跳过不会写入 PASS。测试方法内部还有参数子例，不混入测试数量。真实 Adreno、Apple Metal 服务和面板显示仍需分别验证。
+
+**真实旧/新前端对照。** 给上述命令增加 `--previous /path/to/turnipmetal-101`，可在完全相同的 1.1 Mesa/LLVM/lavapipe 上独立重新编译旧 AIR 前端，使差异不被 backend 版本混淆。[结果](paired-evidence.json)：旧版 `round.f32(-.25)` 得到正零；bfloat 运算得出了不同位模式；运行时长度 memset 被要求只能传常量；在 bias 后正确结束的老 AIR 纹理调用被拒。四项新版均通过。故意删除必需 bias 的第 5 项是反例，两版均通过“必须拒绝”的断言。这不是两份完整 GPU 系统的性能比较。
