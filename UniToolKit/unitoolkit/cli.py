@@ -248,6 +248,8 @@ def cmd_verify_candidate(args) -> int:
 # This is a source-candidate report, not an extension of the package version set.
 _DISPLAY_LANES = ("panel", "dp", "cursor", "color", "bands")
 _SOURCE_REPORTS = {"1.0.0": _DISPLAY_LANES, "1.0.1": (*_DISPLAY_LANES, "blank-wake")}
+# Not a TM100 report schema or an install/package version. Keep this opt-in.
+_PARTIAL_SOURCE = "1.1.0"
 _FRAME_LANE = "panel-frame-personalities"
 
 
@@ -304,22 +306,28 @@ def _display_report(path: Path, expected_sha256: str, source_version: str) -> di
 
 
 def cmd_candidate_status(args) -> int:
-    experimental = args.version in _SOURCE_REPORTS
+    tm100 = args.version in _SOURCE_REPORTS
+    partial = args.version == _PARTIAL_SOURCE
     if (args.display_report is None) != (args.expected_sha256 is None):
         raise ValueError("--display-report 与 --expected-sha256 必须同时指定")
-    if args.display_report is not None and not experimental:
+    if args.display_report is not None and not tm100:
         raise ValueError("--display-report 仅识别实验性 TM100 源码测试报告")
     data = {
         "toolkit_version": __version__, "selected_source_version": args.version,
         "default_source_version": PROJECT_SOURCE_VERSION, "default_source_graphics": "TM100",
-        "selected_source_graphics": "TM100" if experimental else "TurnipMetal 03",
+        "selected_source_graphics": "TM110" if partial else "TM100" if tm100 else "TurnipMetal 03",
         "default_package_version": DEFAULT_PACKAGE_VERSION, "default_package_graphics": "TurnipMetal 03",
         "default_graphics": "TurnipMetal 03",  # Compatibility alias for package graphics.
-        "candidate_kind": "experimental-source" if experimental else "default-package-preflight",
+        "candidate_kind": ("partial-experimental-source" if partial else
+                           "experimental-source" if tm100 else "default-package-preflight"),
         "display_report": None,
-        "scope": "local host display report structure and digest only",
+        "scope": ("source integration status only; not a validated system or installable package" if partial
+                  else "local host display report structure and digest only"),
         "target_runtime_validated": False, "installation_validated": False,
     }
+    if partial:
+        data.update(integration_status="partial", installable_package=False,
+                    accepts_display_report=False)
     if args.display_report is not None:
         data["display_report"] = _display_report(args.display_report, args.expected_sha256, args.version)
     if args.json:
@@ -327,7 +335,12 @@ def cmd_candidate_status(args) -> int:
     else:
         print(f"UniToolKit {__version__}；默认源码版本 {PROJECT_SOURCE_VERSION} / TM100")
         print(f"既有打包匹配版本 {DEFAULT_PACKAGE_VERSION} / TurnipMetal 03")
-        print(f"TM100 {args.version} 实验性独立源码候选" if experimental else f"{args.version} 现有打包预检路径")
+        if partial:
+            print(f"TM110 {args.version} 实验性源码，仅部分适配；不是可安装包。")
+        elif tm100:
+            print(f"TM100 {args.version} 实验性独立源码候选")
+        else:
+            print(f"{args.version} 现有打包预检路径")
         if data["display_report"] is not None:
             report = data["display_report"]
             print(f"{report['status']} 仅显示报告结构与摘要核对: {report['sha256']}")
@@ -445,8 +458,8 @@ def build_parser() -> argparse.ArgumentParser:
     candidate.add_argument("--version", default=DEFAULT_PACKAGE_VERSION, help="预期候选版本，历史候选需明确指定")
     candidate.set_defaults(func=cmd_verify_candidate)
 
-    status = sub.add_parser("candidate-status", help="只读显示默认 TM100 源码版本与历史候选预检状态")
-    status.add_argument("--version", default=PROJECT_SOURCE_VERSION, choices=(DEFAULT_PACKAGE_VERSION, *_SOURCE_REPORTS),
+    status = sub.add_parser("candidate-status", help="只读查询默认 TM100、实验 TM110 或历史候选")
+    status.add_argument("--version", default=PROJECT_SOURCE_VERSION, choices=(DEFAULT_PACKAGE_VERSION, *_SOURCE_REPORTS, _PARTIAL_SOURCE),
                         help="选择待说明的源码版本（默认 %(default)s）；不改变既有打包匹配")
     status.add_argument("--display-report", type=Path, help="TM100 --display-out 生成的 display-verification.json")
     status.add_argument("--expected-sha256", help="独立记录的显示报告 SHA-256")

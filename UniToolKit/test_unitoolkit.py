@@ -1370,6 +1370,43 @@ class CandidateStatusTests(unittest.TestCase):
         self.assertFalse(stable["installation_validated"])
         self.assertNotEqual(self._run("--version", "1.0.2").returncode, 0)
 
+    def test_tm110_partial_source_is_opt_in(self):
+        result = self._run("--version", "1.1.0", "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        selected = json.loads(result.stdout)
+        self.assertEqual((selected["selected_source_version"], selected["selected_source_graphics"],
+                          selected["candidate_kind"], selected["integration_status"]),
+                         ("1.1.0", "TM110", "partial-experimental-source", "partial"))
+        self.assertEqual((selected["default_source_version"], selected["default_source_graphics"],
+                          selected["default_package_version"], selected["default_graphics"]),
+                         ("1.0.1", "TM100", "0.17.1", "TurnipMetal 03"))
+        for field in ("accepts_display_report", "installable_package",
+                      "target_runtime_validated", "installation_validated"):
+            self.assertIs(selected[field], False, field)
+        self.assertIsNone(selected["display_report"])
+        text = self._run("--version", "1.1.0")
+        self.assertEqual(text.returncode, 0, text.stderr)
+        self.assertIn("仅部分适配", text.stdout)
+        self.assertIn("不是可安装包", text.stdout)
+        for version in ([], ["--version", "1.0.0"], ["--version", "1.0.1"], ["--version", "0.17.1"]):
+            previous = self._run(*version, "--json")
+            self.assertEqual(previous.returncode, 0, previous.stderr)
+            self.assertNotIn("integration_status", json.loads(previous.stdout))
+
+    def test_tm110_rejects_even_valid_tm100_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "display-verification.json"
+            raw = json.dumps(self._good()).encode()
+            path.write_bytes(raw)
+            args = ("--display-report", str(path), "--expected-sha256", sha256(raw), "--json")
+            self.assertEqual(self._run("--version", "1.0.1", *args).returncode, 0)
+            result = self._run("--version", "1.1.0", *args)
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertIn("仅识别实验性 TM100", result.stderr)
+            self.assertEqual(result.stdout, "")
+            self.assertEqual(path.read_bytes(), raw)
+            self.assertEqual(list(Path(directory).iterdir()), [path])
+
     def test_display_report_and_read_only(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "display-verification.json"

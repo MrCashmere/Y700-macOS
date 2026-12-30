@@ -23,10 +23,16 @@ py -3 -B -m unitoolkit --help
 
 需要 Python 3.11+，仅用标准库。版本命令应输出 `UniToolKit 0.17.2`。需要重新打包工具本身时见[发布归档](#4-打包-unitoolkit-发布归档)。
 
-### 识别 TM100 实验性源码候选及主机报告（只读）
+### 区分默认源码、TM110 分支与历史打包版本（只读）
 
 工具自身版本为 **0.17.2**；只读 `candidate-status` 默认显示 **TM100 1.0.1 实验性源码候选**，显式 `--version 0.17.1` 显示历史候选。既有打包匹配与候选预检仍为 **0.17.1 / TM03**。
-它不把 1.0.1 当作已经验证的系统版本，不读取设备，也不生成或安装任何包。
+本分支额外支持显式查询 **1.1.0 / TM110**。它是基于 1.0.1 的部分源码适配，**不是新安装包**；不更改默认源码或打包版本。可运行：
+
+```sh
+python3 -B -m unitoolkit candidate-status --version 1.1.0 --json
+```
+
+这会返回 `candidate_kind=partial-experimental-source`、`integration_status=partial`、`installable_package=false`。命令只说明分支范围，不运行测试，也不读取设备。1.1.0 不接受 `--display-report`：1.0.x 的测试记录不能为本分支背书。实际执行记录和限制见[分支适配说明](../y700_turnipmetal/v110/README.md)。
 
 **先看手里的工具来自哪里。** [已发布的 v0.17.1 ZIP](https://github.com/MrCashmere/Y700-macOS/releases/tag/v0.17.1)（提交 `7fd1e81`）没有 `candidate-status`。主线提交 `f80aa81` 已含该命令，但当时仍自报 0.17.1。此分支的工具改报 **0.17.2**，包名与旧版不同；旧归档不替换、不改名。
 
