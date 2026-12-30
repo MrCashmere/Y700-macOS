@@ -1,0 +1,180 @@
+--- a/drivers/soc/dp/DpLinkTrain.h
++++ b/drivers/soc/dp/DpLinkTrain.h
+@@ -230,10 +230,9 @@
+     const uint8_t linkConfig[] = {uint8_t(result.link.rateKhz / 27000),
+                                   uint8_t(result.link.lanes | (caps.enhancedFraming ? 0x80 : 0))};
+     const uint8_t coding[] = {uint8_t(caps.downspread ? 0x10 : 0), 1}; // 0.5% spread, 8b/10b coding
+-    if (!write(kLinkConfig, linkConfig, sizeof linkConfig) || !write(kDownspreadCtrl, coding, sizeof coding))
+-      return DpTrainStatus::AuxError;
+-
+-    DpTrainStatus status = phase(DpTrainingPattern::Tps1);
++    DpTrainStatus status = DpTrainStatus::AuxError;
++    if (write(kLinkConfig, linkConfig, sizeof linkConfig) && write(kDownspreadCtrl, coding, sizeof coding))
++      status = phase(DpTrainingPattern::Tps1);
+     if (status == DpTrainStatus::Trained) status = phase(caps.eqPattern);
+ 
+     // A failed AUX transaction may already have reached the sink. Always retire
+@@ -245,6 +244,8 @@
+       result.auxStatus = stopped;
+       return DpTrainStatus::AuxError;
+     }
++    // A sink that still answers failed this rate only (dp_ctrl.c msm_dp_ctrl_on_link).
++    if (status == DpTrainStatus::AuxError && stopped == DpAuxStatus::Ack) return DpTrainStatus::ClockRecoveryFailed;
+     return status;
+   }
+ };
+--- a/drivers/soc/dp/tests/dp_d0_host.cpp
++++ b/drivers/soc/dp/tests/dp_d0_host.cpp
+@@ -527,7 +527,10 @@
+   {
+     ++writes;
+     if (addr == 0x102 && size == 1 && data[0] == 0) ++disableWrites;
+-    if (const auto fault = inject(true, addr, size); fault != Aux::Ack) return fault;
++    if (const auto fault = inject(true, addr, size); fault != Aux::Ack) {
++      attempt += addr == 0x100;
++      return fault;
++    }
+     if (addr == 0x100 && size == 2 && attempt < script.size()) {
+       const DpLink link = script[attempt++].link;
+       CHECK(uint32_t(data[0]) * 27000 == link.rateKhz);
+@@ -702,18 +705,29 @@
+     sink.caps[2] = 3;
+     CHECK(trainDpLink(sink, 4).status == Train::InvalidCaps && !sink.writes);
+   }
+-  for (const auto &fault : {Fault{false, 0, Pattern::Disabled, Aux::Nack},
+-                            Fault{true, 0x100, Pattern::Disabled, Aux::Timeout},
++  {
++    Sink sink{};
++    sink.faults = {{false, 0, Pattern::Disabled, Aux::Nack}};
++    const auto result = trainDpLink(sink, 4);
++    CHECK(result.status == Train::AuxError && result.auxStatus == Aux::Nack && !result.attempts && !sink.writes);
++  }
++  // A sink that answers again is trained at the next rate; one that does not ends it.
++  for (const auto &fault : {Fault{true, 0x100, Pattern::Disabled, Aux::Timeout},
+                             Fault{true, 0x107, Pattern::Disabled, Aux::Nack},
+                             Fault{true, 0x102, Pattern::Tps1, Aux::Nack},
+                             Fault{false, 0x202, Pattern::Tps1, Aux::ShortTransfer},
+                             Fault{false, 0x202, Pattern::Tps3, Aux::Timeout}}) {
+-    Sink sink{{{kDpHbr2Khz, 4}}};
+-    sink.faults.push_back(fault);
++    Sink sink{{{kDpHbr2Khz, 4}}, {{kDpHbrKhz, 4}}};
++    sink.faults = {fault};
+     const auto result = trainDpLink(sink, 4);
+-    CHECK(result.status == Train::AuxError && result.auxStatus == fault.result && result.attempts <= 1);
+-    CHECK(sink.current == Pattern::Disabled && sink.faults[0].used);
+-    CHECK(sink.disableWrites == unsigned(fault.pattern != Pattern::Disabled));
++    CHECK(result.status == Train::Trained && result.attempts == 2 && result.link.rateKhz == kDpHbrKhz);
++    CHECK(sink.current == Pattern::Disabled && sink.faults[0].used && sink.disableWrites == 2);
++
++    Sink gone{{{kDpHbr2Khz, 4}}};
++    gone.faults = {fault, {true, 0x102, fault.pattern, Aux::Timeout, 1}};
++    const auto ended = trainDpLink(gone, 4);
++    CHECK(ended.status == Train::AuxError && ended.auxStatus == fault.result && ended.attempts == 1);
++    CHECK(gone.current == Pattern::Disabled && gone.disableWrites == 1);
+   }
+   {
+     Sink sink{{{kDpHbr2Khz, 4}}};
+--- a/drivers/soc/dp/tests/dp_edid_aux_stress_host.cpp
++++ b/drivers/soc/dp/tests/dp_edid_aux_stress_host.cpp
+@@ -205,17 +205,22 @@
+   CHECK(buildDpExternalModes(info, fullLink, DpPixelFormat::Rgb8).count == 1);
+   ++info.modes[0].timing.pixelKhz;
+   CHECK(dpStreamFits(info.modes[0].timing, fullLink));
++  CHECK(buildDpExternalModes(info, fullLink, DpPixelFormat::Rgb8).count == 1);
++  CHECK(buildDpExternalModes(info, {kDpHbr3Khz, 4}, DpPixelFormat::Rgb8).count == 1);
++  info.modes[0].timing.pixelKhz = 697501;  // first kHz beyond HBR2 x4 62/64 TU budget
+   CHECK(!buildDpExternalModes(info, fullLink, DpPixelFormat::Rgb8).count);
++  CHECK(buildDpExternalModes(info, {kDpHbr3Khz, 4}, DpPixelFormat::Rgb8).count == 1);
++  info.modes[0].timing.pixelKhz = 1046251; // likewise for HBR3 x4
+   CHECK(!buildDpExternalModes(info, {kDpHbr3Khz, 4}, DpPixelFormat::Rgb8).count);
+ }
+ 
+ enum class Training { Connect, Fallback, Oscillate };
+ enum class FaultAt { None, Caps, PatternWrite, StatusRead, PatternStop };
+ 
+-constexpr std::array<DpLink, 9> kFallback{{
+-    {kDpHbr2Khz, 4}, {kDpHbrKhz, 4}, {kDpRbrKhz, 4},
+-    {kDpHbr2Khz, 2}, {kDpHbrKhz, 2}, {kDpRbrKhz, 2},
+-    {kDpHbr2Khz, 1}, {kDpHbrKhz, 1}, {kDpRbrKhz, 1},
++constexpr std::array<DpLink, 12> kFallback{{
++    {kDpHbr3Khz, 4}, {kDpHbr2Khz, 4}, {kDpHbrKhz, 4}, {kDpRbrKhz, 4},
++    {kDpHbr3Khz, 2}, {kDpHbr2Khz, 2}, {kDpHbrKhz, 2}, {kDpRbrKhz, 2},
++    {kDpHbr3Khz, 1}, {kDpHbr2Khz, 1}, {kDpHbrKhz, 1}, {kDpRbrKhz, 1},
+ }};
+ 
+ struct TrainingAttempt {
+@@ -306,8 +311,8 @@
+         CHECK(pattern == Pattern::Tps1 || pattern == Pattern::Tps2);
+         if (size == 1) {
+           CHECK(!bytes[0] && ++attempt.stops == 1);
+-          // A different cleanup fault must not overwrite the original status-read error.
+-          if (faultAt == FaultAt::StatusRead) return Aux::IoError;
++          // The sink is gone. A different cleanup fault must not overwrite the original error.
++          if (faultAt == FaultAt::StatusRead || faultAt == FaultAt::PatternWrite) return Aux::IoError;
+           return faultAt == FaultAt::PatternStop ? fault : Aux::Ack;
+         }
+         CHECK(size == 1 + attempt.link.lanes && bytes[0] == (pattern == Pattern::Tps1 ? 0x21 : 0x22));
+@@ -335,7 +340,7 @@
+     attempt.drive = {swing, preemphasis};
+     DpQmpPhySettings settings;
+     CHECK(lookupDpQmpPhy(rate, attempt.drive, settings));
+-    const bool high = rate == kDpHbr2Khz;
++    const bool high = rate == kDpHbr2Khz || rate == kDpHbr3Khz;
+     const auto &swingTable = high ? sm8750_dp_qmp_swing_hbr3_hbr2 : sm8750_dp_qmp_swing_hbr_rbr;
+     const auto &preTable = high ? sm8750_dp_qmp_pre_emphasis_hbr3_hbr2 : sm8750_dp_qmp_pre_emphasis_hbr_rbr;
+     CHECK(settings.rate->link_clk_hz == rate * 1000u);
+@@ -445,7 +450,7 @@
+       CHECK(sink.attempts.size() == unsigned(probed) && result.attempts == unsigned(probed));
+       if (probed) {
+         const auto &attempt = sink.attempts.front();
+-        CHECK(attempt.stops == 1 && attempt.link.rateKhz == kDpHbr2Khz && attempt.link.lanes == 4);
++        CHECK(attempt.stops == 1 && attempt.link.rateKhz == kDpHbr3Khz && attempt.link.lanes == 4);
+         CHECK(attempt.crPolls == unsigned(stage != FaultAt::PatternWrite));
+         CHECK(attempt.eqPolls == unsigned(stage == FaultAt::PatternStop));
+       }
+@@ -485,7 +490,7 @@
+         CHECK(attempt.crPolls == 1 && attempt.eqPolls == 6 && attempt.drive == sink.request);
+         CHECK(attempt.driveChanges == unsigned(swing || preemphasis));
+       }
+-      CHECK(sink.statusDelays == 63);
++      CHECK(sink.statusDelays == 7 * kFallback.size());
+       CHECK(port.hpd(sink, false, false, 0) == Hotplug::Disconnected && sink.teardowns == 1 && !sink.streaming);
+     }
+   }
+@@ -497,7 +502,7 @@
+   checkFallback(oscillating);
+   for (const auto &attempt : oscillating.attempts)
+     CHECK(attempt.crPolls == 16 && !attempt.eqPolls && attempt.driveChanges == 15);
+-  CHECK(oscillating.statusDelays == 144);
++  CHECK(oscillating.statusDelays == 16 * kFallback.size());
+ }
+ 
+ void testHpdStorm()
+@@ -593,5 +598,5 @@
+   testNativeAuxErrors();
+   testFallbackAndQmp();
+   testHpdStorm();
+-  std::puts("Sm8750Dp EDID/AUX stress: passed (352 EDID retry scripts, 20 native AUX faults, 30 QMP settings, 256 HPD cycles)");
+-}
++  std::puts("Sm8750Dp EDID/AUX stress: passed (352 EDID retry scripts, 20 native AUX faults, 40 QMP settings, 256 HPD cycles)");
++}
+--- a/drivers/soc/dp/tests/DpHandoffModel.h
++++ b/drivers/soc/dp/tests/DpHandoffModel.h
+@@ -176,7 +176,7 @@
+ 
+   void signal(bool high, bool irq = false, uint8_t pin = 3)
+   {
+-    std::array<uint8_t, kNotifyBytes> wire{0x0c, 0x80, 0, 0, 0, 0, 0, 0, 0x16, 0, 1, 0xff};
++    std::array<uint8_t, kNotifyBytes> wire{0x0c, 0x80, 0, 0, 2, 0, 0, 0, 0x16, 0, 1, 0xff};
+     wire[14] = pin == 4 ? kMuxUsb3Dp : kMuxDp4;
+     wire[20] = uint8_t(pin | (high ? 0x40 : 0) | (irq ? 0x80 : 0));
+     const PortEvent event = decodePortEvent(wire.data(), wire.size());
+@@ -256,7 +256,7 @@
+       CHECK(!auxOpen && !edidBytes && !sleepMask);
+       ++probes;
+       auxOpen = true;
+-      const std::array<uint8_t, kDpReceiverCapBytes> caps{0x14, 0x1e, 0x84, 0, 0, 0, 1}; // HBR3, 4 lanes
++      const std::array<uint8_t, kDpReceiverCapBytes> caps{0x14, 0x14, 0x84, 0, 0, 0, 1}; // HBR2 handoff fixture; HBR3 exercised by StressSink
+       std::copy(caps.begin(), caps.end(), bytes);
+       return Aux::Ack;
+     }

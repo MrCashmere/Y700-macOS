@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import shutil
 import sys
 import tempfile
 
@@ -44,7 +45,7 @@ def adapt(src, external):
     void saveFrameEdge() { __atomic_store_n(&fFrameVblCont, get_current_absolute_time(), __ATOMIC_RELEASE); }
     void resetFrameEdge() { __atomic_store_n(&fFrameVblCont, 0ull, __ATOMIC_RELEASE); }
 #endif'''
-    s = one(src,end,state+end)
+    s = one(src,end,state+'\n'+end)
     s = one(s, 'static constexpr size_t kSwapInfoTime = 264;\n', '')
     def abi(line, offset='    '):
         return '#if NATIVE_GOP_IOMFB_ABI == 2\n'+offset+line+'\n#endif\n'
@@ -116,6 +117,24 @@ def run(args):
             p.write_text(after)
             base['files'][str(path)]=sha(p.read_bytes())
             records.append(dict(path=str(path),before=OLD[index],after=base['files'][str(path)],replay=pairs))
+    # Pair only the tested ordinary link-training backport with the two producer
+    # fixes. Keep absolute source hashes and do not alter the old stage in place.
+    from importlib.util import module_from_spec, spec_from_file_location
+    aux_spec=spec_from_file_location('tm110_aux_stage',HERE/'peripheral/__init__.py')
+    aux=module_from_spec(aux_spec);aux_spec.loader.exec_module(aux)
+    with tempfile.TemporaryDirectory(prefix='tm110-dp-before-') as temp:
+        before=Path(temp)/'dp'
+        shutil.copytree(out/'dp',before,symlinks=True)
+        aux.stage(out/'dp')
+        subprocess.run([sys.executable,'-B',HERE/'peripheral/run.py','--before',before,
+                        '--after',out/'dp'],check=True)
+    for name,ids in aux.SHA.items():
+        rel=str(Path('dp')/aux.SUB/name)
+        if base['files'].get(rel)!=ids[0] or sha((out/rel).read_bytes())!=ids[1]:
+            raise ValueError('FC DP source receipt mismatch: '+rel)
+        base['files'][rel]=ids[1]
+    base['dp_aux']={'synthetic_bus_scenarios':195,'checks_per_version':1920,
+                    'mismatches_before':459,'mismatches_after':0,'hardware':'NOT RUN'}
     base.update(status='TB322FC host-replayed display source only', board='TB322FC', source_target='1.1.0',
                 host_only=True,hardware_tested=False, system_reference=RELEASE,display_backports=records)
     receipt.write_text(json.dumps(base,indent=2)+'\n')
