@@ -58,7 +58,7 @@ PYTHONPATH=UniToolKit python3 -B -m unitoolkit candidate-status --version 1.1.0 
 
 ## 已封存的证据
 
-[首阶段机器收据](evidence/phase-1.json)固定在独立远端 `bcff487` 的精确源码树：14 项通过（含必须拒绝的一项），另 1 项 Apple framework 无运行条件。之后才加入 Wi-Fi、UFS、方向输入，不把较早证据当作这些模块的签字。分支的 Linux CI 同时核对宏观 lane 名单、12 个真实原生测试入口、每份日志 SHA 与 6 个 UniToolKit 行为测试。旧 161 个注册项经过独立盘点，未把历史成功状态充当本分支的宿主 CI。
+[首阶段机器收据](evidence/phase-1.json)固定在独立远端 `bcff487` 的精确源码树：14 项通过（含必须拒绝的一项），另 1 项 Apple framework 无运行条件。[第二阶段机器收据](evidence/phase-2.json)固定在 `e05ff6d`：新增 Wi-Fi、UFS、方向输入，共 17 项通过（含明确拒绝）、1 项 Apple framework 无环境；6 个只读工具用例另列。测试来自独立云电脑，GitHub Actions 没有启用，也未上传安装包。分支的 Linux CI 同时核对宏观 lane 名单、12 个真实原生测试入口、每份日志 SHA 与 6 个 UniToolKit 行为测试。旧 161 个注册项经过独立盘点，未把历史成功状态充当本分支的宿主 CI。
 
 ## 下一步的证据门槛
 
