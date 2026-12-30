@@ -178,3 +178,77 @@
        std::copy(caps.begin(), caps.end(), bytes);
        return Aux::Ack;
      }
+@@ -325,6 +325,7 @@
+       return false;
+     claims = {claims.ctl | kDpPath.ctl, claims.intf | kDpPath.intf, claims.dsc | kDpPath.dsc};
+     ownsPath = true;
++    if (!failStart) selected = mode; // what FC actually programmed, not a guessed EDID default
+     return !failStart;
+   }
+ 
+@@ -363,23 +364,11 @@
+   void publish()
+   {
+     CHECK(ownsPath && !registration && edidBytes == sinkEdid.size() && port.modes().count);
+-    // The publisher has the same EDID bytes. Use the base preferred timing if
+-    // admitted. For fallback, choose the largest raster, then the highest refresh.
+-    EdidInfo edid;
+-    CHECK(parseEdid(sinkEdid.data(), edidBytes, edid) == EdidStatus::Ok);
+-    edid.modeCount = 1;
+-    const DpExternalModes preferred = buildDpExternalModes(edid, port.link(), DpPixelFormat::Rgb8);
+     const DpExternalModes &modes = port.modes();
+-    selected = modes.modes[0];
+-    if (!preferred.count) {
+-      const auto rank = [](const DpExternalTiming &t) {
+-        return std::pair{uint32_t(t.horizontal.active) * t.vertical.active, t.refresh16_16};
+-      };
+-      for (size_t i = 1; i < modes.count; ++i)
+-        if (rank(modes.modes[i]) > rank(selected)) selected = modes.modes[i];
+-    } else {
+-      CHECK(selected == preferred.modes[0]);
+-    }
++    const uint32_t activeId = port.probe().active;
++    CHECK(activeId >= DpExternalModes::kFirstTimingId);
++    const size_t index = activeId - DpExternalModes::kFirstTimingId;
++    CHECK(index < modes.count && selected == modes.modes[index]);
+     const unsigned generation = nextGeneration++;
+     external.framebuffer = std::make_shared<Framebuffer>(
+         Framebuffer{generation, selected.horizontal.active, selected.vertical.active});
+--- a/drivers/soc/dp/tests/dp_d6_handoff_host.cpp
++++ b/drivers/soc/dp/tests/dp_d6_handoff_host.cpp
+@@ -118,15 +118,29 @@
+   Handoff h;
+   h.sinkEdid = makeEdid(kUhd60, {kCta, displayId()});
+   plug(h);
+-  active(h, kDpHbr2Khz, 4, 3840, 2160, 594000000);
+-  CHECK(h.port.modes().count == 5); // duplicate UHD60 DTD and VIC share a timing
++  // FC reserves CTA VIC16 for recovery. The larger advertised timings remain
++  // separately selectable. Check the whole filtered catalog (not just its head).
++  const auto modeIs = [&h](size_t i, unsigned w, unsigned height, uint32_t pixel, uint32_t refresh) {
++    CHECK(i < h.port.modes().count);
++    const auto &m = h.port.modes().modes[i];
++    CHECK(m.horizontal.active == w && m.vertical.active == height && m.pixelHz == pixel && m.refresh16_16 == refresh);
++  };
++  CHECK(h.port.modes().count == 5);
++  modeIs(0,1920,1080,148500000,60u<<16);
++  modeIs(1,3840,2160,594000000,60u<<16);
++  modeIs(2,2560,1440,241500000,3928919); // EDID clock / total pixels, in 16.16
++  modeIs(3,3840,2160,297000000,24u<<16);
++  modeIs(4,3840,2160,297000000,30u<<16);
++  active(h, kDpHbr2Khz, 4, 1920, 1080, 148500000);
+   unplug(h);
+ 
+   plug(h, 4); // pin D leaves two lanes for DP
+-  active(h, kDpHbr2Khz, 2, 3840, 2160, 297000000);
+-  CHECK(h.port.modes().count == 4 && h.port.modes().modes[0].pixelHz == 241500000);
+-  CHECK(h.port.modes().modes[1].pixelHz == 148500000 && h.port.modes().modes[2].refresh16_16 == (24u << 16));
+-  CHECK(h.selected == h.port.modes().modes[3] && h.selected.refresh16_16 == (30u << 16));
++  CHECK(h.port.modes().count == 4);
++  modeIs(0,1920,1080,148500000,60u<<16);
++  modeIs(1,2560,1440,241500000,3928919);
++  modeIs(2,3840,2160,297000000,24u<<16);
++  modeIs(3,3840,2160,297000000,30u<<16);
++  active(h, kDpHbr2Khz, 2, 1920, 1080, 148500000);
+   unplug(h);
+ 
+   h.maxTrainedLanes = 2;

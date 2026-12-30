@@ -31,11 +31,11 @@ def verify(old, new):
         d=new/SUB; dirs=[HERE.parents[1],d,d/"tests",new/"drivers/soc/display/NativeGopDisplay",new,
                ROOT/"y700-macos/drivers/common/include",ROOT/"y700-macos/drivers/soc/usb/Sm8750Dwc3",
                ROOT/"y700_usb3/coexist",ROOT/"y700_usb3",ROOT/"y700_usb3/dp_audio",ROOT/"y700_dp"]
-        for file in (d/"tests/dp_d0_host.cpp",d/"tests/dp_edid_aux_stress_host.cpp"):
+        for file in (d/"tests/dp_d0_host.cpp",d/"tests/dp_edid_aux_stress_host.cpp",d/"tests/dp_d6_handoff_host.cpp"):
             sp.run([cxx,*flags,"-DY700_TURNIP_DP",*(arg for path in dirs for arg in ("-I",path)),
                     file,"-o",t/"group"],check=True)
             sp.run([t/"group"],check=True,timeout=90)
-        print("PASS FC staged D0 host incl IRQ relock, full EDID/AUX stress")
+        print("PASS FC staged D0 host incl IRQ relock, full EDID/AUX stress, full D6 handoff")
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)

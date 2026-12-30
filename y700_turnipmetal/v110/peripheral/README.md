@@ -1,6 +1,6 @@
 # TM110 / FC：DP 链路训练的应答恢复
 
-**进入候选的是 DisplayPort 普通驱动里的一个决策，不是 USB-C 整体替换。** 参考 [OnePlus v1.1.0 中的 da957ae](https://github.com/yzddmr6/onepluspad-2pro-macos/commit/da957aeec1397d4844e959feb2d99f478fa55beb)，把两个小段及直接相关的主机夹具移到 **TM100 完整生成后的 Y700 FC DP 源**。产品源只改 `drivers/soc/dp/DpLinkTrain.h`，另三处是测试。补丁保留原 BSD-2-Clause-Patent 权利与来源（[许可](LICENSE.dp)）；板级增量实现沿用本库许可。
+**进入候选的是 DisplayPort 普通驱动里的一个决策，不是 USB-C 整体替换。** 参考 [OnePlus v1.1.0 中的 da957ae](https://github.com/yzddmr6/onepluspad-2pro-macos/commit/da957aeec1397d4844e959feb2d99f478fa55beb)，把两个小段及直接相关的主机夹具移到 **TM100 完整生成后的 Y700 FC DP 源**。产品源只改 `drivers/soc/dp/DpLinkTrain.h`，另四处是测试。补丁保留原 BSD-2-Clause-Patent 权利与来源（[许可](LICENSE.dp)）；板级增量实现沿用本库许可。
 
 | 状态 | 原路径 | TM110 FC 的具体行为 |
 |---|---|---|
@@ -19,10 +19,12 @@
 python3 -B y700_turnipmetal/v110/peripheral/run.py --before OLD/dp --copy-out NEW/dp
 ```
 
-本轮 Debian GCC 14.2，ASan 和 UBSan；因云主机受 ptrace 限制设 `ASAN_OPTIONS=detect_leaks=0`，**没有验证内存泄漏**。其余地址与未定义行为检查开启。输入与适配后四个文件按精确 SHA-256 核对；已适配文件二次应用会在写前被拒。测试直接编译生成目录中的头文件，模拟的是 AUX 总线/接收端，未模拟电气层：
+本轮 Debian GCC 14.2，ASan 和 UBSan；因云主机受 ptrace 限制设 `ASAN_OPTIONS=detect_leaks=0`，**没有验证内存泄漏**。其余地址与未定义行为检查开启。输入与适配后五个文件按精确 SHA-256 核对；已适配文件二次应用会在写前被拒。测试直接编译生成目录中的头文件，模拟的是 AUX 总线/接收端，未模拟电气层：
 
 - 同一判据在原/新上运行各 **195 个场景、1,920 项断言**，原 459 个失配 → 新 0。含六种消息阶段 × 五类 AUX 不成功结果 × 接收端是否仍应答 × 1/2/4 车道，另有无故障、能力错误、PHY 失败、结束图样失败、持续失答至预算穷尽等。
 - 完整运行生成态 `tests/dp_d0_host.cpp`，含 FC IRQ 的断开、重锁、端口代际拒绝。其打印的 D0/D1/D2/D6 是**该程序里**的测试，不代表所有其他 D6 程序。
 - 完整运行 `tests/dp_edid_aux_stress_host.cpp`，不是择项：**352** 种 EDID 重试脚本、**20** 个原生 AUX 错误、**40** 组 QMP 设置、**256** 次热插拔周期。原通用夹具用 UHD60 像素时钟+1 kHz 代替上限，只认识 HBR2 的 9 个回退组合；FC 接收 HBR3，不能照抄断言。保留正反例，以 HBR2×4 / HBR3×4 的 62/64 TU 边界 697500 / 1046250 kHz 检查越界，HBR3×4/2/1 三种车道的降速顺序共 12 档；夹具发送板级接收器要求的消息类型 2。Handoff 子夹具的虚拟接收端明确声明自己只支持 HBR2，HBR3 在 StressSink 独立穷举。未改产品驱动来迁就夹具。
 
-**未证明：** PHY 电气边界、哪一款扩展坞恢复、线缆/显示器、实际 4K/高刷、多设备共存、六 SKU 实机，均须另验。独立的通用 `tests/dp_d6_handoff_host.cpp` 仍用未经 FC 过滤的 EDID 首选模式做断言，对 FC 恢复模式优先策略有冲突；不要把此单独程序算作通过。该冲突不是由 AUX 恢复引起。主机测试不产生安装包。
+- 独立的完整 `tests/dp_d6_handoff_host.cpp` 也通过。原始 handoff 夹具从未经过 FC 筛选的 EDID 再“猜”偏好值；改成记录 `DpHotplug::hpd → startStream` 实际交付的时序，与 `probe().active` 选中的完整 timing ID 再比。独立用例精确断言 VIC16 的 1080p60 初始恢复时序：4 车道保留 5 个模式、2 车道保留 4 个模式，逐项核对宽高、像素时钟和 16.16 刷新率，包括 UHD 的 24/30 Hz。控制器/模式逻辑没有为此改动。其断开/休眠/原面板会话保持是 CPU 模型，不是物理链路验收。
+
+**未证明：** PHY 电气边界、哪一款扩展坞恢复、线缆/显示器、实际 4K/高刷、多设备共存、六 SKU 实机，均须另验。主机测试不产生安装包。

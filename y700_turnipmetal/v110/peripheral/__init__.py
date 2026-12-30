@@ -17,7 +17,9 @@ SHA = {
     "tests/dp_edid_aux_stress_host.cpp": ("686fb796f9e18cd253e6582cbf358d8c92b04e6e67735bba13c31d3ddbeb5878",
         "a82f0af6575ae981b3a55b3694c25556f634d5aba436289e34429f183177db48"),
     "tests/DpHandoffModel.h": ("8d28c3e4635c91cece23f90f1281c5dc6c2c24442e84290aa938908577ced420",
-        "387fcf705e500720b0efd8982985234deb1d429b8a287aa77cbaefbb1ef8179e"),
+        "5599627904685120cbb1d43685203c1b525e713534ba0203b30f9ff4aa6cc5f7"),
+    "tests/dp_d6_handoff_host.cpp": ("c970222ba9ca475db2e1941ce93632805bba040ebe69955b636f93a29c17e84d",
+        "ab250dccf391fffb709e5a33598dafc24bf0527f974e48180066fa337dad3dd2"),
 }
 
 def match(dp, version):
