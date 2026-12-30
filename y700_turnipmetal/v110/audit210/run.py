@@ -100,8 +100,13 @@ def main():
             raise ValueError(f'{group}: wrong downstream source')
         logs={str(f.relative_to(gd)):sha(f) for f in sorted(gd.rglob('*.log')) if f.is_file()}
         if group=='media':
-            if not all(logs.get(k)==v for k,v in payload['logs_sha256'].items()) or 'probe.log' not in logs:
-                raise ValueError('media aggregate run log mismatch')
+            # The C++ depfile is a raw compiler record, not a .log file.
+            # Require it separately rather than omitting its actual checksum.
+            depfile=gd/'dependencies.d'
+            logs['dependencies.d']=sha(depfile)
+            if set(payload['logs_sha256'])!={'probe.log','compile.log','dependencies.d'} or any(
+                    logs.get(k)!=v for k,v in payload['logs_sha256'].items()):
+                raise ValueError('media aggregate runtime/compiler/dependency record mismatch')
         else:
             for row in rows:
                 name=({'peripheral':str(row['id'])+'.log','gpu':'candidate/R'+str(row['id'])+'.log'}
