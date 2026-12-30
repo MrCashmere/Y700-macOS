@@ -25,7 +25,7 @@ def run(c):
         d=out/kind;d.mkdir();(d/'consumer.inc').write_text('bool soccpProxy(bool on) {'+body+'\n}\n');(d/'paired.cpp').write_text(src)
         cmd([cxx,'-std=c++17',*flags,'-shared','-Wl,-Bsymbolic','-I',stage/'fc','-I',d,'-I',out,d/'paired.cpp',out/'backend.o',out/'q.o','-o',d/'pair.so'])
         l=C.CDLL(str(d/'pair.so'))
-        for n,rt,argv in [('reset_case',None,()),('reset_provider',None,()),('faults',None,(U,U,U)),('load_db',None,(p,U)),('apply_vote',C.c_int,(C.c_int,)),('observe',U,(U,)),('field',U,(U,U)),('occupied',U,()),('raised',U,(U,U)),('backend_vote',C.c_int,(U,U,U)),('add_own',None,(U,U)),('env_provider',None,(U,U,U))]:typed(l,n,rt,*argv)
+        for n,rt,argv in [('reset_case',None,()),('reset_provider',None,()),('faults',None,(U,U,U)),('load_db',None,(p,U)),('apply_vote',C.c_int,(C.c_int,)),('observe',U,(U,)),('field',U,(U,U)),('occupied',U,()),('counters',U,(U,)),('raised',U,(U,U)),('backend_vote',C.c_int,(U,U,U)),('add_own',None,(U,U)),('env_provider',None,(U,U,U))]:typed(l,n,rt,*argv)
         return l
     up=S.read(system,S.AD,S.PIN).decode();prior=link('prior',S.body(up));now=link('candidate',S.body(actual))
     def reset(l,mask=0):
@@ -38,7 +38,7 @@ def run(c):
     reset(now);eq('Integrated acquire reaches the real eight-slot aggregator',(now.apply_vote(1),rail(now)),(1,(2,3,2)))
     eq('Clean withdrawal removes both actual provider slots',(now.apply_vote(0),rail(now)),(1,(0,0,0)))
     reset(now);now.backend_vote(75,A,6);now.apply_vote(1);now.apply_vote(0);eq('SoCCP withdrawal does not release an independent voter',rail(now),(6,0,1))
-    reset(now);now.add_own(B,9);now.apply_vote(1);eq('High HLOS MX vote survives integrated acquire/release',(now.raised(B,9),now.apply_vote(0),now.raised(B,9)),(9,1,9))
+    reset(now);now.add_own(B,9);now.apply_vote(1);eq('High HLOS MX vote survives integrated acquire/release',(now.counters(7),now.apply_vote(0),now.counters(7)),(9,1,9))
     eq('Prior three-arg caller falsely succeeds on retry while CX remains retained',sequence(prior,4),(1,0,1,(2,0,1),acq+rel))
     eq('Corrected caller retries only the failed CX release',sequence(now,4),(1,0,1,(0,0,0),acq+rel+[rel[0]]))
     eq('Prior caller also forgets an outstanding MX when CX release succeeds',sequence(prior,8),(1,0,1,(0,3,1),acq+rel))
