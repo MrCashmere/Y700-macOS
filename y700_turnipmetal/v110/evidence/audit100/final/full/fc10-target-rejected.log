@@ -1,0 +1,13 @@
+{
+  "assertions": 407513,
+  "sample_conversion_assertions": 405504,
+  "row_stride_padding_assertions": 936,
+  "transition_cases": 36,
+  "rejected_missing_or_wrong_fixture_claims": 188,
+  "old_format_mismatches": 72,
+  "new_format_mismatches": 0,
+  "old_identity_depth_mismatches": 148,
+  "new_identity_depth_mismatches": 0,
+  "host_only_compile_guards_rejected": 2,
+  "status": "BLOCKED_TARGET_NO_PER_SURFACE_ENCODING_AUTHORITY"
+}

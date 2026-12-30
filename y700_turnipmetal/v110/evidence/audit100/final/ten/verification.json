@@ -1,0 +1,361 @@
+{
+  "device_or_target": "NOT RUN",
+  "downstream": {
+    "commit": "08278132fc735c7ef20f70d40fa9c46abebcf315",
+    "tree": "210b1b60b56b17012f762fc3b24d7c9936770e82"
+  },
+  "full_v3_sha256": "023559e5b40c6420c7eac03a62b9cd12e226f34bab03cafce215fcb5723dae15",
+  "probe_sha256": "02b9b56fc1dc51acb1ae692e4fe006ec57eecbb2bac18708ae1cdb152dfa697a",
+  "probe_toolchain": {
+    "target": "x86_64-linux-gnu",
+    "version": "g++ (Debian 14.2.0-19) 14.2.0"
+  },
+  "rounds": {
+    "1": {
+      "candidate": {
+        "checks": 27,
+        "mismatches": 0
+      },
+      "comparison": {
+        "kind": "actual c475cf2 generated FC preimage",
+        "mismatches": 6
+      },
+      "lane": "fc-wifi-scan-lifecycle",
+      "log_sha256": "eb4c2b20424f5edc0b5e023d29fb08a405890523671d61e8eb9633c62264d1d6",
+      "population": "terminal"
+    },
+    "2": {
+      "candidate": {
+        "checks": 108,
+        "mismatches": 0
+      },
+      "comparison": {
+        "kind": "actual c475cf2 generated FC preimage",
+        "mismatches": 40
+      },
+      "lane": "fc-wifi-scan-lifecycle",
+      "log_sha256": "eb4c2b20424f5edc0b5e023d29fb08a405890523671d61e8eb9633c62264d1d6",
+      "population": "wrap"
+    },
+    "3": {
+      "candidate": {
+        "checks": 2820,
+        "exit": 0,
+        "header_sha256": "5c66063acd6f446e3310c602f54aa59a2c75f73fa2d13d3a4b8f03bfeab1d531",
+        "mismatches": 0,
+        "round": 3,
+        "stderr": []
+      },
+      "compile": [
+        "g++",
+        "-std=c++20",
+        "-O1",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-DROUND=3",
+        "-fno-pie",
+        "-no-pie",
+        "-I",
+        "<isolated-inputs>",
+        "selfcheck/probe.cpp",
+        "-o",
+        "<exe>"
+      ],
+      "control": {
+        "checks": 2820,
+        "exit": 2,
+        "header_sha256": "4eca95b09c94a2f9487bd04e4e525e3f2d083f27c5fac0da224bf5bfefe1d87c",
+        "mismatches": 180,
+        "round": 3,
+        "stderr": [
+          "behavior mismatch line 26",
+          "behavior mismatch line 26",
+          "behavior mismatch line 26"
+        ]
+      },
+      "headers": {
+        "DpEdid.h": "55cce76e2eb505d7e0e4e01eab2163d4da4ce3cc0add23754f515b6fea9f0ead",
+        "DpHw.h": "4cde6ac5f02fe215774f355cfde35bbcd4890156f6e092e34f9a3667fe861990",
+        "DpLinkTrain.h": "5c66063acd6f446e3310c602f54aa59a2c75f73fa2d13d3a4b8f03bfeab1d531",
+        "DpPort.h": "6127208dd59e8fa7e4f7d9d5b26de8d656fdeffedc86b678b9fa2a33c1802f71",
+        "Wcd9390.h": "8fcd1be515ea9edf750ae2dd8bdb43b4823cb88a25cdf1e360939b90aaa6bcd5"
+      },
+      "semantic_control": [
+        "out.validSymbolsDenominator = tuDenominator;",
+        "out.validSymbolsDenominator = tuDenominator + 1;"
+      ],
+      "source_dir": "display/dp/drivers/soc/dp"
+    },
+    "4": {
+      "candidate": {
+        "checks": 3390,
+        "exit": 0,
+        "header_sha256": "970b68fcb8c86a75b3e227b53f0e133c470bea86d964b283faaebc5a78e0be98",
+        "mismatches": 0,
+        "round": 4,
+        "stderr": []
+      },
+      "compile": [
+        "g++",
+        "-std=c++20",
+        "-O1",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-DROUND=4",
+        "-fno-pie",
+        "-no-pie",
+        "-I",
+        "<isolated-inputs>",
+        "selfcheck/probe.cpp",
+        "-o",
+        "<exe>"
+      ],
+      "control": {
+        "checks": 3390,
+        "exit": 2,
+        "header_sha256": "44cf0eeedba8354697dab21cfa78d8802193ab7c4be85d43d6f4baef1a719ea4",
+        "mismatches": 11,
+        "round": 4,
+        "stderr": [
+          "behavior mismatch line 52",
+          "behavior mismatch line 52",
+          "behavior mismatch line 52"
+        ]
+      },
+      "headers": {
+        "Layout.h": "970b68fcb8c86a75b3e227b53f0e133c470bea86d964b283faaebc5a78e0be98",
+        "SurfacePixels.h": "5c26b46faf4d4eeaa64c8fe8e3e30971a2ac5223f2a957801bfb8cce5ca73680"
+      },
+      "semantic_control": [
+        "- 2*seamSamples*h*4",
+        "- 0*seamSamples*h*4"
+      ],
+      "source_dir": "display/color"
+    },
+    "5": {
+      "candidate": {
+        "checks": 11760,
+        "exit": 0,
+        "header_sha256": "118e2091c685ec3cf9084185bc95eff976154e8f685714c8183c57c1e13547a1",
+        "mismatches": 0,
+        "round": 5,
+        "stderr": []
+      },
+      "compile": [
+        "g++",
+        "-std=c++20",
+        "-O1",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-DROUND=5",
+        "-fno-pie",
+        "-no-pie",
+        "-I",
+        "<isolated-inputs>",
+        "selfcheck/probe.cpp",
+        "-o",
+        "<exe>"
+      ],
+      "control": {
+        "checks": 11760,
+        "exit": 2,
+        "header_sha256": "e8d4cd5b027daa660f5b5a8cfcf549ed69a4a838877ba34f93ca0332c4da0ee3",
+        "mismatches": 147,
+        "round": 5,
+        "stderr": [
+          "behavior mismatch line 67",
+          "behavior mismatch line 67",
+          "behavior mismatch line 67"
+        ]
+      },
+      "headers": {
+        "Hazards.h": "118e2091c685ec3cf9084185bc95eff976154e8f685714c8183c57c1e13547a1"
+      },
+      "semantic_control": [
+        "if (writes) forEachBit(state.readers",
+        "if (false && writes) forEachBit(state.readers"
+      ],
+      "source_dir": "fc8-user-driver/driver"
+    },
+    "6": {
+      "candidate": {
+        "checks": 18720,
+        "mismatches": 0
+      },
+      "comparison": {
+        "kind": "historical FC pre-gain path, not a new c475cf2 regression",
+        "mismatches": 3228
+      },
+      "lane": "fc-capture-gain",
+      "log_sha256": "63add55723b52f8b33ddf2ce1bfff320ca033adbf861c30ec17abf7978f8bd00",
+      "population": "changing gain during a partial FIFO read"
+    },
+    "7": {
+      "candidate": {
+        "checks": 560,
+        "exit": 0,
+        "header_sha256": "a46c4137c068a258cc4274f5541e92a9363326b8b95a6078d9ed02a34c8f2e9e",
+        "mismatches": 0,
+        "round": 7,
+        "stderr": []
+      },
+      "compile": [
+        "g++",
+        "-std=c++20",
+        "-O1",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-DROUND=7",
+        "-fno-pie",
+        "-no-pie",
+        "-I",
+        "<isolated-inputs>",
+        "selfcheck/probe.cpp",
+        "-o",
+        "<exe>"
+      ],
+      "control": {
+        "checks": 560,
+        "exit": 2,
+        "header_sha256": "4861ae6f8fb27a2f0e287c0dbe3041e7f3bd939b62c2e5b57c093190b9da778a",
+        "mismatches": 20,
+        "round": 7,
+        "stderr": [
+          "behavior mismatch line 81",
+          "behavior mismatch line 82",
+          "behavior mismatch line 81"
+        ]
+      },
+      "headers": {
+        "ChargeContract.h": "a46c4137c068a258cc4274f5541e92a9363326b8b95a6078d9ed02a34c8f2e9e"
+      },
+      "semantic_control": [
+        "<= SM8750_CONTRACT_FRESH_MS;",
+        "< SM8750_CONTRACT_FRESH_MS;"
+      ],
+      "source_dir": "power/candidate"
+    },
+    "8": {
+      "candidate": {
+        "checks": 104321,
+        "exit": 0,
+        "header_sha256": "07dd6066822d20a9ae20ea169b6b08780eea4893b95d248faa1111c69809ae20",
+        "mismatches": 0,
+        "round": 8,
+        "stderr": []
+      },
+      "compile": [
+        "g++",
+        "-std=c++20",
+        "-O1",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-DROUND=8",
+        "-fno-pie",
+        "-no-pie",
+        "-I",
+        "<isolated-inputs>",
+        "selfcheck/probe.cpp",
+        "-o",
+        "<exe>"
+      ],
+      "control": {
+        "checks": 104321,
+        "exit": 2,
+        "header_sha256": "106341c851703a8299504a4706e5ee5c8891d7613ce56cf7172b2b82ee14c8b9",
+        "mismatches": 4970,
+        "round": 8,
+        "stderr": [
+          "behavior mismatch line 101",
+          "behavior mismatch line 101",
+          "behavior mismatch line 101"
+        ]
+      },
+      "headers": {
+        "UfsAsyncQueue.h": "07dd6066822d20a9ae20ea169b6b08780eea4893b95d248faa1111c69809ae20"
+      },
+      "semantic_control": [
+        "if (busy > peak) peak = busy;",
+        "if (busy > peak) peak = busy - 1;"
+      ],
+      "source_dir": "storage/source/y700-macos/drivers/soc/ufs"
+    },
+    "9": {
+      "candidate": {
+        "checks": 20480,
+        "mismatches": 0
+      },
+      "comparison": {
+        "kind": "historical fixed-orientation mapping, not a new c475cf2 regression",
+        "mismatches": 7338
+      },
+      "lane": "fc-volume-orientation",
+      "log_sha256": "355025aebf8eaf8f1fd27c1a09e35dd374bd8d0f11ffcb9daf39ceafead07edc",
+      "population": "long acknowledgment-loss sequences"
+    },
+    "10": {
+      "candidate": {
+        "checks": 6378,
+        "mismatches": 0
+      },
+      "comparison": {
+        "kind": "previous graphics101 scalar lowering, not a new c475cf2 regression",
+        "mismatches": 1
+      },
+      "lane": "compiler-cohort",
+      "log_sha256": "ad073f690f61c99b6a59d6e7116f0faaeed098264d2fc685b7176cbc264424fb",
+      "population": "binary32 half-integers and adjacent values"
+    }
+  },
+  "schema": 1,
+  "source_inputs": {
+    "elden": "7852d821cf7c3cbd8ce0e70f8d89fdf22c5aaf76",
+    "graphics101": "20f51840c8c2849e208c6e60def9065c5ec51d14",
+    "graphics110": "39d81f482b9b9487c342f113470ca6cd59a47a90",
+    "legacy": "c5dee36fa8637bc6b558168fc0609f5ae8750547",
+    "mesa": "410402205e4a54f6b596f30afbfa48903b2a574b",
+    "system101": "c19de4b5e850b762a1ce3d471b4d2b8133ddfad8",
+    "system110": "7e6ee045c7da64aacc8f24fb7ec8e6a7ea2e34e0"
+  },
+  "toolchain": {
+    "compilers": {
+      "cc": {
+        "command": "cc",
+        "target": "x86_64-linux-gnu",
+        "version": "cc (Debian 14.2.0-19) 14.2.0"
+      },
+      "cxx": {
+        "command": "g++",
+        "target": "x86_64-linux-gnu",
+        "version": "g++ (Debian 14.2.0-19) 14.2.0"
+      },
+      "host_cc": {
+        "command": "gcc",
+        "target": "x86_64-linux-gnu",
+        "version": "gcc (Debian 14.2.0-19) 14.2.0"
+      },
+      "host_cxx": {
+        "command": "g++",
+        "target": "x86_64-linux-gnu",
+        "version": "g++ (Debian 14.2.0-19) 14.2.0"
+      }
+    },
+    "git": "git version 2.56.1",
+    "python": "3.12.16"
+  }
+}

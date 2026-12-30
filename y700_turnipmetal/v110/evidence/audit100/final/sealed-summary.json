@@ -1,0 +1,108 @@
+{
+  "apple_runtime_blocked": 1,
+  "before_after": {
+    "R51": {
+      "after": {
+        "checks": 142,
+        "mismatches": 0
+      },
+      "before": {
+        "checks": 142,
+        "mismatches": 68
+      },
+      "oracle": "真实旧生成头、真实候选头，以排序无关的最大可用速率、独立关联 offer 和兜底值对照。",
+      "postimage_sha256": "631a58eb668b8af759c5e0cec32cb38730fd3a5775a3488e99a2615db2eaaaef",
+      "preimage_sha256": "15718c881f181977d72666be0500c4ab2ed8501983402143bbddebd0223a446d",
+      "upstream_lane_receipt_sha256": "a4c8b2a9a740926d33fe5ef1a322726cacb6ddbfff4a1ec2f121e5b834d2973d"
+    },
+    "R77": {
+      "candidate_sha256": "0271f8da3a6a3303eec636428d611460f81be3dd480f8a942786734c9a1ff151",
+      "fixed_stage": true,
+      "historical": {
+        "checks": 16,
+        "exit": 2,
+        "mismatches": 4,
+        "stderr": [
+          "behavior mismatch 161",
+          "behavior mismatch 161",
+          "behavior mismatch 161",
+          "behavior mismatch 161"
+        ]
+      },
+      "historical_sha256": "9927ee0d7d4a05527afc1d7bd4e36ff1e9e41bdcb24d2a58bb49e892fecae9c6",
+      "oracle": "独立绝对 expiry=16000ms；对旧真实 FC8 头逐字节重放，非构造 mutant"
+    }
+  },
+  "expected_rejections": 3,
+  "historical_valid_receipt_rejected_as_current": true,
+  "incremental_check_count": 1656180,
+  "incremental_mismatches": 0,
+  "incremental_rounds_passed": 100,
+  "nested_radio_receipts_byte_identical_to_full_logs": true,
+  "normal_full_gates": 21,
+  "original_ten_rounds_passed": 10,
+  "scope": "final fresh GitHub checkout, host-only",
+  "source_stamp_count": 66,
+  "stage_scope": "not a device or target run",
+  "supplementary_out_of_contract_counterexamples": {
+    "106": {
+      "call_path": "ErhaiPower.cpp uptimeMs uses mach_absolute_time -> sample -> publish -> PowerSource.cpp apply -> reserve; afterWake clears Reserve state.",
+      "call_path_sources": {
+        "stage/power/candidate/ErhaiPower.cpp": "e57f79ddc94c61a8b6f7c75752ca12e11d008e355ce559e785160267efe0a2e9",
+        "stage/power/candidate/PowerSource.cpp": "2a14f324aa5841f4ed6356dbf77bd1a23e42449def3638fb23f77ad01c28a641"
+      },
+      "kind": "host_synthetic_discontinuity_outside_monotonic_caller",
+      "not_counted_in_normal_round": true,
+      "production_bug": false,
+      "real_caller_monotonic": true,
+      "result": {
+        "checks": 18,
+        "exit": 2,
+        "log": "mismatch line=318\nmismatch line=318\nmismatch line=318\nmismatch line=318\nmismatch line=318\nmismatch line=318\nmismatch line=318\nmismatch line=318\nround=106 checks=18 mismatches=9",
+        "log_sha256": "ac98906b64b68ee41e530db98f6c26d47fe973348122f386570b31452d9b1e62",
+        "mismatches": 9
+      }
+    },
+    "91": {
+      "call_path": "SensorsStream.c now(e) -> ssNow/nowMs (Sm8750Sensors.cpp) -> mach_absolute_time; local arrival time, not SSC event stamp.",
+      "call_path_sources": {
+        "repo/y700-macos/drivers/soc/sensors/Sm8750Sensors/SensorsStream.c": "72418ef04e791a4744fe3fdcd782be048c3aa1a992725ad241645bd6a919f097",
+        "repo/y700-macos/drivers/soc/sensors/Sm8750Sensors/Sm8750Sensors.cpp": "d9744ce73c76a728787dbb17f2488b523dcff7e5f97804ed02d004a9520aa68d"
+      },
+      "kind": "host_synthetic_discontinuity_outside_monotonic_caller",
+      "not_counted_in_normal_round": true,
+      "production_bug": false,
+      "real_caller_monotonic": true,
+      "result": {
+        "checks": 72,
+        "exit": 2,
+        "log": "mismatch line=51\nmismatch line=56\nmismatch line=51\nmismatch line=56\nmismatch line=51\nmismatch line=56\nmismatch line=51\nmismatch line=56\nround=91 checks=72 mismatches=36",
+        "log_sha256": "c9ceb54300426d19419fc5135b3ca7de38ee996236e53d710de5a705f748c3e1",
+        "mismatches": 36
+      }
+    },
+    "92": {
+      "call_path": "sm8750-rotated.m nowMs uses CLOCK_UPTIME_RAW -> par_step (AutoRotate.c) -> ps_rotation_step.",
+      "call_path_sources": {
+        "repo/y700-macos/drivers/soc/sensors/Sm8750Rotate/AutoRotate.c": "77ed4a55f580092d1dd73948ed0331b79f21b58694d7eb846a5eecdf10519501",
+        "repo/y700-macos/drivers/soc/sensors/Sm8750Rotate/daemon/sm8750-rotated.m": "880ddc69bba68dd8ef19488dc23f7a53fcdef85d03d6c2fb86d4cb98cd611060"
+      },
+      "kind": "host_synthetic_discontinuity_outside_monotonic_caller",
+      "not_counted_in_normal_round": true,
+      "production_bug": false,
+      "real_caller_monotonic": true,
+      "result": {
+        "checks": 48,
+        "exit": 2,
+        "log": "mismatch line=77\nmismatch line=79\nmismatch line=77\nmismatch line=79\nmismatch line=77\nmismatch line=79\nmismatch line=77\nmismatch line=79\nround=92 checks=48 mismatches=24",
+        "log_sha256": "0bbce89a4bddd0a62e7c0b5759933c9c1ba7d4387c34160e30cf8c90ca5f6695",
+        "mismatches": 24
+      }
+    }
+  },
+  "tested": {
+    "commit": "08278132fc735c7ef20f70d40fa9c46abebcf315",
+    "tree": "210b1b60b56b17012f762fc3b24d7c9936770e82"
+  },
+  "unitoolkit_passed": 6
+}

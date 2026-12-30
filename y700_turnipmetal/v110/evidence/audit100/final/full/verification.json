@@ -1,0 +1,295 @@
+{
+  "board": "TB322FC",
+  "complete_1_1_0": "NO",
+  "device_or_target": "NOT RUN",
+  "downstream": {
+    "commit": "08278132fc735c7ef20f70d40fa9c46abebcf315",
+    "tree": "210b1b60b56b17012f762fc3b24d7c9936770e82"
+  },
+  "integration_sources": {
+    "y700_turnipmetal/lab.py": "57bce091ca4b2937e9bf1b4f78d6acafdd267f530092dff050c2c8765732f0c5",
+    "y700_turnipmetal/v110/async_present/replay.cpp": "dbff4467d6add96d8527867945a764477f8b16750ddcd32bc9c0c9e21be0fe1a",
+    "y700_turnipmetal/v110/async_present/run.py": "b6b62f6bdee284ca5a81057b7d4dd019534fdcb5117679184bb5eacd993839a4",
+    "y700_turnipmetal/v110/audit100/audio.cpp": "b356940e5a5c04952d3a770e46c233cd2eba94dce3b68e705559133585ae6f9c",
+    "y700_turnipmetal/v110/audit100/audio.py": "32bdd946177556aac9eb00af493cc4d74ca58c996925d5175ac97db563ba2b55",
+    "y700_turnipmetal/v110/audit100/display.py": "e567ee9f4b894e648ea399deb84199e66bf85f5050106e5686b014dfb1f054a0",
+    "y700_turnipmetal/v110/audit100/display_dp.cpp": "662490c220f8e04a4ee7f795951e45b234f3e121b404e721ab97f4b0ff0da23c",
+    "y700_turnipmetal/v110/audit100/display_panel.cpp": "a5be20a7fefcafb148cc5fedd2d7627c84dcca79868df5b44aa01ed8162ffd00",
+    "y700_turnipmetal/v110/audit100/input.py": "8f5915bb5d067b7777a00ffb973c76da3769524a19ef6b12d7e6926ab3dbd155",
+    "y700_turnipmetal/v110/audit100/input_probe.cpp": "c4a6677fd5933c96182bc0bc6a6c1919b43ff47f9d78637522b0399978612548",
+    "y700_turnipmetal/v110/audit100/radio.py": "2ba8a773ff2fba6932b214fc935406c9a5e71c649971b27534d70c2291c432d4",
+    "y700_turnipmetal/v110/audit100/radio51_60.cpp": "d69603a72ac8658387252e7d7a9e3984e3134ddb7728ad4ed2b84a309b73a8bf",
+    "y700_turnipmetal/v110/audit100/radio61_70.cpp": "abfa50a31c70eeb7ad598bbe7783421639fa95563f052f71bf65a861c7a9df84",
+    "y700_turnipmetal/v110/audit100/run.py": "67dc2f11c2718ddd23bcb8e63ba7c4feed9359f20f4e08193b0ba1ab70848794",
+    "y700_turnipmetal/v110/audit100/storage.cpp": "550bfc377b449796a9273b94d7e1bd9f22ebfc6796575b612d54f814658c1dc4",
+    "y700_turnipmetal/v110/audit100/storage.py": "53c2c549cb09cb09c3636a3c48142fc9673f128b4e821d7fa416f58d37c6c5e0",
+    "y700_turnipmetal/v110/audit100/storage_abi.cpp": "a276e11a2e524512526b65b97d52554b11ebeb177231f31d19da6d15b169bfcc",
+    "y700_turnipmetal/v110/audit100/storage_memoryless.patch": "60f62d5e7db86208f810d5d9c8207cbdd8ac78102dd505b0cb49088f51aac47d",
+    "y700_turnipmetal/v110/board/__init__.py": "994b9f5d941e2cdffbdd69a7b552545f1c57e08969faacc3cbc9e91e6aef3b77",
+    "y700_turnipmetal/v110/board/power.py": "aff90fbd866ebb429f677c7589ab86cbc3a0405cbc728ade301d059bc3f323f9",
+    "y700_turnipmetal/v110/board/power_host.cpp": "d7b32e5d520b8d925bd4bb610bc9b48fcede84270e1d28a787d76d38b58d9097",
+    "y700_turnipmetal/v110/ci/host.py": "804eeca3c334f1ae15c6241f854b5d5347ff7272b6a9fb84819ef33608b2e097",
+    "y700_turnipmetal/v110/delta_inventory.py": "cda7bb33717f6e13272fdbc1cbd6db92e190da3ff40c5f687904899763e70e54",
+    "y700_turnipmetal/v110/display.py": "4d335ff36786754411788a243e79565c6e35f5efd9fe11ddbc8b8745e123fb68",
+    "y700_turnipmetal/v110/display_replay.py": "86722c58929572d5ccd214a8a75386dca26ee2a7df11d0546f28e6faac38205d",
+    "y700_turnipmetal/v110/formats/gate.py": "fe0486a70bf1fe7b52b475db43f1758468ad7eedc91370a997360f78144bb49f",
+    "y700_turnipmetal/v110/formats/materialize.py": "98cc393df780e9c5d2c2cb438c8f8d5c2429df083fe7766cff80683017db1a08",
+    "y700_turnipmetal/v110/formats/replay.cpp": "0d4b0dbaa6ff679a15276dc8da6c21dc3bfde7bde988ce473813b11b9c056f26",
+    "y700_turnipmetal/v110/formats10/Contract.h": "cc9512f8ca80ede268770bd6eacc4172d7a99bac28a45cd2d62524e10b297993",
+    "y700_turnipmetal/v110/formats10/replay.cpp": "524825e497fc5cde6cdf1c5a1deada3548e35f40773566551ea3b1a28a2228e5",
+    "y700_turnipmetal/v110/formats10/run.py": "dc09b70bf975dcb477767f60b1dde69389afa8415f7c23a1cda39a93c21b3fa9",
+    "y700_turnipmetal/v110/frame_host.cpp": "80d9dccf67d7de014f2b96298f05f8222a91225dedc7cef67937807ef50dc756",
+    "y700_turnipmetal/v110/graphics/compare.py": "627d2cd5698e71fc6bfeedc142112b9772e92f85895bfe9aefb15b2bfabc51a5",
+    "y700_turnipmetal/v110/graphics/control.cpp": "9f1e358b887597b1a71798df087deade163cd15795bcb85da4393e672a6405a5",
+    "y700_turnipmetal/v110/graphics/lavapipe.py": "38dcb61127321457cdad212b932c0ad61fbe1366ddaa0aa5e563806139eff815",
+    "y700_turnipmetal/v110/graphics/mesa_pair.py": "02e72f906320048c3fa553cdf6081e552f3e95a22becd4f6d1d0aac8c1f6554b",
+    "y700_turnipmetal/v110/graphics/run.py": "140840a2c6c8603f44d64d18efeabfd25c34b9cd56ded0abaed44e096c81e481",
+    "y700_turnipmetal/v110/graphics/scalar.cpp": "89a89f85e7bb83b12b59696051fb7e2cf8bfe983c81c95d1d301a57cf27a9871",
+    "y700_turnipmetal/v110/hazard/replay.cpp": "8146c3ba5e6b4c11c51efed0e94ef9c38215a830b60eb4f8e497fdefe5e6a213",
+    "y700_turnipmetal/v110/hazard/run.py": "2bff5441d39d24a6351d5a7959d56fce76c332a9ddde337e0812cb67660718b1",
+    "y700_turnipmetal/v110/media/gain_host.cpp": "f4c2f84687d7e9b7778e52f40efe5a5e5c32d27040219edc12c8a004d401f4fa",
+    "y700_turnipmetal/v110/media/run.py": "7e071af48990808d1b41dd16a386a6a6fe4d1d58ad1e74f14577cb4baced6b8d",
+    "y700_turnipmetal/v110/peripheral/__init__.py": "d251634271c2231926c3ffd676adccab519766e3474702a0515d995ed676b018",
+    "y700_turnipmetal/v110/peripheral/aux-replay.cpp": "b5133a9058ea318b8b279aac8b716fcd44ebe3aa227ecec64661dbc7f7e3627b",
+    "y700_turnipmetal/v110/peripheral/fc-dp-aux.patch": "91c2cf7dd96c28bdd6605dea75c2ae83384645894ed5e7beab401fec5175471d",
+    "y700_turnipmetal/v110/peripheral/run.py": "ecc7f03d211d1ca100cf2e711cc14b4defb651c3d5a102e0875c671ec64025b4",
+    "y700_turnipmetal/v110/radio/fc-scan.patch": "8351db6b43d5e545a34774088a57a87caa3d1e506d2cc8f2fffc8bfa62eab943",
+    "y700_turnipmetal/v110/radio/run.py": "7a67ec7250457032aab4a8c71cecdfe6f3dcb62e383bfe61096276c33ac60e7b",
+    "y700_turnipmetal/v110/radio/scan-replay.cpp": "6dcba7f8d41fd25b0bbf0c3ba0c25cd7cf08fb24c5c0c7a57fb2d4c7b8e75fcb",
+    "y700_turnipmetal/v110/radio/worker-replay.cpp": "41cb543d3deb85cb7e299b15a7ae1b6c89448398ea092a7417b3eab1d17bef5e",
+    "y700_turnipmetal/v110/refresh/refused-mode.patch": "28fc250df47ac219cadb46a1f116b514eb90d9777955d40b867cf636266b2089",
+    "y700_turnipmetal/v110/refresh/replay.py": "afdbce2739f34ce2482a617c4661ff32c2ecb1f9f09fb6a67dacbac473cc93ec",
+    "y700_turnipmetal/v110/refresh/run.py": "83dee728c21d32732a3874c60c1726f733b9b6da3a09dfc3b071d4937775f0c0",
+    "y700_turnipmetal/v110/run.py": "05f56cd09463b0388c71da08ca1268a702d59ca8087997d5ff04e40ac15a9cbb",
+    "y700_turnipmetal/v110/selfcheck/probe.cpp": "02b9b56fc1dc51acb1ae692e4fe006ec57eecbb2bac18708ae1cdb152dfa697a",
+    "y700_turnipmetal/v110/selfcheck/run.py": "a146a07b9103d7fa80e0b65baccc07121c030a83930ebfdf05ae60d1237d0e09",
+    "y700_turnipmetal/v110/storage/completion-worker.patch": "72f8e3329fcd80ce6a1791aab350c84b7224d094d4298873e5f46446ce4c66e4",
+    "y700_turnipmetal/v110/storage/native-delivery.cpp": "7a269a1b3e35ce9a01d12046f0f70153b7ca70563ff19e033db6778422a89732",
+    "y700_turnipmetal/v110/storage/run.py": "82181646f46245768117dc20c1f0fdae09a30d6e80e74730e5abb5c28a25240d",
+    "y700_turnipmetal/v110/timing/VolumeDirection.h": "b32354047c3f0becfd1cb49b5d16f5c8a9ecb87f2eca845f0204dc2d7498a7e8",
+    "y700_turnipmetal/v110/timing/replay.cpp": "89f1a5fced114bae90918e13eb69b18b52267be97af261935c340c378f9d9745",
+    "y700_turnipmetal/v110/timing/run.py": "2e21bd7e343ad401e76da0db11689bab31d278c60a80f68ecb8e768f49b4f1f8",
+    "y700_turnipmetal/v110/wifi/counters_host.cpp": "687ca4f875f420c2db944febfd912bfc4b2fd0a0689ce56c5d11e2ae69f843dd",
+    "y700_turnipmetal/v110/wifi/run.py": "b698fdb0db600689cae4416b26af3e7e6c2a7bad8880fafa5548d073195f3041",
+    "y700_turnipmetal/v110/wifi_scan/run.py": "0676d50b605b1dea0dd81d00d2eb66535db8b40ae55ff727ee8078f8c22a418c",
+    "y700_turnipmetal/v110/wifi_scan/scan_host.cpp": "fc1a6f680f6666e224f311a26608d7a55aff21323ef52b32d9d60ecc186c56ae"
+  },
+  "lanes": {
+    "compiler-cohort": {
+      "exit": 0,
+      "log_sha256": "ad073f690f61c99b6a59d6e7116f0faaeed098264d2fc685b7176cbc264424fb",
+      "sanitizer_lines": 0,
+      "seconds": 2.873,
+      "status": "PASS"
+    },
+    "display-and-link": {
+      "exit": 0,
+      "log_sha256": "da342051647acfaef2d888d128a33ff3397f44d9847dee94930971f96063473f",
+      "sanitizer_lines": 0,
+      "seconds": 15.583,
+      "status": "PASS"
+    },
+    "fc-async-source": {
+      "exit": 0,
+      "log_sha256": "4df9b8268db76f91699c76735c9f23d20183cacb178eb7184968656d05839146",
+      "sanitizer_lines": 0,
+      "seconds": 27.713,
+      "status": "PASS"
+    },
+    "fc-async-target-rejected": {
+      "exit": 3,
+      "log_sha256": "66bf0827c39b5388e78a37db4a57a994aca7e34da3842d29e25371a03f64cf8d",
+      "sanitizer_lines": 0,
+      "seconds": 0.065,
+      "status": "PASS (expected rejection)"
+    },
+    "fc-bands": {
+      "exit": 0,
+      "log_sha256": "a74967b2145ae722cc87e9a9c0d3b12744ae3e4ba0ee81eea0fcd7e2d3e1f93b",
+      "sanitizer_lines": 0,
+      "seconds": 7.042,
+      "status": "PASS"
+    },
+    "fc-blank-wake": {
+      "exit": 0,
+      "log_sha256": "7f629d105e1e5eab82898f0d4ef2e19cc5d75f00fb8b1f9ca926fc761dd8030f",
+      "sanitizer_lines": 0,
+      "seconds": 2.473,
+      "status": "PASS"
+    },
+    "fc-bluetooth-scan": {
+      "exit": 0,
+      "log_sha256": "f8dcd3334fe177e54ce0d31f5018a463bdd602386fdda9570b930999c99ed3be",
+      "sanitizer_lines": 0,
+      "seconds": 19.698,
+      "status": "PASS"
+    },
+    "fc-capture-gain": {
+      "exit": 0,
+      "log_sha256": "63add55723b52f8b33ddf2ce1bfff320ca033adbf861c30ec17abf7978f8bd00",
+      "sanitizer_lines": 0,
+      "seconds": 3.875,
+      "status": "PASS"
+    },
+    "fc-color": {
+      "exit": 0,
+      "log_sha256": "706ddeb71af364f676d4729a95efea02f8d9be417aabcbe9c1fc5f5bb50474f2",
+      "sanitizer_lines": 0,
+      "seconds": 4.279,
+      "status": "PASS"
+    },
+    "fc-cursor": {
+      "exit": 0,
+      "log_sha256": "f2f72e0507f6a4c7fe90ed333d9283bf4f4837799d4bb646ed10593bc30311ac",
+      "sanitizer_lines": 0,
+      "seconds": 10.615,
+      "status": "PASS"
+    },
+    "fc-dp": {
+      "exit": 0,
+      "log_sha256": "78cfce1047aad20302524ca4df21e28ce89dcda982697420c3f8508cf5491974",
+      "sanitizer_lines": 0,
+      "seconds": 23.346,
+      "status": "PASS"
+    },
+    "fc-hazard-table": {
+      "exit": 0,
+      "log_sha256": "a7043fe39c8d2a8e099492720c5e02ac7befb915935e134b88b12093d1c04ee3",
+      "sanitizer_lines": 0,
+      "seconds": 5.378,
+      "status": "PASS"
+    },
+    "fc-panel": {
+      "exit": 0,
+      "log_sha256": "f35b191fe5bd8456f37f86c3c188b1eaf51494642d388706eb2ff52eb5d1d6fd",
+      "sanitizer_lines": 0,
+      "seconds": 18.929,
+      "status": "PASS"
+    },
+    "fc-panel-frame-personalities": {
+      "status": "BLOCKED: needs Apple CF/IOKit framework runtime"
+    },
+    "fc-refresh-transaction": {
+      "exit": 0,
+      "log_sha256": "c98b3a34a74ad939d7d2c541940d6fe28f91dd413a57493c32bc6b5d1964b032",
+      "sanitizer_lines": 0,
+      "seconds": 7.64,
+      "status": "PASS"
+    },
+    "fc-ucsi-role": {
+      "exit": 0,
+      "log_sha256": "ba8639cd024337343b05da82203bf7d55f5a17329088d69243dcda02be5526e3",
+      "sanitizer_lines": 0,
+      "seconds": 4.879,
+      "status": "PASS"
+    },
+    "fc-ufs-completion": {
+      "exit": 0,
+      "log_sha256": "507127023b9a69dfb214ada0facbba6b768a5101f41db58a413f1234df9e5a56",
+      "sanitizer_lines": 0,
+      "seconds": 8.594,
+      "status": "PASS"
+    },
+    "fc-volume-orientation": {
+      "exit": 0,
+      "log_sha256": "355025aebf8eaf8f1fd27c1a09e35dd374bd8d0f11ffcb9daf39ceafead07edc",
+      "sanitizer_lines": 0,
+      "seconds": 3.076,
+      "status": "PASS"
+    },
+    "fc-wifi-byte-rates": {
+      "exit": 0,
+      "log_sha256": "a4c8b2a9a740926d33fe5ef1a322726cacb6ddbfff4a1ec2f121e5b834d2973d",
+      "sanitizer_lines": 0,
+      "seconds": 9.658,
+      "status": "PASS"
+    },
+    "fc-wifi-scan-lifecycle": {
+      "exit": 0,
+      "log_sha256": "eb4c2b20424f5edc0b5e023d29fb08a405890523671d61e8eb9633c62264d1d6",
+      "sanitizer_lines": 0,
+      "seconds": 2.774,
+      "status": "PASS"
+    },
+    "fc10-conditional-source": {
+      "exit": 0,
+      "log_sha256": "01366ab13784464f8a28fadaa4dd7fb69843dec0e6c020c76f6df1822cdc1348",
+      "sanitizer_lines": 0,
+      "seconds": 1.82,
+      "status": "PASS"
+    },
+    "fc10-target-rejected": {
+      "exit": 3,
+      "log_sha256": "7be22d0e1212fb05d7f3ceb84c9119aa8ecaa95115e25559b2796ba638a949f1",
+      "sanitizer_lines": 0,
+      "seconds": 1.769,
+      "status": "PASS (expected rejection)"
+    },
+    "fc8-user-driver": {
+      "exit": 0,
+      "log_sha256": "4d2cb9afb90fdad67d73ffffe89dd4c5085a6bbfd3f989ec03c838bff268d9f0",
+      "sanitizer_lines": 0,
+      "seconds": 3.477,
+      "status": "PASS"
+    },
+    "inventory": {
+      "exit": 0,
+      "log_sha256": "73f20c143eb0b30fe0987228bae56d032285ac45c4309fe6832c3fcb623d13cf",
+      "sanitizer_lines": 0,
+      "seconds": 0.516,
+      "status": "PASS"
+    },
+    "unsafe-color-pair-rejected": {
+      "exit": 3,
+      "log_sha256": "a98daa0dd98e3ed87b3e88e88d67ea404002d1b47bc6c5c0db54c6a12bc72406",
+      "sanitizer_lines": 0,
+      "seconds": 0.315,
+      "status": "PASS (expected rejection)"
+    }
+  },
+  "package": "NONE",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "receipt_contract_cases": 16,
+  "sanitizer_environment": {
+    "leak_check_disabled": true
+  },
+  "schema": 3,
+  "scope": "partial source integration",
+  "source_inputs": {
+    "elden": "7852d821cf7c3cbd8ce0e70f8d89fdf22c5aaf76",
+    "graphics101": "20f51840c8c2849e208c6e60def9065c5ec51d14",
+    "graphics110": "39d81f482b9b9487c342f113470ca6cd59a47a90",
+    "legacy": "c5dee36fa8637bc6b558168fc0609f5ae8750547",
+    "mesa": "410402205e4a54f6b596f30afbfa48903b2a574b",
+    "system101": "c19de4b5e850b762a1ce3d471b4d2b8133ddfad8",
+    "system110": "7e6ee045c7da64aacc8f24fb7ec8e6a7ea2e34e0"
+  },
+  "source_target": "1.1.0",
+  "toolchain": {
+    "compilers": {
+      "cc": {
+        "command": "cc",
+        "target": "x86_64-linux-gnu",
+        "version": "cc (Debian 14.2.0-19) 14.2.0"
+      },
+      "cxx": {
+        "command": "g++",
+        "target": "x86_64-linux-gnu",
+        "version": "g++ (Debian 14.2.0-19) 14.2.0"
+      },
+      "host_cc": {
+        "command": "gcc",
+        "target": "x86_64-linux-gnu",
+        "version": "gcc (Debian 14.2.0-19) 14.2.0"
+      },
+      "host_cxx": {
+        "command": "g++",
+        "target": "x86_64-linux-gnu",
+        "version": "g++ (Debian 14.2.0-19) 14.2.0"
+      }
+    },
+    "git": "git version 2.56.1",
+    "python": "3.12.16"
+  },
+  "verified_partial_scope": true
+}

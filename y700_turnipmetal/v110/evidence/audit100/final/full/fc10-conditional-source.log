@@ -1,0 +1,23 @@
+{
+  "status": "HOST_ONLY_TYPES_MATCH_BUT_TARGET_BLOCKED",
+  "host_only": true,
+  "target_linked": false,
+  "real_surface_provenance": false,
+  "hardware_tested": false,
+  "default": "FC8 unchanged",
+  "reference": [
+    "20f51840c8c2849e208c6e60def9065c5ec51d14",
+    "39d81f482b9b9487c342f113470ca6cd59a47a90",
+    "7e6ee045c7da64aacc8f24fb7ec8e6a7ea2e34e0"
+  ],
+  "assertions": 407513,
+  "sample_conversion_assertions": 405504,
+  "row_stride_padding_assertions": 936,
+  "transition_cases": 36,
+  "rejected_missing_or_wrong_fixture_claims": 188,
+  "old_format_mismatches": 72,
+  "new_format_mismatches": 0,
+  "old_identity_depth_mismatches": 148,
+  "new_identity_depth_mismatches": 0,
+  "host_only_compile_guards_rejected": 2
+}
