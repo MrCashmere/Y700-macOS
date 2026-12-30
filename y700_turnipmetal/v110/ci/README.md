@@ -37,3 +37,5 @@ python3 -B y700_turnipmetal/v110/ci/host.py run --inputs /absolute/path/new-publ
 收据 v2 不再接受无下游身份的旧报告：本地 Git 对象须证明受测 commit→tree，执行前后必须是同一干净完整树（涵盖共享 v100 及本仓其他目录）。编译器配置、版本、目标、Python/Git 和日志哈希一起保留。不是测试软件真实性的签名。
 
 收据 v3 在原 v2 的精确 commit→tree 之外，用受测 Git 对象重建每一项 integration_sources SHA-256，拒绝篡改、缺项和伪造路径；按实际受测 runner 的 schema 选择 lane 集，v2 旧证据在旧精确提交仍可验证，新树不能降级旧门数。新增五个普通门和两个必须拒绝的 target 门，均只在主机执行。仍无 GitHub Actions 启用、目标框架或设备验证。
+
+实际 v3 全量本地跑：`4734cd40311fb82e450e08d0b6e5c465d70de299` → tree `f368410cf0160dbc19b125c9e71fd0f143e06d1c`，196.678s，21普通 PASS、3 expected rejection、1 Apple BLOCKED，Toolkit6/6。49 源哈希与24原始日志均以精确 Git 对象和独立调用者提供的期望身份核验。见 [v3 原始回执](../evidence/full-v3/verification.json)。完整下游历史对象是既有 source generator 的输入；浅/partial clone 缺历史 blob 会离线 fail closed。应先准备完整公开历史，再禁用按需联网重跑，不跳过缺件门。

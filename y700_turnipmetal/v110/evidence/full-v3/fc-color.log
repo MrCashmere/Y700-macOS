@@ -1,0 +1,12 @@
+PASS panel blank refusal, confirmed blank before sleep, exactly one wake and PCC replay
+Night Shift neutral gains: 1000 1000 1000
+ns-base off dspp0 gray R 1.000 G 0.999 B 0.999
+ns-base off dspp1 gray R 1.000 G 0.999 B 0.999
+ns-base half dspp0 gray R 1.033 G 0.713 B 0.397
+ns-base half dspp1 gray R 1.033 G 0.713 B 0.397
+ns-base warm dspp0 gray R 1.059 G 0.441 B 0.110
+ns-base warm dspp1 gray R 1.059 G 0.441 B 0.110
+ns-base off-again dspp0 gray R 1.000 G 0.999 B 0.999
+ns-base off-again dspp1 gray R 1.000 G 0.999 B 0.999
+Sm8750Dpu PCC host tests: all passed
+FC-PCC: 721379 checks, 0 mismatches, 133 two-half worker cases, half-blue Q15=0x5d68

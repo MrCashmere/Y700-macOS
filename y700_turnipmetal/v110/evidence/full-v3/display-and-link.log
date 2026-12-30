@@ -1,0 +1,72 @@
+PASS full FC display source stage, fixed frame/layout/IOSurface contracts
+FC DP actual IRQ status: relock/gone boundary, topology and generation refusal PASS
+Sm8750Dp D0/D1/D2/D6 host tests: passed
+Sm8750Dp EDID/AUX stress: passed (352 EDID retry scripts, 20 native AUX faults, 40 QMP settings, 256 HPD cycles)
+Sm8750Dp D6 handoff host tests: passed
+FC DP AUX cases=195 checks=1920 mismatches=459
+FC DP AUX cases=195 checks=1920 mismatches=0
+PASS FC staged D0 host incl IRQ relock, full EDID/AUX stress, full D6 handoff
+[
+  {
+    "path": "dp/Internal.cpp",
+    "before": "99b6b42c442ec49c726488cb2b6488355a1d714ffee73b323052de3940a8f9aa",
+    "after": "aaa568ab90abf00a4ac118771308a9c478511299f261799114264e5db2a044ef",
+    "replay": [
+      {
+        "assertions": 118,
+        "mismatches": 36,
+        "abi": 1,
+        "phase": "before"
+      },
+      {
+        "assertions": 118,
+        "mismatches": 40,
+        "abi": 2,
+        "phase": "before"
+      },
+      {
+        "assertions": 118,
+        "mismatches": 0,
+        "abi": 1,
+        "phase": "after"
+      },
+      {
+        "assertions": 118,
+        "mismatches": 0,
+        "abi": 2,
+        "phase": "after"
+      }
+    ]
+  },
+  {
+    "path": "dp/drivers/soc/display/NativeGopDisplay/NativeGopDisplay.cpp",
+    "before": "045d33c1be3c188ad921af5bf10c7c58b4a2f1d95379a1e50c6fe6b637aadfc0",
+    "after": "b8163ee9bd2099d0ddab36464e93b3314b360938bcf0c13ff34c468bc9acc922",
+    "replay": [
+      {
+        "assertions": 127,
+        "mismatches": 36,
+        "abi": 1,
+        "phase": "before"
+      },
+      {
+        "assertions": 127,
+        "mismatches": 41,
+        "abi": 2,
+        "phase": "before"
+      },
+      {
+        "assertions": 127,
+        "mismatches": 0,
+        "abi": 1,
+        "phase": "after"
+      },
+      {
+        "assertions": 127,
+        "mismatches": 0,
+        "abi": 2,
+        "phase": "after"
+      }
+    ]
+  }
+]

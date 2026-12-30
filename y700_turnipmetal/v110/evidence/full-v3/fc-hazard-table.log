@@ -1,0 +1,8 @@
+before upstream
+before stress
+shared-memory independent-table actual header: 2048 resources, 32 rounds, 4 workers, 1884172 assertions
+after upstream
+after stress
+shared-memory independent-table actual header: 2048 resources, 32 rounds, 4 workers, 1884172 assertions
+negative altered header plus altered receipt rejected
+{"gpu": "NOT RUN", "hardware": "NOT RUN", "header_after_sha256": "118e2091c685ec3cf9084185bc95eff976154e8f685714c8183c57c1e13547a1", "header_before_sha256": "4d0752fe2eaef113fb73ba055356582bb50b3ede2d26322be675a4d584b40798", "objective_c_arc": "UNVERIFIED: C++ memory stand-in", "passes": 4, "precise_change": "c4e384803ec248868a5ab697decb841e5d7571be", "source_after": "1742d13b3c60e24b8de0e1f117b74b914a2fe15b", "source_before": "20f51840c8c2849e208c6e60def9065c5ec51d14", "source_drift_rejected": true, "upstream_fixture_sha256": "b901727905bd8c5e4b7ca89a46a05e43638c4b9b7d406f391ecc99a6d3daffb7"}

@@ -1,0 +1,39 @@
+{
+  "assertions": 2663,
+  "simulated_pipe_cases": 400,
+  "new_producer_panel_depth_mismatch": 200,
+  "new_producer_dp_depth_mismatch": 200,
+  "eight_bit_panel_depth_mismatch": 0,
+  "eight_bit_dp_depth_mismatch": 0,
+  "hardware_tested": false,
+  "status": "BLOCKED_10BIT_SOURCE_PAIR",
+  "pinned_commits": [
+    "20f51840c8c2849e208c6e60def9065c5ec51d14",
+    "39d81f482b9b9487c342f113470ca6cd59a47a90",
+    "7e6ee045c7da64aacc8f24fb7ec8e6a7ea2e34e0"
+  ],
+  "sha256": {
+    "fc-panel": "4c0d1809193653fb3eb70a48eb7ff98c99d4b7ff6402f42431decf0c0141c305",
+    "fc-dp": "08f1ad44b2661c3ea20eb0a09a2daf521c066e69cd42a516cefc92b09a74542d",
+    "dma": "b1e230958fdbeb4070d1e2dbd4e227fd1f6560ba21b9719f68eb0774c70c46a4",
+    "fc-image": "ec9a2920518636fb83e0da6a0519660b716c6d7aa6651e8220fcf2c7d0d6f7a5",
+    "fc-surface": "5c26b46faf4d4eeaa64c8fe8e3e30971a2ac5223f2a957801bfb8cce5ca73680",
+    "fc-layout": "970b68fcb8c86a75b3e227b53f0e133c470bea86d964b283faaebc5a78e0be98",
+    "fc-link": "4f2c5c445559d054dcd2c0471160ce67a781a5c41d6217e7a1172d020df2bc7d",
+    "fc-reg": "e422c6362f983ad638515929206b996d6695d121f96372474bce1f0e235ae9aa",
+    "system-panel": "e3101302ebc673ca4c34cf93d26a552e7ce8ac49be66b8d5f130909e02200849",
+    "system-reg": "dd3d5f5e4d1a41b67bfa3684f41c84068088862096c27600d6176be1452039c4",
+    "graphics101": "8a81f1d67a39dc901d26dea26fef5f2a5756c96f933c8b24b9d75e909333de67",
+    "graphics110": "b70285fd4ab53e3f24483295fc2a13f54d2adc55ab05efe32a214132881421dd",
+    "surface110": "92911ed038c0ed6b8dfd97babb2f4c0ab71ba09259aca76c207bc4933fe1af30"
+  },
+  "fallback": {},
+  "excluded": [
+    "target linkage",
+    "GPU execution",
+    "actual screen output",
+    "DP 10-bpc transport",
+    "HDR",
+    "async present completion"
+  ]
+}

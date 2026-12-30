@@ -1,0 +1,50 @@
+{
+  "status": "PASS_FC_HOST_REPLAY",
+  "reference_change": "d86c31cb9387281d2f22fe01c85b44be523b9803",
+  "system": "7e6ee045c7da64aacc8f24fb7ec8e6a7ea2e34e0",
+  "before": {
+    "checks": 365,
+    "mismatches": 10,
+    "failure_lines": [
+      68,
+      90,
+      92,
+      109,
+      112,
+      117,
+      122,
+      182,
+      193,
+      195
+    ]
+  },
+  "after": {
+    "checks": 365,
+    "mismatches": 0,
+    "failure_lines": []
+  },
+  "input_digests": {
+    "Sm8750Wifi.cpp": "be0d96f04683bd658812dfcda9981d2cdfe7d6d5aaeda503807eb585c1c713c8",
+    "WifiNameScan.h": "64bd3f15bbde1b0135313c33ff10187f3ac2b2ee85e00203e5b57a05a0545f88",
+    "WifiWmi.h": "53099fd2ca384c7afb10c71512a3780261da4744d51273e0d3236ed6aa99f986",
+    "WifiDp.h": "2b9cce1a28f7bff5ab92f04f9b59ed446fa0d2f76eb79441d81fb01b7b46e2c8"
+  },
+  "drift_rejections": 4,
+  "output_digests": {
+    "Sm8750Wifi.cpp": "efbf7f8cd48d1bad0aa3a7d5b25cccbc884c2ce22737e49c64d57fe11e65c305",
+    "WifiNameScan.h": "8ef778a8b6e2804fbb103aff6a11ca0bbafec92883c2f48d600d8be310313f90",
+    "WifiWmi.h": "53099fd2ca384c7afb10c71512a3780261da4744d51273e0d3236ed6aa99f986",
+    "WifiDp.h": "2b9cce1a28f7bff5ab92f04f9b59ed446fa0d2f76eb79441d81fb01b7b46e2c8"
+  },
+  "hardware": false,
+  "network": false,
+  "Apple80211_runtime": false,
+  "scope": "ordinary FC worker scan callbacks and portable lifetime/state logic",
+  "preserved": "FC liveScanTurn body and initial/idle/signal arms unchanged; full associated requested scan ages results and keeps current BSSID",
+  "unresolved": "No proof against events delayed across two scanId reuses; only first matching terminal event is accepted.",
+  "sanitizers": [
+    "address",
+    "undefined"
+  ],
+  "leak_check": false
+}

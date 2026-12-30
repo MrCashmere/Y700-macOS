@@ -1,0 +1,15 @@
+control 60 Hz, 20 phases, 1768 unavailable, all accepted swaps accounted
+control 90 Hz, 20 phases, 708 unavailable, all accepted swaps accounted
+control 120 Hz, 20 phases, 0 unavailable, all accepted swaps accounted
+control 144 Hz, 20 phases, 0 unavailable, all accepted swaps accounted
+control 165 Hz, 20 phases, 0 unavailable, all accepted swaps accounted
+PASS unstarted cursor admission, pending boot, mixed layers, FIFO, wake and exact fence retirement
+candidate 60 Hz, 20 phases, 0 unavailable, all accepted swaps accounted
+candidate 90 Hz, 20 phases, 0 unavailable, all accepted swaps accounted
+candidate 120 Hz, 20 phases, 0 unavailable, all accepted swaps accounted
+candidate 144 Hz, 20 phases, 0 unavailable, all accepted swaps accounted
+candidate 165 Hz, 20 phases, 0 unavailable, all accepted swaps accounted
+same-position op 3 result 0 latched 1 flush delta 1
+PASS consumer staged V5 cursor refresh, exact latch and probe contract
+PASS linear staged V5 cursor refresh, exact latch and probe contract
+PASS ubwc staged V5 cursor refresh, exact latch and probe contract

@@ -1,0 +1,23 @@
+PASS TM03 dual VIG QSEED, 165 Hz, tight BGRA, AGX, native, boot, late latch, faults and geometry
+PASS TM03 GOP -> V5 -> VIG0/1, 60-165 Hz, busy cursor, scale transitions, late retirement and wake
+PASS panel UBWC eight transient VIG status faults, peer errors preserved on flip and watch
+PASS TB322FC VIG0/1 shared UBWC, layout bounds, SMMU endpoints, late latch, linear restore and decoder fallback
+PASS TB322FC ordered panel stores, SMMU, barriers, IRQ and fault recovery
+PASS scaled BGRA/UBWC wake retains cursor mapping through move, hide and reshow
+PASS fault during pending scale switch: deferred boot only after drain and unpause
+PASS staged flip service: pending boot, failed revert, pause and read-only late retirement
+PASS DP deferred bank stop refuses new direct and copy mappings without writes
+PASS DP enabled boot bank, missing TTBR high or TLB writes, single release and splash fetch
+PASS DP S1 2560x1440 copy pool retry after five setup and TLB failures
+PASS DP S1 2560x1440 row 10240 flags 73728 pair 31735808 bytes, 3874 pages/slot + guard, panel unchanged
+PASS DP S1 3840x2160 copy pool retry after five setup and TLB failures
+PASS DP S1 3840x2160 row 15360 flags 139264 pair 68730880 bytes, 8390 pages/slot + guard, panel unchanged
+PASS DP S1 same bank, changed SMR/S2CR/SCTLR rejected, leases retained until retry
+PASS DP S1 retry after lost bank restore and TLB timeout, changed route refused
+PASS DP S2 2560x1440 copy pool retry after five setup and TLB failures
+PASS DP S2 2560x1440 row 10240 flags 73728 pair 31735808 bytes, 3874 pages/slot + guard, panel unchanged
+PASS DP S2 3840x2160 copy pool retry after five setup and TLB failures
+PASS DP S2 3840x2160 row 15360 flags 139264 pair 68730880 bytes, 8390 pages/slot + guard, panel unchanged
+PASS DP S2 same bank, changed SMR/S2CR/SCTLR rejected, leases retained until retry
+PASS DP S2 retry after lost bank restore and TLB timeout, changed route refused
+PASS held readout, pending flip, failed mapping, copy error, frame change, no leaked references

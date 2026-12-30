@@ -60,7 +60,7 @@ PYTHONPATH=UniToolKit python3 -B -m unitoolkit candidate-status --version 1.1.0 
 
 [首阶段机器收据](evidence/phase-1.json)固定在独立远端 `bcff487` 的精确源码树：14 项通过（含必须拒绝的一项），另 1 项 Apple framework 无运行条件。[第二阶段机器收据](evidence/phase-2.json)固定在 `e05ff6d`：新增 Wi-Fi、UFS、方向输入，共 17 项通过（含明确拒绝）、1 项 Apple framework 无环境；6 个只读工具用例另列。测试来自独立云电脑，GitHub Actions 没有启用，也未上传安装包。分支的 Linux CI 同时核对宏观 lane 名单、12 个真实原生测试入口、每份日志 SHA 与 6 个 UniToolKit 行为测试。旧 161 个注册项经过独立盘点，未把历史成功状态充当本分支的宿主 CI。
 
-**当前 v2 可独立核验收据。** [报告及所有 17 份宿主文本日志](evidence/full-v2/)绑定的是实际 GitHub 提交 `9fce7806e2173846bd45ea9474f61ee0dbbd1893` 与完整树 `42dd356c70d4e4e65a720ab68e3d5651cb498276`，不是后续仅增补证据的提交。它覆盖所有被跟踪的下游源（包括共享目录），测试前后须为同一个干净检出。17 PASS / 1 BLOCKED，实用工具链见报告；不重用旧格式收据。本仓库没有启用 GitHub Actions。取完整分支历史后可离线运行：
+**历史 v2 可独立核验收据。** [报告及所有 17 份宿主文本日志](evidence/full-v2/)绑定的是实际 GitHub 提交 `9fce7806e2173846bd45ea9474f61ee0dbbd1893` 与完整树 `42dd356c70d4e4e65a720ab68e3d5651cb498276`，不是后续仅增补证据的提交。它覆盖所有被跟踪的下游源（包括共享目录），测试前后须为同一个干净检出。17 PASS / 1 BLOCKED，实用工具链见报告；不重用旧格式收据。本仓库没有启用 GitHub Actions。取完整分支历史后可离线运行：
 
 ```sh
 python3 -B y700_turnipmetal/v110/ci/host.py receipt \
@@ -82,6 +82,19 @@ python3 -B y700_turnipmetal/v110/ci/host.py receipt \
 | HazardTable | [hazard](hazard/README.md)：已在 FC8 cohort 的 `c4e3848` 借用查找改动未重复改；补实际生成头的原生旧新配对回归。 | 同一 12 个参考场景与每版 1,884,172 条并发表断言全过。C++ raw-pointer stand-in 不能替真实 ObjC++ ARC retain 测量或 GPU 帧速。 |
 
 `--tm110 all` 将五门纳入同一只读离线源验证入口。10-bit/异步各加一个必拒绝的 target 门；拒绝却生成目标树也判失败。FC8、原 display 及历史回归仍分别执行；不拿实验模拟替代默认。用 `--tm110 formats10|async|wifi-scan|refresh|hazard --help` 查单项入口。五个模块分别在重置前完成回放、云环境恢复后从固定公共输入复现再次通过；独立提交只代表对应单项结果，整体新树以其后精确绑定的 v3 收据为准。
+
+### 第三阶段当前 v3 精确收据
+
+完整重新执行 [v3 收据和全部 24 个原始宿主日志](evidence/full-v3/)，测试来源是实际远端 `4734cd40311fb82e450e08d0b6e5c465d70de299`、完整 Git tree `f368410cf0160dbc19b125c9e71fd0f143e06d1c`；随后仅增补说明和原始证据。Linux x86_64/GCC14.2.0/Python3.12.16，196.678秒：**24 PASS（21普通+3必须拒绝）+1 Apple CF/IOKit 明确 BLOCKED**，UniToolKit 另6/6。ASan/UBSan 零诊断行，因 ptrace 关闭 LSan；没有验证内存泄漏、目标、实机或安装。精确 source stamp 49 文件，按**受测 Git 对象**逐项重算；完整 Git tree 仍覆盖所有共享目录。receipt 原始 SHA256 `399cb3aefba8fe8bbb8488848160ec19790dfc83217375afb1b44eb5e084e3db`。
+
+```sh
+python3 -B y700_turnipmetal/v110/ci/host.py receipt \
+  --report y700_turnipmetal/v110/evidence/full-v3/verification.json \
+  --expect-commit 4734cd40311fb82e450e08d0b6e5c465d70de299 \
+  --expect-tree f368410cf0160dbc19b125c9e71fd0f143e06d1c
+```
+
+复验须保留完整下游 Git 历史及源对象（例如普通 full clone，而非浅/缺 blob 的 partial clone），以及七个精确外部输入。首次恢复后 partial clone 在旧 audio BASE 缺对象时正确中止，未当成测试通过；换为已准备完整历史的干净 checkout 后重新执行全部 25 个 gate。云环境重启丢失过未提交临时文件，后续五个模块源码已逐项重建、重验、分提交，现均保存在远端；本收据只证明恢复后新的实际完整源码，不冒用旧回执。
 
 ## 下一步的证据门槛
 
