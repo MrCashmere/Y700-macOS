@@ -41,7 +41,16 @@ def main():
     dest.mkdir(parents=True);c.evidence=dest/'rows';c.evidence.mkdir();c.titles=set();c.results=[];c.cursor=311
     for name,first,last in MODULES:
         if first>opt.through:break
-        c.last=last;c.out=dest/name;c.out.mkdir();c.scope='standalone host fixture; not device behavior'
+        c.last=last;c.out=dest/name;c.out.mkdir()
+        c.scope={
+            'owner':'emitted FC helper with mock transport + modeled outer owner',
+            'trace':'actual portable userland analyzer, synthetic event inputs',
+            'osk':'actual portable OSK policy, synthetic HID descriptors and event sequences',
+            'display':'actual portable display headers, mock lamp bus and cache callbacks; no MMIO',
+            'media':'actual staged host-portable media source; synthetic buffers and collection/Mach-header fixtures, no device codec',
+            'graphics':'actual portable userland GPU helper headers; synthetic data and mock worker Host, no GPU/IPC',
+            'peripherals':'FC power/sensor/thermal portable code, synthetic snapshots and policy events, no charge control or sensors'
+        }[name]
         importlib.import_module(name).run(c)
         if c.cursor!=last+1:raise ValueError((name,c.cursor,last+1))
     if ref()!=c.revision:raise ValueError('source changed while testing')

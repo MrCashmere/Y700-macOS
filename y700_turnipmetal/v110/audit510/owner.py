@@ -43,10 +43,18 @@ def run(c):
             if related and self.closed and self.pending and self.attempts<2:self.attempt()
         def summary(self):return [self.attempts,self.reports,pending(),n()]
     c.scope='FC generated normal helper, mock allocation/transport, explicitly modeled outer disposition; neither target nor driver retry integration'
-    setup(4);drop();at=n()
-    # Legacy observed normal/error sites drop the return. Passive event callbacks modeled as no new calls.
-    row(311,'Discarding release result leaves retained ownership unchanged across passive notifications',
-        [pending(),n()-at,full.count('(void)soccpProxy(false);')],[[1,0],0,2])
+    # Compile-free observation of the two exact outer call sites is combined with replay
+    # of their only shared ordinary action. Do not execute or model the containing startup.
+    def legacy_disposition(result):
+        drop()  # both historical caller sites discard this boolean
+        return result
+    observed=[]
+    for outer_status,failmask in (('completed',4),('earlier-operation-failed',8)):
+        setup(failmask)
+        observed.append([legacy_disposition(outer_status),pending(),n()])
+    row(311,'Both observed outer exits discard cleanup status; each retains a different unpaid rail in the isolated replay',
+        [full.count('(void)soccpProxy(false);'),observed],
+        [2,[['completed',[1,0],4],['earlier-operation-failed',[0,1],4]]])
     setup(0);o=Owner();o.close();o.tick();o.close()
     row(312,'Successful close does not arm callback and duplicate close is idempotent',o.summary(),[1,['cleared'],[0,0],4])
     setup(4);o=Owner();o.close();o.tick(False);snap=o.summary();o.tick()
@@ -63,6 +71,15 @@ def run(c):
     setup(4|16);o=Owner();o.close();o.tick();lib.faults(0,0,0);o.tick();snap=n();was=pending()
     row(317,'Late transport recovery after retry exhaustion is not silently advertised as successful',
         [was,snap,drop(),pending(),n()],[ [1,0],5,True,[0,0],6])
-    setup(8);o=Owner();o.close();o.tick()
-    row(318,'Deferred recovery carries only an outstanding MX through normal release; at most two owner reports',
-        [o.summary(),[(lib.field(i,1),lib.field(i,2)) for i in range(2,n())]],[[2,['pending','cleared'],[0,0],5],[(A,0),(B,0),(B,0)]])
+    # Counterexample to adding a naive asynchronous retry: another episode has
+    # already drained the old pending vote and taken a fresh pair. A stale callback
+    # must not release that fresh pair. Generation check is a HOST DESIGN CONTROL ONLY.
+    def stale(use_generation):
+        setup(8);original=Owner();original.close()
+        previous=1;current=2
+        assert lib.apply_vote(1)
+        before=pending();calls=n()
+        if not use_generation or previous==current:original.tick()
+        return [before,pending(),n()-calls]
+    row(318,'A stale deferred callback would withdraw the new episode; modeled ownership generation prevents both withdrawals',
+        [stale(False),stale(True)],[[[1,1],[0,0],2],[[1,1],[1,1],0]])
