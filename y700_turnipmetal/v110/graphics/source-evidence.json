@@ -1,0 +1,34 @@
+{
+  "status": "PASS (specified host tests only)",
+  "upstream": "39d81f482b9b9487c342f113470ca6cd59a47a90",
+  "previous": "20f51840c8c2849e208c6e60def9065c5ec51d14",
+  "mesa": "410402205e4a54f6b596f30afbfa48903b2a574b",
+  "host": "Linux x86_64, GCC 14.2.0, UBSan, no fast math or contraction",
+  "replay": {
+    "atomic_cell_cases": 24,
+    "atomic_order_cases": 10,
+    "baseline_missing_optional_failures": 12,
+    "baseline_round_failures": 30544,
+    "bfloat_cast_cases": 393216,
+    "bfloat_remainder_cases": 655360,
+    "candidate_failures": 0,
+    "control_failures": 0,
+    "half_remainder_cases": 655360,
+    "lod_tail_cases": 100,
+    "round_cases": 128780
+  },
+  "mesa_touch_check": {
+    "series_length_including_fc": 64,
+    "base_files": 80,
+    "result_files": 83
+  },
+  "exported_files": 212,
+  "independent_materializations": 2,
+  "sha256_of_identical_graphics_result_json": "0ac21140030ed3bf9c6c5aad2761b8a80bb4203f6334a54d678d0340cea8555c",
+  "negative_cases": [
+    "Wrong graphics HEAD refused without PASS report",
+    "Existing output directory refused without replacement"
+  ],
+  "full_lavapipe": "See separate AIR receipt when available. Not implied by this record.",
+  "hardware": "NOT RUN"
+}
