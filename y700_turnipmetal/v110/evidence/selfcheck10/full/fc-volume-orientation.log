@@ -1,0 +1,21 @@
+{
+  "status": "source-only",
+  "base": "906b98e8ef53942a0c8327462468a59d0e1dc6d0",
+  "system_reference": "7e6ee045c7da64aacc8f24fb7ec8e6a7ea2e34e0",
+  "profile": "fixed",
+  "physical_orientation_verified": false,
+  "target_linked": false,
+  "hardware_tested": false,
+  "long_events": 20480,
+  "long_candidate_mismatches": 0,
+  "long_legacy_mismatches": 7338,
+  "event_sequences": 7024640,
+  "assertions": 63222034,
+  "old_mismatches": 2990912,
+  "new_mismatches": 0,
+  "unexpected_property_queries": 0,
+  "fixed_profile_old_mismatches": 0,
+  "emitted_mask": 0,
+  "existing_button_host": "buttons_host: all passed",
+  "raw_key_samples": 65536
+}

@@ -1,0 +1,13 @@
+FC UFS native scheduling cases=50 checks=250 mismatches=0
+FC UFS native scheduling cases=50 checks=231 mismatches=0
+ufs-async-queue: all tests passed
+FC UFS deterministic wake window: 512 callbacks; no lost or duplicate callback PASS
+FC UFS dedicated stress: 5000 rounds / 15000 callbacks / 4 workers, exactly once PASS
+ufs-async-queue: all tests passed
+FC UFS deterministic wake window: 512 callbacks; no lost or duplicate callback PASS
+FC UFS dedicated stress: 5000 rounds / 15000 callbacks / 4 workers, exactly once PASS
+ufs-async-queue: all tests passed
+ready=1 drains=128 callbacks=128 delivery_locks=128
+ready=16 drains=128 callbacks=2048 delivery_locks=2048
+PASS UFS host delivery, ring wrap, nested drain, overlapping recoveries and four workers
+PASS FC UFS observed-link vote qualification and paired lease

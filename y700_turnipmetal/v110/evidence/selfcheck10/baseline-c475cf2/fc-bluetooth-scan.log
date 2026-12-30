@@ -1,0 +1,8 @@
+FC H4 direct scan cases=198 checks=3134 mismatches=1136
+FC H4 direct scan cases=198 checks=3134 mismatches=0
+FC H4 actual worker cases=8 checks=72 mismatches=24
+FC H4 actual worker cases=8 checks=72 mismatches=0
+FC LE scan: 256 mask combinations and 1024 SRS filter/priority combinations PASS
+hci_shim: Broadcom VSCs, SRS atomic scan translation, deferred ExtAdv rand-addr replay, continuous RX framer, LE address/mask/PB sanitization, ready events, HFP/SCO routing, oversized drop and A2DP MTU PASS
+h4_att_mtu_replay: 12 B ATT MTU split/glued, TX/RX backpressure, TTY reopen, oversized recovery, and LE synthetic boundary PASS
+h4_decoder_replay: H4Decoder kMax/oversized lockstep + H4LeMaskPatcher + ErhaiBtHciShim PASS

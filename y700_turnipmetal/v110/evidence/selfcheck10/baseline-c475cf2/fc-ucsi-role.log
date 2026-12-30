@@ -1,0 +1,8 @@
+PASS offline 3% to 2%, independent weak 2% crossing and latched reserve
+PASS reserve reset after wake, stale telemetry and immediate offline emergency
+PASS 40 Hz battery burst, fresh readings, immediate dual input, charging, stale recovery and emergency
+PASS PBM probes, read-only fields, 0x34 frame validation, bounded timeouts and late replies
+PASS short-edge input, signed battery power, dual input, matching PD and stale adapter reset
+PASS pending UCSI notifications, OTG exclusion on both ports and original snapshot expiry
+PASS direct-charge estimate, unchanged IBUS/rating, stale data and critical reserve
+PASS FC power codec: old failures 24/632, new failures 0/632; 24 lanes

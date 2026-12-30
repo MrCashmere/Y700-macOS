@@ -1,0 +1,44 @@
+{
+  "status": "PASS_FC_HOST_REPLAY",
+  "system_reference": "7e6ee045c7da64aacc8f24fb7ec8e6a7ea2e34e0",
+  "reference_change": "8a93513af622676bb0d4acb321c6c01a80dab7a6",
+  "board": "TB322FC",
+  "before": {
+    "checks": 6619854,
+    "sample_mismatches": 6486227
+  },
+  "after": {
+    "checks": 6619854,
+    "sample_mismatches": 0
+  },
+  "drift_checks": {
+    "rejected": 4,
+    "cases": 4
+  },
+  "existing_regressions": {
+    "playback-volume": {
+      "status": "PASS",
+      "stdout": "FC PCM16: 6619136 volume and 131072 invalid gain combinations PASS\naudio output volume host: 6750555 checks (floor -60 dB, 101-entry table, HAL/DSP match)"
+    },
+    "source-buffer": {
+      "status": "PASS",
+      "stdout": "audio data source: PASS (named, read-only, scoped Mic and Speaker)"
+    }
+  },
+  "input_digests": {
+    "CapturePipeline.cpp": "594860b055e66334561770a3f5c235900bc8c6087867d3b459a7dcbde9ec6209",
+    "OutputVolume.h": "cea8e987554aee009c05dcab2ab8eecb2206bcaacf2bf737be6ee26101737234",
+    "Sm8750Audio/AudioCapture.h": "e08f0f973570fda9981af9729f4f635a52c315be7e1745ab4bab8e001dcc076e",
+    "Sm8750Audio/AudioLevelDictionary.h": "2f765ba409ea0fae846230b7db22b08b3ffc0b0bb76adebe4ea98d394738ef71"
+  },
+  "output_capture_sha256": "6841d47a7698b1cf7ce146161acf25ebd382331fb5185cae53717192394def67",
+  "sanitizers": [
+    "address",
+    "undefined"
+  ],
+  "leak_check": false,
+  "hardware_tested": false,
+  "runtime_tested": false,
+  "recording": false,
+  "scope": "generated FC PCM processing methods only"
+}

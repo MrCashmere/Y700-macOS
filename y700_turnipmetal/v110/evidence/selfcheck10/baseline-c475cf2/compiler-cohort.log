@@ -1,0 +1,1 @@
+{"atomic_cell_cases": 24, "atomic_order_cases": 10, "baseline_missing_optional_failures": 12, "baseline_round_failures": 30544, "bfloat_cast_cases": 393216, "bfloat_remainder_cases": 655360, "candidate_failures": 0, "control_failures": 0, "files": 212, "half_remainder_cases": 655360, "lod_tail_cases": 100, "mesa": "PASS (applied; not a build)", "round_cases": 128780}
