@@ -18,7 +18,7 @@ python3 -B y700_turnipmetal/v110/ci/host.py prepare --inputs /absolute/path/new-
 python3 -B y700_turnipmetal/v110/ci/host.py run --inputs /absolute/path/new-public-inputs --out /absolute/path/new-host-report
 ```
 
-已备齐固定检出时可运行 check 与 run，使用七个具体路径覆盖 --inputs 中的默认目录：--system101、--system110、--graphics101、--graphics110、--legacy、--elden、--mesa。所有输出必须是源码目录外不存在的新路径。若仅核对之前生成的报告和日志，使用 receipt --report .../verification.json（不将旧报告作新源测试）。
+已备齐固定检出时可运行 check 与 run，使用七个具体路径覆盖 --inputs 中的默认目录：--system101、--system110、--graphics101、--graphics110、--legacy、--elden、--mesa。所有输出必须是源码目录外不存在的新路径。若仅核对之前生成的报告和日志，使用 receipt --report .../verification.json --expect-commit <完整受测提交> --expect-tree <该提交的完整 Git 树>（不将旧报告作新源测试）。
 
 ## 已独立验证的 CI 准入证据
 
@@ -33,3 +33,5 @@ python3 -B y700_turnipmetal/v110/ci/host.py run --inputs /absolute/path/new-publ
 | 真实 prepare 新目录 | 五个公开 HTTPS 来源、七个固定 Git 对象/检出与 136 提交/375 路径清单实测通过（44.315 s）；同一新目录禁用 Git 网络重验成功（1.148 s） |
 
 上述验证是本机 CI 脚本语法、准备步骤、收据与发现门的实际证据，不是 GitHub Actions 已运行的证据。工作流仍待审阅启用；主机所有新 lane 的实际结果请看对应完整 aggregate report 与提交，不复用旧 161/161 作为本分支运行结果。
+
+收据 v2 不再接受无下游身份的旧报告：本地 Git 对象须证明受测 commit→tree，执行前后必须是同一干净完整树（涵盖共享 v100 及本仓其他目录）。编译器配置、版本、目标、Python/Git 和日志哈希一起保留。不是测试软件真实性的签名。

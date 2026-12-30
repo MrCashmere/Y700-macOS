@@ -17,6 +17,26 @@ BASE=HERE.parent/'v100'
 ROOT=HERE.parents[1]
 LANES={'audit':'delta_inventory.py','display':'display.py','graphics':'graphics/run.py','formats':'formats/gate.py','power':'board/power.py','air':'graphics/lavapipe.py','audio-gain':'media/run.py','bluetooth':'radio/run.py','wifi':'wifi/run.py','storage':'storage/run.py','orientation':'timing/run.py'}
 
+def repo_identity(env):
+    # The complete Git tree includes every tracked FC, v100 and framework input,
+    # not just files discovered below v110. Do not silently test a dirty tree.
+    def git(*a):
+        return sp.check_output(['git','--no-replace-objects','-C',str(ROOT),*a],env=env,text=True).strip()
+    if git('status','--porcelain','--untracked-files=all','--ignore-submodules=none'):
+        raise ValueError('a clean downstream checkout is required')
+    commit=git('rev-parse','HEAD^{commit}')
+    return {'commit':commit,'tree':git('rev-parse',commit+'^{tree}')}
+
+def tool_identity(env):
+    def first(command,*args):
+        return sp.check_output([command,*args],text=True,env=env,stderr=sp.STDOUT).splitlines()[0]
+    # CXX and Y700_HOST_CXX may differ, so record both rather than guessing.
+    names={'cc':env.get('CC','cc'),'cxx':env.get('CXX','c++'),
+           'host_cc':env.get('Y700_HOST_CC',env.get('CC','cc')),
+           'host_cxx':env.get('Y700_HOST_CXX',env.get('CXX','c++'))}
+    return {'python':platform.python_version(),'git':first('git','--version'),
+            'compilers':{k:{'command':Path(c).name,'version':first(c,'--version'),'target':first(c,'-dumpmachine')} for k,c in names.items()}}
+
 def expected_status(result, expected):
     if result['sanitizer_lines'] or result['exit'] != expected:
         return 'FAIL'
@@ -46,7 +66,7 @@ def runall(argv,env):
              'PYTHONPATH':str(BASE)+os.pathsep+str(ROOT)}
     sys.path.insert(0,str(BASE))
     import strictlog
-    result={'schema':1,'board':'TB322FC','source_target':'1.1.0','scope':'partial source integration',
+    result={'schema':2,'board':'TB322FC','source_target':'1.1.0','scope':'partial source integration',
             'platform':platform.platform(),'source_inputs':{},'lanes':{},
             'device_or_target':'NOT RUN','package':'NONE','complete_1_1_0':'NO'}
     # Bind the gate result to exact code, independent of commit author/time.
@@ -56,6 +76,8 @@ def runall(argv,env):
                     ('.py','.h','.cpp','.inc','.patch') and '__pycache__' not in p.parts)
         impl += [HERE.parent/'lab.py']
         return {str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in impl}
+    result['downstream']=repo_identity(env)
+    result['toolchain']=tool_identity(env)
     result['integration_sources']=stamp()
     result['receipt_contract_cases']=check_receipt_rules()
     result['sanitizer_environment']={'leak_check_disabled': 'detect_leaks=0' in env.get('ASAN_OPTIONS','')}
@@ -100,7 +122,7 @@ def runall(argv,env):
         if sys.platform=='darwin':lanes+=['panel-frame-personalities']
         else:result['lanes']['fc-panel-frame-personalities']={'status':'BLOCKED: needs Apple CF/IOKit framework runtime'}
         for lane in lanes:gate('fc-'+lane,[BASE/'display_candidate.py','test',lane,test])
-    if stamp()!=result['integration_sources']:
+    if repo_identity(env)!=result['downstream'] or stamp()!=result['integration_sources']:
         raise SystemExit('integration sources changed while verifying; run again on a clean checkout')
     result['verified_partial_scope']=True
     save()

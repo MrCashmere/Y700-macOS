@@ -132,8 +132,16 @@ def discover():
         raise ValueError('TM110 native host executable inventory changed: '+str(sorted(native^set(PROGRAMS))))
     return len(native)
 
-def validate(data):
-    top={'schema':1,'source_inputs':PINS,'verified_partial_scope':True,
+def validate(data,expected):
+    # expected must be supplied by the caller, not inferred from the receipt.
+    if (set(expected)!={'commit','tree'} or any(not isinstance(v,str) or
+            not re.fullmatch('[0-9a-f]{40}',v) for v in expected.values()) or data.get('downstream')!=expected):
+        raise ValueError('downstream commit/tree does not match the expected source')
+    tc=data.get('toolchain',{}); comp=tc.get('compilers',{})
+    if (not isinstance(tc.get('python'),str) or not tc['python'] or not str(tc.get('git','')).startswith('git version ')
+            or set(comp)!={'cc','cxx','host_cc','host_cxx'} or any(not all(isinstance(v.get(k),str) and v[k] for k in ('command','version','target')) for v in comp.values())):
+        raise ValueError('incomplete host toolchain identity')
+    top={'schema':2,'source_inputs':PINS,'verified_partial_scope':True,
          'complete_1_1_0':'NO','device_or_target':'NOT RUN','package':'NONE'}
     if any(data.get(k)!=v for k,v in top.items()):
         raise ValueError('incomplete or wrong-scope report')
@@ -148,8 +156,12 @@ def validate(data):
                 not re.fullmatch('[0-9a-f]{64}',row.get('log_sha256',''))):
             raise ValueError('failed, incomplete or unexpectedly accepted lane: '+key)
 
-def receipt(path):
-    data=json.loads(path.read_text());validate(data)
+def receipt(path,expected):
+    data=json.loads(path.read_text());validate(data,expected)
+    # Accept historical receipts only against an actual known commit and tree,
+    # even when HEAD is the later evidence-only commit.
+    if git(ROOT,'cat-file','-t',expected['commit'])!='commit' or git(ROOT,'rev-parse',expected['commit']+'^{tree}')!=expected['tree']:
+        raise ValueError('expected commit does not point at the expected Git tree')
     for name,row in data['lanes'].items():
         if name==BLOCKED:continue
         log=path.parent/(name+'.log')
@@ -168,23 +180,28 @@ def selfcheck():
         try:guard_ci(env)
         except ValueError:continue
         raise AssertionError('accepted unauthorized workflow context')
-    d={'schema':1,'source_inputs':PINS.copy(),'verified_partial_scope':True,
+    expected={'commit':'1'*40,'tree':'2'*40}
+    tools={'python':'3.12.0','git':'git version 2','compilers':{k:{'command':'c++','target':'x86_64-linux','version':'demo'} for k in ('cc','cxx','host_cc','host_cxx')}}
+    d={'schema':2,'downstream':expected.copy(),'toolchain':tools,'source_inputs':PINS.copy(),'verified_partial_scope':True,
        'complete_1_1_0':'NO','device_or_target':'NOT RUN','package':'NONE',
        'lanes':{key:{'exit':3 if key==REJECT else 0,'sanitizer_lines':0,
                       'status':'PASS (expected rejection)' if key==REJECT else 'PASS','log_sha256':'0'*64}
                 for key in PASS|{REJECT}}|{BLOCKED:{'status':BLOCKED_TEXT}}}
-    validate(d)
+    validate(d,expected)
     badcases=[lambda x:x['lanes'].pop('inventory'),lambda x:x['lanes'][REJECT].update(exit=0),
               lambda x:x['lanes']['fc-panel'].update(sanitizer_lines=1),
               lambda x:x['lanes'][BLOCKED].update(status='PASS'),
               lambda x:x.update(verified_partial_scope=False),lambda x:x.update(package='install'),
-              lambda x:x['source_inputs'].update(mesa='0'*40)]
+              lambda x:x['source_inputs'].update(mesa='0'*40),
+              lambda x:x['downstream'].update(commit='3'*40),lambda x:x['downstream'].update(tree='4'*40),
+              lambda x:x.pop('downstream'),lambda x:x['toolchain']['compilers'].pop('host_cxx'),
+              lambda x:x.update(schema=1)]
     for f in badcases:
         bad=deepcopy(d);f(bad)
-        try:validate(bad)
+        try:validate(bad,expected)
         except ValueError:continue
         raise AssertionError('accepted malformed aggregate receipt')
-    print('PASS context restrictions 3/3, receipt negatives 7/7, native programs',discover())
+    print('PASS context restrictions 3/3, receipt negatives 12/12, native programs',discover())
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
@@ -193,13 +210,14 @@ def main():
     for key in PINS:ap.add_argument('--'+key,type=Path)
     ap.add_argument('--out',type=Path)
     ap.add_argument('--report',type=Path)
+    ap.add_argument('--expect-commit');ap.add_argument('--expect-tree')
     a=ap.parse_args()
     guard_ci(os.environ)
     start=time.monotonic();selfcheck()
     if a.action=='self-check':return
     if a.action=='receipt':
-        if not a.report:ap.error('--report required')
-        receipt(a.report);print('PASS existing report and logs (not a new source run)');return
+        if not all((a.report,a.expect_commit,a.expect_tree)):ap.error('--report, --expect-commit and --expect-tree are required')
+        receipt(a.report,{'commit':a.expect_commit,'tree':a.expect_tree});print('PASS existing report and logs (not a new source run)');return
     if not a.inputs:ap.error('--inputs required')
     if a.action=='prepare':
         if any(getattr(a,key) for key in PINS):ap.error('prepare accepts only the fixed locations/URLs')
@@ -217,7 +235,7 @@ def main():
         raise ValueError('unexpected CI source revision')
     sp.run([sys.executable,'-B',str(V110/'run.py'),'all',*(arg for key in PINS for arg in ('--'+key,str(paths[key]))),
             '--out',str(out)],env=e,cwd=ROOT,check=True)
-    receipt(out/'verification.json')
+    receipt(out/'verification.json',{'commit':head,'tree':git(ROOT,'rev-parse',head+'^{tree}')})
     sp.run([sys.executable,'-B','-m','unittest','-v','test_unitoolkit.CandidateStatusTests'],
            cwd=ROOT/'UniToolKit',env=e,check=True)
     if git(ROOT,'rev-parse','HEAD')!=head or git(ROOT,'status','--porcelain','--untracked-files=all'):
