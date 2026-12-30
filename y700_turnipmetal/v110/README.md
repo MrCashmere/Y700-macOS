@@ -111,3 +111,13 @@ python3 -B y700_turnipmetal/lab.py --tm110 selfcheck --stage /path/to/fresh-full
 ```
 
 The full receipt, Git commit/tree and complete lane logs must match. The additional gate recompiles five native FC roles against byte-pinned headers, runs five isolated semantic counterexamples, and extracts five other round results from the already verified full-suite logs. Round 1/2 compare the actual previous 1.1 FC bytes. Other historical FC/graphics references and deliberately incorrect semantic controls are separately labeled. No driver from a negative control is published. Host checks do not validate a device, Apple framework runtime, target link, installation, or display, Wi-Fi, storage, charging and GPU performance.
+
+### Additional R11–R110 behavioral audit
+
+Once `--tm110 all` has produced a fresh complete receipt for the current clean host checkout, run:
+
+```sh
+python3 -B -u y700_turnipmetal/lab.py --tm110 audit100 --stage "$FULL" --out "$AUDIT100"
+```
+
+This auxiliary Linux-only run exercises 100 individually numbered host risk hypotheses against generated FC or unchanged native FC source. It verifies the full report/logs and Git tree first, executes all five groups afresh, and records every result, compiler, source digest, independent comparison, and test boundary. Repeated large dependency contexts are content-addressed under `shared_context`. The two reproduced regressions concern legacy Wi-Fi PHY **reported** rate and the memoryless resource-pool next expiration; they do not certify actual link speeds or GPU performance. See the Chinese independent audit report. Default 1.0.1 and installation/target/hardware limits are unchanged.

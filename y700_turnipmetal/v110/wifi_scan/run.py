@@ -21,6 +21,7 @@ INPUTS={
     'WifiNameScan.h':'64bd3f15bbde1b0135313c33ff10187f3ac2b2ee85e00203e5b57a05a0545f88',
     'WifiWmi.h':'53099fd2ca384c7afb10c71512a3780261da4744d51273e0d3236ed6aa99f986',
     'WifiDp.h':'2b9cce1a28f7bff5ab92f04f9b59ed446fa0d2f76eb79441d81fb01b7b46e2c8',
+    'WifiHtVht.h':'631a58eb668b8af759c5e0cec32cb38730fd3a5775a3488e99a2615db2eaaaef',
 }
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 def one(src,a,b):
@@ -141,7 +142,7 @@ def main():
         receipt.get('reference_change')!='d9254280a43ec5135228539680534bad29aa5bf1' or
         receipt.get('system110')!=SYSTEM or receipt.get('system101')!='c19de4b5e850b762a1ce3d471b4d2b8133ddfad8' or
         receipt.get('after',{}).get('mismatches')!=0 or
-        receipt.get('output_digests')!={k:INPUTS[k] for k in ('WifiDp.h','Sm8750Wifi.cpp')}):
+        receipt.get('output_digests')!={k:INPUTS[k] for k in ('WifiDp.h','Sm8750Wifi.cpp','WifiHtVht.h')}):
         p.error('requires complete previous FC telemetry stage')
     if any(p.is_symlink() for p in (prior/'wifi').rglob('*')):
         p.error('direct generated source tree required (no symlinks)')
@@ -151,8 +152,16 @@ def main():
         work=Path(tmp)
         sp.run([sys.executable,'-B',driver.parent/'board-header.py',prior/'wifi/y700-macos/boards/erhai/board.toml',
                 work/'ErhaiWifiBoard.h'],check=True)
-        before=exercise(driver,(driver/'Sm8750Wifi.cpp').read_text(),(driver/'WifiNameScan.h').read_text(),work,'old')
-        previous=exercise(driver,*adapt(driver,historical=True),work,'c475cf2')
+        # Keep the historical R1/R2 replay's transitive PHY header exactly
+        # as it was before the separate R51 telemetry correction.
+        historical=prior/'historical-host-fixtures'/'WifiHtVht.h'
+        if historical.is_symlink() or sha(historical)!='15718c881f181977d72666be0500c4ab2ed8501983402143bbddebd0223a446d':
+            raise ValueError('missing exact historical FC PHY dependency')
+        historicalDriver=work/'historical-driver'
+        shutil.copytree(driver,historicalDriver)
+        shutil.copyfile(historical,historicalDriver/'WifiHtVht.h')
+        before=exercise(historicalDriver,(driver/'Sm8750Wifi.cpp').read_text(),(driver/'WifiNameScan.h').read_text(),work,'old')
+        previous=exercise(historicalDriver,*adapt(driver,historical=True),work,'c475cf2')
         after=exercise(driver,cpp,names,work,'new')
         if (previous['terminal_mismatches'],previous['wrap_mismatches'],previous['other_mismatches'])!=(6,40,0):
             raise RuntimeError('historical 1.1 regression population changed')
@@ -175,7 +184,7 @@ def main():
     (candidate/'Sm8750Wifi.cpp').write_text(cpp)
     (candidate/'WifiNameScan.h').write_text(names)
     result=dict(status='PASS_FC_HOST_REPLAY',reference_change=REF,system=SYSTEM,before=before,historical_c475cf2=previous,after=after,input_digests=INPUTS,drift_rejections=rejected,
-                output_digests={k:sha(candidate/k) for k in INPUTS},hardware=False,network=False,Apple80211_runtime=False,
+                output_digests={k:sha(candidate/k) for k in INPUTS},historical_phy_sha256=sha(historical),hardware=False,network=False,Apple80211_runtime=False,
                 scope='ordinary FC worker scan callbacks and portable lifetime/state logic',
                 preserved='FC liveScanTurn body and initial/idle/signal arms unchanged; full associated requested scan ages results and keeps current BSSID',
                 unresolved='No proof against events delayed across two scanId reuses; only first matching terminal event is accepted.',

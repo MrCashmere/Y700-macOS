@@ -17,6 +17,7 @@ SYSTEM_101='c19de4b5e850b762a1ce3d471b4d2b8133ddfad8'
 SYSTEM_110='7e6ee045c7da64aacc8f24fb7ec8e6a7ea2e34e0'
 PRE={
     'WifiDp.h':'c8e174907f390066f52b9e538a2a6c370ce0db929e6dbc67487fc9e46538da39',
+    'WifiHtVht.h':'15718c881f181977d72666be0500c4ab2ed8501983402143bbddebd0223a446d',
     'Sm8750Wifi.cpp':'00f00db6fddebde3c15b3ec67865c0df05c878a03cff176230c6eb1937e8dd06',
 }
 UP_CHANGE='d9254280a43ec5135228539680534bad29aa5bf1'
@@ -107,6 +108,49 @@ def adapt(driver):
     for marker in ('dp.st.rxBytes += length;', 'dp.st.txBytes += length;'):
         if h.read_text().count(marker)!=1 or header.count(marker)!=1:raise ValueError('counter writer drift')
     return header,cpp
+def adapt_phy_metrics(driver):
+    # R51: wmiParseBeacon preserves supported and extended rates in IE order.
+    # Select the greatest usable legacy data rate, not the last byte.
+    # Ignore membership selectors; retain the original integer Mbps ABI and
+    # unknown/absent-rate fallback, including legitimate 2.4GHz CCK ceilings.
+    phy=driver/'WifiHtVht.h'
+    if phy.is_symlink() or sha(phy)!=PRE['WifiHtVht.h']:
+        raise ValueError('incorrect generated FC Wi-Fi PHY source')
+    return one(phy.read_text(),
+        '  m.rateMbps = net.rateCount ? uint32_t(net.rates[net.rateCount - 1] & 0x7f) / 2u : 6u;',
+        '''  uint32_t maxRate = 0;
+  for (unsigned i = 0; i < net.rateCount && i < sizeof net.rates; ++i) {
+    const uint32_t rate = net.rates[i] & 0x7f;
+    const bool cck = rate == 2 || rate == 4 || rate == 11 || rate == 22;
+    const bool ofdm = rate == 12 || rate == 18 || rate == 24 || rate == 36 ||
+                      rate == 48 || rate == 72 || rate == 96 || rate == 108;
+    if ((ofdm || (cck && c.phyMode == kWmiModeLegacy24)) && rate > maxRate) maxRate = rate;
+  }
+  m.rateMbps = maxRate ? maxRate / 2u : 6u;''')
+
+def verify_phy_metrics(driver, header, work, candidate):
+    sub=work/('phy-new' if candidate else 'phy-old');sub.mkdir()
+    (sub/'WifiHtVht.h').write_text(header)
+    # WifiDot11 includes WifiHtVht using a quoted path. Keep the exact
+    # offer helper adjacent to the isolated new/old PHY header, so it cannot
+    # accidentally import a second implementation from the parent directory.
+    offer=driver/'WifiDot11.h'
+    if sha(offer)!='6639b0dc8d7cfd1c47f4ad07245bcaee90ff4d46bebd85039a6ec85ea7a385e1':
+        raise ValueError('unexpected generated FC association rate helper')
+    shutil.copyfile(offer,sub/'WifiDot11.h')
+    exe=sub/'report-host'
+    flags=['-std=c++20','-O1','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-fno-sanitize-recover=all']
+    if sys.platform.startswith('linux'):flags+=['-no-pie','-fno-pie']
+    sp.run([os.environ.get('Y700_HOST_CXX',os.environ.get('CXX','c++')),*flags,
+            '-I',sub,'-I',driver,'-I',work,HERE.parent/'audit100'/'radio51_60.cpp','-o',exe],check=True)
+    r=sp.run([exe,'51'],env=dict(os.environ,ASAN_OPTIONS='detect_leaks=0:halt_on_error=1',UBSAN_OPTIONS='halt_on_error=1'),
+            text=True,capture_output=True,timeout=30)
+    if r.returncode not in (0,2) or any(not ln.startswith('comparison failed line ') for ln in r.stderr.splitlines()):
+        raise RuntimeError(r.stderr)
+    row=json.loads(r.stdout)
+    if (r.returncode==2)!=(row['mismatches']>0):raise RuntimeError('inconsistent legacy PHY replay')
+    return row
+
 def splice(cpp):
     # Real rate calculation, snapshots and note call; omit the subsequent
     # unrelated firmware-counter report. No hardware or network interaction.
@@ -163,11 +207,16 @@ def main():
     stage=wifi_candidate.stage(root,old,out/'wifi')
     driver=stage/'Sm8750Wifi'
     header,cpp=adapt(driver)
+    phy=adapt_phy_metrics(driver)
     with tempfile.TemporaryDirectory(prefix='fc-wifi-telemetry-') as tmp:
         work=Path(tmp)
         sp.run([sys.executable,'-B',stage/'board-header.py',stage.parents[2]/'boards/erhai/board.toml',work/'ErhaiWifiBoard.h'],check=True)
         before=verify(driver,(driver/'WifiDp.h').read_text(),(driver/'Sm8750Wifi.cpp').read_text(),work,False)
         after=verify(driver,header,cpp,work,True)
+        phyBefore=verify_phy_metrics(driver,(driver/'WifiHtVht.h').read_text(),work,False)
+        phyAfter=verify_phy_metrics(driver,phy,work,True)
+        if phyBefore['checks']!=phyAfter['checks'] or not phyBefore['mismatches'] or phyAfter['mismatches']:
+            raise RuntimeError('legacy PHY reporting differential failed')
         drift=0; probe=work/'drift';probe.mkdir()
         for name in PRE:shutil.copyfile(driver/name,probe/name)
         adapt(probe)
@@ -181,8 +230,14 @@ def main():
         raise RuntimeError('differential telemetry failed')
     (driver/'WifiDp.h').write_text(header)
     (driver/'Sm8750Wifi.cpp').write_text(cpp)
+    # Preserve the exact preimage for historical *host-only* R1/R2
+    # dependency replay outside the generated candidate source tree.
+    fixture=out/'historical-host-fixtures'
+    fixture.mkdir()
+    shutil.copyfile(driver/'WifiHtVht.h',fixture/'WifiHtVht.h')
+    (driver/'WifiHtVht.h').write_text(phy)
     result={'status':'PASS_FC_HOST_REPLAY','reference_change':UP_CHANGE,'system101':SYSTEM_101,'system110':SYSTEM_110,
-            'before':before,'after':after,'additional_numeric_cases':80000,'additional_independent_window_checks':240000,'drift_rejections':drift,
+            'before':before,'after':after,'legacy_phy_report':{'before':phyBefore,'after':phyAfter,'historical_fixture':'historical-host-fixtures/WifiHtVht.h','historical_sha256':PRE['WifiHtVht.h']},'additional_numeric_cases':80000,'additional_independent_window_checks':240000,'drift_rejections':drift,
             'input_digests':PRE,'output_digests':{k:sha(driver/k) for k in PRE},'scope':'synthetic ordinary RX/TX and exact worker rate functions',
             'hardware':False,'network':False,'sanitizers':['address','undefined'],'leak_check':False,
             'thread_scope':'independent windows only; one owner per production instance'}

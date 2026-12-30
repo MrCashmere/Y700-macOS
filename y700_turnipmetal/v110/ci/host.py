@@ -40,6 +40,9 @@ DEPTH = {'system110': 105, 'graphics110': 33, 'legacy': 1, 'elden': 1, 'mesa': 1
 PROGRAMS = {
     'audit100/storage.cpp':'audit100 R71–80 (supplementary)',
     'audit100/storage_abi.cpp':'audit100 R81–90 (supplementary)',
+    'audit100/input_probe.cpp':'audit100 R91–110 (supplementary)',
+    'audit100/radio51_60.cpp':'audit100 R51–60 (supplementary)',
+    'audit100/radio61_70.cpp':'audit100 R61–70 (supplementary)',
     'audit100/audio.cpp':'audit100 R11–30 (supplementary)',
     'audit100/display_dp.cpp':'audit100 R31–40 (supplementary)',
     'audit100/display_panel.cpp':'audit100 R41–50 (supplementary)',
