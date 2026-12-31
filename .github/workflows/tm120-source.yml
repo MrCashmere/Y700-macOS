@@ -27,14 +27,21 @@ jobs:
             apt-get install -y --no-install-recommends ca-certificates
             echo "deb https://deb.debian.org/debian trixie-backports main" >/etc/apt/sources.list.d/backports.list
             apt-get update -q
-            apt-get install -y --no-install-recommends build-essential git patch pkgconf python3-venv libdrm-dev libelf-dev libexpat1-dev zlib1g-dev libzstd-dev libffi-dev bison flex m4
+            apt-get install -y --no-install-recommends build-essential git patch pkgconf glslang-tools spirv-tools python3-venv python3-lxml libdrm-dev libelf-dev libexpat1-dev zlib1g-dev libzstd-dev libffi-dev bison flex m4
             apt-get install -y --no-install-recommends -t trixie-backports llvm-21-dev
             test "$(/usr/lib/llvm-21/bin/llvm-config --version)" = 21.1.8
-            python3 -m venv /tmp/py
+            python3 -m venv --system-site-packages /tmp/py
             /tmp/py/bin/pip install --disable-pip-version-check meson==1.13.1 ninja==1.13.2 Mako==1.4.3 PyYAML==6.0.5 packaging==26.4 ply==3.11
             export PATH=/tmp/py/bin:/usr/lib/llvm-21/bin:$PATH
             git config --global --add safe.directory /src
             bash y700_turnipmetal/v120/ci-linux.sh /evidence/work'
+      - name: Display the actual failed compiler stage
+        if: failure()
+        shell: bash
+        run: |
+          for log in "$RUNNER_TEMP/tm120-ci/work/run/"{native,air}/build.log; do
+            if [[ -f "$log" ]]; then tail -50 "$log"; fi
+          done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
