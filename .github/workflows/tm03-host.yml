@@ -135,6 +135,22 @@ jobs:
           $env:PYTHONPATH = Join-Path (Get-Location) 'UniToolKit'
           python -B -m unitoolkit verify-release $archive --expected-sha256 $env:TOOL_SHA256
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Detect any checkout newline conversion, metadata or source-byte drift.
+          # The exact Linux archive has already passed the independent rebuild.
+          $sourceCheck = @'
+          import pathlib,sys,zipfile
+          repo=pathlib.Path.cwd()
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              for name in z.namelist():
+                  if name in ("SHA256SUMS","UniToolKit/SHA256SUMS"):
+                      continue
+                  local=name.removeprefix("UniToolKit/") if name.startswith(("UniToolKit/LICENSES/","UniToolKit/NOTICE")) else name
+                  assert (repo/local).read_bytes()==z.read(name),name
+                  assert z.getinfo(name).create_system==3,name
+          print("PASS exact checked-out source bytes and canonical ZIP modes")
+          '@
+          python -B -c $sourceCheck $archive
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -B UniToolKit/test_unitoolkit.py 2>&1 | Tee-Object -FilePath (Join-Path $proof 'unitoolkit-tests.log')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $testLog = Get-Content -Raw (Join-Path $proof 'unitoolkit-tests.log')

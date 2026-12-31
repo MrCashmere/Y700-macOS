@@ -205,6 +205,9 @@ def _write_zip(destination: Path, files: dict[str, tuple[bytes, int]]) -> None:
                 data, mode = files[name]
                 info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
                 info.compress_type = zipfile.ZIP_DEFLATED
+                # The archive carries POSIX regular-file modes on every host.
+                # ZipInfo otherwise labels them as DOS attributes on Windows.
+                info.create_system = 3
                 info.external_attr = (stat.S_IFREG | mode) << 16
                 archive.writestr(info, data)
         with zipfile.ZipFile(destination) as archive:

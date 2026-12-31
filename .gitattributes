@@ -1,0 +1,9 @@
+# UniToolKit releases contain exact source, license and NOTICE bytes.
+# Keep their tracked LF form on Windows regardless of core.autocrlf.
+/UniToolKit/**/*.py text eol=lf
+/UniToolKit/**/*.md text eol=lf
+/UniToolKit/VERSION text eol=lf
+/LICENSES/LicenseRef-MITNC-1.1.txt text eol=lf
+/NOTICE text eol=lf
+/VERSION text eol=lf
+/CANDIDATE_VERSION text eol=lf

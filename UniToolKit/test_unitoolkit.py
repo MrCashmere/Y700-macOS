@@ -1187,7 +1187,15 @@ class ReleaseTests(unittest.TestCase):
     def test_release_archive(self):
         with tempfile.TemporaryDirectory() as folder:
             dist = Path(folder) / "dist"
-            result = release.build_release(dist, "v0.17.2", tag="v0.17.2", log=None)
+            # Model the default Windows ZipInfo host marker even on Linux.
+            # The writer must explicitly label the POSIX file-mode bits as UNIX.
+            native_info = zipfile.ZipInfo
+            class DosDefaultZipInfo(native_info):
+                def __init__(self, *args, **kwargs):
+                    super().__init__(*args, **kwargs)
+                    self.create_system = 0
+            with mock.patch.object(zipfile, "ZipInfo", DosDefaultZipInfo):
+                result = release.build_release(dist, "v0.17.2", tag="v0.17.2", log=None)
             archive = Path(result["archive"])
             self.assertTrue(archive.is_file())
             self.assertEqual(archive.name, "UniToolKit-0.17.2.zip")
@@ -1213,7 +1221,8 @@ class ReleaseTests(unittest.TestCase):
                 self.assertIn("UniToolKit/LICENSES/LicenseRef-MITNC-1.1.txt", names)
                 self.assertIn("SHA256SUMS", names)
                 self.assertEqual(z.read("UniToolKit/VERSION"), b"0.17.2\n")
-                self.assertTrue(all(info.external_attr >> 16 == (stat.S_IFREG | 0o644) for info in z.infolist()))
+                self.assertTrue(all(info.create_system == 3 and info.external_attr >> 16 == (stat.S_IFREG | 0o644)
+                                    for info in z.infolist()))
                 self.assertEqual(z.read("UniToolKit/NOTICE"),
                                  ((HERE if (HERE / "NOTICE").is_file() else REPO) / "NOTICE").read_bytes())
                 self.assertTrue(
