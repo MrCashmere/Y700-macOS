@@ -52,6 +52,7 @@ def video(out):
     return v
 VIDEO_PRE='528de6891c00ee3c4207cdb649e2edcb4c9c3aea021e3a74f4e37d5a99f3555c'
 def stage(system,graphics,mesa,out):
+    rev=git(ROOT,'rev-parse','HEAD').decode().strip();lock(ROOT,rev)
     lock(system,S);lock(graphics,G)
     if tomllib.loads(git(system,'show',S+':pins/turnipmetal.lock.toml').decode())['source']['commit']!=G:raise ValueError('official system and graphics not paired')
     if git(mesa,'rev-parse',M+'^{commit}').decode().strip()!=M:raise ValueError('missing pinned Mesa')
@@ -61,11 +62,17 @@ def stage(system,graphics,mesa,out):
     spec=importlib.util.spec_from_file_location('fc_mesa',HERE.parent/'v110/graphics/run.py');mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
     checked=mod.mesa_check(mesa,g,patches,out)
     video(out/'fc-video')
+    # v100 also exposes radio.py via its legacy source adapter; bind the
+    # distinct 1.2 module by its exact path rather than Python's search order.
+    spec=importlib.util.spec_from_file_location('fc_radio120_stage',HERE/'radio/run.py')
+    radio=importlib.util.module_from_spec(spec);spec.loader.exec_module(radio)
+    radio.stage_fc(out/'fc-radio')
     # Reference-only headers for independently validating external geometry and how touch events become ordinary key reports.
     export(system,S,('userland/osk/OskPolicy.h','userland/osk/TouchKeys.h','userland/osk/tests','drivers/soc/display/NativeGopDisplay/GopExternal.h','LICENSE','NOTICE'),out/'system-reference')
     record={'system':S,'graphics':G,'mesa':M,'patches':patches,'mesa_check':checked,'scope':'FC source candidate only',
             'default':'1.0.1/TM100','device':'NOT RUN','target':'NOT BUILT','package':'NONE',
             'tree':git(ROOT,'rev-parse','HEAD^{tree}').decode().strip(),'commit':git(ROOT,'rev-parse','HEAD').decode().strip(),
-            'files':{p.relative_to(out).as_posix():digest(p) for d in ('graphics','fc-video','system-reference') for p in sorted((out/d).rglob('*')) if p.is_file()}}
+            'files':{p.relative_to(out).as_posix():digest(p) for d in ('graphics','fc-video','fc-radio','system-reference') for p in sorted((out/d).rglob('*')) if p.is_file()}}
+    lock(ROOT,rev)
     (out/'stage.json').write_text(json.dumps(record,indent=2,sort_keys=True)+'\n')
     return record

@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.1
 """Y700 FC opt-in 1.2.0 source-only validation. No target, install or release path."""
-import argparse,copy,json
+import argparse,copy,json,sys,subprocess as sp
 from pathlib import Path
 import stage
 def main():
-    ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('action',choices=('stage','native','air','bugs'))
+    extras={'bluetooth':'radio/run.py','virt':'virt/run.py','gpu':'gpu_target/run.py','hidpi':'hidpi/check.py'}
+    if sys.argv[1:2] and sys.argv[1] in extras:
+        raise SystemExit(sp.call([sys.executable,'-B',str(stage.HERE/extras[sys.argv[1]]),*sys.argv[2:]]))
+    ap=argparse.ArgumentParser(description=__doc__,epilog='Independent gates: bluetooth --out NEW; virt {stage,host,stack}; gpu --system S120 --graphics G120 --out NEW; hidpi --inputs LEGACY --out NEW. Each subcommand accepts --help.');ap.add_argument('action',choices=('stage','native','air','bugs'))
     for k in ('system','graphics','mesa','out'):ap.add_argument('--'+k,type=Path,required=True)
     ap.add_argument('--llvm',type=Path,help='LLVM 21.1.8 prefix; required for air or bugs')
     a=ap.parse_args();o=a.out.resolve()

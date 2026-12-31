@@ -35,6 +35,16 @@ jobs:
           fi
       - name: Verify pinned public sources and Linux host models
         run: bash y700_turnipmetal/v110/ci/linux-host.sh "$RUNNER_TEMP/tm110-inputs" "$RUNNER_TEMP/tm110-host"
+      - name: Replay separate FC external HiDPI source contract
+        if: github.ref == 'refs/heads/astra/turnipmetal-1.2.0-integration-20261231'
+        env:
+          CXX: g++-14
+          CC: gcc-14
+          ASAN_OPTIONS: 'detect_leaks=1:halt_on_error=1'
+          UBSAN_OPTIONS: 'halt_on_error=1'
+        run: |
+          python3 -Bu y700_turnipmetal/lab.py --tm120 hidpi --inputs "$RUNNER_TEMP/tm110-inputs" --out "$RUNNER_TEMP/tm120-hidpi"
+          python3 -Bu y700_turnipmetal/v120/module_receipts.py --hosted --hidpi "$RUNNER_TEMP/tm120-hidpi" --out "$RUNNER_TEMP/tm120-hidpi/module-verification.json"
       - name: Run full UniToolKit host tests
         run: python3 -B UniToolKit/test_unitoolkit.py
       - name: Display failing lane log tails
@@ -46,6 +56,14 @@ jobs:
             printf '\n%s\n' "${log##*/}"
             tail -n 15 "$log"
           done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always() && github.ref == 'refs/heads/astra/turnipmetal-1.2.0-integration-20261231'
+        with:
+          name: tm120-fc-hidpi-evidence
+          path: |
+            ${{ runner.temp }}/tm120-hidpi/*.json
+            ${{ runner.temp }}/tm120-hidpi/*.log
+          if-no-files-found: warn
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: success()
         with:

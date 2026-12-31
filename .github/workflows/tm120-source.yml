@@ -20,7 +20,7 @@ jobs:
         shell: bash
         run: |
           mkdir "$RUNNER_TEMP/tm120-ci"
-          docker run --rm --init -e GITHUB_ACTIONS=true -v "$GITHUB_WORKSPACE:/src:ro" -v "$RUNNER_TEMP/tm120-ci:/evidence" -w /src \
+          docker run --rm --init -e GITHUB_ACTIONS=true -e GITHUB_REPOSITORY -e GITHUB_REF -e GITHUB_EVENT_NAME -v "$GITHUB_WORKSPACE:/src:ro" -v "$RUNNER_TEMP/tm120-ci:/evidence" -w /src \
             debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 bash -euc '
             export DEBIAN_FRONTEND=noninteractive
             apt-get update -q
@@ -28,8 +28,9 @@ jobs:
             echo "deb https://deb.debian.org/debian trixie-backports main" >/etc/apt/sources.list.d/backports.list
             apt-get update -q
             apt-get install -y --no-install-recommends build-essential git patch pkgconf glslang-tools spirv-tools python3-venv python3-lxml libdrm-dev libelf-dev libexpat1-dev zlib1g-dev libzstd-dev libffi-dev bison flex m4
-            apt-get install -y --no-install-recommends -t trixie-backports llvm-21-dev
+            apt-get install -y --no-install-recommends -t trixie-backports llvm-21-dev clang-21
             test "$(/usr/lib/llvm-21/bin/llvm-config --version)" = 21.1.8
+            /usr/bin/clang-21 --version | grep -F 21.1.8
             python3 -m venv --system-site-packages /tmp/py
             /tmp/py/bin/pip install --disable-pip-version-check meson==1.13.1 ninja==1.13.2 Mako==1.4.3 PyYAML==6.0.5 packaging==26.4 ply==3.11
             export PATH=/tmp/py/bin:/usr/lib/llvm-21/bin:$PATH
@@ -39,7 +40,7 @@ jobs:
         if: failure()
         shell: bash
         run: |
-          for log in "$RUNNER_TEMP/tm120-ci/work/run/"{native,air}/build.log; do
+          for log in "$RUNNER_TEMP/tm120-ci/work/run/"{native,air}/build.log "$RUNNER_TEMP/tm120-ci/work/"{virt,gpu}/*.log; do
             if [[ -f "$log" ]]; then tail -50 "$log"; fi
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -48,6 +49,11 @@ jobs:
           name: tm120-500-host-evidence
           if-no-files-found: warn
           path: |
+            ${{ runner.temp }}/tm120-ci/work/module-verification.json
+            ${{ runner.temp }}/tm120-ci/work/virt/*.json
+            ${{ runner.temp }}/tm120-ci/work/virt/*.log
+            ${{ runner.temp }}/tm120-ci/work/gpu/*.json
+            ${{ runner.temp }}/tm120-ci/work/gpu/*.log
             ${{ runner.temp }}/tm120-ci/work/run/verification.json
             ${{ runner.temp }}/tm120-ci/work/run/native/*.json
             ${{ runner.temp }}/tm120-ci/work/run/native/*.log

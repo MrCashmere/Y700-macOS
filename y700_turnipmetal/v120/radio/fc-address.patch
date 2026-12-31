@@ -1,0 +1,364 @@
+--- a/ErhaiBtHciShim.h
++++ b/ErhaiBtHciShim.h
+@@ -65,7 +65,9 @@
+   } rxFramer;
+ 
+   bool sawLeMaskThisFrame = false;
+-  bool hasRandomAddress = false;
++  // Global LE address state belongs to the running controller, not the TTY.
++  bool randomAddressSet = false;
++  uint32_t randomAddressPending = 0;
+   bool hasLeFeatures = false;
+   uint8_t leFeatures[8] = {};
+   uint8_t scoMtu = 0;
+@@ -143,7 +145,9 @@
+     // contain a complete Command Status rejecting a direct scan; closing the client must not lose it.
+     for (size_t i = advRandFlushPos; i < advRandFlushLen; ++i) (void)filterRxByte(rxFramer, advRandFlush[i], this);
+     for (size_t i = 0; i < advRandHoldLen; ++i) (void)filterRxByte(rxFramer, advRandHold[i]);
+-    for (size_t i = scanFlushPos; i < scanFlushLen; ++i) (void)filterRxByte(rxFramer, scanFlush[i]);
++    // These buffered bytes actually came from the controller. Consume the
++    // controller state change even if the closing TTY cannot receive it.
++    for (size_t i = scanFlushPos; i < scanFlushLen; ++i) (void)filterRxByte(rxFramer, scanFlush[i], this);
+     // A forwarded scan still owns the controller's command credit. Consume its reply, even across a split,
+     // without answering the next tty or sending further commands for the previous client.
+     scanReplyOpcode = 0;
+@@ -175,7 +179,8 @@
+ 
+   void resetControllerState()
+   {
+-    hasRandomAddress = false;
++    randomAddressSet = false;
++    randomAddressPending = 0;
+     hasLeFeatures = false;
+     for (size_t i = 0; i < sizeof(leFeatures); ++i) leFeatures[i] = 0;
+     scoMtu = 0;
+@@ -318,14 +323,10 @@
+   //   0x2043 hci_cp_le_ext_create_conn.own_addr_type (1, len >= 10)
+   void sanitizeStandardCmd(uint16_t opcode, uint8_t *params, uint8_t plen)
+   {
+-    if (opcode == 0x0c03u) {
+-      resetControllerState();
+-    } else if (opcode == 0x043du && plen == 59u) {
++    if (opcode == 0x043du && plen == 59u) {
+       forceHciScoPath(params, 0u);
+     } else if (opcode == 0x043eu && plen == 63u) {
+       forceHciScoPath(params, 4u);
+-    } else if (opcode == 0x2005u && plen == 6u) {
+-      hasRandomAddress = true;
+     } else if (opcode == 0x2035u && plen == 7u) {
+       // Every forwarded 0x2035 (already-created set or out-of-range handle >= kMaxAdvSets)
+       // consumes one controller Command Complete / Command Status event; enqueue 1:1 into
+@@ -374,19 +375,19 @@
+       lastLeMaskTo = to;
+       sawLeMaskThisFrame = true;
+     } else if (opcode == 0x2006u && plen == 15u) {
+-      stripRandomOwnAddr(params[5], hasRandomAddress);
++      stripRandomOwnAddr(params[5], hasRandomAddress());
+     } else if (opcode == 0x200bu && plen == 7u) {
+-      stripRandomOwnAddr(params[5], hasRandomAddress);
++      stripRandomOwnAddr(params[5], hasRandomAddress());
+     } else if (opcode == 0x200cu && plen == 2u) {
+       if (params[0] > 1u) params[0] = 1u;
+       if (params[1] > 1u) params[1] = 1u;
+     } else if (opcode == 0x200du && plen == 25u) {
+-      stripRandomOwnAddr(params[12], hasRandomAddress);
++      stripRandomOwnAddr(params[12], hasRandomAddress());
+     } else if ((opcode == 0x2036u && plen == 25u) || (opcode == 0x207fu && plen == 27u)) {
+       const bool setHasRand =
+           (params[0] < 64u && ((advSetRandomMask & (uint64_t(1) << params[0])) != 0)) ||
+           (params[0] < kMaxAdvSets && ((advSetRandCachedMask & uint16_t(1u << params[0])) != 0));
+-      stripRandomOwnAddr(params[10], hasRandomAddress || setHasRand);
++      stripRandomOwnAddr(params[10], hasRandomAddress() || setHasRand);
+       if (params[0] < kMaxAdvSets) {
+         const uint8_t h = params[0];
+         const bool wantRand = (params[10] == 0x01u || params[10] == 0x03u);
+@@ -399,13 +400,25 @@
+         advRandTrans = AdvRandTrans::WaitParams;
+       }
+     } else if (opcode == 0x2041u && plen >= 3u) {
+-      stripRandomOwnAddr(params[0], hasRandomAddress);
++      stripRandomOwnAddr(params[0], hasRandomAddress());
+     } else if (opcode == 0x2042u && plen == 6u) {
+       if (params[0] > 1u) params[0] = 1u;
+       if (params[1] > 2u) params[1] = 1u;
+     } else if (opcode == 0x2043u && plen >= 10u) {
+-      stripRandomOwnAddr(params[1], hasRandomAddress);
+-    }
++      stripRandomOwnAddr(params[1], hasRandomAddress());
++    }
++  }
++
++  // While an earlier Set Random Address is in flight its dependent commands
++  // may retain their requested own-address type, as in the S120 HCI contract.
++  bool hasRandomAddress() const { return randomAddressSet || randomAddressPending != 0u; }
++
++  void finishRandomAddress(uint8_t status)
++  {
++    if (!randomAddressPending) return; // for example, a response preceding reset
++    --randomAddressPending;
++    if (status == 0u) randomAddressSet = true;
++    // A failed rotation leaves the last confirmed controller address intact.
+   }
+ 
+   void onLeRemoteFeatures(const uint8_t *m)
+@@ -496,6 +509,8 @@
+         if (self->pendingScanOpcode && ccOp == self->pendingScanOpcode) {
+           if (b == 0x00u) self->leScanActive = self->pendingScanEnable;
+           self->pendingScanOpcode = 0;
++        } else if (ccOp == 0x2005u && f.total == 7u) {
++          self->finishRandomAddress(b);
+         } else if (ccOp == 0x2035u) {
+           if (self->pendingSetRandCount > 0u) {
+             const PendingSetRand slot = self->pendingSetRandQ[self->pendingSetRandHead];
+@@ -533,6 +548,8 @@
+         const uint16_t csOp = uint16_t(f.hdr[5]) | (uint16_t(b) << 8);
+         if (self->pendingScanOpcode && csOp == self->pendingScanOpcode && f.hdr[3] != 0u)
+           self->pendingScanOpcode = 0;
++        else if (csOp == 0x2005u && f.total == 7u && f.hdr[3] != 0u)
++          self->finishRandomAddress(f.hdr[3]);
+         else if (csOp == 0x2035u && self->pendingSetRandCount > 0u) {
+           self->pendingSetRandHead = uint8_t((self->pendingSetRandHead + 1u) % kPendingAdvQueueCap);
+           --self->pendingSetRandCount;
+@@ -680,7 +697,7 @@
+     enable = enable ? 1u : 0u;
+     filterDup = filterDup > 2u ? 1u : filterDup;
+     scanType = scanType ? 1u : 0u;
+-    stripRandomOwnAddr(oat, hasRandomAddress);
++    stripRandomOwnAddr(oat, hasRandomAddress());
+     filterPolicy = uint8_t(filterPolicy & 0x03u);
+     // BT Core Spec Vol 4 Part E 7.8.64: minimum LE Extended Scan interval/window is 0x0004 (2.5 ms);
+     // fall back to 0x0010 (10 ms) when the SRS VSC leaves either field below spec minimum.
+@@ -1222,7 +1239,13 @@
+     // successfully forwarded direct command owns the reply from the controller.
+     if (sent && txReady && scanTrans == ScanTrans::Idle && txBuf[0] == 0x01u) {
+       const uint16_t opcode = uint16_t(txBuf[1]) | (uint16_t(txBuf[2]) << 8);
+-      if (directScan(opcode, txBuf[3])) {
++      // FC's UART park can abandon a staged frame. Account only real sends,
++      // including Reset. The controller's command credits bound in-flight work.
++      if (opcode == 0x0c03u && txBuf[3] == 0u) {
++        resetControllerState();
++      } else if (opcode == 0x2005u && txBuf[3] == 6u) {
++        ++randomAddressPending;
++      } else if (directScan(opcode, txBuf[3])) {
+         pendingScanOpcode = opcode;
+         pendingScanEnable = txBuf[4] != 0u;
+       }
+--- a/tests/bt_bringup_host.cpp
++++ b/tests/bt_bringup_host.cpp
+@@ -472,6 +472,7 @@
+ // ------------------------------------------------------------------------------------------------------------ the tests
+ static void testSuccess(bool dfs)
+ {
++  gB = Bringup{};  // A new fake Board is a new controller lifetime.
+   Board b;
+   if (dfs) {   // the boot chain enabled DFS: level 0 7.3728 MHz, level 3 51.2 MHz, the rest TCXO
+     const uint32_t r = kGccS6Rcg;
+@@ -527,6 +528,7 @@
+ static void testLevels()
+ {
+   {   // level 2 alone: the rails and BT_EN, no clock and no SE6 access
++    gB = Bringup{};  // A new fake Board is a new controller lifetime.
+     Board b;
+     const Hw hw = hwFor(b);
+     CHECK(bringUp(gB, hw, options(2), fwFor(b), gNvm, sizeof gNvm) == kBtOk && gB.up && b.powered);
+@@ -535,16 +537,19 @@
+     checkSafe(b);
+   }
+   {   // level 3 alone: the UART up, not a byte to the controller
++    gB = Bringup{};  // A new fake Board is a new controller lifetime.
+     Board b;
+     const Hw hw = hwFor(b);
+     CHECK(bringUp(gB, hw, options(3), fwFor(b), gNvm, sizeof gNvm) == kBtOk && gB.up && b.toChip == 0 && b.chip.log.empty());
+     CHECK(gB.uart.step == kStepPins && b.sActive && !b.loopback());
+   }
+   {   // level 3 echoes nothing to itself
++    gB = Bringup{};  // A new fake Board is a new controller lifetime.
+     Board b;
+     CHECK(bringUp(gB, hwFor(b), options(3), fwFor(b), gNvm, sizeof gNvm) == kBtOk && b.loopBytes == 0);
+   }
+   {   // 115200 only: the RCG stays at 7.3728 MHz, no peripheral frame
++    gB = Bringup{};  // A new fake Board is a new controller lifetime.
+     Board b;
+     Options o = options(4);
+     o.setup.operBaud = 115200;
+@@ -552,15 +557,18 @@
+     CHECK(b.sourceHz() == 7372800);
+   }
+   {   // the full set-up at 3.2 Mbit/s: the rampatch sent over it
++    gB = Bringup{};  // A new fake Board is a new controller lifetime.
+     Board b;
+     CHECK(bringUp(gB, hwFor(b), options(4), fwFor(b), gNvm, sizeof gNvm) == kBtOk && b.powered && b.hostBaud() == 3200000);
+     CHECK(b.chip.segments[Sim::kPatch] != 0);
+   }
+   {   // power alone: BT_EN high, the PMU lock given back
++    gB = Bringup{};  // A new fake Board is a new controller lifetime.
+     Board b;
+     CHECK(bringUp(gB, hwFor(b), options(2), fwFor(b), gNvm, sizeof gNvm) == kBtOk && b.powered && b.pmuOwner == 0);
+   }
+   {   // BT_EN found high: low for 100 ms first
++    gB = Bringup{};  // A new fake Board is a new controller lifetime.
+     Board b;
+     b.bten[kPgOutSrc] = kPgOutLevel;
+     for (auto &[n, on] : b.rails.enabled) on = true;
+@@ -568,6 +576,7 @@
+     CHECK(b.pmicWrites.size() == 2 && b.pmicWrites[0].second == 0 && b.pmicWrites[1].second == kPgOutLevel);
+   }
+   {   // BT_EN not configured as the DT says (an input): the five registers in PGPIO's order, each read back
++    gB = Bringup{};  // A new fake Board is a new controller lifetime.
+     Board b;
+     b.bten[kPgMode] = 0;
+     b.bten[kPgPull] = 4;
+@@ -580,6 +589,7 @@
+ 
+ static void testWifiFirst()
+ {
++  gB = Bringup{};  // A new fake Board is a new controller lifetime.
+   Board b;
+   CHECK(sm8750_wcn_rails_get(&b.wifi, SM8750_WCN_WLAN) == Sm8750WcnOk && b.rails.txs == 6);
+   const Hw hw = hwFor(b);
+@@ -598,6 +608,7 @@
+ 
+ static void testUartSuspendResume()
+ {
++  gB = Bringup{};  // A new fake Board is a new controller lifetime.
+   Board b;
+   CHECK(sm8750_wcn_rails_get(&b.wifi, SM8750_WCN_WLAN) == Sm8750WcnOk && b.rails.txs == 6);
+   const Hw hw = hwFor(b);
+@@ -646,6 +657,7 @@
+     {"FIFO interface off", [](Board &b) { b.se[kIfDisable] = kFifoIfDisable; }, kBtFifo, -kStepSeCheck, true},
+   };
+   for (const Case &c : cases) {
++    gB = Bringup{};  // A new fake Board is a new controller lifetime.
+     Board b;
+     c.setup(b);
+     const Hw hw = hwFor(b);
+@@ -659,6 +671,7 @@
+     if (!b.rails.refuse) CHECK(!b.rails.allOn());   // the helper's enables withdrawn (nobody else on the rails)
+   }
+   {   // the controller's RTS never asserts: the first command cannot leave (L4, step 400)
++    gB = Bringup{};  // A new fake Board is a new controller lifetime.
+     Board b;
+     b.rtsStuck = true;
+     const int rc = bringUp(gB, hwFor(b), options(4), fwFor(b), gNvm, sizeof gNvm);
+@@ -666,6 +679,7 @@
+     checkSafe(b);
+   }
+   {   // deaf at the new speed
++    gB = Bringup{};  // A new fake Board is a new controller lifetime.
+     Board b;
+     b.chip.deafAfterBaud = true;
+     CHECK(bringUp(gB, hwFor(b), options(4), fwFor(b), gNvm, sizeof gNvm) == kBtSetup && gB.setup.error == kSetupBaud);
+@@ -673,12 +687,14 @@
+     checkSafe(b);
+   }
+   {   // no rampatch on the partition
++    gB = Bringup{};  // A new fake Board is a new controller lifetime.
+     Board b;
+     b.chip.files.erase("gngbtfw20.mbn");
+     CHECK(bringUp(gB, hwFor(b), options(4), fwFor(b), gNvm, sizeof gNvm) == kBtSetup && gB.setup.error == kSetupNoFile);
+     checkSafe(b);
+   }
+   {   // a system sleep pending in the middle of the download: out at once, then safe
++    gB = Bringup{};  // A new fake Board is a new controller lifetime.
+     Board b;
+     b.cancelAtToChip = 20000;
+     const Hw hw = hwFor(b);
+@@ -687,12 +703,14 @@
+     checkSafe(b);
+   }
+   {   // no private address: the NVM's default stays and is said to be the default
++    gB = Bringup{};  // A new fake Board is a new controller lifetime.
+     Board b;
+     Options o = options(4);
+     o.setup.address = nullptr;
+     CHECK(bringUp(gB, hwFor(b), o, fwFor(b), gNvm, sizeof gNvm) == kBtOk && gB.setup.addressIsNvmDefault && !gB.setup.addressSet);
+   }
+   {   // votes another driver holds stay when this one withdraws its own
++    gB = Bringup{};  // A new fake Board is a new controller lifetime.
+     Board b;
+     b.gcc[kGccQup2Vote] = kVoteCore | kVoteSAhb | (1u << 17);
+     b.stuckBranch = false;
+@@ -707,6 +725,7 @@
+ // byte, including an ACL header/payload that the setup event queue would drop.
+ static void testRawBackpressure()
+ {
++  gB = Bringup{};  // A new fake Board is a new controller lifetime.
+   Board b;
+   const Hw hw = hwFor(b);
+   CHECK(bringUp(gB, hw, options(3), fwFor(b), gNvm, sizeof gNvm) == kBtOk);
+--- a/tests/h4_att_mtu_replay.cpp
++++ b/tests/h4_att_mtu_replay.cpp
+@@ -391,7 +391,7 @@
+   tx.push({0x01u, 0x05u, 0x20u, 0x06u, 0xc0u, 0x11u, 0x22u, 0x33u, 0x44u, 0xc5u});  // LE_Set_Random_Address
+   assert(shim.pullFrame([&](uint8_t *d, uint32_t m) { return tx.take(d, m); }) == 1);
+   shim.consumeForwarded();
+-  assert(shim.hasRandomAddress);
++  assert(shim.hasRandomAddress());
+ 
+   // Controller starts a 12 B ATT MTU Response (first 5 B delivered before close), then host queues a VSC + partial ACL TX.
+   const auto rsp185 = makeAttMtuAcl(0x0040u, 0x2u, 0x03u, 185u);
+@@ -414,7 +414,7 @@
+   // TTY close -> resetSession(): discards partial TX + queued synthetic RX, preserves rxFramer & controller state.
+   shim.resetSession();
+   assert(!shim.txPending() && shim.rxAvailable() == 0u);
+-  assert(shim.rxFramer.pos == 5u && shim.hasRandomAddress);
++  assert(shim.rxFramer.pos == 5u && shim.hasRandomAddress());
+ 
+   // Finish the remaining 7 bytes of that in-flight RX packet; rxFramer returns cleanly to 0.
+   assert(shim.forwardRealRx(rsp185.data() + 5u, 7u, [&](const uint8_t *p, size_t n) {
+@@ -441,7 +441,7 @@
+   assert(shim.forwardRealRx(rsp185.data(), 4u, [&](const uint8_t *, size_t n) { return n; }) == 4u);
+   assert(shim.rxFramer.pos == 4u);
+   shim.resetController();
+-  assert(shim.rxFramer.pos == 0u && !shim.hasRandomAddress && shim.advSetRandomMask == 0u && shim.scoMtu == 0u);
++  assert(shim.rxFramer.pos == 0u && !shim.hasRandomAddress() && shim.advSetRandomMask == 0u && shim.scoMtu == 0u);
+ }
+ 
+ // 4. H4 oversized TX (> kTxBufBytes) and RX recovery (#74).
+--- a/tests/hci_shim.cpp
++++ b/tests/hci_shim.cpp
+@@ -686,7 +686,7 @@
+ 
+   assert(!shim->txPending() && shim->rxAvailable() == 0u);
+   assert(shim->rxFramer.pos == 0u && shim->rxFramer.total == 0u);
+-  assert(!shim->sawLeMaskThisFrame && !shim->hasRandomAddress && !shim->hasLeFeatures);
++  assert(!shim->sawLeMaskThisFrame && !shim->hasRandomAddress() && !shim->hasLeFeatures);
+   assert(shim->scoMtu == 0u && shim->advSetRandomMask == 0u && shim->leHandleCount == 0u);
+   assert(shim->leMaskCount == 0u && shim->leMaskPatched == 0u && shim->vscCount == 0u && shim->leAclPbFixed == 0u);
+   shim->resetController();
+--- a/tests/sleep_resume_host.cpp
++++ b/tests/sleep_resume_host.cpp
+@@ -542,11 +542,19 @@
+   CHECK(fwd == sizeof leFeatReply && shim.hasLeFeatures);
+   fwd = shim.forwardRealRx(leConnEv, sizeof leConnEv, [](const uint8_t *, size_t n) { return n; });
+   CHECK(fwd == sizeof leConnEv && shim.isLeHandle(0x0001));
+-  const uint8_t setRand[6] = {1, 2, 3, 4, 5, 0xc0};
+-  uint8_t randCopy[6];
+-  std::memcpy(randCopy, setRand, 6);
+-  shim.sanitizeStandardCmd(0x2005u, randCopy, 6u);
+-  CHECK(shim.hasRandomAddress);
++  const uint8_t setRand[] = {1, 5, 0x20, 6, 1, 2, 3, 4, 5, 0xc0};
++  size_t pos = 0;
++  CHECK(shim.pullFrame([&](uint8_t *dst,uint32_t want) {
++    const size_t left = sizeof(setRand)-pos;
++    const size_t count = left < want ? left : want;
++    if (count) std::memcpy(dst,setRand+pos,count);
++    pos += count;
++    return uint32_t(count);
++  }) == 1 && !shim.hasRandomAddress());
++  shim.consumeForwarded();
++  const uint8_t accepted[] = {4, 0x0e, 4, 1, 5, 0x20, 0};
++  CHECK(shim.forwardRealRx(accepted,sizeof(accepted),[](const uint8_t *,size_t n){return n;})==sizeof(accepted));
++  CHECK(shim.hasRandomAddress() && shim.randomAddressSet && shim.randomAddressPending==0u);
+ 
+   // Buffer 3 RX bytes in SE6 FIFO before suspend.
+   b.rxFifo.push_back(0x04);
+@@ -597,7 +605,7 @@
+   CHECK(b.chip.resets == resetsBefore);
+   CHECK(b.powered && gB.power.high && gB.power.railsHeld);
+   CHECK(gB.port.rawHave == 3);
+-  CHECK(shim.hasLeFeatures && shim.hasRandomAddress && shim.isLeHandle(0x0001));
++  CHECK(shim.hasLeFeatures && shim.hasRandomAddress() && shim.isLeHandle(0x0001));
+   for (unsigned i = kPinCts; i <= kPinRx; ++i)
+     CHECK(pinAsDt(kPins[i], decodePin(b.tlmm[kPins[i].gpio * kTlmmStride], 0)));
+   // RFR must be released AFTER START_READ.

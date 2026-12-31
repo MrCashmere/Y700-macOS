@@ -1,0 +1,95 @@
+{
+  "after_files": {
+    "Address.h": "33088782bcfc2bfe15dc7808a1ec86d3c648a68df32c802e20054d01e60c0063",
+    "BtBringup.h": "6e963f6bd00a6ff439094ca46b91357bdd80c60e5e137e4904036e5dd381e8c9",
+    "BtFirmware.c": "be6b92c6a5c67b0bf105f5a9894740edd7c0a1d405ccb1531e0fb7ff938ee9ec",
+    "BtFirmware.h": "fa434b5ac4e05599ec7dfb4ffc57b852c14ef1918765760a9776d4f284645043",
+    "BtHw.h": "e76eeb98f14bf15d992426b67c0136b13f192e570cbf169ebff1fcd3ea8d729c",
+    "BtRpmh.h": "6c1d5e6ca752d1ce9f6dae9be6f450f238b60ad0ad444533efe9c37fab14a42d",
+    "ErhaiBtHciShim.h": "99f2ba4f409873adf1c84da6e950d9cbadb965d0b361374a23e3a6548e6e9ec0",
+    "ErhaiBtUartIrq.h": "a011cc9be37a12838802c2b6765e3d6cc7b1d17630caee04d48382c2d14224b7",
+    "GeniUart.h": "fa5cd24c1585d2d7e455421abf01324566e24d8f38ecc25084f6acb4377af3e2",
+    "H4TxPolicy.h": "e0842e63483d46cc8c1e170d4d1cf6732851aed86c67650c4bc9c17c73534acb",
+    "HciH4.h": "f2be2490f418c22c4e6d2b6a7e32f259c3987c3dca4543d45e67e2982b1c93ee",
+    "LICENSE": "c3b5bc2960852a3a6e3c7cae1f52486e21fd6115e925a3353e10214792ce88fb",
+    "LeScanPolicy.h": "d0c8a02d660454b81f5a6f71473f88c99dadb51a837959b872d43f1264bd1146",
+    "QbtTty.c": "3a5b49704ce17d5eba8ee09fa22d200bbd779dd51d21ccf9a64ba89641053826",
+    "QcaCodec.h": "87e9d522897e24e5d8e881ca5fd6b40e6525dd3cd52476b18452aebcb84adbeb",
+    "Sm8750Bluetooth.cpp": "102d95c6fc8e75db7602fb2b3ee77123b3db84232a417469ec867608ade46b8f",
+    "Sm8750Bluetooth.json": "dcd364d49eaeb816d67c5355eee0506c17075fcc4ba732efb5c7fe141b4fe965",
+    "Sm8750Bluetooth.json.license": "e7f9e9d67685ce691df3f1f32a2cf7fea10e106b35b96ec13850f8231f109d11",
+    "Sm8750BtTtyState.h": "488e84f4f3e3a5e259f38bcea0270f02a2ee3c50b96f74fe863ea919060bcddb",
+    "UPSTREAM": "8a3977fc84f8e7a20eb9001d1a27325c053353bb1ba9358833ed482df5ffb2f4",
+    "UPSTREAM.license": "c1d2fb10b6eb18f3c411d8fbcedce76d805c1c89e54ab7ad7e43bb73934ab6c9",
+    "qbt_transport.h": "f3b8b81a7a44c801c2b6398121b4574e9d7b5abf0431d40e5b7469d95e548dae",
+    "tests/QcaSim.h": "a34e61d3efd0980510c0e76e05e8e4701ed46f32fe7f9ec968725612b75febf5",
+    "tests/bt_bringup_host.cpp": "e752f75aaef382af9055e177868f5497f96731bbe28c22429a8a9581237501a3",
+    "tests/bt_host.cpp": "f6fb6d8925e6f3587e567d291ef501b744309f9c81c1032e8649cc130c2b4591",
+    "tests/firmware_host.c": "c2f18fa07ac8a43b6e52fc754829838d9a0f90aed3b8377c185f354a1cb2d2a0",
+    "tests/h4_att_mtu_replay.cpp": "8ca29a25fe66fbdb50e859cbb94f7ad67281701c05a0796dbf28c29cdcb1c039",
+    "tests/h4_decoder_replay.cpp": "c9ed3edbca3ad136517b9f440985b88f7e3ecf78b80670bd3b7ec9767cf87e94",
+    "tests/hci_shim.cpp": "a42677bdd1e01d68300ed3174500488577cc16132328b931261c95acf0556826",
+    "tests/nvm.cpp": "e85b477eb93834f0f0ac8d2c29dc1888c2423b4a2ba825f85801922dcbe2bf5c",
+    "tests/sleep_resume_host.cpp": "b92c658da8e41686b55fa73967506362d0e0f37745e12bbdb70ebf803496088f",
+    "tests/uart_irq.cpp": "b4b5603c39b2245139b146eb5e22cc13b0d478ea6e212f940ac4c17bed489f6f"
+  },
+  "before_files": {
+    "Address.h": "33088782bcfc2bfe15dc7808a1ec86d3c648a68df32c802e20054d01e60c0063",
+    "BtBringup.h": "6e963f6bd00a6ff439094ca46b91357bdd80c60e5e137e4904036e5dd381e8c9",
+    "BtFirmware.c": "be6b92c6a5c67b0bf105f5a9894740edd7c0a1d405ccb1531e0fb7ff938ee9ec",
+    "BtFirmware.h": "fa434b5ac4e05599ec7dfb4ffc57b852c14ef1918765760a9776d4f284645043",
+    "BtHw.h": "e76eeb98f14bf15d992426b67c0136b13f192e570cbf169ebff1fcd3ea8d729c",
+    "BtRpmh.h": "6c1d5e6ca752d1ce9f6dae9be6f450f238b60ad0ad444533efe9c37fab14a42d",
+    "ErhaiBtHciShim.h": "05885f7a8ceaec9aa19476501a074bfe536a736859c10f36a5fd994da28582d7",
+    "ErhaiBtUartIrq.h": "a011cc9be37a12838802c2b6765e3d6cc7b1d17630caee04d48382c2d14224b7",
+    "GeniUart.h": "fa5cd24c1585d2d7e455421abf01324566e24d8f38ecc25084f6acb4377af3e2",
+    "H4TxPolicy.h": "e0842e63483d46cc8c1e170d4d1cf6732851aed86c67650c4bc9c17c73534acb",
+    "HciH4.h": "f2be2490f418c22c4e6d2b6a7e32f259c3987c3dca4543d45e67e2982b1c93ee",
+    "LICENSE": "c3b5bc2960852a3a6e3c7cae1f52486e21fd6115e925a3353e10214792ce88fb",
+    "LeScanPolicy.h": "d0c8a02d660454b81f5a6f71473f88c99dadb51a837959b872d43f1264bd1146",
+    "QbtTty.c": "3a5b49704ce17d5eba8ee09fa22d200bbd779dd51d21ccf9a64ba89641053826",
+    "QcaCodec.h": "87e9d522897e24e5d8e881ca5fd6b40e6525dd3cd52476b18452aebcb84adbeb",
+    "Sm8750Bluetooth.cpp": "102d95c6fc8e75db7602fb2b3ee77123b3db84232a417469ec867608ade46b8f",
+    "Sm8750Bluetooth.json": "dcd364d49eaeb816d67c5355eee0506c17075fcc4ba732efb5c7fe141b4fe965",
+    "Sm8750Bluetooth.json.license": "e7f9e9d67685ce691df3f1f32a2cf7fea10e106b35b96ec13850f8231f109d11",
+    "Sm8750BtTtyState.h": "488e84f4f3e3a5e259f38bcea0270f02a2ee3c50b96f74fe863ea919060bcddb",
+    "UPSTREAM": "8a3977fc84f8e7a20eb9001d1a27325c053353bb1ba9358833ed482df5ffb2f4",
+    "UPSTREAM.license": "c1d2fb10b6eb18f3c411d8fbcedce76d805c1c89e54ab7ad7e43bb73934ab6c9",
+    "qbt_transport.h": "f3b8b81a7a44c801c2b6398121b4574e9d7b5abf0431d40e5b7469d95e548dae",
+    "tests/QcaSim.h": "a34e61d3efd0980510c0e76e05e8e4701ed46f32fe7f9ec968725612b75febf5",
+    "tests/bt_bringup_host.cpp": "59f91bbeef33a24e6d24eea8f2e7613f7ce2d767ee88972f40c0cad970d9f8df",
+    "tests/bt_host.cpp": "f6fb6d8925e6f3587e567d291ef501b744309f9c81c1032e8649cc130c2b4591",
+    "tests/firmware_host.c": "c2f18fa07ac8a43b6e52fc754829838d9a0f90aed3b8377c185f354a1cb2d2a0",
+    "tests/h4_att_mtu_replay.cpp": "e0823020e7fc7840f4f620aa6565d46626ec79eae8be3a2e3a805058485637a2",
+    "tests/h4_decoder_replay.cpp": "c9ed3edbca3ad136517b9f440985b88f7e3ecf78b80670bd3b7ec9767cf87e94",
+    "tests/hci_shim.cpp": "88c89da76093e443c9e81d232cdcdcab570f267a2a933a25acb1a0405a6ca86f",
+    "tests/nvm.cpp": "e85b477eb93834f0f0ac8d2c29dc1888c2423b4a2ba825f85801922dcbe2bf5c",
+    "tests/sleep_resume_host.cpp": "0caea5dc5321537948a7e8e013813e84c55b5ab7e5d1112ba2f16bc4a0225b50",
+    "tests/uart_irq.cpp": "b4b5603c39b2245139b146eb5e22cc13b0d478ea6e212f940ac4c17bed489f6f"
+  },
+  "changed": {
+    "ErhaiBtHciShim.h": [
+      "05885f7a8ceaec9aa19476501a074bfe536a736859c10f36a5fd994da28582d7",
+      "99f2ba4f409873adf1c84da6e950d9cbadb965d0b361374a23e3a6548e6e9ec0"
+    ],
+    "tests/bt_bringup_host.cpp": [
+      "59f91bbeef33a24e6d24eea8f2e7613f7ce2d767ee88972f40c0cad970d9f8df",
+      "e752f75aaef382af9055e177868f5497f96731bbe28c22429a8a9581237501a3"
+    ],
+    "tests/h4_att_mtu_replay.cpp": [
+      "e0823020e7fc7840f4f620aa6565d46626ec79eae8be3a2e3a805058485637a2",
+      "8ca29a25fe66fbdb50e859cbb94f7ad67281701c05a0796dbf28c29cdcb1c039"
+    ],
+    "tests/hci_shim.cpp": [
+      "88c89da76093e443c9e81d232cdcdcab570f267a2a933a25acb1a0405a6ca86f",
+      "a42677bdd1e01d68300ed3174500488577cc16132328b931261c95acf0556826"
+    ],
+    "tests/sleep_resume_host.cpp": [
+      "0caea5dc5321537948a7e8e013813e84c55b5ab7e5d1112ba2f16bc4a0225b50",
+      "b92c658da8e41686b55fa73967506362d0e0f37745e12bbdb70ebf803496088f"
+    ]
+  },
+  "patch_sha256": "2b6198646c6d21768bb2b51701f809e5a6a8313d0874028bf13ff1f7aa106809",
+  "reference_commit": "9eb8d9f999ff92e6c82494307d40bd36a8766b13",
+  "upstream_system": "f54fbf6c57a8a744725562eb211d82712d6c9869"
+}

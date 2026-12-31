@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+name: FC 1.2 Bluetooth source gate
+on:
+  push:
+    branches: [astra/turnipmetal-1.2.0-integration-20261231]
+    paths:
+      - 'y700_turnipmetal/v120/radio/**'
+      - 'y700_turnipmetal/v120/run.py'
+      - 'y700_turnipmetal/v120/module_receipts.py'
+      - 'y700_turnipmetal/v120/stage.py'
+      - 'y700_turnipmetal/v110/radio/**'
+      - 'y700_turnipmetal/v100/fc_radio.py'
+      - '.github/workflows/tm120-radio.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  host-radio:
+    if: github.repository == 'MrCashmere/Y700-macOS' && github.ref == 'refs/heads/astra/turnipmetal-1.2.0-integration-20261231'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Install Linux C++ toolchain
+        run: |
+          if ! command -v g++-14 >/dev/null; then sudo apt-get update && sudo apt-get install -y --no-install-recommends g++-14; fi
+      - name: Replay exact FC Bluetooth state transitions with leak detection
+        env:
+          CXX: g++-14
+          ASAN_OPTIONS: 'detect_leaks=1:halt_on_error=1'
+          UBSAN_OPTIONS: 'halt_on_error=1'
+          GIT_NO_LAZY_FETCH: '1'
+          GIT_ALLOW_PROTOCOL: ''
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          python3 -Bu y700_turnipmetal/lab.py --tm120 bluetooth --out "$RUNNER_TEMP/tm120-bluetooth"
+          python3 -Bu y700_turnipmetal/v120/module_receipts.py --hosted --bluetooth "$RUNNER_TEMP/tm120-bluetooth" --out "$RUNNER_TEMP/tm120-bluetooth/module-verification.json"
+      - name: Display failed build log
+        if: failure()
+        run: |
+          test ! -f "$RUNNER_TEMP/tm120-bluetooth/build.log" || tail -40 "$RUNNER_TEMP/tm120-bluetooth/build.log"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: tm120-fc-radio-evidence
+          path: |
+            ${{ runner.temp }}/tm120-bluetooth/*.log
+            ${{ runner.temp }}/tm120-bluetooth/bluetooth.json
+            ${{ runner.temp }}/tm120-bluetooth/module-verification.json
+          if-no-files-found: warn
