@@ -1,6 +1,6 @@
 # TB322FC 的 TurnipMetal 合并实验
 
-[项目源码版本](../VERSION)及默认源码图形栈为 [1.0.1 / TM100](v100/README.md)，旧板级镜像/包匹配版本为 [v0.17.1](../CANDIDATE_VERSION)。手工流程使用的历史输入基线为 [Y700 I v0.14.9](https://github.com/MrCashmere/Y700-macOS/commit/5ec89c0fac51f32ab9265ff08a7682025e01b318)，图形栈固定到[一加 v0.15.0 预览版](https://github.com/yzddmr6/onepluspad-2pro-macos/releases/tag/v0.15.0) 的 [c5dee36](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/c5dee36fa8637bc6b558168fc0609f5ae8750547)。
+[项目源码版本](../VERSION)及默认源码图形栈为 [1.2.0 / TM120](v120/README.zh-CN.md)，旧板级镜像/包匹配版本为 [v0.17.1](../CANDIDATE_VERSION)。手工流程使用的历史输入基线为 [Y700 I v0.14.9](https://github.com/MrCashmere/Y700-macOS/commit/5ec89c0fac51f32ab9265ff08a7682025e01b318)，图形栈固定到[一加 v0.15.0 预览版](https://github.com/yzddmr6/onepluspad-2pro-macos/releases/tag/v0.15.0) 的 [c5dee36](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/c5dee36fa8637bc6b558168fc0609f5ae8750547)。
 
 **内屏刷新率**　TB322FC 可在两路 `COUNT_EN` 同时读零时继续扫描。切档入口按 `DpuSlices.h` 的计数采样规则，在现有 50 ms 上限内确认两侧扫描行变化、帧各推进至少两次且差值不超过一帧。两路使能读数必须在事务内保持一致。带宽申请后的安全窗口和锁存后的双路时序回读仍须通过。该检查不改写计数使能寄存器。
 
@@ -16,7 +16,7 @@
 
 [第六轮核查与镜像摘要](RECOVERY-03.md#第六轮复验) · [第五轮恢复测试（528b914）](RECOVERY-03.md#第五轮复验) · [第四轮恢复测试（5acf9e8）](RECOVERY-03.md#第四轮复验) · [第三轮恢复测试（01fad44）](RECOVERY-03.md#第三轮复验) · [第二轮恢复测试（bf876fc）](RECOVERY-03.md#第二轮复验) · [首轮故障核查（ff12e92）](AUDIT-03.md) · [首版 03 验收记录（51f245e）](VALIDATION-03.md)
 
-本版基于 PowerKit 05 提交 `a6a9498`，上游固定在 v0.15.0 的 `c5dee36`。先校验 I 的内核和 Project，再在临时目录替换组件。不带参数的 [lab.py](lab.py) 现在只显示默认 TM100 源码帮助；进入历史 03 路径仍显式传 `--tm03`，旧的独立 `--host-only` 仍保留 02 回归路径。[从空目录构建](../y700_build/README.md) 的 `pipeline.py` 默认选 03。
+本版基于 PowerKit 05 提交 `a6a9498`，上游固定在 v0.15.0 的 `c5dee36`。先校验 I 的内核和 Project，再在临时目录替换组件。不带参数的 [lab.py](lab.py) 只显示主线 TM120 源码帮助，历史 TM100 入口为 `--tm100`；进入历史 03 路径仍显式传 `--tm03`，旧的独立 `--host-only` 仍保留 02 回归路径。[从空目录构建](../y700_build/README.md) 的 `pipeline.py` 默认选 03。
 
 | 项目 | 实现与检查 |
 | --- | --- |

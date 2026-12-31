@@ -14,7 +14,7 @@ import tempfile
 import zipfile
 import zlib
 
-from . import DEFAULT_PACKAGE_VERSION, PROJECT_SOURCE_VERSION, __version__
+from . import DEFAULT_PACKAGE_VERSION, DEFAULT_SOURCE_GRAPHICS, PROJECT_SOURCE_VERSION, __version__
 from . import devices
 from . import edl
 from . import packaging
@@ -248,7 +248,7 @@ def cmd_verify_candidate(args) -> int:
 # This is a source-candidate report, not an extension of the package version set.
 _DISPLAY_LANES = ("panel", "dp", "cursor", "color", "bands")
 _SOURCE_REPORTS = {"1.0.0": _DISPLAY_LANES, "1.0.1": (*_DISPLAY_LANES, "blank-wake")}
-# Not a TM100 report schema or an install/package version. Keep this opt-in.
+# Neither TM110 nor TM120 accepts the TM100 report schema or install-package version.
 _PARTIAL_GRAPHICS = {"1.1.0":"TM110", "1.2.0":"TM120"}
 _FRAME_LANE = "panel-frame-personalities"
 
@@ -314,7 +314,7 @@ def cmd_candidate_status(args) -> int:
         raise ValueError("--display-report 仅识别实验性 TM100 源码测试报告")
     data = {
         "toolkit_version": __version__, "selected_source_version": args.version,
-        "default_source_version": PROJECT_SOURCE_VERSION, "default_source_graphics": "TM100",
+        "default_source_version": PROJECT_SOURCE_VERSION, "default_source_graphics": DEFAULT_SOURCE_GRAPHICS,
         "selected_source_graphics": _PARTIAL_GRAPHICS[args.version] if partial else "TM100" if tm100 else "TurnipMetal 03",
         "default_package_version": DEFAULT_PACKAGE_VERSION, "default_package_graphics": "TurnipMetal 03",
         "default_graphics": "TurnipMetal 03",  # Compatibility alias for package graphics.
@@ -333,7 +333,7 @@ def cmd_candidate_status(args) -> int:
     if args.json:
         _print_json(data)
     else:
-        print(f"UniToolKit {__version__}；默认源码版本 {PROJECT_SOURCE_VERSION} / TM100")
+        print(f"UniToolKit {__version__}；默认源码版本 {PROJECT_SOURCE_VERSION} / {DEFAULT_SOURCE_GRAPHICS}")
         print(f"既有打包匹配版本 {DEFAULT_PACKAGE_VERSION} / TurnipMetal 03")
         if partial:
             print(f"{_PARTIAL_GRAPHICS[args.version]} {args.version} 实验性源码，仅部分适配；不是可安装包。")
@@ -458,7 +458,7 @@ def build_parser() -> argparse.ArgumentParser:
     candidate.add_argument("--version", default=DEFAULT_PACKAGE_VERSION, help="预期候选版本，历史候选需明确指定")
     candidate.set_defaults(func=cmd_verify_candidate)
 
-    status = sub.add_parser("candidate-status", help="只读查询默认 TM100、实验 TM110/TM120 或历史候选")
+    status = sub.add_parser("candidate-status", help="只读查询主线 TM120、历史 TM100/TM110 源码或既有安装候选")
     status.add_argument("--version", default=PROJECT_SOURCE_VERSION, choices=(DEFAULT_PACKAGE_VERSION, *_SOURCE_REPORTS, *_PARTIAL_GRAPHICS),
                         help="选择待说明的源码版本（默认 %(default)s）；不改变既有打包匹配")
     status.add_argument("--display-report", type=Path, help="TM100 --display-out 生成的 display-verification.json")

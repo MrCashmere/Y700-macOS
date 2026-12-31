@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: LicenseRef-MITNC-1.1 -->
 # UniToolKit · TB322FC 传感器参数采集与打包工具
 
-**UniToolKit v0.17.2** 适用于联想拯救者 Y700 第四代（TB322FC / SM8750）。工具提供 Windows、macOS 和 Linux 的本地采集与归档入口。源码归档提供主机离线核验与只读候选报告；设备操作属于独立的机型匹配、授权输入、完整备份和确认流程。请勿依据预检结果直接安装。
+**UniToolKit v1.2.0** 适用于联想拯救者 Y700 第四代（TB322FC / SM8750）。工具提供 Windows、macOS 和 Linux 的本地采集与归档入口。源码归档提供主机离线核验与只读候选报告；设备操作属于独立的机型匹配、授权输入、完整备份和确认流程。请勿依据预检结果直接安装。
 
 **只含源码与脚本。** 发布归档不包含 Apple 系统镜像、联想/高通固件、本机传感器参数或任何构建产物；这些内容只在本机生成和使用，请遵守随附的 `NOTICE` 与仓库中 `y700_build/README.md` 的分发限制。
 
@@ -21,12 +21,12 @@ py -3 -B -m unitoolkit --version
 py -3 -B -m unitoolkit --help
 ```
 
-需要 Python 3.11+，仅用标准库。版本命令应输出 `UniToolKit 0.17.2`。需要重新打包工具本身时见[发布归档](#4-打包-unitoolkit-发布归档)。
+需要 Python 3.11+，仅用标准库。版本命令应输出 `UniToolKit 1.2.0`。需要重新打包工具本身时见[发布归档](#4-打包-unitoolkit-发布归档)。
 
-### 区分默认源码、TM110/TM120 与历史打包版本（只读）
+### 区分主线 TM120、历史源码与打包版本（只读）
 
-工具自身版本为 **0.17.2**；只读 `candidate-status` 默认显示 **TM100 1.0.1 实验性源码候选**，显式 `--version 0.17.1` 显示历史候选。既有打包匹配与候选预检仍为 **0.17.1 / TM03**。
-支持显式查询 **1.1.0 / TM110** 和 **1.2.0 / TM120** 的独立源码状态，不更改默认源码或既有打包版本。可运行：
+工具与主线源码同为 **1.2.0**；只读 `candidate-status` 默认显示 **TM120 / 1.2.0 源码候选**，显式 `--version 0.17.1` 显示历史安装候选。既有打包匹配与候选预检仍为 **0.17.1 / TM03 / 26C62**。
+可显式选择 **1.0.0/1.0.1 / TM100**、**1.1.0 / TM110** 或 **1.2.0 / TM120** 的源码状态，不改变安装候选匹配。可运行：
 
 ```sh
 python3 -B -m unitoolkit candidate-status --version 1.1.0 --json
@@ -35,7 +35,7 @@ python3 -B -m unitoolkit candidate-status --version 1.2.0 --json
 
 这会返回 `candidate_kind=partial-experimental-source`、`integration_status=partial`、`installable_package=false`。命令只说明分支范围，不运行测试，也不读取设备。TM110/TM120 不接受 `--display-report`：1.0.x 的测试记录不能为本分支背书。实际主机回放见 [TM110](https://github.com/MrCashmere/Y700-macOS/blob/main/y700_turnipmetal/v110/README.md) 与 [TM120](https://github.com/MrCashmere/Y700-macOS/blob/main/y700_turnipmetal/v120/evidence/integrated-20261231/REPORT.zh-CN.md)。
 
-**先看手里的工具来自哪里。** [已发布的 v0.17.1 ZIP](https://github.com/MrCashmere/Y700-macOS/releases/tag/v0.17.1)（提交 `7fd1e81`）没有 `candidate-status`。主线提交 `f80aa81` 已含该命令，但当时仍自报 0.17.1。此分支的工具改报 **0.17.2**，包名与旧版不同；旧归档不替换、不改名。
+**先看手里的工具来自哪里。** [已发布的 v0.17.1 ZIP](https://github.com/MrCashmere/Y700-macOS/releases/tag/v0.17.1)（提交 `7fd1e81`）没有 `candidate-status`。主线提交 `f80aa81` 已含该命令，当时仍自报 0.17.1。当前工具从 1.2.0 源码重新构建，包名与旧版不同；旧归档不替换、不改名。
 
 ```sh
 python3 -B -m unitoolkit candidate-status
@@ -45,7 +45,7 @@ python3 -B -m unitoolkit candidate-status --version 1.0.1 \
   --display-report /path/to/display-verification.json --expected-sha256 "$REPORT_SHA256"
 ```
 
-JSON 中 `default_source_version` / `default_source_graphics` 表示默认源码（1.0.1 / TM100），`selected_source_version` / `selected_source_graphics` 表示本次查询，`default_package_version` / `default_package_graphics` 表示仍保留的历史打包匹配（0.17.1 / TurnipMetal 03）；旧字段 `default_graphics` 保留为打包图形栈兼容别名。
+JSON 中 `default_source_version` / `default_source_graphics` 表示主线默认源码（1.2.0 / TM120），`selected_source_version` / `selected_source_graphics` 表示本次查询，`default_package_version` / `default_package_graphics` 表示仍保留的历史打包匹配（0.17.1 / TurnipMetal 03）；旧字段 `default_graphics` 保留为打包图形栈兼容别名。
 
 最后一条命令只读取从可信源码运行 `lab.py --tm100 ... --display-out` 所产生的
 `display-verification.json`，摘要需从可信的独立记录取得。核对 panel、DP、cursor、
@@ -64,7 +64,7 @@ color、bands、blank-wake 六组成功退出且无 sanitizer 报告。旧版五
 
 ```sh
 PYTHONPATH=UniToolKit python3 -B -m unitoolkit verify-release \
-  ../release-unitoolkit/0.17.2/UniToolKit-0.17.2.zip --expected-sha256 "$EXPECTED_SHA256"
+  ../release-unitoolkit/1.2.0/UniToolKit-1.2.0.zip --expected-sha256 "$EXPECTED_SHA256"
 ```
 
 该命令只读本地文件，先比对整包摘要和两个外部校验文件，再核对 ZIP 内的文件名、普通文件权限、版本及两层 `SHA256SUMS`。不会联网、解压或执行包内程序。核验历史归档时显式传 `--version 0.17.1`、`--version 0.17.0` 或 `--version 0.15.0`，旧版文件名和包内版本都带 `v` 时传 `--version v0.15.0`。任一项不符即停止。随包摘要只能帮助发现损坏，不能独立证明来源。
@@ -157,7 +157,7 @@ persist.img                       # 仅 --keep-persist 时保留
 
 ## 3. 自动打包
 
-清单中的 `toolkit_version` 为 0.17.2。`pack ota`、`pack full` 和 `pack all` 默认要求候选版本为 0.17.1，而不是工具版本。**历史候选必须显式传入匹配的 `--version 0.17.0`、`--version 0.15.0` 或 `--version 0.14.9`**。参数可带 `v` 前缀和 `-test` 后缀，清单的 `version` 保留匹配的标签。缺省时发现旧输入或显式版本不符都会停止。打包不会修改 BOOT.BIN、升级驱动或改变固定上游依赖与 26C62 基线。
+清单中的 `toolkit_version` 为 1.2.0。`pack ota`、`pack full` 和 `pack all` 默认要求候选版本为 0.17.1，而不是工具版本。**历史候选必须显式传入匹配的 `--version 0.17.0`、`--version 0.15.0` 或 `--version 0.14.9`**。参数可带 `v` 前缀和 `-test` 后缀，清单的 `version` 保留匹配的标签。缺省时发现旧输入或显式版本不符都会停止。打包不会修改 BOOT.BIN、升级驱动或改变固定上游依赖与 26C62 基线。
 
 以下命令在仓库根目录执行（`PYTHONPATH=UniToolKit` 让 `python3 -m unitoolkit` 找到模块）；在解压的发布归档里可改为进入 `UniToolKit/` 目录后直接运行 `python3 -m unitoolkit`。Windows PowerShell 下把 `PYTHONPATH=UniToolKit python3 -B` 换成 `$env:PYTHONPATH='UniToolKit'; py -3 -B`（或进入 `UniToolKit` 目录运行 `py -3 -B -m unitoolkit`）。`CANDIDATE` 是构建输出目录（含 `EFI/DARWIN/BOOT.BIN`、`EFI/DARWIN/erhai-sensors.pack`、必需的 `SHA256SUMS` 与可选 `boot-args.txt`），例如 `../turnip-build/TB322FC-TurnipMetal-03` 或 `../turnip-build/TB322FC-TM03-PowerKit-05/safe`。
 
@@ -221,15 +221,15 @@ PYTHONPATH=UniToolKit python3 -B -m unitoolkit pack all \
 
 ## 4. 打包 UniToolKit 发布归档
 
-在仓库根目录运行，目标目录须为新目录或空目录。仓库根 `VERSION` 是项目源码版本 1.0.1，`CANDIDATE_VERSION` 是默认系统候选 0.17.1，`UniToolKit/VERSION` 必须是工具源码版本 0.17.2。`--version` 和 `--tag` 仅用于核对，均仅允许工具标签 `0.17.2` 或 `v0.17.2`；不能将工具重标成 1.0.1。文件名和包内版本均为 `0.17.2`。
+在仓库根目录运行，目标目录须为新目录或空目录。仓库根 `VERSION` 与 `UniToolKit/VERSION` 均为 1.2.0；`CANDIDATE_VERSION` 仍为 0.17.1。`--version` 与 `--tag` 仅用于核对真实源码版本，允许 `1.2.0` 或 `v1.2.0`，拒绝给旧源码重新标号。文件名和包内版本均为 `1.2.0`。
 
 ```sh
-PYTHONPATH=UniToolKit python3 -B -m unitoolkit release --out ../release-unitoolkit/0.17.2
+PYTHONPATH=UniToolKit python3 -B -m unitoolkit release --out ../release-unitoolkit/1.2.0
 ```
 
 本地运行后输出 `UniToolKit-<版本>.zip`、`UniToolKit-<版本>.zip.sha256`、`SHA256SUMS` 与 `RELEASE_NOTES.md`。归档内是 `UniToolKit/` 自包含源码（含本测试文件与 `SHA256SUMS`），含随附许可与 NOTICE。发布命令在返回成功前执行上述离线核验。解压后可在 `UniToolKit/` 中重打包，程序会先核对随附清单。源码 ZIP 不需要 Git、提交记录或网络。
 
-这里只说明本地工具归档。本轮没有提交 GitHub Release，也没有改变历史发布工作流；不能将项目源码版本作为工具标签传入。
+本地工具归档只包含源码、许可和测试。正式工具发行使用与根源码版本一致的工具标签，历史安装包版本不能作为新工具标签。
 
 ## 离线测试
 
@@ -237,7 +237,7 @@ PYTHONPATH=UniToolKit python3 -B -m unitoolkit release --out ../release-unitoolk
 
 ```sh
 python3 -B UniToolKit/test_unitoolkit.py
-python3 -B y700_ci/test_toolkit_archive.py ../release-unitoolkit/0.17.2
+python3 -B y700_ci/test_toolkit_archive.py ../release-unitoolkit/1.2.0
 ```
 
 同一提交中的 `y700_ci/test_toolkit_archive.py` 从当前提交独立构建，逐字节比对 ZIP、两份外部校验文件和发布说明。核对包内每个源文件之后，它在临时目录中加入仓库的两份参考程序，运行解压后的测试，再用解压出的源码重建归档。缺少参考测试或出现跳过都会导致复验失败。

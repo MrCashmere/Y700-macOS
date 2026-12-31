@@ -38,6 +38,10 @@ jobs:
           fi
       - name: Verify pinned public sources and Linux host models
         run: bash y700_turnipmetal/v110/ci/linux-host.sh "$RUNNER_TEMP/tm110-inputs" "$RUNNER_TEMP/tm110-host"
+      - name: Check public source routing and separate historical firmware identity
+        run: |
+          python3 -B y700_build/test_host_tools.py SourceRoutingTests
+          python3 -B y700_peripherals/test_release.py
       - name: Run full UniToolKit host tests
         run: python3 -B UniToolKit/test_unitoolkit.py
       - name: Replay separate FC external HiDPI source contract
@@ -48,7 +52,7 @@ jobs:
           ASAN_OPTIONS: 'detect_leaks=1:halt_on_error=1'
           UBSAN_OPTIONS: 'halt_on_error=1'
         run: |
-          python3 -Bu y700_turnipmetal/lab.py --tm120 hidpi --inputs "$RUNNER_TEMP/tm110-inputs" --out "$RUNNER_TEMP/tm120-hidpi"
+          python3 -Bu y700_turnipmetal/lab.py hidpi --inputs "$RUNNER_TEMP/tm110-inputs" --out "$RUNNER_TEMP/tm120-hidpi"
           python3 -Bu y700_turnipmetal/v120/module_receipts.py --hosted --hidpi "$RUNNER_TEMP/tm120-hidpi" --out "$RUNNER_TEMP/tm120-hidpi/module-verification.json"
       - name: Rebuild and verify standalone UniToolKit release archive
         if: github.repository == 'MrCashmere/Y700-macOS' && github.ref == 'refs/heads/main'
@@ -162,10 +166,10 @@ jobs:
           try {
             $version = (python -B -m unitoolkit --version | Out-String).Trim()
             if ($LASTEXITCODE -ne 0 -or $version -ne "UniToolKit $($env:TOOL_VERSION)") { throw 'extracted version wrong' }
-            $raw = (python -B -m unitoolkit candidate-status --version 1.2.0 --json | Out-String)
+            $raw = (python -B -m unitoolkit candidate-status --json | Out-String)
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             $candidate = $raw | ConvertFrom-Json
-            if ($candidate.toolkit_version -ne $env:TOOL_VERSION -or $candidate.selected_source_graphics -ne 'TM120' -or $candidate.installable_package -or $candidate.default_package_version -ne '0.17.1') { throw 'candidate status contract changed' }
+            if ($candidate.toolkit_version -ne '1.2.0' -or $env:TOOL_VERSION -ne '1.2.0' -or $candidate.default_source_version -ne '1.2.0' -or $candidate.default_source_graphics -ne 'TM120' -or $candidate.selected_source_version -ne '1.2.0' -or $candidate.selected_source_graphics -ne 'TM120' -or $candidate.installable_package -or $candidate.default_package_version -ne '0.17.1') { throw 'candidate status contract changed' }
             python -B -m unitoolkit verify-release $archive --expected-sha256 $env:TOOL_SHA256
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             $raw | Set-Content -Encoding utf8 (Join-Path $proof 'candidate-status.json')

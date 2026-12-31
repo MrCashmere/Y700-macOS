@@ -564,30 +564,51 @@ class SourceRoutingTests(unittest.TestCase):
 
     def test_source_help_default(self):
         implicit = self.cli('--help')
-        explicit = self.cli('--tm100', '--help')
+        explicit = self.cli('--tm120', '--help')
         self.assertEqual(implicit.returncode, 0, implicit.stderr)
         self.assertEqual(explicit.returncode, 0, explicit.stderr)
         self.assertEqual(implicit.stdout, explicit.stdout)
-        self.assertIn('source-only 1.0 FC GPU candidate', implicit.stdout)
+        self.assertIn('main 1.2.0 source-only validation', implicit.stdout)
         self.assertIn('--system SYSTEM', implicit.stdout)
+        historical = self.cli('--tm100', '--help')
+        self.assertEqual(historical.returncode, 0, historical.stderr)
+        self.assertIn('source-only 1.0 FC GPU candidate', historical.stdout)
+        self.assertNotEqual(implicit.stdout, historical.stdout)
 
     def test_bare_command_shows_only_source_help(self):
         bare = self.cli()
-        explicit = self.cli('--tm100', '--help')
+        explicit = self.cli('--tm120', '--help')
         self.assertEqual(bare.returncode, 0, bare.stderr)
         self.assertEqual(bare.stdout, explicit.stdout)
         self.assertEqual(bare.stderr, '')
 
     def test_missing_public_source_argument(self):
-        implicit = self.cli('--system')
-        explicit = self.cli('--tm100', '--system')
+        implicit = self.cli('stage', '--system')
+        explicit = self.cli('--tm120', 'stage', '--system')
         self.assertEqual(implicit.returncode, 2)
         self.assertEqual(explicit.returncode, 2)
         self.assertEqual(implicit.stderr, explicit.stderr)
         self.assertIn('argument --system: expected one argument', implicit.stderr)
-        missing_pair = self.cli('--system', 'not-provided')
+        missing_pair = self.cli('stage', '--system', 'not-provided')
         self.assertEqual(missing_pair.returncode, 2)
-        self.assertIn('required: --turnipmetal', missing_pair.stderr)
+        self.assertIn('required: --graphics', missing_pair.stderr)
+        legacy = self.cli('--tm100', '--system', 'not-provided')
+        self.assertEqual(legacy.returncode, 2)
+        self.assertIn('required: --turnipmetal', legacy.stderr)
+
+    def test_source_action_never_dispatches_old_boot_parser(self):
+        for module in ('bluetooth', 'virt', 'gpu', 'hidpi'):
+            with self.subTest(module=module):
+                implicit = self.cli(module, '--help')
+                explicit = self.cli('--tm120', module, '--help')
+                self.assertEqual(implicit.returncode, 0, implicit.stderr)
+                self.assertEqual(implicit.stdout, explicit.stdout)
+        for args in (('--tm120', '--boot', 'forbidden'), ('stage', '--boot', 'forbidden')):
+            with self.subTest(args=args):
+                r = self.cli(*args)
+                self.assertEqual(r.returncode, 2, r.stderr)
+                self.assertIn('run.py: error:', r.stderr)
+                self.assertNotIn('lab.py: error:', r.stderr)
 
     def test_old_host_help_preserved(self):
         explicit = self.cli('--tm03', '--help')

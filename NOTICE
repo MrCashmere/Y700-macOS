@@ -1,5 +1,15 @@
 SPDX-License-Identifier: BSD-2-Clause-Patent
 
+Y700 1.2.0 source integrations
+  Paired public revisions: yzddmr6/onepluspad-2pro-macos
+  f54fbf6c57a8a744725562eb211d82712d6c9869 and yzddmr6/TurnipMetal
+  13d1782c909ceb9c2be45ab45d6e3fd8f5826193.
+  Copyright (c) 2026 yzddMr6 and contributors (BSD-2-Clause-Patent).
+  Original per-file licences and notices are retained; see the pinned
+  source ledgers and y700_turnipmetal/v120/README.zh-CN.md for the
+  separate FC adapters and other referenced upstream sources.
+  Independent additions marked LicenseRef-MITNC-1.1 follow that licence.
+
 Y700 1.0.1 source integrations
   yzddmr6/onepluspad-2pro-macos c19de4b5, PRs 1025 and 1026,
   yzddmr6/TurnipMetal 20f51840 and PR 26.

@@ -34,7 +34,7 @@ jobs:
           GIT_ALLOW_PROTOCOL: ''
           PYTHONDONTWRITEBYTECODE: '1'
         run: |
-          python3 -Bu y700_turnipmetal/lab.py --tm120 bluetooth --out "$RUNNER_TEMP/tm120-bluetooth"
+          python3 -Bu y700_turnipmetal/lab.py bluetooth --out "$RUNNER_TEMP/tm120-bluetooth"
           python3 -Bu y700_turnipmetal/v120/module_receipts.py --hosted --bluetooth "$RUNNER_TEMP/tm120-bluetooth" --out "$RUNNER_TEMP/tm120-bluetooth/module-verification.json"
       - name: Display failed build log
         if: failure()

@@ -787,7 +787,7 @@ class PackagingTests(unittest.TestCase):
                     self.assertEqual(writer.call_count, 2 if kind == "all" else 1)
                     result = json.loads(output.getvalue())
                     for manifest in (result.values() if kind == "all" else [result]):
-                        self.assertEqual(manifest["toolkit_version"], "0.17.2")
+                        self.assertEqual(manifest["toolkit_version"], "1.2.0")
                         self.assertEqual(manifest["version"], version)
                         self.assertEqual(manifest["boot"]["sha256"], sha256(self.boot))
             inputs.unlink()
@@ -807,6 +807,7 @@ class PackagingTests(unittest.TestCase):
             self.assertIn("未验证完整镜像", output.getvalue())
             self.assertEqual(cli.main(argv + ["0" * 64]), 1)
             self.assertEqual(cli.main(argv + [sha256(self.boot), "--version", "0.15.0"]), 1)
+            self.assertEqual(cli.main(argv + [sha256(self.boot), "--version", "1.2.0"]), 1)
             self.assertEqual({p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}, before)
             self._set_boot(candidate_boot("0.17.0"))
             self.assertEqual(cli.main(argv + [sha256(self.boot)]), 1)
@@ -854,7 +855,7 @@ class PackagingTests(unittest.TestCase):
 
     def test_mixed_or_missing_identity_stops_before_writing(self):
         for boot in (make_boot_bin(), candidate_boot(copies=2), candidate_boot(revision="ABCDEF012345"),
-                     candidate_boot("0.16.0"), candidate_boot("0.17.2"),
+                     candidate_boot("0.16.0"), candidate_boot("0.17.2"), candidate_boot("1.2.0"),
                      candidate_boot("0.17.0", driver="0.15.0"), candidate_boot("0.17.1", driver="0.15.0"),
                      candidate_boot("0.17.1", driver="0.17.0"), candidate_boot("0.17.0", driver="0.17.1")):
             self._set_boot(boot)
@@ -877,10 +878,15 @@ class PackagingTests(unittest.TestCase):
                 packaging.load_candidate(self.candidate).package_version(None)
             inputs = self._make_inputs()
             for kind in ("ota", "full", "all"):
-                for options in ([], ["--version", "0.17.1"], ["--version", ""]):
+                for options in ([], ["--version", "0.17.1"], ["--version", "1.2.0"], ["--version", ""]):
                     with self.subTest(old=old, kind=kind, options=options):
                         self._refuse_pack(kind, inputs, options, "BOOT.BIN")
             inputs.unlink()
+        self._set_boot(candidate_boot("0.17.1"))
+        inputs = self._make_inputs()
+        for kind in ("ota", "full", "all"):
+            self._refuse_pack(kind, inputs, ["--version", "1.2.0"], "BOOT.BIN")
+        inputs.unlink()
 
     def test_cli_pack_defaults_require_stable_candidate_version(self):
         parser = cli.build_parser()
@@ -1114,7 +1120,7 @@ class ReleaseTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             out = Path(folder) / "dist"
             for version, tag in (("0.15.0", None), ("0.17.0", None), ("0.17.1", None), ("1.0.0", None),
-                                 ("0.17.2", "v1.0.0"), ("0.17.2", "v0.17.1"), ("0.17.1", "v0.17.0"),
+                                 ("0.17.2", None), ("1.2.0", "v0.17.2"), ("1.2.0", "v1.0.0"), ("1.2.0", "v0.17.1"), ("0.17.1", "v0.17.0"),
                                  ("0.17.1", "v0.15.0"), ("../0.17.1", None),
                                  ("v0.15.0-test", "v0.15.0-test"), ("", None)):
                 with self.subTest(version=version, tag=tag), self.assertRaises(release.ReleaseError):
@@ -1195,14 +1201,14 @@ class ReleaseTests(unittest.TestCase):
                     super().__init__(*args, **kwargs)
                     self.create_system = 0
             with mock.patch.object(zipfile, "ZipInfo", DosDefaultZipInfo):
-                result = release.build_release(dist, "v0.17.2", tag="v0.17.2", log=None)
+                result = release.build_release(dist, "v1.2.0", tag="v1.2.0", log=None)
             archive = Path(result["archive"])
             self.assertTrue(archive.is_file())
-            self.assertEqual(archive.name, "UniToolKit-0.17.2.zip")
+            self.assertEqual(archive.name, "UniToolKit-1.2.0.zip")
             self.assertTrue((dist / (archive.name + ".sha256")).is_file())
             self.assertTrue((dist / "SHA256SUMS").is_file())
             self.assertTrue((dist / "RELEASE_NOTES.md").is_file())
-            self.assertIn("v0.17.2", (dist / "RELEASE_NOTES.md").read_text(encoding="utf-8"))
+            self.assertIn("v1.2.0", (dist / "RELEASE_NOTES.md").read_text(encoding="utf-8"))
             recorded = (dist / "SHA256SUMS").read_text().splitlines()
             self.assertEqual(recorded[0], f"{sha256(archive.read_bytes())}  {archive.name}")
             with zipfile.ZipFile(archive) as z:
@@ -1220,7 +1226,7 @@ class ReleaseTests(unittest.TestCase):
                 self.assertIn("UniToolKit/SHA256SUMS", names)
                 self.assertIn("UniToolKit/LICENSES/LicenseRef-MITNC-1.1.txt", names)
                 self.assertIn("SHA256SUMS", names)
-                self.assertEqual(z.read("UniToolKit/VERSION"), b"0.17.2\n")
+                self.assertEqual(z.read("UniToolKit/VERSION"), b"1.2.0\n")
                 self.assertTrue(all(info.create_system == 3 and info.external_attr >> 16 == (stat.S_IFREG | 0o644)
                                     for info in z.infolist()))
                 self.assertEqual(z.read("UniToolKit/NOTICE"),
@@ -1260,14 +1266,14 @@ class ReleaseTests(unittest.TestCase):
                 text=True,
             )
             self.assertEqual(run.returncode, 0, run.stderr)
-            self.assertEqual(run.stdout.strip(), "UniToolKit 0.17.2")
+            self.assertEqual(run.stdout.strip(), "UniToolKit 1.2.0")
             # Repack outside a checkout. The new zip must contain the very
             # same license, NOTICE and checksums, even without a parent repo.
             second = Path(folder) / "second"
             subprocess.run([sys.executable, "-B", "-m", "unitoolkit", "release", "--out", str(second)],
                            cwd=extract / "UniToolKit", check=True, capture_output=True)
             self.assertEqual(archive.read_bytes(), (second / archive.name).read_bytes())
-            for name, contents in (("README.md", b"stale"), ("VERSION", b"0.17.2\r\n")):
+            for name, contents in (("README.md", b"stale"), ("VERSION", b"1.2.0\r\n")):
                 member = extract / "UniToolKit" / name
                 original = member.read_bytes()
                 member.write_bytes(contents)
@@ -1283,7 +1289,7 @@ class ReleaseTests(unittest.TestCase):
     def test_release_and_candidate_commands_use_separate_version_defaults(self):
         parser = cli.build_parser()
         verify = parser.parse_args(["verify-release", "tool.zip", "--expected-sha256", "00" * 32])
-        self.assertEqual(verify.version, "0.17.2")
+        self.assertEqual(verify.version, "1.2.0")
         preflight = parser.parse_args(["verify-candidate", "--candidate", "unused", "--expected-sha256", "00" * 32])
         self.assertEqual(preflight.version, "0.17.1")
         for kind in ("ota", "full", "all"):
@@ -1293,7 +1299,7 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(parser.parse_args(args).pack_version, "0.17.1")
 
     def test_default_release_version(self):
-        self.assertEqual(__version__, "0.17.2")
+        self.assertEqual(__version__, "1.2.0")
         self.assertEqual(DEFAULT_PACKAGE_VERSION, "0.17.1")
         self.assertEqual(__version__, (HERE / "VERSION").read_text().strip())
         if (REPO / "y700_peripherals/y700_release.py").is_file():
@@ -1352,26 +1358,33 @@ class CandidateStatusTests(unittest.TestCase):
         default = self._run("--json")
         self.assertEqual(default.returncode, 0, default.stderr)
         candidate = json.loads(default.stdout)
-        self.assertEqual(candidate["toolkit_version"], "0.17.2")
-        self.assertEqual(candidate["default_source_version"], "1.0.1")
-        self.assertEqual(candidate["default_source_graphics"], "TM100")
+        self.assertEqual(candidate["toolkit_version"], "1.2.0")
+        self.assertEqual(candidate["default_source_version"], "1.2.0")
+        self.assertEqual(candidate["default_source_graphics"], "TM120")
         self.assertEqual(candidate["default_package_version"], "0.17.1")
         self.assertEqual(candidate["default_package_graphics"], "TurnipMetal 03")
-        self.assertEqual(candidate["selected_source_version"], "1.0.1")
-        self.assertEqual(candidate["candidate_kind"], "experimental-source")
-        explicit = self._run("--version", "1.0.1", "--json")
+        self.assertEqual(candidate["selected_source_version"], "1.2.0")
+        self.assertEqual(candidate["selected_source_graphics"], "TM120")
+        self.assertEqual(candidate["candidate_kind"], "partial-experimental-source")
+        self.assertIs(candidate["installable_package"], False)
+        self.assertIs(candidate["accepts_display_report"], False)
+        explicit = self._run("--version", "1.2.0", "--json")
         self.assertEqual(explicit.returncode, 0, explicit.stderr)
         self.assertEqual(candidate, json.loads(explicit.stdout))
+        historical = self._run("--version", "1.0.1", "--json")
+        self.assertEqual(historical.returncode, 0, historical.stderr)
+        h = json.loads(historical.stdout)
+        self.assertEqual((h["selected_source_version"], h["selected_source_graphics"], h["candidate_kind"]),
+                         ("1.0.1", "TM100", "experimental-source"))
         legacy = self._run("--version", "0.17.1", "--json")
         self.assertEqual(legacy.returncode, 0, legacy.stderr)
         stable = json.loads(legacy.stdout)
-        self.assertEqual(stable["default_source_version"], "1.0.1")
+        self.assertEqual(stable["default_source_version"], "1.2.0")
         self.assertEqual(stable["default_package_version"], "0.17.1")
         self.assertEqual(stable["selected_source_version"], "0.17.1")
         self.assertEqual(stable["default_graphics"], "TurnipMetal 03")  # existing package alias
         self.assertEqual(stable["selected_source_graphics"], "TurnipMetal 03")
         self.assertEqual(stable["candidate_kind"], "default-package-preflight")
-        self.assertEqual(candidate["selected_source_graphics"], "TM100")
         self.assertIsNone(candidate["display_report"])
         self.assertFalse(candidate["target_runtime_validated"])
         self.assertFalse(candidate["installation_validated"])
@@ -1388,7 +1401,7 @@ class CandidateStatusTests(unittest.TestCase):
                          ("1.1.0", "TM110", "partial-experimental-source", "partial"))
         self.assertEqual((selected["default_source_version"], selected["default_source_graphics"],
                           selected["default_package_version"], selected["default_graphics"]),
-                         ("1.0.1", "TM100", "0.17.1", "TurnipMetal 03"))
+                         ("1.2.0", "TM120", "0.17.1", "TurnipMetal 03"))
         for field in ("accepts_display_report", "installable_package",
                       "target_runtime_validated", "installation_validated"):
             self.assertIs(selected[field], False, field)
@@ -1397,7 +1410,7 @@ class CandidateStatusTests(unittest.TestCase):
         self.assertEqual(text.returncode, 0, text.stderr)
         self.assertIn("仅部分适配", text.stdout)
         self.assertIn("不是可安装包", text.stdout)
-        for version in ([], ["--version", "1.0.0"], ["--version", "1.0.1"], ["--version", "0.17.1"]):
+        for version in (["--version", "1.0.0"], ["--version", "1.0.1"], ["--version", "0.17.1"]):
             previous = self._run(*version, "--json")
             self.assertEqual(previous.returncode, 0, previous.stderr)
             self.assertNotIn("integration_status", json.loads(previous.stdout))
@@ -1406,7 +1419,7 @@ class CandidateStatusTests(unittest.TestCase):
         r=self._run("--version","1.2.0","--json")
         self.assertEqual(r.returncode,0,r.stderr)
         x=json.loads(r.stdout)
-        self.assertEqual((x["selected_source_graphics"],x["default_source_version"],x["default_package_version"]),("TM120","1.0.1","0.17.1"))
+        self.assertEqual((x["selected_source_graphics"],x["default_source_version"],x["default_package_version"]),("TM120","1.2.0","0.17.1"))
         for name in ("accepts_display_report","installable_package","installation_validated","target_runtime_validated"):
             self.assertIs(x[name],False)
         self.assertIn("不是可安装包",self._run("--version","1.2.0").stdout)
@@ -1418,12 +1431,13 @@ class CandidateStatusTests(unittest.TestCase):
             path.write_bytes(raw)
             args = ("--display-report", str(path), "--expected-sha256", sha256(raw), "--json")
             self.assertEqual(self._run("--version", "1.0.1", *args).returncode, 0)
-            result = self._run("--version", "1.1.0", *args)
-            self.assertEqual(result.returncode, 1, result.stderr)
-            self.assertIn("仅识别实验性 TM100", result.stderr)
-            self.assertEqual(result.stdout, "")
-            self.assertEqual(path.read_bytes(), raw)
-            self.assertEqual(list(Path(directory).iterdir()), [path])
+            for source in (("--version", "1.1.0"), ("--version", "1.2.0"), ()):
+                result = self._run(*source, *args)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn("仅识别实验性 TM100", result.stderr)
+                self.assertEqual(result.stdout, "")
+                self.assertEqual(path.read_bytes(), raw)
+                self.assertEqual(list(Path(directory).iterdir()), [path])
 
     def test_display_report_and_read_only(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -1445,8 +1459,9 @@ class CandidateStatusTests(unittest.TestCase):
                 self.assertEqual(list(Path(directory).iterdir()), [path])
                 self.assertIn(expected, self._run(*args).stdout)
                 implicit = self._run(*args[2:], "--json")
-                self.assertEqual(implicit.returncode, 0, implicit.stderr)
-                self.assertEqual(result, json.loads(implicit.stdout))
+                self.assertEqual(implicit.returncode, 1, implicit.stderr)
+                self.assertIn("仅识别实验性 TM100", implicit.stderr)
+                self.assertEqual(implicit.stdout, "")
                 report["panel-frame-personalities"] = report["panel"].copy()
 
     def test_display_versions_are_not_interchangeable(self):

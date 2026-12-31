@@ -1,5 +1,7 @@
 # macOS on Lenovo Legion Y700 Gen 4
 
+> 历史 TM03/1.0.1 记录快照：当前主线源码和工具 1.2.0 见 [README](README.md)。以下保留当时输入、状态和实机证据。
+
 ## 1.1.0 实验分支（仅源码）
 
 本分支提供 [FC 1.1.0 源码适配、复验命令与已知缺口](y700_turnipmetal/v110/README.md)及[逐功能迁移矩阵](y700_turnipmetal/v110/AUDIT.md)。运行 `python3 -B y700_turnipmetal/lab.py --tm110` 查看显式入口。下方 **1.0.1 仍是历史默认源码入口**；`UniToolKit candidate-status --version 1.1.0` 只读查询实验状态，不改变 0.17.1/TM03 的历史包匹配。

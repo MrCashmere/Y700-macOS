@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.1
-"""Y700 FC opt-in 1.2.0 source-only validation. No target, install or release path."""
+"""Y700 FC main 1.2.0 source-only validation. No target, install or release path."""
 import argparse,copy,json,sys,subprocess as sp
 from pathlib import Path
 import stage

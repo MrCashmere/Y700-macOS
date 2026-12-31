@@ -70,7 +70,7 @@ def stage(system,graphics,mesa,out):
     # Reference-only headers for independently validating external geometry and how touch events become ordinary key reports.
     export(system,S,('userland/osk/OskPolicy.h','userland/osk/TouchKeys.h','userland/osk/tests','drivers/soc/display/NativeGopDisplay/GopExternal.h','LICENSE','NOTICE'),out/'system-reference')
     record={'system':S,'graphics':G,'mesa':M,'patches':patches,'mesa_check':checked,'scope':'FC source candidate only',
-            'default':'1.0.1/TM100','device':'NOT RUN','target':'NOT BUILT','package':'NONE',
+            'default':'1.2.0/TM120','package_match':'0.17.1/TM03','device':'NOT RUN','target':'NOT BUILT','package':'NONE',
             'tree':git(ROOT,'rev-parse','HEAD^{tree}').decode().strip(),'commit':git(ROOT,'rev-parse','HEAD').decode().strip(),
             'files':{p.relative_to(out).as_posix():digest(p) for d in ('graphics','fc-video','fc-radio','system-reference') for p in sorted((out/d).rglob('*')) if p.is_file()}}
     lock(ROOT,rev)

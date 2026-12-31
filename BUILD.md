@@ -98,6 +98,6 @@ python3 -B y700_sdhc/make_y700_sensor_pack.py \
 
 [性能记录](y700_display/) 提供短时测试的原始统计。`measure.ps1` 仅适合已经开启 USB 调试 Shell 的测试机，运行前核对串口、图形用户与 UID。它会弹出临时移动窗口、短暂打开两项性能追踪并在采集结束后检查追踪状态。
 
-## TB322FC / TurnipMetal 1.0 独立候选
+## TB322FC / TurnipMetal 1.2 源码入口
 
-默认**源码**选择为 TM100 1.0.0：`python3 -B y700_turnipmetal/lab.py` 仅显示提示；固定公开输入必须由调用者明确提供。1.0 的固定依赖、源码导出、图形/板级联测和只读产物配对见 [Y700 TM100](y700_turnipmetal/v100/README.md)。提供 TM100 源码参数时可省略 `--tm100`。`--tm03`、既有 `--host-only` 回归和原有镜像制作/回读的参数仍走旧解析器；26C62/TM03 的历史构建方式未变。这不是制作或刷写 1.0.0 系统的命令。
+默认**源码**选择为 TM120 1.2.0：`python3 -B y700_turnipmetal/lab.py` 仅显示提示；固定公开输入必须由调用者明确提供。[Y700 TM120](y700_turnipmetal/v120/README.zh-CN.md) 提供源码导出、500 轮主机编译与回归以及四专项入口；以 `--tm120` 显式选择等价。历史 [TM100](y700_turnipmetal/v100/README.md) 与 [TM110](y700_turnipmetal/v110/README.md) 分别指定 `--tm100` 和 `--tm110`。`--tm03`、既有 `--host-only` 回归和原有镜像制作/回读的参数仍走旧解析器；0.17.1 / 26C62 / TM03 的历史构建方式、生产配对及版本检查不变。TM120 命令只处理源码和主机测试。

@@ -10,7 +10,7 @@ import stat
 import zipfile
 import zlib
 
-from . import DEFAULT_PACKAGE_VERSION, PROJECT_SOURCE_VERSION, __version__
+from . import DEFAULT_PACKAGE_VERSION, DEFAULT_SOURCE_GRAPHICS, PROJECT_SOURCE_VERSION, __version__
 from .packaging import _write_zip, sha256, sha256sums
 
 
@@ -42,8 +42,8 @@ def _release_notes(version: str, tag: str | None, digest: str, archive: str) -> 
 
 TB322FC（Lenovo Legion Y700 Gen 4 / SM8750）工具源码、测试、文档与许可独立发布。
 支持只读候选状态、离线 ZIP/版本/双层摘要检查，以及现有输入匹配的本地归档。
-工具 {version}；默认源码 TM100 {PROJECT_SOURCE_VERSION}；打包匹配保持 {DEFAULT_PACKAGE_VERSION} / TM03。
-显式候选查询支持 TM110 1.1.0 与 TM120 1.2.0。
+工具 {version}；主线源码 {DEFAULT_SOURCE_GRAPHICS} {PROJECT_SOURCE_VERSION}；打包匹配保持 {DEFAULT_PACKAGE_VERSION} / TM03。
+默认只读查询 TM120；显式查询 TM100 1.0.0/1.0.1 与 TM110 1.1.0。
 
 ### 只读使用
 

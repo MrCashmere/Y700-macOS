@@ -2,15 +2,15 @@
 
 联想拯救者 Y700 四代（elden / Snapdragon 8 Elite）国行 TB322FC 的 macOS 源码移植与主机测试项目。
 
-项目保留三条独立版本线：
+主线源码与 UniToolKit 统一标识 **1.2.0**，系统候选保持独立版本：
 
 | 组成 | 当前版本 | 用途 |
 | --- | --- | --- |
-| 默认板级源码 | [1.0.1 / TM100](y700_turnipmetal/v100/README.md) | 默认源码构建入口 |
-| TurnipMetal 源码研究 | [1.2.0 / TM120](y700_turnipmetal/v120/README.zh-CN.md) | 独立源码导出与行为测试 |
-| UniToolKit | [0.17.2](UniToolKit/README.md) | 本地只读候选查询、采集与归档工具源码 |
+| 主线源码 | [1.2.0 / TM120](y700_turnipmetal/v120/README.zh-CN.md) | 默认源码导出与行为检查 |
+| 历史源码入口 | [1.0.1 / TM100](y700_turnipmetal/v100/README.md)、[1.1.0 / TM110](y700_turnipmetal/v110/README.md) | 显式复验旧版本 |
+| UniToolKit | [1.2.0](UniToolKit/README.md) | 本地只读候选查询、采集与归档工具源码 |
 
-现有系统候选的匹配版本为 **0.17.1 / TM03 / 26C62**。工具、默认源码与系统候选使用各自的版本；TM120 保留 FC8 的既有默认配置与 WindowServer 1536 MiB 预算。
+现有系统候选的匹配版本为 **0.17.1 / TM03 / 26C62**。源码和工具版本同步，不改变现有系统候选的匹配；TM120 保留 FC8 的既有默认配置与 WindowServer 1536 MiB 预算。
 
 ## 1.2.0 源码增量
 
@@ -39,7 +39,7 @@
     python3 -B y700_turnipmetal/lab.py --tm110 --help
     python3 -B y700_turnipmetal/lab.py --tm120 --help
 
-TM120 按 [固定依赖及四模块说明](y700_turnipmetal/v120/README.zh-CN.md) 准备公开源码、Linux C/C++/Python 与 LLVM 21.1.8。测试输出使用源码树之外的新目录。FC 模块分别提供四个明确入口：
+默认命令使用 TM120 的纯源码入口，与显式 `--tm120` 相同；旧 TM100 请明确传 `--tm100`，历史安装材料制作和核验继续走原有 `--tm03` 等入口。TM120 按 [固定依赖及四模块说明](y700_turnipmetal/v120/README.zh-CN.md) 准备公开源码、Linux C/C++/Python 与 LLVM 21.1.8。测试输出使用源码树之外的新目录。FC 模块分别提供四个明确入口：
 
     python3 -B y700_turnipmetal/lab.py --tm120 bluetooth --help
     python3 -B y700_turnipmetal/lab.py --tm120 virt --help
@@ -48,34 +48,34 @@ TM120 按 [固定依赖及四模块说明](y700_turnipmetal/v120/README.zh-CN.md
 
 完整独立 Linux 测试和历史输入规则见 [Linux CI](y700_turnipmetal/v110/ci/README.md)、[公开源码复验](y700_turnipmetal/README.md#仅用公开源码复验)。旧板级素材、历史实机记录及 Apple 主机构建流程见 [详细 TM03 指南](README-TM03.zh-CN.md)、[TurnipMetal 02 历史记录](y700_turnipmetal/README.md#首次实机启动)。
 
-## UniToolKit 0.17.2
+## UniToolKit 1.2.0
 
 在 [Releases](https://github.com/MrCashmere/Y700-macOS/releases) 中取得 UniToolKit 工具 ZIP 及其外部摘要；该工具归档只包含源码、测试、文档和许可。
 
 要求 Python 3.11+，使用标准库。进入解压后的 UniToolKit 目录可执行：
 
     python3 -B -m unitoolkit --version
-    python3 -B -m unitoolkit candidate-status --version 1.2.0 --json
+    python3 -B -m unitoolkit candidate-status --json
 
 Windows PowerShell 使用：
 
     py -3 -B -m unitoolkit --version
-    py -3 -B -m unitoolkit candidate-status --version 1.2.0 --json
+    py -3 -B -m unitoolkit candidate-status --json
 
 在可信工具副本中使用独立发布记录的 SHA-256 校验下载归档：
 
-    python3 -B -m unitoolkit verify-release /path/UniToolKit-0.17.2.zip --expected-sha256 EXPECTED_SHA256
+    python3 -B -m unitoolkit verify-release /path/UniToolKit-1.2.0.zip --expected-sha256 EXPECTED_SHA256
 
 Windows 可先用 Get-FileHash 检查整包 SHA-256，再以 Python 工具核对 ZIP 成员、文件权限、版本及两层摘要。检查命令只读文件；设备采集另有受控入口和独立输入条件。
 
 复验标签构建，在同提交的完整仓库根目录运行：
 
     python3 -B UniToolKit/test_unitoolkit.py
-    PYTHONPATH=UniToolKit python3 -B -m unitoolkit release --out ../release-unitoolkit/0.17.2 --tag v0.17.2
-    (cd ../release-unitoolkit/0.17.2 && sha256sum -c SHA256SUMS)
-    python3 -B y700_ci/test_toolkit_archive.py ../release-unitoolkit/0.17.2 --tag v0.17.2
+    PYTHONPATH=UniToolKit python3 -B -m unitoolkit release --out ../release-unitoolkit/1.2.0 --tag v1.2.0
+    (cd ../release-unitoolkit/1.2.0 && sha256sum -c SHA256SUMS)
+    python3 -B y700_ci/test_toolkit_archive.py ../release-unitoolkit/1.2.0 --tag v1.2.0
 
-完整说明：[UniToolKit](UniToolKit/README.md) · [候选匹配与更新保护](y700_ota/README.md) · [构建输入](y700_build/README.md)。
+完整说明：[UniToolKit](UniToolKit/README.md) · [主线与工具版本身份](y700_turnipmetal/v120/VERSIONING.zh-CN.md) · [候选匹配与更新保护](y700_ota/README.md) · [构建输入](y700_build/README.md)。
 
 ## 设备与资料的安全条件
 

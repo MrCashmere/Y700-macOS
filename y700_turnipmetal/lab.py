@@ -431,11 +431,16 @@ def main():
 
 
 def source_arguments(argv):
-    # A bare command or ordinary TM100 source flags use the source-only
-    # namespace. Keep explicit historical options in their original parser,
-    # including the CI's standalone --host-only TM02 invocation.
-    if argv[:1] == ['--tm100']:
-        return argv[1:] or ['--help']
+    # A bare command or 1.2 source subcommand is source-only. Older
+    # model/production entry points retain their separate explicit namespace.
+    namespaces = {'--tm100': 'v100', '--tm110': 'v110', '--tm120': 'v120'}
+    if argv and argv[0] in namespaces:
+        return namespaces[argv[0]], argv[1:] or ['--help']
+    # A modern source action must NOT fall into the old image parser even
+    # if someone appends a historical argument such as --boot.
+    source_actions = {'stage', 'native', 'air', 'bugs', 'bluetooth', 'virt', 'gpu', 'hidpi'}
+    if argv and argv[0] in source_actions:
+        return 'v120', argv
     legacy = {
         '--tm03', '--host-only', '--tools', '--boot', '--verify',
         '--rebuilt-i', '--ports', '--powerkit', '--panel-144',
@@ -443,15 +448,12 @@ def source_arguments(argv):
     }
     if any(arg.partition('=')[0] in legacy for arg in argv):
         return None
-    return argv or ['--help']
+    return 'v120', argv or ['--help']
 
 
 if __name__ == '__main__':
-    if sys.argv[1:2] == ['--tm120']:
-        raise SystemExit(sp.call([sys.executable,'-B',str(HERE/'v120/run.py'),*sys.argv[2:]]))
-    if sys.argv[1:2] == ['--tm110']:
-        raise SystemExit(sp.call([sys.executable,'-B',str(HERE/'v110/run.py'),*sys.argv[2:]]))
     source = source_arguments(sys.argv[1:])
     if source is not None:
-        raise SystemExit(sp.call([sys.executable, '-B', str(HERE/'v100/run.py'), *source]))
+        namespace, args = source
+        raise SystemExit(sp.call([sys.executable, '-B', str(HERE/namespace/'run.py'), *args]))
     main()
