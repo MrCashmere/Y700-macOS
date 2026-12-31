@@ -1,0 +1,160 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# One explicitly authorized standalone tool release; never merge this audit branch.
+name: Publish checked UniToolKit v1.2.0 once
+on:
+  push:
+    branches: [astra/unitoolkit-v1.2.0-release-once-20261231]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: unitoolkit-v1.2.0-authorized-release
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.repository == 'MrCashmere/Y700-macOS' && github.ref == 'refs/heads/astra/unitoolkit-v1.2.0-release-once-20261231' && github.event.before == 'cf005115a2d38e364fbd815438f20564612f3bd7' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_REPO: MrCashmere/Y700-macOS
+      EXPECTED_MAIN: 'cf005115a2d38e364fbd815438f20564612f3bd7'
+      EXPECTED_TREE: 'cf7c52da46398a697fd7052ad3607cf4e6cb4bbe'
+      TAG: v1.2.0
+      LEGACY_RUN: '52938616078'
+      SOURCE_RUN: '52938616396'
+      RADIO_RUN: '52938615991'
+      LINUX_ARTIFACT_ID: '18318978153'
+      LINUX_ARTIFACT_DIGEST: 'sha256:8e93c59e66f132cafa39a29e4e93bd1d42c04e4c09643aaa9394a3d25b7a7ac6'
+      WINDOWS_ARTIFACT_ID: '18319003282'
+      WINDOWS_ARTIFACT_DIGEST: 'sha256:001eb83768937e41e50b8096c7f846e855d5e4cb195f185d0a623694dbb371dc'
+      EXPECTED_ZIP: '585cf6a0261afc075f5188e790a044961bd758f9a0cf018231b0898d64a35f8b'
+      EXPECTED_CHECKSUM: '468fc2f66ac52bb0bfe6fb2b265ba019eafb65a950304bbea082ce08b65d1d08'
+      EXPECTED_SUMS: '622a90e37cb3cf42073497dfcbec63d8dc272da1ab6fb1f4e35fa659765a44f4'
+      EXPECTED_NOTES: 'd29a8fc053e2596e31a381da117c6b71a86ee297ebd4b135e0ad0bcb93c43d9c'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 'cf005115a2d38e364fbd815438f20564612f3bd7'
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Require exact main, successful hosted gates and checked artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_MAIN"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+          test "$(cat VERSION)" = 1.2.0
+          test "$(cat UniToolKit/VERSION)" = 1.2.0
+          test "$(cat CANDIDATE_VERSION)" = 0.17.1
+          test "$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)" = "$EXPECTED_MAIN"
+          test "$(gh api "repos/$GH_REPO/git/commits/$EXPECTED_MAIN" --jq .tree.sha)" = "$EXPECTED_TREE"
+          for rid in "$LEGACY_RUN" "$SOURCE_RUN" "$RADIO_RUN"; do
+            test "$(gh api "repos/$GH_REPO/actions/runs/$rid" --jq '[.head_sha,.head_branch,.event,.status,.conclusion] | join(" ")')" = "$EXPECTED_MAIN main push completed success"
+          done
+          for pair in "$LEGACY_RUN:linux-host" "$LEGACY_RUN:toolkit-windows" "$SOURCE_RUN:full" "$RADIO_RUN:host-radio"; do
+            rid="${pair%%:*}"; name="${pair#*:}"
+            test "$(gh api "repos/$GH_REPO/actions/runs/$rid/jobs" --jq ".jobs[] | select(.name==\"$name\") | .conclusion")" = success
+          done
+          for pair in "$LINUX_ARTIFACT_ID:unitoolkit-checked-source:$LINUX_ARTIFACT_DIGEST" "$WINDOWS_ARTIFACT_ID:unitoolkit-windows-x64-offline:$WINDOWS_ARTIFACT_DIGEST"; do
+            id="${pair%%:*}"; name="${pair#*:}"; name="${name%%:*}"; digest="${pair#*:*:}"
+            gh api "repos/$GH_REPO/actions/artifacts/$id" --jq '[.name,.digest,.expired,.workflow_run.id] | map(tostring) | join(" ")' | grep -Fx "$name $digest false $LEGACY_RUN"
+          done
+          mkdir "$RUNNER_TEMP/assets" "$RUNNER_TEMP/windows-proof"
+          gh run download "$LEGACY_RUN" --name unitoolkit-checked-source --dir "$RUNNER_TEMP/assets"
+          gh run download "$LEGACY_RUN" --name unitoolkit-windows-x64-offline --dir "$RUNNER_TEMP/windows-proof"
+      - name: Verify exact four assets and native Windows x64 receipt
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B - <<'PY'
+          import hashlib,json,os,pathlib,re
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])
+          assets=root/'assets'
+          expected={'UniToolKit-1.2.0.zip':'EXPECTED_ZIP','UniToolKit-1.2.0.zip.sha256':'EXPECTED_CHECKSUM','SHA256SUMS':'EXPECTED_SUMS','RELEASE_NOTES.md':'EXPECTED_NOTES'}
+          assert set(x.name for x in assets.iterdir())==set(expected)
+          for name,key in expected.items():
+              file=assets/name
+              assert file.is_file() and not file.is_symlink() and hashlib.sha256(file.read_bytes()).hexdigest()==os.environ[key],name
+          proof=root/'windows-proof'
+          r=json.loads((proof/'receipt.json').read_text(encoding='utf-8-sig'))
+          assert r['commit']==os.environ['EXPECTED_MAIN'] and r['platform']=='Windows x64' and r['toolkit_version']=='1.2.0'
+          assert r['source_archive_sha256']==os.environ['EXPECTED_ZIP'] and r['source_tests']==60 and r['extracted_archive_verified'] is True and r['offline_only'] is True and r['physical_device']=='NOT CONNECTED'
+          log=(proof/'unitoolkit-tests.log').read_text(encoding='utf-8-sig')
+          assert re.search(r'^Ran 60 tests',log,re.M) and re.search(r'^OK\s*$',log,re.M) and 'OK (skipped=' not in log
+          c=json.loads((proof/'candidate-status.json').read_text(encoding='utf-8-sig'))
+          assert c['toolkit_version']==c['default_source_version']==c['selected_source_version']=='1.2.0'
+          assert c['default_source_graphics']==c['selected_source_graphics']=='TM120' and c['installable_package'] is False and c['default_package_version']=='0.17.1'
+          assert c['accepts_display_report'] is False and c['target_runtime_validated'] is False and c['installation_validated'] is False
+          PY
+          (cd "$RUNNER_TEMP/assets" && sha256sum --strict -c SHA256SUMS)
+          PYTHONPATH=UniToolKit python3 -B -m unitoolkit verify-release "$RUNNER_TEMP/assets/UniToolKit-1.2.0.zip" --expected-sha256 "$EXPECTED_ZIP"
+          cat > "$RUNNER_TEMP/body.md" <<EOF
+          ## UniToolKit v1.2.0
+
+          - 主线源码与 UniToolKit 都标识 1.2.0；从 main $EXPECTED_MAIN 重新构建的独立 Python 源码工具，附中文用法和校验说明。
+          - 默认只读候选状态为 1.2.0/TM120；旧安装候选匹配 0.17.1/TM03/26C62 保持。原有版本、机型、输入与完整性检查照常执行。
+          - Linux 与原生 Windows x64（Python 3.12）的工具测试各 60/60；Windows 使用同一 Linux ZIP 进行完整性、解包、版本及只读状态核对。
+          - [Linux / Windows x64 验证](https://github.com/MrCashmere/Y700-macOS/actions/runs/$LEGACY_RUN) · [500 轮源码回归](https://github.com/MrCashmere/Y700-macOS/actions/runs/$SOURCE_RUN) · [蓝牙源码核验](https://github.com/MrCashmere/Y700-macOS/actions/runs/$RADIO_RUN)
+
+          下载 UniToolKit-1.2.0.zip 后，用随附 SHA256 文件验证。Windows 可使用 Python 3.12 x64。
+
+          SHA256: $EXPECTED_ZIP
+
+          此发行仅含工具源码、测试、说明与许可，不含系统镜像、固件或设备校准数据。
+          EOF
+      - name: Publish once, never overwrite existing tag or release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)" = "$EXPECTED_MAIN"
+          refs="$(gh api --paginate "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq '.[].ref')"
+          if grep -Fxq "refs/tags/$TAG" <<< "$refs"; then echo 'Exact tag already exists; refusing overwrite'; exit 1; fi
+          releases="$(gh api --paginate "repos/$GH_REPO/releases" --jq '.[].tag_name')"
+          if grep -Fxq "$TAG" <<< "$releases"; then echo 'Exact release already exists; refusing overwrite'; exit 1; fi
+          gh api --method POST "repos/$GH_REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$EXPECTED_MAIN" --jq .object.sha | grep -Fx "$EXPECTED_MAIN"
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha)" = "$EXPECTED_MAIN"
+          assets="$RUNNER_TEMP/assets"
+          gh release create "$TAG" --verify-tag --target "$EXPECTED_MAIN" --draft --title "UniToolKit v1.2.0" --notes-file "$RUNNER_TEMP/body.md" "$assets/UniToolKit-1.2.0.zip" "$assets/UniToolKit-1.2.0.zip.sha256" "$assets/SHA256SUMS" "$assets/RELEASE_NOTES.md"
+          gh release view "$TAG" --json isDraft,tagName,assets,url > "$RUNNER_TEMP/draft.json"
+          python3 -B -c 'import json,os,pathlib; r=json.loads((pathlib.Path(os.environ["RUNNER_TEMP"])/"draft.json").read_text()); assert r["isDraft"] and r["tagName"]==os.environ["TAG"] and len(r["assets"])==4 and {a["name"] for a in r["assets"]}=={p.name for p in (pathlib.Path(os.environ["RUNNER_TEMP"])/"assets").iterdir()}'
+          mkdir "$RUNNER_TEMP/draft-assets"
+          gh release download "$TAG" --pattern '*' --dir "$RUNNER_TEMP/draft-assets"
+          for f in "$assets/"*; do cmp "$f" "$RUNNER_TEMP/draft-assets/${f##*/}"; done
+          test "$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)" = "$EXPECTED_MAIN"
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha)" = "$EXPECTED_MAIN"
+          gh release edit "$TAG" --draft=false --latest
+          mkdir "$RUNNER_TEMP/final-proof" "$RUNNER_TEMP/public-assets"
+          gh api "repos/$GH_REPO/releases/tags/$TAG" > "$RUNNER_TEMP/final-proof/release-service.json"
+          gh release download "$TAG" --pattern '*' --dir "$RUNNER_TEMP/public-assets"
+          for f in "$assets/"*; do cmp "$f" "$RUNNER_TEMP/public-assets/${f##*/}"; done
+          python3 -B - <<'PY'
+          import json,os,pathlib,hashlib
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])
+          r=json.loads((root/'final-proof/release-service.json').read_text())
+          names={p.name for p in (root/'assets').iterdir()}
+          assert r['draft'] is False and r['published_at'] and r['tag_name']==os.environ['TAG'] and r['name']=='UniToolKit v1.2.0'
+          assert len(r['assets'])==4 and {x['name'] for x in r['assets']}==names
+          a={}
+          for x in r['assets']:
+              p=root/'public-assets'/x['name']; sha=hashlib.sha256(p.read_bytes()).hexdigest()
+              assert p.stat().st_size==x['size']
+              if x.get('digest'): assert x['digest']=='sha256:'+sha
+              a[x['name']]={'id':x['id'],'bytes':x['size'],'sha256':sha,'url':x['browser_download_url']}
+          proof={'release_id':r['id'],'release_url':r['html_url'],'tag':r['tag_name'],'published_at':r['published_at'],'commit':os.environ['EXPECTED_MAIN'],'tree':os.environ['EXPECTED_TREE'],'source_run':int(os.environ['SOURCE_RUN']),'legacy_run':int(os.environ['LEGACY_RUN']),'radio_run':int(os.environ['RADIO_RUN']),'assets':a}
+          (root/'final-proof/published.json').write_text(json.dumps(proof,indent=2,sort_keys=True)+'\n')
+          print('Publication verified:',r['html_url'])
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: unitoolkit-v1.2.0-publication-proof
+          path: ${{ runner.temp }}/final-proof/published.json
+          if-no-files-found: error
