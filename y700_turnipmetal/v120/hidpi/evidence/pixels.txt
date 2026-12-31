@@ -1,0 +1,1 @@
+PASS FC8 staged framebuffer: 17 scenarios; 15,667,200 exact pixels; 15667264 observations
