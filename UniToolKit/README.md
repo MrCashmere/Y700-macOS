@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: LicenseRef-MITNC-1.1 -->
 # UniToolKit · TB322FC 传感器参数采集与打包工具
 
-**UniToolKit v0.17.2** 适用于联想拯救者 Y700 第四代（TB322FC / SM8750）。工具提供 Windows、macOS 和 Linux 的本地采集与归档入口。本工具的源码归档可在主机离线核验。这不构成设备采集验证；实机启动、更新、回退和首装均待验收。请勿依据预检结果或随附工具直接安装。
+**UniToolKit v0.17.2** 适用于联想拯救者 Y700 第四代（TB322FC / SM8750）。工具提供 Windows、macOS 和 Linux 的本地采集与归档入口。源码归档提供主机离线核验与只读候选报告；设备操作属于独立的机型匹配、授权输入、完整备份和确认流程。请勿依据预检结果直接安装。
 
 **只含源码与脚本。** 发布归档不包含 Apple 系统镜像、联想/高通固件、本机传感器参数或任何构建产物；这些内容只在本机生成和使用，请遵守随附的 `NOTICE` 与仓库中 `y700_build/README.md` 的分发限制。
 
@@ -23,16 +23,17 @@ py -3 -B -m unitoolkit --help
 
 需要 Python 3.11+，仅用标准库。版本命令应输出 `UniToolKit 0.17.2`。需要重新打包工具本身时见[发布归档](#4-打包-unitoolkit-发布归档)。
 
-### 区分默认源码、TM110 分支与历史打包版本（只读）
+### 区分默认源码、TM110/TM120 与历史打包版本（只读）
 
 工具自身版本为 **0.17.2**；只读 `candidate-status` 默认显示 **TM100 1.0.1 实验性源码候选**，显式 `--version 0.17.1` 显示历史候选。既有打包匹配与候选预检仍为 **0.17.1 / TM03**。
-本分支额外支持显式查询 **1.1.0 / TM110**。它是基于 1.0.1 的部分源码适配，**不是新安装包**；不更改默认源码或打包版本。可运行：
+支持显式查询 **1.1.0 / TM110** 和 **1.2.0 / TM120** 的独立源码状态，不更改默认源码或既有打包版本。可运行：
 
 ```sh
 python3 -B -m unitoolkit candidate-status --version 1.1.0 --json
+python3 -B -m unitoolkit candidate-status --version 1.2.0 --json
 ```
 
-这会返回 `candidate_kind=partial-experimental-source`、`integration_status=partial`、`installable_package=false`。命令只说明分支范围，不运行测试，也不读取设备。1.1.0 不接受 `--display-report`：1.0.x 的测试记录不能为本分支背书。实际执行记录和限制见[分支适配说明](https://github.com/MrCashmere/Y700-macOS/blob/main/y700_turnipmetal/v110/README.md)。
+这会返回 `candidate_kind=partial-experimental-source`、`integration_status=partial`、`installable_package=false`。命令只说明分支范围，不运行测试，也不读取设备。TM110/TM120 不接受 `--display-report`：1.0.x 的测试记录不能为本分支背书。实际主机回放见 [TM110](https://github.com/MrCashmere/Y700-macOS/blob/main/y700_turnipmetal/v110/README.md) 与 [TM120](https://github.com/MrCashmere/Y700-macOS/blob/main/y700_turnipmetal/v120/evidence/integrated-20261231/REPORT.zh-CN.md)。
 
 **先看手里的工具来自哪里。** [已发布的 v0.17.1 ZIP](https://github.com/MrCashmere/Y700-macOS/releases/tag/v0.17.1)（提交 `7fd1e81`）没有 `candidate-status`。主线提交 `f80aa81` 已含该命令，但当时仍自报 0.17.1。此分支的工具改报 **0.17.2**，包名与旧版不同；旧归档不替换、不改名。
 

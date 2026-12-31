@@ -2,13 +2,14 @@
 name: FC 1.2 source and 500 host cases
 on:
   push:
-    branches: [astra/turnipmetal-1.2.0-integration-20261231]
+    branches: [main, astra/turnipmetal-1.2.0-integration-20261231]
     paths-ignore: ['y700_turnipmetal/v120/evidence/**', 'y700_turnipmetal/v120/AUDIT_1010.zh-CN.md']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   full:
+    if: github.repository == 'MrCashmere/Y700-macOS' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/astra/turnipmetal-1.2.0-integration-20261231')
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     steps:

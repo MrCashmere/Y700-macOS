@@ -37,58 +37,42 @@ def _release_notes(version: str, tag: str | None, digest: str, archive: str) -> 
     tag_line = f"- 标签：`{tag}`\n" if tag else ""
     return f"""## UniToolKit {version}
 
-{tag_line}- 归档文件：`{archive}`
-- SHA-256：`{digest}`
+{tag_line}- 归档：{archive}
+- SHA-256：{digest}
 
-UniToolKit 是 TB322FC（Lenovo Legion Y700 Gen 4，SM8750）的本地工具箱，仅包含源码与脚本，
-**不包含** Apple 系统镜像、联想/高通固件、本机传感器参数或构建产物。
-新增代码按 MIT + No Capture License (MITNC-1.1) 提供，全文见包内
-`LICENSES/LicenseRef-MITNC-1.1.txt`；引用的既有生成器保持原许可。
-### 三个版本，不是同一份交付物
+TB322FC（Lenovo Legion Y700 Gen 4 / SM8750）工具源码、测试、文档与许可独立发布。
+支持只读候选状态、离线 ZIP/版本/双层摘要检查，以及现有输入匹配的本地归档。
+工具 {version}；默认源码 TM100 {PROJECT_SOURCE_VERSION}；打包匹配保持 {DEFAULT_PACKAGE_VERSION} / TM03。
+显式候选查询支持 TM110 1.1.0 与 TM120 1.2.0。
 
-| 对象 | 版本 | 范围 |
-| --- | --- | --- |
-| UniToolKit 工具 | {version} | 本 ZIP、测试、文档、许可及只读候选报告命令 |
-| 既有打包匹配版本 | {DEFAULT_PACKAGE_VERSION} / TM03 | 与旧版相同的默认版本匹配；未发布系统包 |
-| 默认 TM100 实验源码 | {PROJECT_SOURCE_VERSION} | `candidate-status` 默认显示；显式 `--version 0.17.1` 查看历史候选；不用于安装 |
+### 只读使用
 
-旧版 v0.17.1 的工具 ZIP 不含 candidate-status；核验原始归档时须显式指定
-`verify-release ... --version 0.17.1`。本版既不替换旧归档，也不改变设备驱动。
-本 ZIP 的验证是主机源码与归档验证，不等同于全项目 CI、目标链接或真机验证。
+Python 3.11+，采用标准库。先从可信发布记录取得独立 SHA-256，
+在可信工具副本里核对归档及同目录的 .zip.sha256 和 SHA256SUMS：
 
-### 快速开始
+    python3 -B -m unitoolkit verify-release {archive} --expected-sha256 "$EXPECTED_SHA256"
 
-先核对下方的摘要和清单。已有可信工具副本时，在其目录中运行
-`python3 -B -m unitoolkit verify-release {archive} --expected-sha256 "$EXPECTED_SHA256"`。
-请从可信发布记录独立取得预期摘要，并将归档和两个外部校验文件放在同一目录。
+解压后进入 UniToolKit 目录：
 
-```sh
-unzip {archive}
-cd UniToolKit
-python3 -B -m unitoolkit --version
-python3 -B -m unitoolkit --help
-```
+    python3 -B -m unitoolkit --version
+    python3 -B -m unitoolkit candidate-status --version 1.2.0 --json
 
-工具版本为 {version}。`pack ota`、`pack full` 和 `pack all` 默认要求候选为 {DEFAULT_PACKAGE_VERSION}（不是工具版本）。
-历史候选须显式传入匹配的 `--version 0.17.0`、`--version 0.15.0` 或 `--version 0.14.9`。打包不会修改 BOOT.BIN。
-本版只完成主机验证。实机启动、更新、回退与首装均待验收，请勿依据预检结果直接安装。
+Windows PowerShell 可使用 py -3 与 Get-FileHash -Algorithm SHA256。
+候选状态只报告源码/版本匹配。归档只含工具源码，
+不包含 Apple 系统镜像、联想/高通固件、本机传感器参数或构建产物。
 
-要复验这四个文件，请从相同提交的仓库根目录运行
-`python3 -B y700_ci/test_toolkit_archive.py ../release-unitoolkit/{version}`，按实际交付目录调整路径并使用打包时的环境。
-若发布说明列有标签，还需加上 `--tag` 和原标签。单独解压 ZIP 运行测试会缺少两份仓库参考程序。
-完整复验会提供这两份参考程序并拒绝任何测试跳过。
+### 验收与安全条件
 
-需要 Python 3.11+（仅标准库）。ADB 路径需要 `adb`；Fastboot -> 9008 路径需要 `fastboot`、`qdl`（v2.9+）
-与本地原厂 Firehose 维护程序；解析 `vendor.img` 还需要 7-Zip。详见包内 `README.md`。
+从同提交完整仓库运行：
 
-### 校验
+    python3 -B UniToolKit/test_unitoolkit.py
+    python3 -B y700_ci/test_toolkit_archive.py ../release-unitoolkit/{version}
 
-```sh
-shasum -a 256 -c SHA256SUMS     # macOS
-sha256sum -c SHA256SUMS         # Linux
-```
-
-Windows PowerShell：`Get-FileHash UniToolKit-*.zip -Algorithm SHA256`，与 `.zip.sha256` 比对。
+指定标签构建时，复验也传相同 --tag。完整归档复验比对两份仓库参考实现、版本、
+文件内容、目录清单、四份发布文件及独立重打包的字节；历史工具归档使用其对应版本。
+实机操作属于独立的原厂授权、机型/输入匹配、完整备份及确认流程；全量安装清空数据。
+工具打包入口继续要求原版本匹配，并保留摘要核对及保护。详见包内 README.md 与 NOTICE。
+独立新增代码沿用 MITNC-1.1，既有引用实现沿用原许可。
 """
 
 

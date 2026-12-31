@@ -2,7 +2,7 @@
 name: FC 1.2 Bluetooth source gate
 on:
   push:
-    branches: [astra/turnipmetal-1.2.0-integration-20261231]
+    branches: [main, astra/turnipmetal-1.2.0-integration-20261231]
     paths:
       - 'y700_turnipmetal/v120/radio/**'
       - 'y700_turnipmetal/v120/run.py'
@@ -16,7 +16,7 @@ permissions:
   contents: read
 jobs:
   host-radio:
-    if: github.repository == 'MrCashmere/Y700-macOS' && github.ref == 'refs/heads/astra/turnipmetal-1.2.0-integration-20261231'
+    if: github.repository == 'MrCashmere/Y700-macOS' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/astra/turnipmetal-1.2.0-integration-20261231')
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
