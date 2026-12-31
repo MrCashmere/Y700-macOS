@@ -1,0 +1,1416 @@
+{
+  "count": 200,
+  "first": 311,
+  "hardware": "NOT RUN",
+  "host": "x86_64",
+  "last": 510,
+  "release": "NONE",
+  "rows": [
+    {
+      "id": 311,
+      "receipt": "rows/R311.json",
+      "sha256": "48b564ee8d2dab338537df82c466542af5e51e6990d923774a3040c453e865c2",
+      "status": "PASS",
+      "title": "Both observed outer exits discard cleanup status; each retains a different unpaid rail in the isolated replay"
+    },
+    {
+      "id": 312,
+      "receipt": "rows/R312.json",
+      "sha256": "056f0f6c298ffb0a86cff2320e0e9ec798af17e40344c1488e22d3abfabf198d",
+      "status": "PASS",
+      "title": "Successful close does not arm callback and duplicate close is idempotent"
+    },
+    {
+      "id": 313,
+      "receipt": "rows/R313.json",
+      "sha256": "2b6dc37f285aa220ac3aa0ac19d26ecae2b75ffb66cf7fc1ed584ddecd3c33c7",
+      "status": "PASS",
+      "title": "Unrelated event cannot consume the pending owner budget; matching follow-up can"
+    },
+    {
+      "id": 314,
+      "receipt": "rows/R314.json",
+      "sha256": "a67eebb7b8473f45d561c5e2741603b7f116d85daa81d615b1f4a51cbb9147df",
+      "status": "PASS",
+      "title": "Notifications before close and replayed close cannot steal the single deferred attempt"
+    },
+    {
+      "id": 315,
+      "receipt": "rows/R315.json",
+      "sha256": "1a089e0f56e296d05c87dfdc93d02e7ff9dc4be110172a60ee09307f37f4fd73",
+      "status": "PASS",
+      "title": "Retry returning partial progress retains one owner and truthfully reports exhaustion"
+    },
+    {
+      "id": 316,
+      "receipt": "rows/R316.json",
+      "sha256": "f92d70b1f0ec87a7b0770ce76c5e70582ba0d96c353506119aab5097264ea8c7",
+      "status": "PASS",
+      "title": "Persistent failure under an event burst has exactly two observable dispositions and no spin"
+    },
+    {
+      "id": 317,
+      "receipt": "rows/R317.json",
+      "sha256": "37735f5a24f4fe5efa4524db8a0b0fb395abcae323053b8c4916acd2919bb50d",
+      "status": "PASS",
+      "title": "Late transport recovery after retry exhaustion is not silently advertised as successful"
+    },
+    {
+      "id": 318,
+      "receipt": "rows/R318.json",
+      "sha256": "af14e9f117e6eacbc5ca4e5b1a0d45eb39a8d266af52fb472bc11cf10649ab7c",
+      "status": "PASS",
+      "title": "A stale deferred callback would withdraw the new episode; modeled ownership generation prevents both withdrawals"
+    },
+    {
+      "id": 319,
+      "receipt": "rows/R319.json",
+      "sha256": "58cfa2f215aa783a06efa8db81f8903c84ea8ea1bd6733b0994d6020f4daa954",
+      "status": "PASS",
+      "title": "Relative captures beginning at tick zero keep both intervals (paired immutable pre-fix control)"
+    },
+    {
+      "id": 320,
+      "receipt": "rows/R320.json",
+      "sha256": "0ff0e02f7a314100511fefa805134c6355ad85bdbf0c47eeb78d46cd432de0ed",
+      "status": "PASS",
+      "title": "High absolute tick origin preserves small inter-frame differences"
+    },
+    {
+      "id": 321,
+      "receipt": "rows/R321.json",
+      "sha256": "8f2a6d1dc76b16068095ccd0fa1c29b00d677785848d70adea7c12c11dbbb9db",
+      "status": "PASS",
+      "title": "Simultaneous copy and flip remain two shown events and one zero interval"
+    },
+    {
+      "id": 322,
+      "receipt": "rows/R322.json",
+      "sha256": "720908827f4c497848e6fdf4081af053367ebd30be5a8004f944abc77153810c",
+      "status": "PASS",
+      "title": "Exactly two refresh periods is not long; the adjacent greater duration is"
+    },
+    {
+      "id": 323,
+      "receipt": "rows/R323.json",
+      "sha256": "3f7b72107378eb97e9a7c7a9856762e2d7275e87914b9e045004b4223de7ff4c",
+      "status": "PASS",
+      "title": "Frame distribution reports lower-order empirical quantiles and the independent mean"
+    },
+    {
+      "id": 324,
+      "receipt": "rows/R324.json",
+      "sha256": "f3c9f7938eaa15c242f4f05fa321ebeed572a91d6bde2bc3f16a4f0aff24440a",
+      "status": "PASS",
+      "title": "Mixed vote and measured frequency samples use different busy and frequency denominators"
+    },
+    {
+      "id": 325,
+      "receipt": "rows/R325.json",
+      "sha256": "c97b290c8f6679f098842b0a8b0a1091fed3ba535011a546ed92e0446ed4e4cf",
+      "status": "PASS",
+      "title": "A vote-only capture reports no measured GPU utilization but retains a requested clock"
+    },
+    {
+      "id": 326,
+      "receipt": "rows/R326.json",
+      "sha256": "a9119c5b646c7ae0270d4b50d27535abf45c77cb4cbb4c80a9cf78d76a156222",
+      "status": "PASS",
+      "title": "Reused swap ID attributes submit latency to the nearest preceding submission"
+    },
+    {
+      "id": 327,
+      "receipt": "rows/R327.json",
+      "sha256": "17bd086c787c7d5c8cd32237f12d86155f5280e31bac8e12da68a0f41eb62008",
+      "status": "PASS",
+      "title": "When 65 submit IDs cross the 64-slot cache, the oldest is not misattributed to the next"
+    },
+    {
+      "id": 328,
+      "receipt": "rows/R328.json",
+      "sha256": "10419c10c6418b256f4d5d4eae062bda38c33d6b083712a55291e1b4f020e18c",
+      "status": "PASS",
+      "title": "Evicted content still counts as shown but contributes no invented program latency"
+    },
+    {
+      "id": 329,
+      "receipt": "rows/R329.json",
+      "sha256": "16ea448c273be473d6bf168e0c7463cfec8e947e9752291501cdfba3bd9548fe",
+      "status": "PASS",
+      "title": "Duplicate completion does not shift the first fence-ready timestamp"
+    },
+    {
+      "id": 330,
+      "receipt": "rows/R330.json",
+      "sha256": "8abcf091e760e5ad7a824c27e7454cc5fa0d57f115ef4866fad4d3f4710c491f",
+      "status": "PASS",
+      "title": "Completed unlatched call contributes flip call time, not hardware latch microseconds"
+    },
+    {
+      "id": 331,
+      "receipt": "rows/R331.json",
+      "sha256": "6c6226cf447d26a9996bef2d239e09776672502f38d758ed4db94ca70dd41e92",
+      "status": "PASS",
+      "title": "Interleaved content generations retain their own fence-to-flip intervals"
+    },
+    {
+      "id": 332,
+      "receipt": "rows/R332.json",
+      "sha256": "8ae959c1c2bf3ac40c5522313da389a70c4589d1707bf0873e8d931c76800c29",
+      "status": "PASS",
+      "title": "A shown event without any preceding submission does not borrow the next one"
+    },
+    {
+      "id": 333,
+      "receipt": "rows/R333.json",
+      "sha256": "9213adb254915f9c46846dbb46c62b990d929a7c2a5c8a366cfe68ee237935d9",
+      "status": "PASS",
+      "title": "First-shown search excludes matching-tick events and preserves the earliest later submit"
+    },
+    {
+      "id": 334,
+      "receipt": "rows/R334.json",
+      "sha256": "6e3c8f569b9037c0233c65f0e01b4b820d064f2fc167a99ee6369bc7eb0981a9",
+      "status": "PASS",
+      "title": "Wrapped capture omits empty slots then time-orders surviving samples"
+    },
+    {
+      "id": 335,
+      "receipt": "rows/R335.json",
+      "sha256": "83ffca9a4dcfa508f2d495b9763e324d5652cf411f105b074c57a37de03344c8",
+      "status": "PASS",
+      "title": "Exactly full first lap and partial lap differ from a wrap; unwritten tail ignored"
+    },
+    {
+      "id": 336,
+      "receipt": "rows/R336.json",
+      "sha256": "998a12dc7f7f233427afbdb03f6ce765f2948502b031ad1906c60a889fe66b1b",
+      "status": "PASS",
+      "title": "Recycled GPU fence excludes old retire and measures the newest preceding same-ID submit"
+    },
+    {
+      "id": 337,
+      "receipt": "rows/R337.json",
+      "sha256": "f373f5682848ada42a59775209fa01a244073d8618b641ee971c464a04527a18",
+      "status": "PASS",
+      "title": "Retire lower endpoint is exclusive; an unrelated completed range cannot fabricate frame time"
+    },
+    {
+      "id": 338,
+      "receipt": "rows/R338.json",
+      "sha256": "2a403115ac9f0b9b25c4addcf1e433147126dec4001d02b7a61159db137ae86d",
+      "status": "PASS",
+      "title": "Multi-fence retirement reports render time but withholds unverifiable overlap/tail decomposition"
+    },
+    {
+      "id": 339,
+      "receipt": "rows/R339.json",
+      "sha256": "38599667d96972d5d544f7a2c8edd43bf9e066f4a0ed950cdb1476bd1f4f14b7",
+      "status": "PASS",
+      "title": "USB/BLE two-keyboard removal respects manual OSK until last keyboard goes"
+    },
+    {
+      "id": 340,
+      "receipt": "rows/R340.json",
+      "sha256": "9b83438923f1d1c719ff0147b2912c787dd6c5506d0508f6dd2018855a507cfe",
+      "status": "PASS",
+      "title": "Composite consumer, mouse, digitizer and virtual inventory cannot mask real USB removal"
+    },
+    {
+      "id": 341,
+      "receipt": "rows/R341.json",
+      "sha256": "128acb0416f3fd4d184956c6d921e9f5e8dec848a08a21fc115d663988a150e3",
+      "status": "PASS",
+      "title": "Cover serial HID lingers during Bluetooth reconnect; only actual coverage counts"
+    },
+    {
+      "id": 342,
+      "receipt": "rows/R342.json",
+      "sha256": "b340a463da42e5c777daa3f4d43d3966853ace56e3b369fa89a96afb1eaf54ad",
+      "status": "PASS",
+      "title": "Matching only one cover ID does not exclude unrelated physical Serial keyboards"
+    },
+    {
+      "id": 343,
+      "receipt": "rows/R343.json",
+      "sha256": "b899f33a1d5c2d50409c5b23513b56859dfafe22b311b4cc8a773c21aa155609",
+      "status": "PASS",
+      "title": "Unknown transport with keyboard primary usage still counts, missing primary usage does not"
+    },
+    {
+      "id": 344,
+      "receipt": "rows/R344.json",
+      "sha256": "25cabd348642531aaf1d8b124feec14112a8870646b4cae066459c804685ede2",
+      "status": "PASS",
+      "title": "Last physical keyboard leaves during Switch Control; disabling it reconciles missing OSK"
+    },
+    {
+      "id": 345,
+      "receipt": "rows/R345.json",
+      "sha256": "9bbce13b00400800639afc6211a15ef7dc741ec33739f5b162422366e619e99e",
+      "status": "PASS",
+      "title": "Switch Control absorbs keyboard arrival; disabling it does not hide a manually visible OSK"
+    },
+    {
+      "id": 346,
+      "receipt": "rows/R346.json",
+      "sha256": "4c2d3d4610c36f015ab580d98a33ce957a865fbf4910b5e0a75232ddddbce43b",
+      "status": "PASS",
+      "title": "Switch Control can interrupt a pending auto-show; retry resumes only when it releases control"
+    },
+    {
+      "id": 347,
+      "receipt": "rows/R347.json",
+      "sha256": "8d77bf515c5e553f123d4fc502d7c78e1d1a18f04fd0d16f0cb072eb1cca3df3",
+      "status": "PASS",
+      "title": "If requested hide has not reached the observed OSK, unchanged inventory must preserve manual ownership"
+    },
+    {
+      "id": 348,
+      "receipt": "rows/R348.json",
+      "sha256": "053e93620b44a0948df25fb68aa82e24c0b86d3ef0e194faa693e1a898811add",
+      "status": "PASS",
+      "title": "Coalesced cover-to-USB handoff versus a real gap; only the observed disappearance generates show"
+    },
+    {
+      "id": 349,
+      "receipt": "rows/R349.json",
+      "sha256": "ce030bab53bef4c85a5eb81c9da1d070b5f7a8149cf646d65ce1dfc9669542d7",
+      "status": "PASS",
+      "title": "Already-open removal and already-hidden arrival are idempotent despite changing reason"
+    },
+    {
+      "id": 350,
+      "receipt": "rows/R350.json",
+      "sha256": "e25678ae219949b8dbcba01475f3e6c712c5261df8eba1743e305b687f5fa3b2",
+      "status": "PASS",
+      "title": "Two independent policy objects retain different histories; reset one does not perturb the other"
+    },
+    {
+      "id": 351,
+      "receipt": "rows/R351.json",
+      "sha256": "8eb49e734ba97f3e3409e345b846ba66341feb2f0bb5c6a79896ce54051df6ca",
+      "status": "PASS",
+      "title": "背光读取亮度11位：低位中保留位不串入码值"
+    },
+    {
+      "id": 352,
+      "receipt": "rows/R352.json",
+      "sha256": "0f562d85d8eadee847fa3894c46d1a1024028373cea51548beb3b15c9a7786af",
+      "status": "PASS",
+      "title": "第二灯初读失败时不写总线，保持调用方已有快照"
+    },
+    {
+      "id": 353,
+      "receipt": "rows/R353.json",
+      "sha256": "0833a15fb2a4e95cb8988b67ae89714dd2c3c9d1088ce879ab28fa6dd7424786",
+      "status": "PASS",
+      "title": "双灯初态不对称，仅为熄灭的一侧补齐设置/延时/使能"
+    },
+    {
+      "id": 354,
+      "receipt": "rows/R354.json",
+      "sha256": "2ca12fb8aab226b57a549d06b1e416a1437fbc251a6e0d80ad84c0539fef5461",
+      "status": "PASS",
+      "title": "双灯已开启时改变到满量程亮度仅改亮度字段"
+    },
+    {
+      "id": 355,
+      "receipt": "rows/R355.json",
+      "sha256": "03a1f178eef8b6d2d80390440a49867f32949eb0253c45e1bb0c904738ddf5d2",
+      "status": "PASS",
+      "title": "单侧旧码不同，仅更新该侧亮度，不重复点亮同码灯"
+    },
+    {
+      "id": 356,
+      "receipt": "rows/R356.json",
+      "sha256": "5fbe2fa3e8171bd0e96a4dd459ec6a436668ccc9b8150b743d1d0b479ec10da9",
+      "status": "PASS",
+      "title": "控制已关闭但亮度及sink残留，清零且无无谓等待"
+    },
+    {
+      "id": 357,
+      "receipt": "rows/R357.json",
+      "sha256": "a012768cbd24fae1d288a60435f97364ac131ffadc898c4872b8a3575df4895e",
+      "status": "PASS",
+      "title": "双灯非同步关闭：仅关活动侧，等待后清两侧亮度/sink"
+    },
+    {
+      "id": 358,
+      "receipt": "rows/R358.json",
+      "sha256": "eeb3c4c0377d8174c9b4c4b1922750ef0648792b2dbfbbf75360fd9d9791978a",
+      "status": "PASS",
+      "title": "全灭→最小非零码，完整两侧设置及延迟，再启用"
+    },
+    {
+      "id": 359,
+      "receipt": "rows/R359.json",
+      "sha256": "58f765064e6b38d98388c87d3c83bcb84c284067365d3a8716fd54ef9eeb6a7d",
+      "status": "PASS",
+      "title": "已亮同码且两侧有效sink不同：零写入并保持原sink"
+    },
+    {
+      "id": 360,
+      "receipt": "rows/R360.json",
+      "sha256": "5cad61f29712be2e253af77e521a74022f6e1c196518e869a09e66a821a477d0",
+      "status": "PASS",
+      "title": "模拟成功应答但未保留亮度写入：读回确认拒绝"
+    },
+    {
+      "id": 361,
+      "receipt": "rows/R361.json",
+      "sha256": "fe6cf37dbaa6b5f405dd6a47703b4b3239c3a289f2f70751961c2bf5b524fce7",
+      "status": "PASS",
+      "title": "模拟起始设置失败：本阶段双侧均尝试，后续亮度及使能不发"
+    },
+    {
+      "id": 362,
+      "receipt": "rows/R362.json",
+      "sha256": "53ad00d51f9ee1b1c1847c53354b228eef20c004607ed708a06e6d770e563c01",
+      "status": "PASS",
+      "title": "模拟亮度低位写失败：不发高位/使能"
+    },
+    {
+      "id": 363,
+      "receipt": "rows/R363.json",
+      "sha256": "3e55bbd45c38365de19bf0cb9f00919914399c93877a82994c9c19913cae79b9",
+      "status": "PASS",
+      "title": "模拟一侧使能写失败：仍尝试另一侧，读回保留两侧实态"
+    },
+    {
+      "id": 364,
+      "receipt": "rows/R364.json",
+      "sha256": "3bfa6c63cc412db2cc0b17d07c7443401759d0c0be80e98b7e2dfe0a0cef330e",
+      "status": "PASS",
+      "title": "模拟一侧sink清理失败：另一侧仍清，整体不可报关灯成功"
+    },
+    {
+      "id": 365,
+      "receipt": "rows/R365.json",
+      "sha256": "8874ecbd37e62949c1d6c153163a0abcdc30fc59833f8be1efe6d8c0239ab84e",
+      "status": "PASS",
+      "title": "就绪/唤醒/显示开关/非零码组合完整真值表"
+    },
+    {
+      "id": 366,
+      "receipt": "rows/R366.json",
+      "sha256": "0b79c29d95099adb042157f58f6205eb43b298f19b6834ac00899d08ea0ff5b3",
+      "status": "PASS",
+      "title": "亮度与开关请求的强制同步、同态与待决/失败回执组合"
+    },
+    {
+      "id": 367,
+      "receipt": "rows/R367.json",
+      "sha256": "75ea2ebe95f72ed0a50e0aadec24ad57c8877a6b49555a5bd6739577d0ce1a14",
+      "status": "PASS",
+      "title": "尚未就绪的同步入口不触碰模拟总线或完成回调"
+    },
+    {
+      "id": 368,
+      "receipt": "rows/R368.json",
+      "sha256": "39eceae0edace8dd5dec994f94df4119e7193ae4d80f2d8f221e4ebe19d36c66",
+      "status": "PASS",
+      "title": "持续读取失败时maxRetries限定尝试数及单次完成回执"
+    },
+    {
+      "id": 369,
+      "receipt": "rows/R369.json",
+      "sha256": "081f69b7be887e410a2426bcaebf651589924a4581fddbed725f37e416d4eddd",
+      "status": "PASS",
+      "title": "初读失败时新序号抢占旧亮度请求，停止旧重试并同步新关灯请求"
+    },
+    {
+      "id": 370,
+      "receipt": "rows/R370.json",
+      "sha256": "412c229b27541b494e22ddb00ec9cff0b468cb51ec684303026a90c292c0685f",
+      "status": "PASS",
+      "title": "读取失败后就绪条件被撤销，返回失败且不继续点亮"
+    },
+    {
+      "id": 371,
+      "receipt": "rows/R371.json",
+      "sha256": "1e36bf78497e9f1a36c2245f8dd6e1c3623d5bee2e5f92b441f659bdbfcc7ed3",
+      "status": "PASS",
+      "title": "睡眠日志按读回可靠性与双灯状态报告，截断不越过相邻哨兵"
+    },
+    {
+      "id": 372,
+      "receipt": "rows/R372.json",
+      "sha256": "a8b1f99deb76e84b3b2e20de1439b4f53887d2c66dc4ce4df8765ccbbbfe4fd8",
+      "status": "PASS",
+      "title": "面板无待决任务时非阻塞begin不改输出、同态请求不入队"
+    },
+    {
+      "id": 373,
+      "receipt": "rows/R373.json",
+      "sha256": "9cf3067c5c5f11c636fc880c61325bd93f5e85388680e90a29a85c6996acdb98",
+      "status": "PASS",
+      "title": "显示任务开始前快速关/开/关请求：合并至最终期望且仅消费一次"
+    },
+    {
+      "id": 374,
+      "receipt": "rows/R374.json",
+      "sha256": "f6e08296548f796fb7751ebfaadbc4781fe243fb60d7263323fcb05f811f4437",
+      "status": "PASS",
+      "title": "唤醒途中到达新关屏：旧完成不得许可呈现，随后关屏完成"
+    },
+    {
+      "id": 375,
+      "receipt": "rows/R375.json",
+      "sha256": "69f3887eb4805016ea4f3f3196e8d28bd7fdc2e6a2dd72bd4040452b8ab05a01",
+      "status": "PASS",
+      "title": "关屏途中到达新唤醒：旧完成不得放行，真正唤醒之后才呈现"
+    },
+    {
+      "id": 376,
+      "receipt": "rows/R376.json",
+      "sha256": "fe697b4d323b34f5126b2d397466e88a5781e2b4342011d63255800f66b6ab44",
+      "status": "PASS",
+      "title": "唤醒途中关/开反转，最终期望同为开仍保留新任务及完成所有权"
+    },
+    {
+      "id": 377,
+      "receipt": "rows/R377.json",
+      "sha256": "7435237a8f489333db5a6cd9e7acc6e420f409a742a25e5d969ddaf3c65b40c8",
+      "status": "PASS",
+      "title": "GPU fence状态与调用结果优先级全组合、原始序号/截止时间只传一次"
+    },
+    {
+      "id": 378,
+      "receipt": "rows/R378.json",
+      "sha256": "9c5432a23e69f0c8f703752374560d6022decd3ddd40f1efd365addca00d2038",
+      "status": "PASS",
+      "title": "GPU dispatch返回成功但未填写status，不得将该帧误报retired"
+    },
+    {
+      "id": 379,
+      "receipt": "rows/R379.json",
+      "sha256": "d61a5037b494738d045510310d15bf6ca7204fc3901f2c3e77e8f8a86eb011ab",
+      "status": "PASS",
+      "title": "物理点距FC原生与缩放几何、半点最近舍入、未知毫米宽度"
+    },
+    {
+      "id": 380,
+      "receipt": "rows/R380.json",
+      "sha256": "88a3ca057278e1f5383da392a09b47031b309b0765030b3d17c4a4f82018ed75",
+      "status": "PASS",
+      "title": "FrameInfo非顺序读取：实际五名称、count/mask、完整清尾与相邻哨兵"
+    },
+    {
+      "id": 381,
+      "receipt": "rows/R381.json",
+      "sha256": "4a0feb594db54075d8333edbd2bcb4f64612e6e3675cd5ffb1eed2b6407f236d",
+      "status": "PASS",
+      "title": "FrameInfo越界查询在前一成功之后仍清空旧键并公布错误路径元数据"
+    },
+    {
+      "id": 382,
+      "receipt": "rows/R382.json",
+      "sha256": "e653bc59c9a45320a88f49f7ebdca182c7cafd413ecd94bc544d06f045c2b27c",
+      "status": "PASS",
+      "title": "诊断BusyCounts四个宿主线程按原因原子递增、返回序号无丢失无重复"
+    },
+    {
+      "id": 383,
+      "receipt": "rows/R383.json",
+      "sha256": "3d1a20d18c0fa49492415b081736f7a88248a4c2e999ad364a29869fa458c8d2",
+      "status": "PASS",
+      "title": "实际cachePages检查整个非连续backing及掩码外位：不因早期失配提前结束"
+    },
+    {
+      "id": 384,
+      "receipt": "rows/R384.json",
+      "sha256": "69768f2cf5f3db52b8b793d38c88e27060648a488b72a0d620d542c26a53fc0f",
+      "status": "PASS",
+      "title": "cacheEligibility要求精确表面模式与全有效页属性；空backing不算可跳清理"
+    },
+    {
+      "id": 385,
+      "receipt": "rows/R385.json",
+      "sha256": "b3cf689894890f7390d8c0121ae47bf7fb3d6354843a4bd3f826187fc9c9bc39",
+      "status": "PASS",
+      "title": "CleanEpoch全组合：实际初始化位、原因、清理/复核/回退/屏障调用顺序"
+    },
+    {
+      "id": 386,
+      "receipt": "rows/R386.json",
+      "sha256": "306dbe681b9fbd63f5750a3933ba1d59eb85c73a7baf0a1a3ca901cfd3f5b1be",
+      "status": "PASS",
+      "title": "两个留存surface slot的cache epoch独立生命周期，失败及handoff不串槽"
+    },
+    {
+      "id": 387,
+      "receipt": "rows/R387.json",
+      "sha256": "d7004937a07aed5dbf5388ba4646c0f0b64c459dcbf2791fce5cb15290c16f82",
+      "status": "PASS",
+      "title": "真实cachePages全清理后重新检查时页属性变化触发回退，恢复后重初始化"
+    },
+    {
+      "id": 388,
+      "receipt": "rows/R388.json",
+      "sha256": "9638f4022c28add94a64cf35cb8d0c5cdb46d841fc5efd9c1a13984f0452124b",
+      "status": "PASS",
+      "title": "清理回退拒绝仍保留原失败原因，后续回退成功仅清当前范围"
+    },
+    {
+      "id": 389,
+      "receipt": "rows/R389.json",
+      "sha256": "0724428206f500710b1bb34dbd6b06a673348f9867136862d154b20cf88d2469",
+      "status": "PASS",
+      "title": "全backing清理失败但range成功绝不初始化，随后可重试全清理才复用"
+    },
+    {
+      "id": 390,
+      "receipt": "rows/R390.json",
+      "sha256": "c3155b97ea40a818f226c0d116fb2f342a93adf463d9a7549148af0fd0447e2f",
+      "status": "PASS",
+      "title": "帧间隔直方图饱和桶不污染总数/统计，累计时长饱和后仍接纳新桶"
+    },
+    {
+      "id": 391,
+      "receipt": "rows/R391.json",
+      "sha256": "5d754c62dec024729faef834f173cc586132547f25af4ce2c06240a89fb1bae7",
+      "status": "PASS",
+      "title": "音频控制通知完整64字节用户ABI映射（Mach头为现有模型）"
+    },
+    {
+      "id": 392,
+      "receipt": "rows/R392.json",
+      "sha256": "26497e4c32013bf72cc89c115077418d8dd4066af3b5b6b1794dbdec5b082ede",
+      "status": "PASS",
+      "title": "麦克风与扬声器路由控件共存、命名及选择器顺序（集合模型）"
+    },
+    {
+      "id": 393,
+      "receipt": "rows/R393.json",
+      "sha256": "d65c1f22f66b57a4170f887c87eb2ccd2aa74a219f6dc78df40df8c8f6decc53",
+      "status": "PASS",
+      "title": "音源控件八种逐点分配失败，无半成品、旧条目仍在（集合模型）"
+    },
+    {
+      "id": 394,
+      "receipt": "rows/R394.json",
+      "sha256": "0fa47801a145249579b286f2714d6f5a172a11e97ef87c7116b52c7131788836",
+      "status": "PASS",
+      "title": "音源控件每种逐点插入失败不发布半成品（集合模型）"
+    },
+    {
+      "id": 395,
+      "receipt": "rows/R395.json",
+      "sha256": "aedccfff62082570851de1c32467e0c8a4a3cbe084f6f86eb7c6c5a432e05fe9",
+      "status": "PASS",
+      "title": "输入电平字典单声道和双声道坐标类型及范围层次（集合模型）"
+    },
+    {
+      "id": 396,
+      "receipt": "rows/R396.json",
+      "sha256": "63d01b79a7c9ff9bfde540a0c32ef94191ad5a66b05880af991ee9341112200c",
+      "status": "PASS",
+      "title": "输入和扬声器增益字典两种分配失败均回滚且不变更原属性（集合模型）"
+    },
+    {
+      "id": 397,
+      "receipt": "rows/R397.json",
+      "sha256": "1bef0ef4d762c25c7aba328bf67b6a39798996cb981c50eb99ce3ea97d7e2118",
+      "status": "PASS",
+      "title": "5/10ms音频运行批次切换，HAL模数和延迟合同不变"
+    },
+    {
+      "id": 398,
+      "receipt": "rows/R398.json",
+      "sha256": "953bedf57ea2b8402bf9c60b099575e43f60f328a4a7ad155e19bb89eaedf62a",
+      "status": "PASS",
+      "title": "输入输出独立曲线幅度与transfer字段保持不同（集合模型）"
+    },
+    {
+      "id": 399,
+      "receipt": "rows/R399.json",
+      "sha256": "1fced7bd954a97ecc50c1ee684afb073dbb93e05cafc9aba592a2bdbd6d250c5",
+      "status": "PASS",
+      "title": "合法声道映射包括八声道，未用槽与无效计数输出不变"
+    },
+    {
+      "id": 400,
+      "receipt": "rows/R400.json",
+      "sha256": "52bdf6565330a923327a3b0319d0ae9541c572dbc66112755461801dc38e5d32",
+      "status": "PASS",
+      "title": "播放PCM合成格式序列化实际采样率、量化位宽和声道布局；仅内存"
+    },
+    {
+      "id": 401,
+      "receipt": "rows/R401.json",
+      "sha256": "6ea24badef1cdc169c5623c56ac66b8d43489405a5adc15146ec283636b4c21f",
+      "status": "PASS",
+      "title": "自适应色彩校正矩阵每一行严格保持中性灰功率"
+    },
+    {
+      "id": 402,
+      "receipt": "rows/R402.json",
+      "sha256": "ed45fd3f25e2e05efb7eb53bab29599971955007854149420f0c19659e69de8a",
+      "status": "PASS",
+      "title": "高ISO噪声下六个交叉颜色校正系数的软化四分步及上限"
+    },
+    {
+      "id": 403,
+      "receipt": "rows/R403.json",
+      "sha256": "2352b27410f92cd1472e515de9b466763e8689c720b569d19b00123a654a5c04",
+      "status": "PASS",
+      "title": "低噪三乘三Bayer双线性对三条独立仿射颜色平面精确重建"
+    },
+    {
+      "id": 404,
+      "receipt": "rows/R404.json",
+      "sha256": "10571abce89bcb606f57388610b26a6df93fb214b6b260ad1af7d6dad4a296cc",
+      "status": "PASS",
+      "title": "五乘五MHC高质量去马赛克在不同色相及斜率保持中性仿射梯度"
+    },
+    {
+      "id": 405,
+      "receipt": "rows/R405.json",
+      "sha256": "1511d41ecd1c7d00196c902051ff34c7dffab46e73a19b3d7154fdb9e0be46dd",
+      "status": "PASS",
+      "title": "白平衡乘法独立通道以及进入色调曲线前高光饱和"
+    },
+    {
+      "id": 406,
+      "receipt": "rows/R406.json",
+      "sha256": "8af3cd7ee55f37c4c619de176b2a3e67bfe39bd188ce4b0fe5529380caa1c3a3",
+      "status": "PASS",
+      "title": "未校准灰场首次AWB初始化不依赖四种Bayer排列"
+    },
+    {
+      "id": 407,
+      "receipt": "rows/R407.json",
+      "sha256": "f042b17bedfe5d55ff1865d67f39d1c5446a80be25c13f3e6a37997b71e7e4dd",
+      "status": "PASS",
+      "title": "AWB场景变化连续30帧按独立几何递推收敛"
+    },
+    {
+      "id": 408,
+      "receipt": "rows/R408.json",
+      "sha256": "ef68d8a25ade3d24873aa963a6aa508eb3300844186345b8abad7980035520cb",
+      "status": "PASS",
+      "title": "暗场高模拟ISO数字增益上限2.15/3.00精确阈值"
+    },
+    {
+      "id": 409,
+      "receipt": "rows/R409.json",
+      "sha256": "abdb52b0028e5e9c3b08344d01ec27763c69bd70dc97ed5aa7ded57ef8b8bf3b",
+      "status": "PASS",
+      "title": "亮场降曝光数字增益保持0.85下限"
+    },
+    {
+      "id": 410,
+      "receipt": "rows/R410.json",
+      "sha256": "b5790c21d9bb1c598355f762e97c6e047bccd92a824b012df440742a940a0f30",
+      "status": "PASS",
+      "title": "BGRA部分条带渲染通道顺序、alpha及未请求区域隔离"
+    },
+    {
+      "id": 411,
+      "receipt": "rows/R411.json",
+      "sha256": "1ba1c7c53d8f089bb5898411fd6aeaacfe42448742b293439e8b804dec61512e",
+      "status": "PASS",
+      "title": "BT.709视频亮度黑白范围、灰阶色度及行padding隔离"
+    },
+    {
+      "id": 412,
+      "receipt": "rows/R412.json",
+      "sha256": "b496a76eae80da5f9560ca31707f3b8b13899311142c400b7be72acccafcdc18",
+      "status": "PASS",
+      "title": "13个位置边缘保持Sigma降噪的独立加权坐标和1LSB容差"
+    },
+    {
+      "id": 413,
+      "receipt": "rows/R413.json",
+      "sha256": "79839d0cbda476b050991c29048ba2fb9b54ea386d1194adb42a4a1a40c3f70f",
+      "status": "PASS",
+      "title": "编码负载使用固定配置帧率且队列大小保持峰值"
+    },
+    {
+      "id": 414,
+      "receipt": "rows/R414.json",
+      "sha256": "0a3897bb56b0537b1fd373e6658da4218c4c9b86845d712b9d672783c582454a",
+      "status": "PASS",
+      "title": "解码帧率滚动窗口过密钳480、稀疏钳30且峰值不丢失"
+    },
+    {
+      "id": 415,
+      "receipt": "rows/R415.json",
+      "sha256": "5163e9afb8655aa3c63ab12c03010aa1e8fab5075fc033a67623b396ab3c7330",
+      "status": "PASS",
+      "title": "视频stage1和stage2的VSP主导周期预算三倍关系"
+    },
+    {
+      "id": 416,
+      "receipt": "rows/R416.json",
+      "sha256": "359892977ff2fe11b0ae47ac3ac75eab8e90dce01dfa0c171b9430ce52346237",
+      "status": "PASS",
+      "title": "多会话负载非栈顺序移除仍保持引用、合计与空尾部"
+    },
+    {
+      "id": 417,
+      "receipt": "rows/R417.json",
+      "sha256": "8c1da742fcd533e80ff2f56017941becba5d7d8e772b50218a3ebd5a84dcffde",
+      "status": "PASS",
+      "title": "视频会话最后两序列耗尽后不再复用已关闭ID"
+    },
+    {
+      "id": 418,
+      "receipt": "rows/R418.json",
+      "sha256": "3ab3468a3875c635338af5f90188eb178a9379b04d4ed5b56cd88dc17440c0ae",
+      "status": "PASS",
+      "title": "无法确认清理的会话保留槽，不影响其他正常槽循环"
+    },
+    {
+      "id": 419,
+      "receipt": "rows/R419.json",
+      "sha256": "d4d3c8a573be91fadf4887d81401710f8aec982e3bd04f446d05cf37f8ce736a",
+      "status": "PASS",
+      "title": "同步视频正常提交、ACK和原始调用响应的唯一所有权"
+    },
+    {
+      "id": 420,
+      "receipt": "rows/R420.json",
+      "sha256": "44182077d408e6751bc45121bd188ff402e1136cbb78876fd506abab14e47390",
+      "status": "PASS",
+      "title": "同步视频应答精确7999/8000/8001ms时间边界和单次失败应答"
+    },
+    {
+      "id": 421,
+      "receipt": "rows/R421.json",
+      "sha256": "4ce0c39ba59647a4ff2fb2d253aafd5c090ef470a8fcfbadec2aefaf7da28702",
+      "status": "PASS",
+      "title": "同步视频完成发送失败不得伪造ACK或成功应答，错误仍能单次返回"
+    },
+    {
+      "id": 422,
+      "receipt": "rows/R422.json",
+      "sha256": "cb6d29f8cec15df0cf3d83c881b728eed1cda68d258936cee951f2de5f436f31",
+      "status": "PASS",
+      "title": "延迟异步请求的失败与主动无效化计划及真实发送结果联合"
+    },
+    {
+      "id": 423,
+      "receipt": "rows/R423.json",
+      "sha256": "fa0090f948c67f75c70d44cc47339a7d7b06a9c4f47d5bab488b847566d4c81e",
+      "status": "PASS",
+      "title": "Tile视频退出期每个非空记录必有一次回调，空槽无回调"
+    },
+    {
+      "id": 424,
+      "receipt": "rows/R424.json",
+      "sha256": "379275f4b8dc12d89851d3a3ba4e02b0f8461724cef1992c981e3d759efcb151",
+      "status": "PASS",
+      "title": "早槽复用不会使新同步提交越过更旧未发布请求"
+    },
+    {
+      "id": 425,
+      "receipt": "rows/R425.json",
+      "sha256": "71870bfa1a7166ceb661cfa379adc3c3e2ad320a420cb895a2b9b3613ac40f2a",
+      "status": "PASS",
+      "title": "连续普通帧输入槽选择公平且EBD归还对应token"
+    },
+    {
+      "id": 426,
+      "receipt": "rows/R426.json",
+      "sha256": "6262222fcf1b85e13ca66add77192657b0db03efafd7bc1cb699ee196c845b41",
+      "status": "PASS",
+      "title": "非显示视频图像完成不占RAW输出槽，下一显示图像正常复用"
+    },
+    {
+      "id": 427,
+      "receipt": "rows/R427.json",
+      "sha256": "3a6495582a5ca8b4811af683076ccdad3446cefa7f56c22ffd444297886055c5",
+      "status": "PASS",
+      "title": "视频缓冲布局16KiB对齐、4KiB活跃页面和隔离空隙（纯布局）"
+    },
+    {
+      "id": 428,
+      "receipt": "rows/R428.json",
+      "sha256": "ee2a33f3bf83ed0fbc0c8a805566f1017e5f1fc52c8cffd9d65c77a539967150",
+      "status": "PASS",
+      "title": "视频活跃像素遍历正确跳过Y/UV填充及平面间隙"
+    },
+    {
+      "id": 429,
+      "receipt": "rows/R429.json",
+      "sha256": "86f5f816b34a70dc452d8252443bca3857c43aa56d1b889113dca0737cca2b5a",
+      "status": "PASS",
+      "title": "四种视频解码编码矩形与显示矩形尺寸的独立边界"
+    },
+    {
+      "id": 430,
+      "receipt": "rows/R430.json",
+      "sha256": "929919b8120cea38880c33766a1a7ac3750aed87e52d3c3a46625feefc1e80ae",
+      "status": "PASS",
+      "title": "四种codec的ID/FourCC双向身份和位深策略"
+    },
+    {
+      "id": 431,
+      "receipt": "rows/R431.json",
+      "sha256": "35abbdb5bf0447146662597b852f47d32162c8b468f07caae52eeb8db0ea899e",
+      "status": "PASS",
+      "title": "R431 same pipeline on separate render encoders keeps independent forwarding"
+    },
+    {
+      "id": 432,
+      "receipt": "rows/R432.json",
+      "sha256": "4e5a80386ac3b8d8bdf4be534dea65aa26830cc00db19a6e817e7f9e1fd99616",
+      "status": "PASS",
+      "title": "R432 pipeline and depth-stencil share pointer identities but separate state and nil transitions"
+    },
+    {
+      "id": 433,
+      "receipt": "rows/R433.json",
+      "sha256": "a1a68cb767e1b033c037c7ef77ce0cf54b368a02994e08f8f6c18bc5461f3b5b",
+      "status": "PASS",
+      "title": "R433 multi-viewport invalidation must not invalidate scissor state"
+    },
+    {
+      "id": 434,
+      "receipt": "rows/R434.json",
+      "sha256": "771d8eb387af1507ffbd79bbe38402c8565d2141beefbf03faa747d74e6508e0",
+      "status": "PASS",
+      "title": "R434 multi-scissor invalidation must not invalidate viewport state"
+    },
+    {
+      "id": 435,
+      "receipt": "rows/R435.json",
+      "sha256": "a8577ddfb9cea15404d638c567dc1f731d58eb1d65adf4f9b9c16deee3c0a77a",
+      "status": "PASS",
+      "title": "R435 cull/winding/fill interleavings preserve valid raster tuple across unsupported requests"
+    },
+    {
+      "id": 436,
+      "receipt": "rows/R436.json",
+      "sha256": "f4f56f4e68da5c43afcccf502c9758fee8db56b300d536eed173b210db9f640f",
+      "status": "PASS",
+      "title": "R436 independent changes in all four scissor fields affect forwarding"
+    },
+    {
+      "id": 437,
+      "receipt": "rows/R437.json",
+      "sha256": "8556af95299c7f4692617b1fb7a8b3dc3e81beb9c5efbea49b7b9b0e0251487b",
+      "status": "PASS",
+      "title": "R437 independent changes in all four blend channels affect forwarding"
+    },
+    {
+      "id": 438,
+      "receipt": "rows/R438.json",
+      "sha256": "92492c77ad0486d67b163a2a65182747cce88ac70b86577ea0828790f6ed5355",
+      "status": "PASS",
+      "title": "R438 depth bias/slope/clamp each participate in forwarding"
+    },
+    {
+      "id": 439,
+      "receipt": "rows/R439.json",
+      "sha256": "18478e55d97f695aa6e8dda396f7f7c958c4a288b55d13c61b9dc4f8cb566483",
+      "status": "PASS",
+      "title": "R439 asymmetric stencil front/back states and symmetric override transitions"
+    },
+    {
+      "id": 440,
+      "receipt": "rows/R440.json",
+      "sha256": "49ab72971583cfebebef4ea71b2a72a70b77e02bd7c22310184460e80f5374f8",
+      "status": "PASS",
+      "title": "R440 simultaneous viewport and scissor invalidation leaves unrelated draw state cached"
+    },
+    {
+      "id": 441,
+      "receipt": "rows/R441.json",
+      "sha256": "a567351422ac5ab0443be1a159cb2d856c22fabc3caad189d858c007d5fc6506",
+      "status": "PASS",
+      "title": "R441 imported surfaces with equal addresses but different identities stay separate"
+    },
+    {
+      "id": 442,
+      "receipt": "rows/R442.json",
+      "sha256": "503cadfc767a81d88ace9457e64e2aab1da654471deb3c0df67289e4b90a7599",
+      "status": "PASS",
+      "title": "R442 surface relocated to another address retains a distinct import record"
+    },
+    {
+      "id": 443,
+      "receipt": "rows/R443.json",
+      "sha256": "dc2c51b3f4c4965b8898f66ab6813b3d30e6d8c25a68af86734a9843859b355c",
+      "status": "PASS",
+      "title": "R443 same surface/address with resized byte range retains a distinct import record"
+    },
+    {
+      "id": 444,
+      "receipt": "rows/R444.json",
+      "sha256": "9db81ca286b7fc429d98b3dfbf756bce9bd2a2d80fd52121bad8b7b9d39e7888",
+      "status": "PASS",
+      "title": "R444 nonmonotonic host timestamp does not prematurely reclaim an orphan"
+    },
+    {
+      "id": 445,
+      "receipt": "rows/R445.json",
+      "sha256": "dd7cdfc42ac321865e5cb003f9041c557cecc59cea2df3c8c1b9067fd7300376",
+      "status": "PASS",
+      "title": "R445 replacement buffer adopts new surface retain state and returns old object"
+    },
+    {
+      "id": 446,
+      "receipt": "rows/R446.json",
+      "sha256": "57f329c2139b5cc58b7a1bde8598faee2f7f63037d4d23ce02f66f12b9b8bcb1",
+      "status": "PASS",
+      "title": "R446 zero orphan budget clears only orphaned imports, not externally retained surface"
+    },
+    {
+      "id": 447,
+      "receipt": "rows/R447.json",
+      "sha256": "67da27bc6340e2f962e12388cd43874abd90ed4d9f49a0aeb2b289b1410f2246",
+      "status": "PASS",
+      "title": "R447 mixed count and byte pressure prefers older large orphan"
+    },
+    {
+      "id": 448,
+      "receipt": "rows/R448.json",
+      "sha256": "22236ff91e1c698616abf92652165e69482eb6e7b707b8534ad4228fa3d024a5",
+      "status": "PASS",
+      "title": "R448 equally aged orphans under byte pressure have deterministic key ordering"
+    },
+    {
+      "id": 449,
+      "receipt": "rows/R449.json",
+      "sha256": "a5d28f6d875cb18b8ab1b6f1acc64db0fbc70c772e1022a0c7f73f228a75cabc",
+      "status": "PASS",
+      "title": "R449 force-all flush appends to pending release list without calling retain observer"
+    },
+    {
+      "id": 450,
+      "receipt": "rows/R450.json",
+      "sha256": "daf2cdf0d3cc1ac62b784eef2b697897c9df4a2cc3c348a17faaa6db00786aad",
+      "status": "PASS",
+      "title": "R450 previously orphaned surface regains retain then starts a fresh grace interval"
+    },
+    {
+      "id": 451,
+      "receipt": "rows/R451.json",
+      "sha256": "e4edbea2786bbf89ee74d4a8994c01b51a33f185568713c2c4a772a8386f51c6",
+      "status": "PASS",
+      "title": "R451 foreground and background winning priorities can come from different logical queues"
+    },
+    {
+      "id": 452,
+      "receipt": "rows/R452.json",
+      "sha256": "5ae3d7e3adc2936b32b9907b2a65a57951e466fdba3ef5665fa211c5d5e8b0a7",
+      "status": "PASS",
+      "title": "R452 shared identical priority requests survive one queue removal"
+    },
+    {
+      "id": 453,
+      "receipt": "rows/R453.json",
+      "sha256": "28c1a07f26fdab99e233a2702fd6dfe6909d06b13f2da73ab572d3ed1c381f90",
+      "status": "PASS",
+      "title": "R453 destroying queues reveals remaining priority then empty defaults"
+    },
+    {
+      "id": 454,
+      "receipt": "rows/R454.json",
+      "sha256": "7c3f3fc9638d32e500f588da1e38817d59cda57b893b51a08dd41c158c467f85",
+      "status": "PASS",
+      "title": "R454 provisional logical queue priority and caller rollback restore aggregate"
+    },
+    {
+      "id": 455,
+      "receipt": "rows/R455.json",
+      "sha256": "19228cb15d20ff2a5498450b4750327ffeb3414fa173bd4a5debb2bc353316bb",
+      "status": "PASS",
+      "title": "R455 foreground precedence across all valid queue pairs with background priority tracked separately"
+    },
+    {
+      "id": 456,
+      "receipt": "rows/R456.json",
+      "sha256": "317fdc7d43d95b01a298f88b5f8529b15295d95c2c2d36a562b70b8a1a664bdc",
+      "status": "PASS",
+      "title": "R456 pre-existing workers apply captured policy once and skip redundant adoption (mock Host)"
+    },
+    {
+      "id": 457,
+      "receipt": "rows/R457.json",
+      "sha256": "f7cbd8b1f61c45026d9ae057fe9324aa761b09ea43c8eaa47b5b9c3bdc5c1db7",
+      "status": "PASS",
+      "title": "R457 duplicate registration releases only extra thread right (mock Host)"
+    },
+    {
+      "id": 458,
+      "receipt": "rows/R458.json",
+      "sha256": "8952272ed9cd2c1b37942e3f350274733b12312a3656d74bbeda1435a6836ca2",
+      "status": "PASS",
+      "title": "R458 worker added after adoption inherits captured policy (mock Host)"
+    },
+    {
+      "id": 459,
+      "receipt": "rows/R459.json",
+      "sha256": "cd665d2db6421bca542e3eea13c56ffd0c2946f1c109b88128a7c4860299564c",
+      "status": "PASS",
+      "title": "R459 transient reference capture failure can recover on a later adoption (mock Host)"
+    },
+    {
+      "id": 460,
+      "receipt": "rows/R460.json",
+      "sha256": "f7ab870d1ff89140a17cd6d772e93daf6693c4deeae707d6720b484b4c1267f9",
+      "status": "PASS",
+      "title": "R460 only failed worker policy application retried, policy not recaptured (mock Host)"
+    },
+    {
+      "id": 461,
+      "receipt": "rows/R461.json",
+      "sha256": "c067396587d4908e72f46cdd0923951dc066a896463356a131602c82ce13ec39",
+      "status": "PASS",
+      "title": "R461 full worker table rejects extra right then replaces retired slot (mock Host)"
+    },
+    {
+      "id": 462,
+      "receipt": "rows/R462.json",
+      "sha256": "8583bfd515b0aecc3672de01f29594a93470a531d0e0b11540a6c3369cc895ee",
+      "status": "PASS",
+      "title": "R462 stitched shader constant resolution sorts all declaration permutations"
+    },
+    {
+      "id": 463,
+      "receipt": "rows/R463.json",
+      "sha256": "e72a00c1436eac6270c8058b9e1d2a9f6de8c43a8e7b4ecb44f0d556e6e8f6c3",
+      "status": "PASS",
+      "title": "R463 identical alias declarations at same index serialize once"
+    },
+    {
+      "id": 464,
+      "receipt": "rows/R464.json",
+      "sha256": "7ddb2faead2b65a90fd7c98d08e71bfe0ecef2212a5a9736c4bbf956fbab9384",
+      "status": "PASS",
+      "title": "R464 indexed constant shadows named input in either input order"
+    },
+    {
+      "id": 465,
+      "receipt": "rows/R465.json",
+      "sha256": "2ba28b963b51e35cc6a20ae8294512e80a7be322209e58830f28cf0de0870f23",
+      "status": "PASS",
+      "title": "R465 highest 16-bit constant index and all value lengths preserve payload with zeroed tail"
+    },
+    {
+      "id": 466,
+      "receipt": "rows/R466.json",
+      "sha256": "38cdfc215209a8ca199c41709b55d51ac1e2df1e1054373cbd13468fed8bdc9d",
+      "status": "PASS",
+      "title": "R466 missing required constant clears prior/partial specialization and next request recovers"
+    },
+    {
+      "id": 467,
+      "receipt": "rows/R467.json",
+      "sha256": "3d24d6f5c5d520082f67e53e7406fb05755a77b73dbd86fd5e08601571733d90",
+      "status": "PASS",
+      "title": "R467 mixed packed constant bytes from resolved outputs preserve LE index and type"
+    },
+    {
+      "id": 468,
+      "receipt": "rows/R468.json",
+      "sha256": "04ce0db6df6dbae4d38a1bf58315ae61a17d5f2ef58fe84ad24da88b53c7daaa",
+      "status": "PASS",
+      "title": "R468 serializer clears partial output for zero-length value, then valid retry produces fresh table"
+    },
+    {
+      "id": 469,
+      "receipt": "rows/R469.json",
+      "sha256": "2f96fecc3c086992f8219e85b153d09f9ab9e6b15cbb3912b0cc90367625d8e9",
+      "status": "PASS",
+      "title": "R469 specialized compiler-request buffer reuse respects renamed and unrenamed relocation layout"
+    },
+    {
+      "id": 470,
+      "receipt": "rows/R470.json",
+      "sha256": "58eb501f16a5bdfed0d7765b430982769bac3188e23555f838f6877641a2e73f",
+      "status": "PASS",
+      "title": "R470 versioned shader language switch from per-platform Metal 2 to common Metal 3/4"
+    },
+    {
+      "id": 471,
+      "receipt": "rows/R471.json",
+      "sha256": "83518c7e40fff12a2dcd7f74ab7affa9deae1dc3ad4bd6055381987a077eea13",
+      "status": "PASS",
+      "title": "Gauge units and half-percent rounding on an ordinary FC pack"
+    },
+    {
+      "id": 472,
+      "receipt": "rows/R472.json",
+      "sha256": "14fd6d3820b57239a37fc8d7576f69041afd066fb0a695cd087eeb523cfe46b5",
+      "status": "PASS",
+      "title": "Pack metadata validity at inclusive voltage and capacity bounds"
+    },
+    {
+      "id": 473,
+      "receipt": "rows/R473.json",
+      "sha256": "20681b2e31fd4c13e65fc48095eb452d2d1799d8f30f5d26e6245cece4801216",
+      "status": "PASS",
+      "title": "Raw remaining capacity accepts specified gauge headroom only"
+    },
+    {
+      "id": 474,
+      "receipt": "rows/R474.json",
+      "sha256": "b212c23adff83e6a75eef5d90e4f4e4570f226c56e2a0fdf40227744123ffcd5",
+      "status": "PASS",
+      "title": "Gauge sign convention and signed battery mW on charge and discharge"
+    },
+    {
+      "id": 475,
+      "receipt": "rows/R475.json",
+      "sha256": "e7991483b5f01e78656b67c9e7987fb6d7262873f392a5cc82e672d3f5ec6270",
+      "status": "PASS",
+      "title": "Model-reported online state overrides raw online in both directions"
+    },
+    {
+      "id": 476,
+      "receipt": "rows/R476.json",
+      "sha256": "494d7e10c904e06a33bece4dcffb52fe6e8d03cd6797f064c352f3dc9f1c43e2",
+      "status": "PASS",
+      "title": "Supervised full decision supersedes stale raw full status"
+    },
+    {
+      "id": 477,
+      "receipt": "rows/R477.json",
+      "sha256": "21988523a43c54fa46f24c198e14860ae8e7fd0bd58d230abd6dd11d8be62bfc",
+      "status": "PASS",
+      "title": "Published charge-limit reason is separate from a non-limit holding path"
+    },
+    {
+      "id": 478,
+      "receipt": "rows/R478.json",
+      "sha256": "6e660958af5eda93715fc2b4ccb25946292158877e9e6548ce924ec7296a9660",
+      "status": "PASS",
+      "title": "Advertised contract rating expires inclusively and ignores future timestamps"
+    },
+    {
+      "id": 479,
+      "receipt": "rows/R479.json",
+      "sha256": "8b5375498c55910c7f2352fcf6aaefb31deb2750bb5f35caf2e58b9e42f44b6a",
+      "status": "PASS",
+      "title": "Status refresh pending suppresses stale contract and HVC menu publication"
+    },
+    {
+      "id": 480,
+      "receipt": "rows/R480.json",
+      "sha256": "a3e3e6a087f3dae5ed4087fd3f3af3581f930fe64bfc485a8ed794aad9e5878e",
+      "status": "PASS",
+      "title": "Adapter property precedes raw USB-type fallback in displayed source kind"
+    },
+    {
+      "id": 481,
+      "receipt": "rows/R481.json",
+      "sha256": "0b12e3f510fd478311100ecc1e8fc103699896caefbdd5864e18bf085caeec6c",
+      "status": "PASS",
+      "title": "Displayed QC kind recognizes reported HVDCP over a conflicting adapter kind"
+    },
+    {
+      "id": 482,
+      "receipt": "rows/R482.json",
+      "sha256": "5bf0382e0ec33af9bbc6535e5e079e161bca1a6850979b6c546dd4f1c088c7a7",
+      "status": "PASS",
+      "title": "Active source class and adapter hint take precedence for displayed path labels"
+    },
+    {
+      "id": 483,
+      "receipt": "rows/R483.json",
+      "sha256": "21571697896db538a47cf268483fde411c5ffef4bd3a6c88ad8ea8400a05bff3",
+      "status": "PASS",
+      "title": "PD status without a decoded contract classifies only an observed sink"
+    },
+    {
+      "id": 484,
+      "receipt": "rows/R484.json",
+      "sha256": "e9bdc0fb1b540d8d1a06d85393280aa4a1070c74dffb8db8a703cd12c67a2311",
+      "status": "PASS",
+      "title": "Adapter rating and measured pump input power are independent telemetry values"
+    },
+    {
+      "id": 485,
+      "receipt": "rows/R485.json",
+      "sha256": "8c3c08741d6542b3db5580637a1c4f0bdd174d0233e4b904ef518d327d9a7a21",
+      "status": "PASS",
+      "title": "Raised advertised rating is not substituted for live system measurements"
+    },
+    {
+      "id": 486,
+      "receipt": "rows/R486.json",
+      "sha256": "2cd2994e50f2a0404180391ec5fe08bd1400ac63a0db83c579ec37faff90bcb4",
+      "status": "PASS",
+      "title": "Fallback adapter current and low measured source voltage remain distinct"
+    },
+    {
+      "id": 487,
+      "receipt": "rows/R487.json",
+      "sha256": "47caf10bd51a8bf800173bae250935ef7fde78a411c6370fb0ea09da7b53e97b",
+      "status": "PASS",
+      "title": "Missing, zero and reverse input-current samples do not invent measured input mW"
+    },
+    {
+      "id": 488,
+      "receipt": "rows/R488.json",
+      "sha256": "e891542582d3c5cdb165027883edcfd9ba4040a19813bab6ef6d19557317c08a",
+      "status": "PASS",
+      "title": "Half-mW signed rounding, measured system load and nonnegative load clamp"
+    },
+    {
+      "id": 489,
+      "receipt": "rows/R489.json",
+      "sha256": "9de6f918b568dd8f511f236c688dbfaa516876320cc5e1f6213505f5b26bf503",
+      "status": "PASS",
+      "title": "Time-to-full and time-to-empty appear only in applicable charge direction"
+    },
+    {
+      "id": 490,
+      "receipt": "rows/R490.json",
+      "sha256": "84313c95201ecea8cc9a6e08dd6b33558dba1e84b668730d89e94330b80e0756",
+      "status": "PASS",
+      "title": "Negative, real zero and missing cycle-count observations remain distinct"
+    },
+    {
+      "id": 491,
+      "receipt": "rows/R491.json",
+      "sha256": "3c308011687795e450e8881d0ab4657d326ac6bb1a327576436538a83daf8607",
+      "status": "PASS",
+      "title": "Custom first-event deadline and single rearm limit across successive sessions"
+    },
+    {
+      "id": 492,
+      "receipt": "rows/R492.json",
+      "sha256": "a3819f21844836419beafd1eb743a1daa35bdac2510e7ff5b8c0af6a195ef5be",
+      "status": "PASS",
+      "title": "Consumer close cancels an unsent watchdog rearm and reopen renews budget"
+    },
+    {
+      "id": 493,
+      "receipt": "rows/R493.json",
+      "sha256": "bd629aa556d06805e15a0a89de30f35643c6091904e8016a3e48d5b437c79cb9",
+      "status": "PASS",
+      "title": "First event delivered exactly at watchdog deadline avoids an unnecessary rearm"
+    },
+    {
+      "id": 494,
+      "receipt": "rows/R494.json",
+      "sha256": "a0909a5e09369e20d3bef1ffe77fbcccc2ef79c7d919d3c8e722f52cceaa6bc8",
+      "status": "PASS",
+      "title": "Consumer withholding send acknowledgment creates no phantom request timeout"
+    },
+    {
+      "id": 495,
+      "receipt": "rows/R495.json",
+      "sha256": "189f1db934b7949b869abe93fda5f2e68331f7733c2a50dd9bc9b7238d6a31b8",
+      "status": "PASS",
+      "title": "Disable timeout while consumer off still needs cleanup and then remains off"
+    },
+    {
+      "id": 496,
+      "receipt": "rows/R496.json",
+      "sha256": "0d052329461b9bd9f61a5daa0f7d095d57f8bc59693493ec9a0a8ba4237a1cb6",
+      "status": "PASS",
+      "title": "Refused disable while off stays off; new consumer open clears backoff"
+    },
+    {
+      "id": 497,
+      "receipt": "rows/R497.json",
+      "sha256": "6db4e6aaf3223aae4e9b662483f6b1c922a2973d01d156764fdd724ef808e09d",
+      "status": "PASS",
+      "title": "Error event during an outstanding disable preserves its response completion"
+    },
+    {
+      "id": 498,
+      "receipt": "rows/R498.json",
+      "sha256": "db9c7bb4e59a9a3e6edbb1cf067b1019943082f498421afe601934e2162ecb78",
+      "status": "PASS",
+      "title": "Nonpower-of-two retry ceiling saturates instead of overshooting"
+    },
+    {
+      "id": 499,
+      "receipt": "rows/R499.json",
+      "sha256": "971c844e170fc6f34e3470d445c4597629dbb24562b4a30c2043f756680c5fb4",
+      "status": "PASS",
+      "title": "Interleaved independent stream timeout does not interrupt healthy consumer"
+    },
+    {
+      "id": 500,
+      "receipt": "rows/R500.json",
+      "sha256": "ee905492461029cf13ac18efa51a9ea0c1efcab38a54d9861d96bdd5c01c6b41",
+      "status": "PASS",
+      "title": "Custom request timeout and retry boundary cross 32-bit uptime without wrap"
+    },
+    {
+      "id": 501,
+      "receipt": "rows/R501.json",
+      "sha256": "e9ab80f13405159dee4a117cc96fc81318b79e5e6e55efe9faff5f14888ead07",
+      "status": "PASS",
+      "title": "Unrelated and noncardinal readings during rotation confirmation do not update shown angle"
+    },
+    {
+      "id": 502,
+      "receipt": "rows/R502.json",
+      "sha256": "f629e29c4fe02d0bc5277a9bf5902097ca0c91ba4d221ee1e6a62dff8b3f0932",
+      "status": "PASS",
+      "title": "Another edge while a rotation is pending waits and settles after confirmation"
+    },
+    {
+      "id": 503,
+      "receipt": "rows/R503.json",
+      "sha256": "42c7e6622ba5390a70ad82f1652b359214f25b036651f8121be241ba58c4d687",
+      "status": "PASS",
+      "title": "Touch-backend backoff delivers latest shown rotation, not stale failed angle"
+    },
+    {
+      "id": 504,
+      "receipt": "rows/R504.json",
+      "sha256": "019f2673005ba005386411f97676a6713708a4b3c1e8c9fdb7458eb97dcf543c",
+      "status": "PASS",
+      "title": "Flat reading and return to manual choice edge do not clear manual hold"
+    },
+    {
+      "id": 505,
+      "receipt": "rows/R505.json",
+      "sha256": "f0202bc1c8402864f385a6ac9adbe32cf5a9d7a8f2ec8606cb8ec76ffd433ce6",
+      "status": "PASS",
+      "title": "Configured attached-cover force takes priority over user sensor lock"
+    },
+    {
+      "id": 506,
+      "receipt": "rows/R506.json",
+      "sha256": "d2cf374e0726c56935caa3603e2a28bdce571ef0a326378fa0f6dc2bb852ca3d",
+      "status": "PASS",
+      "title": "Observation-only requests leave real confirmed rotation and interval unchanged when edge changes"
+    },
+    {
+      "id": 507,
+      "receipt": "rows/R507.json",
+      "sha256": "254560bb96332fcd59a1a518025f07bb742359143d2bddc8e07da867ba789a09",
+      "status": "PASS",
+      "title": "Repeated readback of confirmed angle is idempotent and not mistaken for manual rotation"
+    },
+    {
+      "id": 508,
+      "receipt": "rows/R508.json",
+      "sha256": "a221bdc38cda9db7bf746403534cf1356099e99face17f998e339a2a13b1492d",
+      "status": "PASS",
+      "title": "Read-only NTC resistance conversion uses exact rational units across different ADC scales and large intermediate"
+    },
+    {
+      "id": 509,
+      "receipt": "rows/R509.json",
+      "sha256": "1f409b9353f39d35ab1f622e725bb14a0217d1b5ecaeb23f754a2da216592451",
+      "status": "PASS",
+      "title": "NTC table interpolation at independent arbitrary resistances and out-of-table saturation"
+    },
+    {
+      "id": 510,
+      "receipt": "rows/R510.json",
+      "sha256": "b5044446ce8222921ce3edc5b0f6a10b27e08ef6bc3effec76fa26fa50e4681e",
+      "status": "PASS",
+      "title": "Thermal pressure telemetry maps defined states and suppresses unknown and duplicate publications"
+    }
+  ],
+  "system_pin": "7e6ee045c7da64aacc8f24fb7ec8e6a7ea2e34e0",
+  "target": "NOT RUN",
+  "tested": {
+    "commit": "73cb0f62c2248b2f8cb4bb5c7fc03c9a7b30c89c",
+    "tree": "79dcd05cb40de1d814021e12de7e60def0e47b04"
+  }
+}

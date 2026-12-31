@@ -16,7 +16,7 @@ HERE=Path(__file__).resolve().parent
 BASE=HERE.parent/'v100'
 ROOT=HERE.parents[1]
 LANES={'audit':'delta_inventory.py','display':'display.py','graphics':'graphics/run.py','formats':'formats/gate.py','power':'board/power.py','air':'graphics/lavapipe.py','audio-gain':'media/run.py','bluetooth':'radio/run.py','wifi':'wifi/run.py','storage':'storage/run.py','orientation':'timing/run.py',
-       'formats10':'formats10/run.py','async':'async_present/run.py','wifi-scan':'wifi_scan/run.py','hazard':'hazard/run.py','refresh':'refresh/run.py','selfcheck':'selfcheck/run.py','audit100':'audit100/run.py','audit210':'audit210/run.py','adsp':'adsp/stage.py','audit310':'audit310/run.py'}
+       'formats10':'formats10/run.py','async':'async_present/run.py','wifi-scan':'wifi_scan/run.py','hazard':'hazard/run.py','refresh':'refresh/run.py','selfcheck':'selfcheck/run.py','audit100':'audit100/run.py','audit210':'audit210/run.py','adsp':'adsp/stage.py','audit310':'audit310/run.py','audit510':'audit510/run.py'}
 RECEIPT_SCHEMA=3
 
 def repo_identity(env):
