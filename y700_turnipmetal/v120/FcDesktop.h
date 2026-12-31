@@ -10,6 +10,12 @@ struct Size {uint32_t w=0,h=0; constexpr bool operator==(const Size&) const=defa
 struct Selection {const Timing* physical=nullptr; Size desktop{}; bool scaled=false;};
 inline Selection select(const Catalog &c,uint32_t generation,uint32_t id,uint32_t nativeId,bool scaleReady) {
     if(!generation || c.generation!=generation || !id || !c.count || c.count>erhaidpext::kLimit)return {};
+    if(!c.find(c.activeId) || !c.find(nativeId))return {};
+    for(uint32_t i=0;i<c.count;i++){
+        const auto &t=c.items[i];
+        if(t.id<1000 || t.id>=1000+erhaidpext::kLimit || !t.refreshHz || !erhaidpext::fits(t.width,t.height))return {};
+        for(uint32_t j=0;j<i;j++)if(c.items[j].id==t.id)return {};
+    }
     const bool doubled=(id&Double)!=0;
     // This is an FC publisher index, not a user-supplied physical timing.
     const Timing *m=c.find(id&~Double),*native=c.find(nativeId);

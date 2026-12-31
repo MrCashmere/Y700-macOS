@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.1
 """One falsifiable ordinary host scenario per row, no target or hardware. No retries to hide failures."""
-import concurrent.futures, hashlib, json, os, platform, re, shlex, subprocess as sp, sys
+import shutil, concurrent.futures, hashlib, json, os, platform, re, shlex, subprocess as sp, sys
 from pathlib import Path
 import stage
 ROOT=stage.ROOT; H=stage.HERE
@@ -39,6 +39,18 @@ def main(a):
     # Exact previous FC generated video candidate (not the unadapted raw OnePlus header).
     sys.path.insert(0,str(H.parent/'v100'));import video_candidate
     old=video_candidate.stage(ROOT,out/'baseline');prev=out/'fc-before';compile_probe(old,prev)
+    # Rebuild the first public FC desktop adapter with exactly today's exercise; missing native/active IDs and duplicate timing IDs.
+    dpbase=out/'initial-desktop';dpheaders=dpbase/'v120';dpheaders.mkdir(parents=True)
+    (dpheaders/'FcDesktop.h').write_bytes(stage.git(ROOT,'cat-file','blob','52d7ac9d8b32f5cc92b75b580cbc2164b1283a6d'))
+    shutil.copyfile(H.parent/'DpExtTm03.h',dpbase/'DpExtTm03.h');shutil.copyfile(H/'rounds.cpp',dpheaders/'rounds.cpp')
+    olddp=out/'desktop-before'
+    cmd([cxx,*flags,'-I',out,'-I',gs/'driver','-isystem',v,'-isystem',v.parents[1]/'common/include',dpheaders/'rounds.cpp','-o',olddp],env,buildlog)
+    dpfails=[]
+    for profile in range(5):
+        q=sp.run([olddp,'desktop',str(profile),'5'],env=env,text=True,capture_output=True,timeout=60)
+        if q.returncode!=1 or q.stdout!='4 checks 3 differences\n' or q.stderr.count('diff line ')!=3 or 'Sanitizer' in q.stderr:raise ValueError('initial desktop control mismatch: '+str(q))
+        dpfails.append({'profile':profile,'exit':q.returncode,'output':q.stdout,'differences':q.stderr.splitlines()})
+    dump(out/'baseline-desktop.json',dpfails)
     todo=[]; comparisons=[]
     for group,(shapes,ops) in MATRIX.items():
         for i,x in enumerate(shapes):

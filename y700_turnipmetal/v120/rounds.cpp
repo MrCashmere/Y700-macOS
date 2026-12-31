@@ -76,7 +76,9 @@ static void desktop(unsigned profile,unsigned op){
     case 2:{auto r=sel(27,Double|1001,true); if(profile==2)V(!r.physical);else {V(r.physical==&c.items[1]&&r.physical->refreshHz==30&&r.scaled);V((r.desktop==Size{2*n.w-1,2*n.h}));}break;}
     case 3:V(!sel(27,Double|1002,true).physical);break;
     case 4:V(!sel(26,1000,true).physical);V(!sel(0,Double|1000,true).physical);break;
-    case 5:V(!sel(27,1006,true).physical&&!sel(27,1000|(1u<<19),true).physical);break;
+    case 5:V(!sel(27,1006,true).physical&&!sel(27,1000|(1u<<19),true).physical);
+      V(!select(c,27,1000,999,true).physical);c.activeId=0;V(!sel(27,1000,false).physical);
+      c.activeId=1000;c.items[1].id=1000;V(!sel(27,1000,true).physical);break;
     case 6:{auto a=sourceLimit(c,27,1000,true),b=sourceLimit(c,27,1000,false);
       V((a==(profile==2?Size{6400,3600}:Size{2*n.w-1,2*n.h})));V(b==n);break;}
     case 7:{auto old=c;c.count=0;V(!sel(27,1000,true).physical);c=old;++c.generation;V(!sel(27,1000,true).physical);V(sel(28,1000,true).physical==&c.items[0]);break;}

@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+name: FC 1.2 source and 500 host cases
+on:
+  push:
+    branches: [astra/turnipmetal-1.2.0-integration-20261231]
+    paths-ignore: ['y700_turnipmetal/v120/evidence/**', 'y700_turnipmetal/v120/AUDIT_1010.zh-CN.md']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  full:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compile pinned LLVM/Mesa sources and execute R511–R1010 with Linux leak detection
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/tm120-ci"
+          docker run --rm --init -e GITHUB_ACTIONS=true -v "$GITHUB_WORKSPACE:/src:ro" -v "$RUNNER_TEMP/tm120-ci:/evidence" -w /src \
+            debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 bash -euc '
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -q
+            apt-get install -y --no-install-recommends ca-certificates
+            echo "deb https://deb.debian.org/debian trixie-backports main" >/etc/apt/sources.list.d/backports.list
+            apt-get update -q
+            apt-get install -y --no-install-recommends build-essential git patch pkgconf python3-venv libdrm-dev libelf-dev libexpat1-dev zlib1g-dev libzstd-dev libffi-dev bison flex m4
+            apt-get install -y --no-install-recommends -t trixie-backports llvm-21-dev
+            test "$(/usr/lib/llvm-21/bin/llvm-config --version)" = 21.1.8
+            python3 -m venv /tmp/py
+            /tmp/py/bin/pip install --disable-pip-version-check meson==1.13.1 ninja==1.13.2 Mako==1.4.3 PyYAML==6.0.5 packaging==26.4 ply==3.11
+            export PATH=/tmp/py/bin:/usr/lib/llvm-21/bin:$PATH
+            git config --global --add safe.directory /src
+            bash y700_turnipmetal/v120/ci-linux.sh /evidence/work'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: tm120-500-host-evidence
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/tm120-ci/work/run/verification.json
+            ${{ runner.temp }}/tm120-ci/work/run/native/*.json
+            ${{ runner.temp }}/tm120-ci/work/run/native/*.log
+            ${{ runner.temp }}/tm120-ci/work/run/air/*.json
+            ${{ runner.temp }}/tm120-ci/work/run/air/*.log
