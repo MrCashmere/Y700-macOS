@@ -1,0 +1,49 @@
+{
+  "commit": "659346a84833aabadbbc83308db54713be78c7a5",
+  "compiler_sha256": "3169d031dc920c1d07a8695ff20034072cd1fa65720768f284c6653c690cc00c",
+  "distinct_old_and_new": 1010,
+  "history": 510,
+  "history_receipt_sha256": "acb369f67206b23daeafb93f9fdc3f6d8c25807a0b40d1cb36ccba189d331b59",
+  "hosted_integrated_run": "NOT STARTED (remote write paused)",
+  "legacy_lanes": {
+    "BLOCKED: needs Apple CF/IOKit framework runtime": 1,
+    "PASS": 21,
+    "PASS (expected rejection)": 3
+  },
+  "local_sanitizers": "ASan and UBSan; LSan unavailable due ptrace",
+  "module_receipt_sha256": "fe0db3c0d72ce9db482f2597c18df2243bf3ec0bedf695841b9512c270fac93a",
+  "new": 500,
+  "new_500_receipt_sha256": "2197c28522a919d476d8439ae02e622a879db9d2935d11add6f1a3835e821ce9",
+  "physical_device": "NOT RUN",
+  "same_tree_module_receipts": {
+    "bluetooth": {
+      "assertions": 7722,
+      "new_differences": 0,
+      "previous_differences": 890,
+      "receipt_sha256": "70f99cc1c510863e97daa249fbe6f86a7fdb769b6dd594b0988a39a1b658f559",
+      "scenarios": 217
+    },
+    "gpu": {
+      "hardware": "BLOCKED",
+      "receipt_sha256": "bcd1e50172eaf270d5a706d41dd9a7d8e76c0e715ecd3a95db6415b21a5c02d1",
+      "reserve_mib": 1536,
+      "ring_trace": "A830 NativeAdrenoRing: 18 traces, 6038 successful synthetic submissions, no register IO",
+      "unlinked_arm64e_leaves": 5
+    },
+    "hidpi": {
+      "physical_dp": "NOT RUN",
+      "pixels": 15667200,
+      "receipt_sha256": "c9fc6912b5d12161653fe28889da5dee333fd90d6e1436e66620f976b4637abe"
+    },
+    "virt": {
+      "approved_guest_bytes": 0,
+      "host_cases": 35,
+      "lsan": false,
+      "receipt_sha256": "763d2677397a8dfb9de9611f1f8596ef763196877b5ea7b5a8f9206dc0c20aaf"
+    }
+  },
+  "software_gpu_sha256": "b4c640cc01f96add1a93be22cbcda23c8d3ef325ce0bfac3d243043bbe633b22",
+  "target": "BLOCKED",
+  "tree": "2c5a3513c50d20eacc6213c81e12ca71e2608a61",
+  "unitoolkit": 60
+}

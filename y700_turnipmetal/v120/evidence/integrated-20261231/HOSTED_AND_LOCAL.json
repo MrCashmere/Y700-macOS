@@ -1,0 +1,235 @@
+{
+  "actual_tested_hosted_commit": "30c35e527a6e0ed37d41b637155e9c17ce5cd70a",
+  "apple_target": "BLOCKED",
+  "artifacts": {
+    "bluetooth": {
+      "artifact_id": 18314744284,
+      "bytes": 11475,
+      "job_id": 163876206350,
+      "run_id": 52931795585,
+      "sha256": "fe584df7117dd8cee7bdd215dd69913cde7ad721389cdecdb13daad266c88821",
+      "status": "success",
+      "url": "https://github.com/MrCashmere/Y700-macOS/actions/runs/52931795585/artifacts/18314744284"
+    },
+    "full": {
+      "artifact_id": 18316456315,
+      "bytes": 198959,
+      "job_id": 163876206238,
+      "run_id": 52931795542,
+      "sha256": "49fca0ed41c02396dd37d339cda53ffbd43ade57bc815598ca108ed8f6d81917",
+      "status": "success",
+      "url": "https://github.com/MrCashmere/Y700-macOS/actions/runs/52931795542/artifacts/18316456315"
+    },
+    "hidpi": {
+      "artifact_id": 18315309011,
+      "bytes": 4491,
+      "job_id": 163876206190,
+      "run_id": 52931795524,
+      "sha256": "f5abd93e6b5288882a14715d4a150720cd7a78df8497402ed8a17997eb8e0ae8",
+      "status": "success",
+      "url": "https://github.com/MrCashmere/Y700-macOS/actions/runs/52931795524/artifacts/18315309011"
+    },
+    "legacy": {
+      "artifact_id": 18316770504,
+      "bytes": 6597677,
+      "job_id": 163876206190,
+      "run_id": 52931795524,
+      "sha256": "32f2094d70a595934ef25bf39f5d4e7f4821b22b205b4b4eaa2e8e991838a53d",
+      "status": "success",
+      "url": "https://github.com/MrCashmere/Y700-macOS/actions/runs/52931795524/artifacts/18316770504"
+    }
+  },
+  "hardware": "NOT RUN",
+  "hosted_exact": {
+    "commit": "30c35e527a6e0ed37d41b637155e9c17ce5cd70a",
+    "full": {
+      "artifact_sha256": "49fca0ed41c02396dd37d339cda53ffbd43ade57bc815598ca108ed8f6d81917",
+      "compiler_sha256": "0d7ebe87aef089b5429dfd9c8da58e300f75f5d1782a9cc591db2b0e69dda7c6",
+      "gpu": {
+        "hardware": "BLOCKED",
+        "receipt_sha256": "f139a2d085542efe0e96400c2ebb1ca0f20ed3c7ac1e3370e21e37ee202b281d",
+        "reserve_mib": 1536,
+        "ring_trace": "A830 NativeAdrenoRing: 18 traces, 6038 successful synthetic submissions, no register IO",
+        "unlinked_arm64e_leaves": 5
+      },
+      "module_verification_sha256": "e3512861334a7b7d585ee2b2cd78d1a6ba7050a14159b7d1415855cf9c601407",
+      "other_module_logs": {
+        "gpu/compile.log": "545bee8bb408e4eb83f12a1d45d868a638266aadc03e5b32ad174160468e45a9"
+      },
+      "scope_counts": {
+        "FC active staged VT": 60,
+        "FC read-only DP contract": 45,
+        "G120 AIR / LLVM + host software Vulkan": 271,
+        "G120 StagedSet with differential snapshot": 64,
+        "G120 portable driver API": 29,
+        "S120 display reference (not FC scanout)": 15,
+        "S120 keyboard policy reference (not FC GUI)": 16
+      },
+      "software_gpu_sha256": "6a4d40a943a5c84ce5b25de367ab43608d06242fcb3397f32bd5d59f4de60d06",
+      "verified_rounds": 500,
+      "virt": {
+        "approved_guest_bytes": 0,
+        "host_cases": 35,
+        "lsan": true,
+        "receipt_sha256": "721b9a054b9c8c4c30c3cfbef49e0676a4422cd460343c5a4c16e7056bf1b28a"
+      }
+    },
+    "hardware": "NOT RUN",
+    "hidpi": {
+      "artifact_sha256": "f5abd93e6b5288882a14715d4a150720cd7a78df8497402ed8a17997eb8e0ae8",
+      "hidpi": {
+        "physical_dp": "NOT RUN",
+        "pixels": 15667200,
+        "receipt_sha256": "c04c78c0e7e9b95e0ade7c4f6e70b3e7f1e52f5590968c79f84546fa415fdf09"
+      },
+      "logs_verified": 11,
+      "module_verification_sha256": "30a34e6395a1d5ed9d1993a1e31f892db6400f7064d518318bfe4de03e64dbf2"
+    },
+    "hosted_lsan": true,
+    "legacy": {
+      "artifact_sha256": "32f2094d70a595934ef25bf39f5d4e7f4821b22b205b4b4eaa2e8e991838a53d",
+      "lanes": {
+        "BLOCKED: needs Apple CF/IOKit framework runtime": 1,
+        "PASS": 21,
+        "PASS (expected rejection)": 3
+      },
+      "receipt_sha256": "57a83532b15075fd46fc3010208f3c9a9e60db040f9c78e8c4b6fb3ac2f6e954"
+    },
+    "radio": {
+      "artifact_sha256": "fe584df7117dd8cee7bdd215dd69913cde7ad721389cdecdb13daad266c88821",
+      "bluetooth": {
+        "assertions": 7722,
+        "new_differences": 0,
+        "previous_differences": 890,
+        "receipt_sha256": "aa265894823271aecf4be3286cd3dce7efe1dea916c85bd6b69a936e799c61eb",
+        "scenarios": 217
+      },
+      "controls": {
+        "actual-fc-candidate": {
+          "by_family": {},
+          "differences": 0,
+          "scenarios": 0
+        },
+        "actual-fc-previous": {
+          "by_family": {
+            "close-rx": 60,
+            "direct-scan": 80,
+            "held": 280,
+            "other-completion": 30,
+            "park-reset": 110,
+            "reply": 210,
+            "two-pending": 120
+          },
+          "differences": 890,
+          "scenarios": 84
+        },
+        "close-drops-real-reply": {
+          "by_family": {
+            "held": 70
+          },
+          "differences": 70,
+          "scenarios": 7
+        },
+        "random-offered": {
+          "by_family": {
+            "close-rx": 60,
+            "direct-scan": 80,
+            "held": 280,
+            "other-completion": 30,
+            "park-reset": 60,
+            "reply": 210,
+            "two-pending": 120
+          },
+          "differences": 840,
+          "scenarios": 81
+        },
+        "rejection-not-retired": {
+          "by_family": {
+            "close-rx": 60,
+            "direct-scan": 80,
+            "held": 280,
+            "other-completion": 30,
+            "park-reset": 10,
+            "reply": 210,
+            "two-pending": 120
+          },
+          "differences": 790,
+          "scenarios": 79
+        },
+        "reset-while-offered": {
+          "by_family": {
+            "park-reset": 50
+          },
+          "differences": 50,
+          "scenarios": 3
+        }
+      },
+      "module_verification_sha256": "505ea97c300de36f211a2a474259fdfee549f0247f86e240b151a5820c3c0ac3"
+    },
+    "target": "BLOCKED",
+    "tree": "2c5a3513c50d20eacc6213c81e12ca71e2608a61"
+  },
+  "image_or_device_write": "NONE",
+  "legacy_hosted_lsan_disabled": false,
+  "local_before_publication": {
+    "commit": "659346a84833aabadbbc83308db54713be78c7a5",
+    "compiler_sha256": "3169d031dc920c1d07a8695ff20034072cd1fa65720768f284c6653c690cc00c",
+    "distinct_old_and_new": 1010,
+    "history": 510,
+    "history_receipt_sha256": "acb369f67206b23daeafb93f9fdc3f6d8c25807a0b40d1cb36ccba189d331b59",
+    "hosted_integrated_run": "NOT STARTED (remote write paused)",
+    "legacy_lanes": {
+      "BLOCKED: needs Apple CF/IOKit framework runtime": 1,
+      "PASS": 21,
+      "PASS (expected rejection)": 3
+    },
+    "local_sanitizers": "ASan and UBSan; LSan unavailable due ptrace",
+    "module_receipt_sha256": "fe0db3c0d72ce9db482f2597c18df2243bf3ec0bedf695841b9512c270fac93a",
+    "new": 500,
+    "new_500_receipt_sha256": "2197c28522a919d476d8439ae02e622a879db9d2935d11add6f1a3835e821ce9",
+    "physical_device": "NOT RUN",
+    "same_tree_module_receipts": {
+      "bluetooth": {
+        "assertions": 7722,
+        "new_differences": 0,
+        "previous_differences": 890,
+        "receipt_sha256": "70f99cc1c510863e97daa249fbe6f86a7fdb769b6dd594b0988a39a1b658f559",
+        "scenarios": 217
+      },
+      "gpu": {
+        "hardware": "BLOCKED",
+        "receipt_sha256": "bcd1e50172eaf270d5a706d41dd9a7d8e76c0e715ecd3a95db6415b21a5c02d1",
+        "reserve_mib": 1536,
+        "ring_trace": "A830 NativeAdrenoRing: 18 traces, 6038 successful synthetic submissions, no register IO",
+        "unlinked_arm64e_leaves": 5
+      },
+      "hidpi": {
+        "physical_dp": "NOT RUN",
+        "pixels": 15667200,
+        "receipt_sha256": "c9fc6912b5d12161653fe28889da5dee333fd90d6e1436e66620f976b4637abe"
+      },
+      "virt": {
+        "approved_guest_bytes": 0,
+        "host_cases": 35,
+        "lsan": false,
+        "receipt_sha256": "763d2677397a8dfb9de9611f1f8596ef763196877b5ea7b5a8f9206dc0c20aaf"
+      }
+    },
+    "software_gpu_sha256": "b4c640cc01f96add1a93be22cbcda23c8d3ef325ce0bfac3d243043bbe633b22",
+    "target": "BLOCKED",
+    "tree": "2c5a3513c50d20eacc6213c81e12ca71e2608a61",
+    "unitoolkit": 60
+  },
+  "same_source_local_commit": "659346a84833aabadbbc83308db54713be78c7a5",
+  "source_tree": "2c5a3513c50d20eacc6213c81e12ca71e2608a61",
+  "unitoolkit_hosted": {
+    "job_id": 163876206190,
+    "observed_log_lines": [
+      "2026-12-31T08:35:12.6653888Z Ran 60 tests in 9.202s",
+      "2026-12-31T08:35:12.6654271Z OK"
+    ],
+    "seconds": 9.202,
+    "status": "PASS",
+    "tests": 60
+  }
+}
