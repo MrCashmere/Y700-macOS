@@ -1,0 +1,134 @@
+{
+  "actual_ring_on_host": "A830 NativeAdrenoRing: 18 traces, 6038 successful synthetic submissions, no register IO",
+  "arm64e_unlinked_only": {
+    "AbiLeaf.o": {
+      "bytes": 464,
+      "format": {
+        "arch": "arm64e",
+        "kind": "MH_OBJECT",
+        "minos": "26.0.0",
+        "platform": "macos",
+        "sdk": null
+      },
+      "object_sha256": "b1cf0cbbb2cd01973cc47c1fc097c6147f9d2b034410c2f56b00a09022514ff0",
+      "source_sha256": "e2b89b51150cdf943beeaddc5652b3f3dc9b52d35a1607402264d1c02b8f7120"
+    },
+    "AdrenoPM4.o": {
+      "bytes": 688,
+      "format": {
+        "arch": "arm64e",
+        "kind": "MH_OBJECT",
+        "minos": "26.0.0",
+        "platform": "macos",
+        "sdk": null
+      },
+      "object_sha256": "5e70e636eb889bac8c07910a7e2df7c9f38515aa1981655673e4cdaae4e60e66",
+      "source_sha256": "d14c60a34008c5591eb3f17be541ffb2d8a16337ceb3c5c0ed17216d4d98110c"
+    },
+    "ArmSmmu4KContext.o": {
+      "bytes": 1992,
+      "format": {
+        "arch": "arm64e",
+        "kind": "MH_OBJECT",
+        "minos": "26.0.0",
+        "platform": "macos",
+        "sdk": null
+      },
+      "object_sha256": "726362ed8910d55bca6862248ac25d6ee5d759cead716c36fc438db1c15d9e31",
+      "source_sha256": "14f245312cb8e0014e1e81ef742002e600403bc66f86ad19dd933ec61d7d0ce5"
+    },
+    "ArmSmmu4KPaged.o": {
+      "bytes": 14400,
+      "format": {
+        "arch": "arm64e",
+        "kind": "MH_OBJECT",
+        "minos": "26.0.0",
+        "platform": "macos",
+        "sdk": null
+      },
+      "object_sha256": "c4809358dc34ac7ccb424985c2b7ad2c9ce09365bd61b25d4f2c446960772887",
+      "source_sha256": "62401269a1e51f77e91d03d997c7c7b3f0ec5d6c84ff292bc72b4ccd2cbb8362"
+    },
+    "ArmSmmu4KProgram.o": {
+      "bytes": 1176,
+      "format": {
+        "arch": "arm64e",
+        "kind": "MH_OBJECT",
+        "minos": "26.0.0",
+        "platform": "macos",
+        "sdk": null
+      },
+      "object_sha256": "3e651fb501f669b1aca5f3b3fb339a39c859c0c6b6c53c98dad2e200e190b9f1",
+      "source_sha256": "6f55e047a6ec63203f1865e3e424110b73416e5a211b88d1194b343350501ef8"
+    }
+  },
+  "backend_handshake": "G120 connect/call: 32 scripted IOKit outcomes, 1 compatible, 31 refused",
+  "blocked": [
+    "matched, independently verified TB322FC board GPU input table and authorized firmware",
+    "Apple target framework/SDK/KDK compilation, linking and approved deployment",
+    "FC actual Adreno rings, physical panel/DP scanout and presented callbacks"
+  ],
+  "generated_files": {
+    "candidate/board/FcGpuBudget.h": "c53f1a79a4e5f3d217b645668bbeb798ddfb8f7aec26e3fb58836d184c852da4",
+    "candidate/board/Sm8750GpuBoard.cpp": "68959272d80a851558aeb4bed050fd3c32469760f2359f6e2ee2e66603ee97f8",
+    "candidate/licenses/fc/LICENSE": "ebe1a7f4dea1f2300521cf6c8f9cbad3d4d76d0659c8ca0fee2645b02139499a",
+    "candidate/licenses/fc/LICENSES/LicenseRef-MITNC-1.0.txt": "5716ea9d50538d3b6ddfa8996b00daf61c4ecf9e9ec659a5999b6dda56428fc3",
+    "candidate/licenses/fc/LICENSES/LicenseRef-MITNC-1.1.txt": "a9cb8f24f8e80524d323fc94034d4d73abbb923f423a2f0d526625809db4f6fa",
+    "candidate/licenses/fc/LICENSES/legion-y700-gen4-macos.txt": "85a4258b54c0403911b65f72f62264d10b5ea4f676312de5d50f67fb60fe4b5b",
+    "candidate/licenses/fc/NOTICE": "1998a4fc285a33cbfc4ed9b40f4df9f4d47e57d565557e7d2f861275e9d82e06",
+    "candidate/licenses/graphics/LICENSE": "ebe1a7f4dea1f2300521cf6c8f9cbad3d4d76d0659c8ca0fee2645b02139499a",
+    "candidate/licenses/graphics/LICENSES/BSD-2-Clause-Patent.txt": "d819b4a682d211b1ea28064c827efc4c4bf48b901719870fab90adef767ae8c0",
+    "candidate/licenses/graphics/LICENSES/BSD-2-Clause-Patent.txt.license": "5a7b8e74b8d0e8420576df243b35320220d77632b5245449d40519c3032cca27",
+    "candidate/licenses/graphics/LICENSES/GPL-2.0-only.txt": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643",
+    "candidate/licenses/graphics/LICENSES/GPL-2.0-only.txt.license": "2c04cc77ba63b2f1165a1cb2ad220b5a43e23da62a5ffd9e6054b7e2a7f50b02",
+    "candidate/licenses/graphics/LICENSES/MIT.txt": "b85dcd3e453d05982552c52b5fc9e0bdd6d23c6f8e844b984a88af32570b0cc0",
+    "candidate/licenses/graphics/LICENSES/MIT.txt.license": "f58783d38481ddcedebde2b7909d322fc272c80ce387e1d3679a29e356d6a00b",
+    "candidate/licenses/graphics/NOTICE": "3ca1d77585da74954a19a3eb62016b16d69eabde7256b4cbf201bbb1939e16a4",
+    "candidate/licenses/system/LICENSE": "ebe1a7f4dea1f2300521cf6c8f9cbad3d4d76d0659c8ca0fee2645b02139499a",
+    "candidate/licenses/system/NOTICE": "cf2e96267e1715e54b0cffe4305bd527b1311927f70343569ea39f459b828eea",
+    "candidate/tests/conformance/cases/FcObserve.h": "344c589899c2600603b7aafe43ef58072d66aa33b37973c5d7281b005760d469",
+    "candidate/tests/conformance/cases/FcPresentedTrace.mm": "65deb68d1beca6bd330097804c22a3dbd0492e1ef66c7a37fc93b39ce332b145"
+  },
+  "graphics": "13d1782c909ceb9c2be45ab45d6e3fd8f5826193",
+  "host_a830_g120_translation_units": {
+    "A830Rings.cpp": "d02ab65e2daefb61981fff92835cdf440c2fe382d821b045c370cc56f4433266",
+    "GpuDevice.cpp": "51c823982547b47e7f7bb404f967cdc39706c464171fc2f63264887db5f165cf",
+    "GpuResidency.cpp": "b85c0fd221acaedf8c7c89c35b2b512e5ebec7a772da8b1d6fe125366c69b82f",
+    "GpuScheduler.cpp": "b3058e611f4c8c45c658d7bbe48a1834d153612d74320d01ce1d10fa4467fb82",
+    "GpuSpace.cpp": "32d38008cc5dc070d97239ab635ce7c6405e4435e060b85ba383e5f0cb1f072d",
+    "NativeAdrenoRing.cpp": "e02335440ae13bf602171298b28c38bfbeba09e169500411c6a9045f235148d5",
+    "NativeAdrenoSmmuContext.cpp": "6cac40f62a5b1c5b35a5e3e805755606d31057c79c263852291abc29f38cb241"
+  },
+  "host_budget_and_observer": [
+    "budget source cases=160 old_policy_differences=147 candidate_mismatches=0",
+    "presentation classifier cases=49, independent scanout NOT OBSERVED"
+  ],
+  "local_source_commit": "cfb7ea6613ba72b4f0bd293f56c3de099ba1ae8e",
+  "local_tracked_source_clean": true,
+  "observation_object": null,
+  "portable_page_table_regression": "PASS",
+  "reference_board_header_sha256_not_fc_qualification": "b675d38b78f4aa4317cb40521a06f7dc69ce4e57b967275feb671f0fb5b92191",
+  "registered_defaults_changed": false,
+  "reserve_mib": 1536,
+  "sanitizer_env": {
+    "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+    "UBSAN_OPTIONS": "halt_on_error=1"
+  },
+  "source_ledger_sha256": "d75e5ca52f8f0a2111dc490c31549f57caf477c1a6d19a9bb32994b2ea58ef9f",
+  "source_pair": {
+    "backend/kernel.cc": "fd5e1461a4f406a8309a56592a11cf657ee53c32fdb1e171c0076e6e60262c53",
+    "gpu_abi.h": "d8d269006c27499da9676130cab4d7661f93544f33b1fc13b017e432132292a3",
+    "kernel/GpuHardware.h": "d2d571be74000871e234219ab3557ea13c8b376a75e9ac499d88a0608a98f05d",
+    "kernel/GpuResidency.cpp": "14e04988e88c5ed5115c4ffc711ca10c3b3e66bc8d6a5ff6aac0023f781c4f04",
+    "kernel/GpuUserClient.cpp": "8dda7f589c5f3f74f9873f97811e0df828fdd9a1ea325f46c18c9d9450d1cf1b",
+    "shader_abi.h": "6aad72916736417cd841c0d584202bbde2f17e984a91b45156aaf204d21b2218"
+  },
+  "source_units_bound": {
+    "graphics": 44,
+    "system": 130
+  },
+  "status": "HOST_SOURCE_PASS",
+  "strict_overlay_rejections": 3,
+  "system": "f54fbf6c57a8a744725562eb211d82712d6c9869",
+  "target_activation": "BLOCKED"
+}

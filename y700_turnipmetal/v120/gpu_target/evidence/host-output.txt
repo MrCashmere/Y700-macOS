@@ -1,0 +1,9 @@
+budget source cases=160 old_policy_differences=147 candidate_mismatches=0
+presentation classifier cases=49, independent scanout NOT OBSERVED
+G120 connect/call: 32 scripted IOKit outcomes, 1 compatible, 31 refused
+A830 NativeAdrenoRing: 18 traces, 6038 successful synthetic submissions, no register IO
+PASS: mapping from a pool, shared table ownership on publish failure and output width
+Debian clang version 21.1.8 (3~bpo13+2)
+Target: x86_64-pc-linux-gnu
+Thread model: posix
+InstalledDir: [local compiler path omitted]

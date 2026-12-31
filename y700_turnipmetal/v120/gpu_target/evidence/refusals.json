@@ -1,0 +1,26 @@
+[
+  {
+    "case": "require-physical",
+    "rc": 3,
+    "no_output_written": true,
+    "diagnostic_fragment": "BLOCKED"
+  },
+  {
+    "case": "mixed-source",
+    "rc": 1,
+    "no_output_written": true,
+    "diagnostic_fragment": "require clean pinned"
+  },
+  {
+    "case": "unknown-sdk",
+    "rc": 1,
+    "no_output_written": true,
+    "diagnostic_fragment": "requires its independent SDKSettings"
+  },
+  {
+    "case": "no-hosted-lsan",
+    "rc": 1,
+    "no_output_written": true,
+    "diagnostic_fragment": "requires leak checking"
+  }
+]
