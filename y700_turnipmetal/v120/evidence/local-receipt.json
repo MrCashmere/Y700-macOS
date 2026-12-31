@@ -1,0 +1,13 @@
+{
+  "commit": "309dd83f986b0c1207eee6c57e1979c4c0ba0dbd",
+  "tree": "100a3943ba02c453b0954324d531aeaf30204f48",
+  "verified_case_logs": 500,
+  "across_hosts_same_schedule_and_status": true,
+  "local_asan": "detect_leaks=0:halt_on_error=1",
+  "host": "x86_64",
+  "compiler_so": "02a3e05ea8f1b60bafa26554286fb631fb7af33751849512f5b4c4ca23b5f2a0",
+  "software_gpu_so": "568e0a0374a44b2806056ccde12a36ed642311c8e4ae9d79ee610eb4047c5e73",
+  "verification_sha256": "a4e85a7c4fa18d8a8528e7d32fc72bbde4db40d9f9abbba6b328d353995ef6a6",
+  "source_target": "NOT BUILT",
+  "physical_device": "NOT RUN"
+}

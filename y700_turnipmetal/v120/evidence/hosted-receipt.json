@@ -1,0 +1,21 @@
+{
+  "commit": "309dd83f986b0c1207eee6c57e1979c4c0ba0dbd",
+  "tree": "100a3943ba02c453b0954324d531aeaf30204f48",
+  "public_workflow_artifact_sha256": "75aeebf8f29e7d910adff437ebfbc18b5752bf138032f76712ed8953f0c82bed",
+  "compiler_so": "0d7ebe87aef089b5429dfd9c8da58e300f75f5d1782a9cc591db2b0e69dda7c6",
+  "gpu_so": "6a4d40a943a5c84ce5b25de367ab43608d06242fcb3397f32bd5d59f4de60d06",
+  "verified_case_logs": 500,
+  "scope_counts": {
+    "G120 StagedSet with differential snapshot": 64,
+    "FC active staged VT": 60,
+    "FC read-only DP contract": 45,
+    "G120 portable driver API": 29,
+    "S120 keyboard policy reference (not FC GUI)": 16,
+    "S120 display reference (not FC scanout)": 15,
+    "G120 AIR / LLVM + host software Vulkan": 271
+  },
+  "asan_options": "detect_leaks=1:halt_on_error=1",
+  "apple_target": "NOT RUN",
+  "hardware": "NOT RUN",
+  "requested_arm_device": "NOT CONNECTED"
+}
