@@ -138,9 +138,9 @@ def exercise(s,g,out,clang=None,sdk=None,sdk_settings_sha256=None):
         if not re.search(r'clang version 21\.1\.8\b',tool):raise ValueError('cross-objects require pinned Clang 21.1.8')
         cross=out/'arm64e-objects';cross.mkdir()
         sys.path.insert(0,str(HERE.parent.parent/'v100'));from target_object import inspect_target
-        sources=[HERE/'AbiLeaf.cpp',s/PM/'AdrenoPM4.c',*sorted((g/'kernel/ArmSmmu4K').glob('*.c'))]
-        if len(sources)!=5:raise ValueError('unexpected target leaves')
-        for f in sources:
+        leaf_sources=[HERE/'AbiLeaf.cpp',s/PM/'AdrenoPM4.c',*sorted((g/'kernel/ArmSmmu4K').glob('*.c'))]
+        if len(leaf_sources)!=5:raise ValueError('unexpected target leaves')
+        for f in leaf_sources:
             target=cross/(f.stem+'.o')
             command([clang,'-target','arm64e-apple-macos26.0','-std='+('c++20' if f.suffix=='.cpp' else 'c11'),
                 '-ffreestanding','-fno-builtin','-fno-common','-fno-exceptions','-mkernel','-ffixed-x18',
