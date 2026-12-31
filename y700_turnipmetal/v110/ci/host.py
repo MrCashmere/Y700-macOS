@@ -17,7 +17,8 @@ V110 = HERE.parent
 ROOT = HERE.parents[2]
 BRANCH = 'refs/heads/astra/turnipmetal-1.1.0-integration-20261230'
 MAIN = 'refs/heads/main'
-BRANCHES = {MAIN, BRANCH}
+BRANCH120 = 'refs/heads/astra/turnipmetal-1.2.0-integration-20261231'
+BRANCHES = {MAIN, BRANCH, BRANCH120}
 PINS = {
     'system101': 'c19de4b5e850b762a1ce3d471b4d2b8133ddfad8',
     'system110': '7e6ee045c7da64aacc8f24fb7ec8e6a7ea2e34e0',
@@ -247,7 +248,7 @@ def selfcheck():
     # Pure in-memory negative controls; no network/device/filesystem writes.
     env={'GITHUB_ACTIONS':'true','GITHUB_REPOSITORY':'MrCashmere/Y700-macOS',
          'GITHUB_REF':BRANCH,'GITHUB_EVENT_NAME':'push'}
-    for accepted in ({}, {'GITHUB_REF':MAIN},
+    for accepted in ({}, {'GITHUB_REF':MAIN}, {'GITHUB_REF':BRANCH120},
                      {'GITHUB_REF':MAIN,'GITHUB_EVENT_NAME':'workflow_dispatch'},
                      {'GITHUB_REF':'refs/pull/17/merge','GITHUB_EVENT_NAME':'pull_request',
                       'GITHUB_BASE_REF':'main'}):
@@ -288,7 +289,7 @@ def selfcheck():
             try:validate(bad,expected)
             except ValueError:continue
             raise AssertionError('accepted malformed aggregate receipt')
-    print(f'PASS context restrictions 6/6 (4 accepted), receipt negatives {num}/{num}, native programs',discover())
+    print(f'PASS context restrictions 6/6 (5 accepted), receipt negatives {num}/{num}, native programs',discover())
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)

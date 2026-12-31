@@ -1393,6 +1393,15 @@ class CandidateStatusTests(unittest.TestCase):
             self.assertEqual(previous.returncode, 0, previous.stderr)
             self.assertNotIn("integration_status", json.loads(previous.stdout))
 
+    def test_tm120_partial_candidate_has_no_install_or_runtime_proof(self):
+        r=self._run("--version","1.2.0","--json")
+        self.assertEqual(r.returncode,0,r.stderr)
+        x=json.loads(r.stdout)
+        self.assertEqual((x["selected_source_graphics"],x["default_source_version"],x["default_package_version"]),("TM120","1.0.1","0.17.1"))
+        for name in ("accepts_display_report","installable_package","installation_validated","target_runtime_validated"):
+            self.assertIs(x[name],False)
+        self.assertIn("不是可安装包",self._run("--version","1.2.0").stdout)
+
     def test_tm110_rejects_even_valid_tm100_evidence(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "display-verification.json"

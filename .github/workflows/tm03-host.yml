@@ -2,7 +2,7 @@
 name: Y700 public host tests
 on:
   push:
-    branches: [main, astra/turnipmetal-1.1.0-integration-20261230]
+    branches: [main, astra/turnipmetal-1.1.0-integration-20261230, astra/turnipmetal-1.2.0-integration-20261231]
   pull_request:
     branches: [main]
   workflow_dispatch:

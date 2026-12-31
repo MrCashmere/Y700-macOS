@@ -447,6 +447,8 @@ def source_arguments(argv):
 
 
 if __name__ == '__main__':
+    if sys.argv[1:2] == ['--tm120']:
+        raise SystemExit(sp.call([sys.executable,'-B',str(HERE/'v120/run.py'),*sys.argv[2:]]))
     if sys.argv[1:2] == ['--tm110']:
         raise SystemExit(sp.call([sys.executable,'-B',str(HERE/'v110/run.py'),*sys.argv[2:]]))
     source = source_arguments(sys.argv[1:])
