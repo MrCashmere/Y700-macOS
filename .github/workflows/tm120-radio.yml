@@ -3,14 +3,9 @@ name: FC 1.2 Bluetooth source gate
 on:
   push:
     branches: [main, astra/turnipmetal-1.2.0-integration-20261231]
-    paths:
-      - 'y700_turnipmetal/v120/radio/**'
-      - 'y700_turnipmetal/v120/run.py'
-      - 'y700_turnipmetal/v120/module_receipts.py'
-      - 'y700_turnipmetal/v120/stage.py'
-      - 'y700_turnipmetal/v110/radio/**'
-      - 'y700_turnipmetal/v100/fc_radio.py'
-      - '.github/workflows/tm120-radio.yml'
+    # The receipt binds the whole tested source tree, not just radio blobs.
+    # Keep it fresh for main release qualification; pure evidence seals skip.
+    paths-ignore: ['y700_turnipmetal/v120/evidence/**', 'y700_turnipmetal/v120/AUDIT_1010.zh-CN.md']
   workflow_dispatch:
 permissions:
   contents: read
