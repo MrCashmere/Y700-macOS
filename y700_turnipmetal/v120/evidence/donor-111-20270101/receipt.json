@@ -1,0 +1,37 @@
+{
+  "asan_options": "detect_leaks=0:halt_on_error=1",
+  "base": "cf005115a2d38e364fbd815438f20564612f3bd7",
+  "code_sha256": {
+    "y700-macos/drivers/soc/frametrace/FrameTrace.h": "744f086019920357f5e5a6f4dd00985ea0976d5f66b4c6dd85eec8ce2572fca0",
+    "y700-macos/userland/bench/FrameTraceAnalyze.h": "419a1e8d5b262bcb409ff0183f0418854b04e9dbd0e085005213dfcf8d04df2e",
+    "y700-macos/userland/bench/erhai-bench.c": "94e017926ae34e45b62eec1488ea22c472c597e3bb5d9ad02f421ead2f10a39c",
+    "y700_turnipmetal/lab.py": "0863291ce4ed459f9f3797cc67875fa74266eaf6cc7522700ee8db6dfb4a8821",
+    "y700_turnipmetal/v120/framestudy/audit500.py": "733fecdb6b35604f7e9a9c3043c5fcf057e32d891340c567fc1d352c21b410eb",
+    "y700_turnipmetal/v120/framestudy/compare.py": "af914b540614e0faf78503c92d831357c3ee5b5115604fb0e1a786147497a6bb",
+    "y700_turnipmetal/v120/run.py": "a9e14f75d2ac6e466f68b7c6d995713a97d6d3502dccef38a682a5c8a98500ce"
+  },
+  "compiler": "cc (Debian 14.2.0-19) 14.2.0",
+  "failed": [],
+  "flags": [
+    "-std=c11",
+    "-O1",
+    "-g",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-pthread",
+    "-Wno-format-truncation",
+    "-fno-omit-frame-pointer",
+    "-no-pie",
+    "-fsanitize=address,undefined",
+    "-fno-sanitize-recover=all"
+  ],
+  "old_accepted_incompatible_timebase": 60,
+  "old_wrong_render": 24,
+  "passed": 500,
+  "rounds_sha256": "3f47fa80476e8c50de9892bca8fea4afd314123857a9d570bed016713c08b843",
+  "scope": "offline; compiled C CLI on synthetic input, not physical GPU, device or system",
+  "source": "c56a38286887e5cbe880cfbe7353e81c69ef4682",
+  "total": 500,
+  "ubsan_options": "halt_on_error=1"
+}

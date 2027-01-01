@@ -1,0 +1,1 @@
+PASS 268 FC double-tap intent scenarios (synthetic; no device/HID/power operation)

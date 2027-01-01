@@ -1,0 +1,133 @@
+[
+  {
+    "args": [
+      "gpu.bin",
+      "disp.bin",
+      "0"
+    ],
+    "exit": 2,
+    "expected": 2,
+    "error": "trace: refresh_hz must be a finite positive rate"
+  },
+  {
+    "args": [
+      "gpu.bin",
+      "disp.bin",
+      "-60"
+    ],
+    "exit": 2,
+    "expected": 2,
+    "error": "trace: refresh_hz must be a finite positive rate"
+  },
+  {
+    "args": [
+      "gpu.bin",
+      "disp.bin",
+      "120junk"
+    ],
+    "exit": 2,
+    "expected": 2,
+    "error": "trace: refresh_hz must be a finite positive rate"
+  },
+  {
+    "args": [
+      "gpu.bin",
+      "disp.bin",
+      "nan"
+    ],
+    "exit": 2,
+    "expected": 2,
+    "error": "trace: refresh_hz must be a finite positive rate"
+  },
+  {
+    "args": [
+      "gpu.bin",
+      "disp.bin",
+      "+inf"
+    ],
+    "exit": 2,
+    "expected": 2,
+    "error": "trace: refresh_hz must be a finite positive rate"
+  },
+  {
+    "args": [
+      "gpu.bin",
+      "disp.bin",
+      "1e-320"
+    ],
+    "exit": 2,
+    "expected": 2,
+    "error": "trace: refresh_hz must be a finite positive rate"
+  },
+  {
+    "args": [
+      "gpu.bin",
+      "disp.bin",
+      ""
+    ],
+    "exit": 2,
+    "expected": 2,
+    "error": "trace: refresh_hz must be a finite positive rate"
+  },
+  {
+    "args": [
+      "-",
+      "disp.bin",
+      "59.94"
+    ],
+    "exit": 0,
+    "expected": 0,
+    "error": ""
+  },
+  {
+    "args": [
+      "-",
+      "disp.bin",
+      "165.0"
+    ],
+    "exit": 0,
+    "expected": 0,
+    "error": ""
+  },
+  {
+    "args": [
+      "-",
+      "disp.bin",
+      "1e2"
+    ],
+    "exit": 0,
+    "expected": 0,
+    "error": ""
+  },
+  {
+    "args": [
+      "gpu.bin",
+      "disp.bin",
+      "120",
+      "extra"
+    ],
+    "exit": 2,
+    "expected": 2,
+    "error": "Usage: erhai-bench trace analyze <gpu.bin> <disp.bin> [refresh_hz=120]"
+  },
+  {
+    "args": [
+      "empty.bin",
+      "disp.bin",
+      "120"
+    ],
+    "exit": 1,
+    "expected": 1,
+    "error": "trace: invalid GPU trace buffer"
+  },
+  {
+    "args": [
+      "gpu.bin",
+      "empty.bin",
+      "120"
+    ],
+    "exit": 1,
+    "expected": 1,
+    "error": "trace: invalid display trace buffer"
+  }
+]

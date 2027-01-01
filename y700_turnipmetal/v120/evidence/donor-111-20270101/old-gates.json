@@ -1,0 +1,128 @@
+{
+  "same_tree_as_remote": "c56a38286887e5cbe880cfbe7353e81c69ef4682",
+  "scope": "CPU host regressions. No hardware or target boot/provisioning. Retain historical receipts; not substitute for present rerun.",
+  "status": "checkpoint of completed actual replays only",
+  "tested": {
+    "commit": "0560a37d0703e259e0481e76ce98f0e9da3b4713",
+    "tree": "925364775c8a74f4df03cbfa8355335e2a1b967b"
+  },
+  "unique_numbered_historical_cases_passed": 529,
+  "verified": {
+    "R211_310": {
+      "count": 100,
+      "range": [
+        211,
+        310
+      ],
+      "receipt": {
+        "bytes": 67501,
+        "path": "audit310/result.json",
+        "sha256": "f7a812007274183e5b185e84bf7a5665f7f2d0401c08f11daeda942fb19c7007"
+      },
+      "status": "PASS"
+    },
+    "R311_510": {
+      "count": 200,
+      "range": [
+        311,
+        510
+      ],
+      "receipt": {
+        "bytes": 53910,
+        "path": "audit510/result.json",
+        "sha256": "3f9132fde44af6b876bb37242570e829f94b6c5f042ffe637462577d96da5e50"
+      },
+      "status": "PASS"
+    },
+    "R511_739": {
+      "count": 229,
+      "range": [
+        511,
+        739
+      ],
+      "receipt": {
+        "bytes": 66984,
+        "path": "native/native.json",
+        "sha256": "5e54c171bfa597f3d0c0680ec50ef1138433d3d1c0c1fedef181fe60714438ac"
+      },
+      "status": "PASS"
+    },
+    "bench": {
+      "log": {
+        "bytes": 20,
+        "path": "bench.log",
+        "sha256": "ebe3e0799d53386d92d69367c51fb2050b94913236a4cae71e84c31c32d84c21"
+      },
+      "lsan_log": {
+        "bytes": 222,
+        "path": "bench-lsan.log",
+        "sha256": "95d7220c0b342efe8722f986b3ffcb2b19b894bd8bd230a002280531b60e4aa7"
+      },
+      "lsan_status": "BLOCKED by host ptrace",
+      "sanitizers": [
+        "ASan",
+        "UBSan"
+      ],
+      "status": "PASS"
+    },
+    "gpu": {
+      "actual_ring_on_host": "A830 NativeAdrenoRing: 18 traces, 6038 successful synthetic submissions, no register IO",
+      "backend_handshake": "G120 connect/call: 32 scripted IOKit outcomes, 1 compatible, 31 refused",
+      "host_budget_and_observer": [
+        "budget source cases=160 old_policy_differences=147 candidate_mismatches=0",
+        "presentation classifier cases=49, independent scanout NOT OBSERVED"
+      ],
+      "host_objects": 7,
+      "receipt": {
+        "bytes": 10569,
+        "path": "gpu/receipt.json",
+        "sha256": "daf81fbc89c941d282f184abae40b6f3cd7b51deff6411e9710b6560559f2115"
+      },
+      "sanitizer_env": {
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "status": "HOST_SOURCE_PASS",
+      "target_activation": "BLOCKED",
+      "unlinked_arm64e_objects": 5
+    },
+    "trace_duplicate_control": {
+      "count": 20,
+      "overlap_not_counted": true,
+      "receipt": {
+        "bytes": 12232,
+        "path": "trace/receipt.json",
+        "sha256": "5e13d98f474570e870e9d0b9827d5a0fafe788a78ea17dc2efcb184ddf236ea6"
+      },
+      "status": "PASS"
+    },
+    "unitoolkit": {
+      "count": 60,
+      "log": {
+        "bytes": 10817,
+        "path": "unitoolkit.log",
+        "sha256": "fe89c0385dfd6338646683939e3dfd1a969e38a7c9fec960c8462e8fc5d7558c"
+      },
+      "status": "PASS"
+    },
+    "virt": {
+      "count": 35,
+      "lsan_log": {
+        "bytes": 1553,
+        "path": "virt.log",
+        "sha256": "3420b29c8ea497529d320a576cbfe25fcdd66a0ae31e751c697f68e89c72c67b"
+      },
+      "lsan_status": "BLOCKED by host ptrace",
+      "receipt": {
+        "bytes": 12244,
+        "path": "virt-local/receipt.json",
+        "sha256": "4013ccb9c662dd511833d8eca02d8ce9001339cbdf7e336912a5793b824f6253"
+      },
+      "sanitizers": [
+        "ASan",
+        "UBSan"
+      ],
+      "status": "PASS"
+    }
+  }
+}

@@ -1,0 +1,1 @@
+PASS: 63 keys, 5 rows, 26 letter keycodes, both shift keys

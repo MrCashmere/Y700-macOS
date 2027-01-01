@@ -1,0 +1,8 @@
+test_gesture_frames (test_elden_double_tap.DoubleTapTest.test_gesture_frames) ... Double tap tests passed
+Double tap tests passed
+ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.408s
+
+OK

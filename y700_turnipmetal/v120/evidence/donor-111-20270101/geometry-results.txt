@@ -1,0 +1,1 @@
+PASS: 196 geometry scenarios (real layout and drag function, no AppKit runtime)
