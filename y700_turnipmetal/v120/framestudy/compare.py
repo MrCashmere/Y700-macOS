@@ -45,6 +45,11 @@ def compare(left, right):
     differences = [k for k in FIELDS if a[k] != b[k]]
     if differences:
         raise ValueError('unmatched capture setup: ' + ', '.join(differences))
+    # Different labels or paths do not establish independent device captures.
+    # Two truly independent runs can have identical aggregates too. Do not
+    # call either a device effect or fraud: the supplied evidence is inconclusive.
+    if a['evidence'] == 'device' and ah == bh:
+        raise ValueError('inconclusive: byte-identical device summaries cannot establish independent captures')
     if max(sa['duration_s'], sb['duration_s']) > 1.25 * min(sa['duration_s'], sb['duration_s']):
         raise ValueError('observed shown intervals differ by more than 25 percent')
     def data(s):
@@ -55,7 +60,7 @@ def compare(left, right):
                 'vsync_discontinuities': s['vsync_discontinuities'],
                 'gpu_ring_wrapped': bool(s['gpu_wrapped'])}
     l, r = data(sa), data(sb)
-    return {'schema': 1, 'scope': 'shown events; not GPU render throughput or panel scanout proof',
+    return {'schema': 1, 'scope': 'from first to last shown event only; excludes leading/trailing stalls; not GPU throughput or panel scanout proof',
             'evidence': a['evidence'], 'paired_controls': {k: a[k] for k in FIELDS},
             'left': {'id': a['capture_id'], 'effect': a['effect'], 'summary_sha256': ah, **l},
             'right': {'id': b['capture_id'], 'effect': b['effect'], 'summary_sha256': bh, **r},

@@ -12,7 +12,9 @@
 {"capture_id":"synthetic-a","board":"TB322FC","system_commit":"f54fbf6c","graphics_commit":"13d1782c","display":"internal","mode_hz":165,"scale_percent":100,"window_px":[1200,900],"interaction":"same drag path","duration_goal_s":10,"effect":"solid","evidence":"synthetic","summary":"solid-summary.json"}
 ```
 
-支持 `solid/shadow/blur`；来源 `synthetic/device`。两个结果的 `shown_event_hz` 是“已显示事件”数减一除以首末事件间隔，不是硬件渲染器的每秒帧数。若硬件 vsync 信息缺失则显示 null，不编造面板频率。比较器同时显示是否丢失 GPU 环早期数据，不用这类数据断言 GPU 归因。
+支持 `solid/shadow/blur`；来源 `synthetic/device`。设备记录即使 ID/标签不同，只要摘要文件字节相同就报告“无法确立两次独立采样”，不会当作零差异测量。两个真正独立的实验也可能聚合出相同值；这不指控伪造。保留两次原始采样及操作起止标记，必要时才能区分；不同摘要哈希本身也不是独立性证明。明确标记为合成数据的相等值可用于对照。
+
+两个结果的 `shown_event_hz` 是“已显示事件”数减一除以首末事件间隔，不包括第一个 shown 之前或最后一个 shown 之后的停顿，不是完整采样窗/硬件渲染器的每秒帧数。要得出物理设备端到端吞吐结论需另有原始采样窗口起止时间。若硬件 vsync 信息缺失则显示 null，不编造面板频率。比较器同时显示是否丢失 GPU 环早期数据，不用这类数据断言 GPU 归因。
 
 ## 500 轮复现
 
