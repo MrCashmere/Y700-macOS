@@ -1,0 +1,6 @@
+Debian clang version 21.1.8 (3~bpo13+2)
+Keyboard-target.o: Mach-O 64-bit arm64 object, flags:<|SUBSECTIONS_VIA_SYMBOLS>
+Mach header
+      magic cputype cpusubtype  caps    filetype ncmds sizeofcmds      flags
+MH_MAGIC_64   ARM64        ALL  0x00      OBJECT     5       1736 SUBSECTIONS_VIA_SYMBOLS
+e9027703c45fc01aa245dd8e57ecb27f9227db276894c760d624f070dc0aacd0  Keyboard-target.o

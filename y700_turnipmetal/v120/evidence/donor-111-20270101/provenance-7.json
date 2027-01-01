@@ -1,0 +1,71 @@
+{
+  "prior": "c56a38286887e5cbe880cfbe7353e81c69ef4682",
+  "source": "6e8f9199a3ac5f2be2d7653a97f85be7b24bb401",
+  "scope": "synthetic inputs including device-labelled negative controls, no device",
+  "passed": 7,
+  "rows": [
+    {
+      "name": "device-same-file",
+      "evidence": "device",
+      "fixture": "shared",
+      "expected_exit": 2,
+      "actual_exit": 2,
+      "result": "INCONCLUSIVE",
+      "prior_exit": 0
+    },
+    {
+      "name": "device-byte-copy",
+      "evidence": "device",
+      "fixture": "copy",
+      "expected_exit": 2,
+      "actual_exit": 2,
+      "result": "INCONCLUSIVE",
+      "prior_exit": 0
+    },
+    {
+      "name": "synthetic-shared-positive-control",
+      "evidence": "synthetic",
+      "fixture": "shared",
+      "expected_exit": 0,
+      "actual_exit": 0,
+      "result": "COMPARED",
+      "prior_exit": 0
+    },
+    {
+      "name": "synthetic-copy-positive-control",
+      "evidence": "synthetic",
+      "fixture": "copy",
+      "expected_exit": 0,
+      "actual_exit": 0,
+      "result": "COMPARED",
+      "prior_exit": 0
+    },
+    {
+      "name": "distinct-device-aggregates",
+      "evidence": "device",
+      "fixture": "different",
+      "expected_exit": 0,
+      "actual_exit": 0,
+      "result": "COMPARED",
+      "prior_exit": 0
+    },
+    {
+      "name": "distinct-synthetic-aggregates",
+      "evidence": "synthetic",
+      "fixture": "different",
+      "expected_exit": 0,
+      "actual_exit": 0,
+      "result": "COMPARED",
+      "prior_exit": 0
+    },
+    {
+      "name": "distinct-bytes-do-not-prove-different-throughput",
+      "evidence": "device",
+      "fixture": "other-observation",
+      "expected_exit": 0,
+      "actual_exit": 0,
+      "result": "COMPARED",
+      "prior_exit": 0
+    }
+  ]
+}

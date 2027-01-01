@@ -1,0 +1,80 @@
+{
+  "apple_target_link": "BLOCKED",
+  "asan_options": "detect_leaks=0:halt_on_error=1",
+  "capability": "not advertised to WindowServer; FC8 presentation backend not qualified",
+  "changed": {
+    "drivers/soc/display/NativeGopDisplay/NativeGopDisplay.cpp": {
+      "after": "f04b0e47cb6dc4d134886edfe3912674d6d9dc7701f0061d4faf2ee0afdd180c",
+      "before": "b8163ee9bd2099d0ddab36464e93b3314b360938bcf0c13ff34c468bc9acc922"
+    },
+    "drivers/soc/dp/DpHotplug.h": {
+      "after": "1df520783e234b2b37743a0e89df6e2315aed67c9574fafa124bcaea1084d195",
+      "before": "35c1f6679ebbe9d0162378558c7779e231db2a84407b0fba1ff107691b1300dd"
+    },
+    "drivers/soc/dp/Sm8750Dp.cpp": {
+      "after": "fbb48180eba516c665090f5a79c86987858b7d477383a33a6876d7158ebad950",
+      "before": "4f428907d6a7282f7292f122091341e5cbbbe2dc12c210d2af07267a3dd8bf4a"
+    },
+    "drivers/soc/dp/Sm8750DpBridge.h": {
+      "after": "167ae6fd5c8cf2574df11eb02903734cd949ee9b291f8e696483048cd0f4229d",
+      "before": "f5f014ddc9bed96002688198f9be958d36d67e3dc83cd484379d9ab170224126"
+    }
+  },
+  "linear_pixel_checks": 15667200,
+  "physical_dp": "NOT RUN",
+  "physical_gpu": "NOT RUN",
+  "source_hashes": {
+    "Frame.h": "97b0a7e7a34a558c8206d2a259577a86f1be38f66e348fbc89c3e66554171a59",
+    "Preferred.h": "cbd06ad12d5abf7d0a84e3d5e51a262848e47903552e591645c0e92058e6e6b6",
+    "check.py": "f7c2f45fc5ba4937696139c398ba359bfb6b47231d4fa9e2d93840a9d7bdf15c",
+    "edid-pixels.inc": "d0ecc0882dd979b4abfc57e3e07e37b6be84391c0c54b96458d8303039bae684",
+    "pixels.cpp": "5cb70d424b6989b613a0977dcd8f9852891a7874e325bc5dd5dbb7fcc07a94eb",
+    "retry.cpp": "9c2bb3a999bba246df729e7cc9cd4dc667f7e8f076a35943bf6aae37f381428a",
+    "rpc.cpp": "962bc236c2a8a7b3820d338c4c3d1d0a95e648ea66aef4d8391db283b359179d",
+    "stage.py": "dc0e42495dc7cddd4404e68bca1195d0407417fa9bc410b920158ff3e33ceb03"
+  },
+  "tested_commit": "0560a37d0703e259e0481e76ce98f0e9da3b4713",
+  "tested_tree": "925364775c8a74f4df03cbfa8355335e2a1b967b",
+  "tests": {
+    "build-hotplug": {
+      "exit": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "build-new": {
+      "exit": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "build-old": {
+      "exit": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "build-pixels": {
+      "exit": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "build-rpc": {
+      "exit": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "hotplug": {
+      "exit": 0,
+      "sha256": "a9cb420b541d8a0408bf4c259fc5543656ef74d26b1c2921cde3bc09a1f71632"
+    },
+    "pixels": {
+      "exit": 0,
+      "sha256": "70f6c17e23e221dd941c625e1f0ad039cabafac30d047bafc8e7ca4988b34ad1"
+    },
+    "retry-new": {
+      "exit": 0,
+      "sha256": "53f389bff252388782cd6ae2d0d8599d698e5bd5c646bfdfff54a4d7ac25eda5"
+    },
+    "retry-old": {
+      "exit": 0,
+      "sha256": "075906927120b232ae8fac38b99c90454038d78aa44b6d7a030dfed09c189cc8"
+    },
+    "rpc": {
+      "exit": 0,
+      "sha256": "fccadc5ad5c2a0ffc209497bc7206ce1ac34212bf5ee1e835972c4e3bec80f07"
+    }
+  }
+}

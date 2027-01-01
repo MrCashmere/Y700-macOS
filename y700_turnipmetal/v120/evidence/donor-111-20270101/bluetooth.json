@@ -1,0 +1,210 @@
+{
+  "asan_options": "detect_leaks=0:halt_on_error=1",
+  "before": {
+    "ErhaiBtHciShim.h": [
+      "05885f7a8ceaec9aa19476501a074bfe536a736859c10f36a5fd994da28582d7",
+      "99f2ba4f409873adf1c84da6e950d9cbadb965d0b361374a23e3a6548e6e9ec0"
+    ],
+    "tests/bt_bringup_host.cpp": [
+      "59f91bbeef33a24e6d24eea8f2e7613f7ce2d767ee88972f40c0cad970d9f8df",
+      "e752f75aaef382af9055e177868f5497f96731bbe28c22429a8a9581237501a3"
+    ],
+    "tests/h4_att_mtu_replay.cpp": [
+      "e0823020e7fc7840f4f620aa6565d46626ec79eae8be3a2e3a805058485637a2",
+      "8ca29a25fe66fbdb50e859cbb94f7ad67281701c05a0796dbf28c29cdcb1c039"
+    ],
+    "tests/hci_shim.cpp": [
+      "88c89da76093e443c9e81d232cdcdcab570f267a2a933a25acb1a0405a6ca86f",
+      "a42677bdd1e01d68300ed3174500488577cc16132328b931261c95acf0556826"
+    ],
+    "tests/sleep_resume_host.cpp": [
+      "0caea5dc5321537948a7e8e013813e84c55b5ab7e5d1112ba2f16bc4a0225b50",
+      "b92c658da8e41686b55fa73967506362d0e0f37745e12bbdb70ebf803496088f"
+    ]
+  },
+  "build_log_sha256": "14113eeba5bb76d0761d9c32d788364c0fa43d3aab6a81201925e8b138d4d73c",
+  "candidate_mismatches": 0,
+  "checks": 7722,
+  "commit": "0560a37d0703e259e0481e76ce98f0e9da3b4713",
+  "fc_source": "1.1 generated + selected S120-compatible patch",
+  "hardware": "NOT RUN",
+  "new_scenarios": 217,
+  "old_mismatches": 890,
+  "patch": "2b6198646c6d21768bb2b51701f809e5a6a8313d0874028bf13ff1f7aa106809",
+  "status": "PASS",
+  "target": "NOT BUILT",
+  "tests": {
+    "actual-fc-candidate": {
+      "counterexamples": {
+        "by_family": {},
+        "differences": 0,
+        "scenarios": 0
+      },
+      "exit": 0,
+      "status": "PASS",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "cdc077432578ba85fd68a0210ef893732d7114548928645f51c7718f2e1bb569",
+      "summary": "FC H4 random address replay cases=217 checks=7722 differences=0"
+    },
+    "actual-fc-previous": {
+      "counterexamples": {
+        "by_family": {
+          "close-rx": 60,
+          "direct-scan": 80,
+          "held": 280,
+          "other-completion": 30,
+          "park-reset": 110,
+          "reply": 210,
+          "two-pending": 120
+        },
+        "differences": 890,
+        "scenarios": 84
+      },
+      "exit": 1,
+      "status": "EXPECTED REJECTION",
+      "stderr_sha256": "8c1e219c2d30cf025583556b9669b01cb0edae40ed8aa9db773c044fff2caf34",
+      "stdout_sha256": "694811e43a8da06f8c60c925d84d244f0370ee1f1bf18cff55d2bcd666acff3f",
+      "summary": "FC H4 random address replay cases=217 checks=7722 differences=890"
+    },
+    "bt_bringup_host": {
+      "exit": 0,
+      "status": "PASS",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "ca669da50128ffac6379f6facb6e46c58ad4208d85ff65ae8a2e18703f298868",
+      "summary": "bt_bringup_host: all tests passed"
+    },
+    "bt_host": {
+      "exit": 0,
+      "status": "PASS",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "295699dc97c1c35cef6ea9f9b45127bdfe86d743569b201e54e488cce19f9b14",
+      "summary": "bt_host: all tests passed"
+    },
+    "close-drops-real-reply": {
+      "counterexamples": {
+        "by_family": {
+          "held": 70
+        },
+        "differences": 70,
+        "scenarios": 7
+      },
+      "exit": 1,
+      "status": "EXPECTED REJECTION",
+      "stderr_sha256": "e0d92c1f6663015a4f99d3668d6830d5bb4eb4edead9b837a99314021d4e6594",
+      "stdout_sha256": "b208ba90366b289707c20453d87544a32d2833bb1b6694f853a088688d9dd0dd",
+      "summary": "FC H4 random address replay cases=217 checks=7722 differences=70"
+    },
+    "h4_att_mtu_replay": {
+      "exit": 0,
+      "status": "PASS",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "855aecd2f77ab0345068a04f580d1d8ab0feed658879751407aa8d24b8cb7c17",
+      "summary": "h4_att_mtu_replay: 12 B ATT MTU split/glued, TX/RX backpressure, TTY reopen, oversized recovery, and LE synthetic boundary PASS"
+    },
+    "h4_decoder_replay": {
+      "exit": 0,
+      "status": "PASS",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "0b45c9648797da163a20c0dc0770625a6cdeb9ddf9d14ad7329f5e23d9ef9b65",
+      "summary": "h4_decoder_replay: H4Decoder kMax/oversized lockstep + H4LeMaskPatcher + ErhaiBtHciShim PASS"
+    },
+    "hci_shim": {
+      "exit": 0,
+      "status": "PASS",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "ac3860d5e66602a89b0088fcd5e103d918c95a5080a0951a363af96fed60c2b3",
+      "summary": "hci_shim: Broadcom VSCs, SRS atomic scan translation, deferred ExtAdv rand-addr replay, continuous RX framer, LE address/mask/PB sanitization, ready events, HFP/SCO routing, oversized drop and A2DP MTU PASS"
+    },
+    "nvm": {
+      "exit": 0,
+      "status": "PASS",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "7abcfd76a5850456d26c83222889d30c61e05d8275fe035a3ece43109e3aa968",
+      "summary": "NVM empty, truncated tag and envelope bounds PASS"
+    },
+    "preserved-fc-direct-scan": {
+      "exit": 0,
+      "status": "PASS",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "0bb176353a74adf82174753e477f7027b0e3d7ae8ecd24a3c2549fa2ec9bcfe6",
+      "summary": "FC H4 direct scan cases=198 checks=3134 mismatches=0"
+    },
+    "preserved-fc-worker": {
+      "exit": 0,
+      "status": "PASS",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "425434d35be966a18a619cf882df95d4264d75dda409158a011ceb9f5e26d384",
+      "summary": "FC H4 actual worker cases=8 checks=72 mismatches=0"
+    },
+    "random-offered": {
+      "counterexamples": {
+        "by_family": {
+          "close-rx": 60,
+          "direct-scan": 80,
+          "held": 280,
+          "other-completion": 30,
+          "park-reset": 60,
+          "reply": 210,
+          "two-pending": 120
+        },
+        "differences": 840,
+        "scenarios": 81
+      },
+      "exit": 1,
+      "status": "EXPECTED REJECTION",
+      "stderr_sha256": "d138194c365631d1269a68fc9f7d7ead4f232ffd0960d2574df2ee085cb2fbf1",
+      "stdout_sha256": "0fd47893746775320524cda3ec587bd1e2ad7edfa4e1126880da219aecced58c",
+      "summary": "FC H4 random address replay cases=217 checks=7722 differences=840"
+    },
+    "rejection-not-retired": {
+      "counterexamples": {
+        "by_family": {
+          "close-rx": 60,
+          "direct-scan": 80,
+          "held": 280,
+          "other-completion": 30,
+          "park-reset": 10,
+          "reply": 210,
+          "two-pending": 120
+        },
+        "differences": 790,
+        "scenarios": 79
+      },
+      "exit": 1,
+      "status": "EXPECTED REJECTION",
+      "stderr_sha256": "17f8038dcbe4cf550f10f59ba29b91d01cc20d7347b2bb9dfcfb0ee58625fa76",
+      "stdout_sha256": "a68c77945de9a5080d25639be61841f488ccfba6a408d37e30dc75ac5465c807",
+      "summary": "FC H4 random address replay cases=217 checks=7722 differences=790"
+    },
+    "reset-while-offered": {
+      "counterexamples": {
+        "by_family": {
+          "park-reset": 50
+        },
+        "differences": 50,
+        "scenarios": 3
+      },
+      "exit": 1,
+      "status": "EXPECTED REJECTION",
+      "stderr_sha256": "546277ef77c3c202db506091b2116ac84ecbde762c4c0d207dab609a3d1d5cd1",
+      "stdout_sha256": "41566f24dd0bef5ccb1055e0e276a48143223d1d5034727b5a8620d95f24f71b",
+      "summary": "FC H4 random address replay cases=217 checks=7722 differences=50"
+    },
+    "sleep_resume_host": {
+      "exit": 0,
+      "status": "PASS",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "911436c12552ab04f6ed0ee7f0da615de076cd4a84c150b4b27b844e224e466f",
+      "summary": "sleep_resume_host: all tests passed"
+    },
+    "uart_irq": {
+      "exit": 0,
+      "status": "PASS",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "6b8e7ddceba8e3170324e6cfcf149681633c012afa1a9ed3a3c3a5916cfe8b43",
+      "summary": "uart_irq: GENI S_IRQ narrowing and race-free wake gate PASS"
+    }
+  },
+  "tree": "925364775c8a74f4df03cbfa8355335e2a1b967b",
+  "upstream": "9eb8d9f999ff92e6c82494307d40bd36a8766b13"
+}

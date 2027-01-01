@@ -55,3 +55,20 @@
 **历史首批复跑**：同树候选 R211–310、R311–510、R511–739 共 529 个不重复场景通过；R319–338 属其中 20 个，未重复计数。原始 C 帧测试和 UniToolKit 60/60 通过；Gunyah 35/35 主机通过。固定 S120/G120 的 GPU 主机门验证 160 组策略、49 种呈现分类、32 个握手、18 份环记录/6038 次合成提交，生成 7 个主机对象和 5 个未链接 ARM64e 对象，不能代表 Apple 目标链接/物理设备。其他旧案例不能凭去年的 CI 记录记成本次通过。
 
 **发布/隐私/许可**：只新增独立源码/测试/证据分支；不发布、不更新主线或标签。GPU/显示分析和触控原文件沿用 BSD-2-Clause-Patent；键盘遵循目录 MIT，独立比较与审计工具保留项目 LicenseRef-MITNC-1.1。未导入对方私有文件、框架、运行日志或二进制，已存的数据是合成计数、合成坐标测试结果和编译证据。首个源码提交没有自动 push workflow run；现有工作流白名单不含该独立分支，未改 CI 或触发手动工作流。
+
+### 补充门：增加证据，不再改源码
+
+- 用已验证的 Debian LLVM/Clang 21.1.8，以项目的 `-target arm64-apple-macos13 -O2 -Wall -Wextra -Werror -Wno-unused-parameter -fno-objc-arc -c` 编译真实 `Y700Keyboard/Keyboard.m`，生成 **Mach-O ARM64 OBJECT**，不是应用包。[对象头与摘要](keyboard-target.txt)；不签名、不链接、不启动。
+- 候选蓝牙 16 门（包含应当拒绝的旧/变异对照）实际运行；217 个随机地址场景共 7,722 项检查，旧基线差异 890 项，候选 0 项。不是 217 次真实连接。HiDPI 同样重新执行：17 个 FC8 场景、15,667,200 个参考像素，保留热插拔/选择路线与候选重试语义；不是实机外屏扫描证明。
+
+对应实际模块回执：[Bluetooth](bluetooth.json) · [HiDPI](hidpi.json) · [GPU host](gpu.json)。三者都是合成或源码证据，不增加 500 主场景的计数。
+
+## 评审后追加：设备摘要相同，并不能证明两次采样独立
+
+实际把两个不同 ID、分别标为“纯色”和“模糊”的描述文件指向**同一个摘要**，再指向其**逐字副本**，首轮实现两次都返回了“差值 0”。最终功能源码为 [6e8f9199](https://github.com/MrCashmere/Y700-macOS/commit/6e8f9199a3ac5f2be2d7653a97f85be7b24bb401)，Git tree `f864aa61e4337f04f77f0c7d0020942a47ab0f73`。设备标签遇到相同摘要现在退出 2，结论是**无法仅凭这两份输入确认独立采样**，不是指控数据伪造。显式合成相等对照仍然允许；不同摘要哈希也不自行证明两次测量独立。新的输出还明确说明：`shown_event_hz` 只覆盖第一个至最后一个 shown，不包括两端以外的停顿；要算完整工作负载吞吐，需要原始采样边界和独立的交互起止时间。
+
+- [7 个独立来源对照](provenance-7.json)由公开 `lab.py frame-profile` 入口实际验证，包括两个旧版错误接受的示例、两种合成正对照、不同聚合值与仅通知差异。全是构造数据，均非实机记录。
+- 在准确的 `6e8f9199` 远端源码再次编译并执行原 500 个场景，**500/500，逐字节与前两次相同**。保留首封 [receipt.json](receipt.json)；新 [receipt-final-source.json](receipt-final-source.json) 记录新摘要比较器的文件 SHA 与准确受测提交，共用可独立校验的 [500 行索引](rounds.jsonl)，不把结果冒充成新增 500 种场景。[UniToolKit](toolkit-final-source.json) 在此准确 SHA 的干净副本另跑 60/60。
+- 从首封证据 `ca89e469` 到最终功能提交，源码改动仅 [compare.py](../../framestudy/compare.py)、[test_provenance.py](../../framestudy/test_provenance.py) 和其[说明](../../framestudy/README.zh-CN.md)三条路径。早先受测的触控、键盘、C 帧分析、S/G shim、历史门或 UniToolKit 源文件没有变化；旧门仍注明实际受测版本，不冒充在新工作树重复执行。
+
+**旧编号复跑进展（同一核心源码树）**：上述首批 529 项之外，原脚本 R1–10、R11–110、R111–210 已分别完成；因此旧编号 **R1–739 已实际通过 739/739**，从未重算受影响的 R319–338。旧 Linux scoped gate 为 21 项普通通过、3 项正确拒绝、1 项 Apple CF/IOKit 框架不可运行，另有 CandidateStatus 7/7。真正的 AIR 软件 Vulkan 271 项是否通过，须以独立运行收据为准，单有 Mesa 编译或旧 CI 绿灯不作替代。

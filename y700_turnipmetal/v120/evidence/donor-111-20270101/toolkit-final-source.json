@@ -1,0 +1,9 @@
+{
+  "tested": "6e8f9199a3ac5f2be2d7653a97f85be7b24bb401",
+  "entry": "python3 -B UniToolKit/test_unitoolkit.py",
+  "tests": 60,
+  "outcome": "OK",
+  "scope": "clean detached checkout; offline host tests, no physical device",
+  "log_bytes": 10817,
+  "log_sha256": "00cf4cc207d97e221d8971180279ac50a17615ab98cb50afc217f49b0f0087f4"
+}
