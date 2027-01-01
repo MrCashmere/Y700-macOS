@@ -23,3 +23,24 @@
 在已准备好依赖的 WSL 环境进入本目录，运行 `python3 build.py`。构建依赖 clang、llvm-nm 和 ld64.lld-18。AppKitMinimal.h 仅提供本程序所需的 arm64 接口声明。build.py 生成本地交叉链接所用的临时符号表，系统框架由目标机提供。仅面向当前 Y700 的 macOS 环境，不包含系统框架文件。
 
 构建输出文件为 `Y700-Keyboard.zip`。仅在自己的设备上解压并签名。设置中的辅助功能权限与签名相关，更新后可能需要移除旧条目并重新授权。仓库只提供源代码。
+
+## 窗口几何（独立主机验证）
+
+借鉴供体 EldenKeyboard 在有限屏幕可用区域内约束面板尺寸的思路，
+本项目继续使用自己的 63 键单面板和系统输入法，不引入供体的分体键盘、焦点探测或其他权限行为。
+`geometry.h` 同时约束宽高，保持正常横屏尺寸不变；短而宽的工作区按高缩小。
+若无法容纳 480 × 198 点的浮动键盘，则保留/归还原有键盘控制权，不显示残缺面板。
+拖动过程中屏幕发生改变导致现有窗口超出边界时，先重新布局。
+
+主机可复现测试（Linux/WSL，有 GCC 或 Clang）：
+
+```sh
+cc -std=c11 -O1 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all test_geometry.c -lm -o /tmp/y700-keyboard-geometry
+ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/y700-keyboard-geometry
+cc -std=c11 -O1 -Wall -Wextra -Werror test_keys.c -o /tmp/y700-keyboard-keys
+/tmp/y700-keyboard-keys
+```
+
+这验证的是实际被 AppKit 调用的纯 C 几何函数和原键码表，
+不是目标设备窗口或焦点的实机验证。新的实现不改变输入焦点交还、发送键码、
+重复键或现有授权路径。

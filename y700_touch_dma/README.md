@@ -102,3 +102,15 @@ DMA 仅映射专用收发区，睡眠前停止传输，唤醒时检查并按需�
 ## 来源
 
 [03-touch-pen-vkbd.patch](https://github.com/chenyuhao0628/legion-y700-gen4-macos/blob/7852d821cf7c3cbd8ce0e70f8d89fdf22c5aaf76/patches/v0.15.0-elden/03-touch-pen-vkbd.patch) 提供两份传输头、两组模型和传输实现，版权归 2026 chenyuhao0628、yzddMr6 及贡献者，适用 [BSD-2-Clause-Patent](../LICENSES/legion-y700-gen4-macos.txt)。[candidate.py](candidate.py) 固定补丁摘要并在临时目录提取所需部分。原触控和路由代码保留原有[触控许可](../y700-macos/drivers/board/erhai/touch/LICENSE)和逐文件许可。
+
+### v1.1.1 供体比较：独立双击意图资格验证（不触发显示唤醒）
+
+供体 [aa61f86 的 03-touch-pen-vkbd.patch](https://github.com/chenyuhao0628/legion-y700-gen4-macos/blob/aa61f86d97b9f74a8c6d532e2112c9f244a9d179/patches/v1.1.0-elden/03-touch-pen-vkbd.patch) 中 `DarkDoubleTap` 与 `parkBus` 组合让仅关闭显示、系统仍醒的情况下继续接收触控，完成双击时调用电源域的用户活动通知；默认关闭，同时依赖有效 IRQ、屏幕状态观察及睡眠通知。其独立主机测试使用 1600×2560 参数和直接调用 `feed/frame`，并不证明 FC（1904×3040）真实暗屏总线可用。这里只采用单指、时间与距离及运行状态过滤的普通手势思路，不移植该硬件策略、通知调用、供体触控固件或真实暗屏输入采集。
+
+[独立实现](DoubleTapIntent.h) 仅使用已有 FC 面板定义和触控校验，参考 [Packet.h](Packet.h) 的 12 位和 16 位坐标格式。完整合法帧、有效 DOWN、同 ID MOVE 或 UP、全部离开或同 ID 明确 UP 的严格顺序；坏帧、看门狗、恢复头、异常坐标、重复槽、保留状态、多指、不同 ID 的 UP 均不能证明释放。默认禁用；即使启用，还需调用者同时确认显示已暗、保护盖打开、系统仍醒、IRQ 与控制器已就绪、笔状态已确认不在场。每次资格改变须通知模块，时钟回退也重置。开始资格后的 320ms、两次点按间隔 45–300ms、点按时长 30–180ms、FC 原生坐标 80px 位移/160px 间距、完成后的 1000ms 冷却均为合成模型阈值，不是实机调校值。先收到一份合法全空报告才开始识别。模块只返回候选布尔值，无触控坐标日志、锁屏认证、HID 注入、总线保持、系统唤醒、权限或其它硬件状态改变。没有真实驱动调用。
+
+```bash
+ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 python3 -B y700_touch_dma/candidate.py --gesture-host-only
+```
+
+[主机测试](test_double_tap_intent.cpp) 编译实际头文件，在 2 种坐标格式 × 2 种报告长度下执行 268 个具名类别/参数场景；覆盖边界时长、间距、位移、明确 UP、七类资格失效、时钟回退、异常包、隔离 MOVE、启动中持续触点、冷却和默认禁用。不依赖供体输入或 Apple SDK。普通 `candidate.py` 主机阶段也先运行这项检查。此项测试只能证明离线识别器的行为，不承诺正常显示唤醒、系统深睡唤醒或真实触控功耗。FC 暗屏扫描和 IRQ 续存、笔状态同步、通知竞态、合盖/休眠、电源域与真实设备蓝图仍需独立获得实证，再考虑任何实机集成。

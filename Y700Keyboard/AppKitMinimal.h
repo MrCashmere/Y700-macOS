@@ -7,11 +7,8 @@ typedef _Bool BOOL;
 typedef unsigned long U;
 typedef long I;
 typedef unsigned long long Flags;
-typedef struct { double x,y; } Point;
-typedef struct { double width,height; } Size;
-typedef struct { Point origin; Size size; } Rect;
-static inline Rect rect(double x,double y,double w,double h){return (Rect){{x,y},{w,h}};}
-extern double floor(double),hypot(double,double);
+#include "geometry.h"
+extern double hypot(double,double);
 extern void *dlopen(const char*,int), *dlsym(void*,const char*);
 extern int getuid(void),getpid(void);
 extern int printf(const char*,...),fflush(void*);

@@ -174,12 +174,12 @@ static BOOL inside(Point p,Rect r){
     return p.x>=r.origin.x && p.x<r.origin.x+r.size.width && p.y>=r.origin.y && p.y<r.origin.y+r.size.height;
 }
 static double limit(double x,double lo,double hi){return x<lo?lo:x>hi?hi:x;}
-static void layout(void){
-    Rect visible=[[NSScreen mainScreen] visibleFrame];
-    double w=floor(limit(visible.size.width*(small?.66:.90),640,small?850:1260));
-    if(w>visible.size.width-8)w=visible.size.width-8;
-    double h=floor(w*.288)+60;
-    [panel setFrame:rect(visible.origin.x+floor((visible.size.width-w)/2),visible.origin.y+6,w,h) display:YES];
+static BOOL layout(void){
+    NSScreen *screen=[NSScreen mainScreen];
+    Rect frame;
+    if(!screen || !keyboardPanelFrame([screen visibleFrame],small,&frame))return NO;
+    [panel setFrame:frame display:YES];
+    return YES;
 }
 static void accessSettings(void){
     [[NSWorkspace sharedWorkspace] openURL:[NSURL URLWithString:@"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"]];
@@ -273,8 +273,12 @@ static int element(Rect b,Point p,BOOL draw,int active,unsigned *code) {
     if(downCode==GRIP){
         Point m=[NSEvent mouseLocation];
         Rect f=[[NSScreen mainScreen] visibleFrame], b=[panel frame];
-        [panel setFrameOrigin:(Point){limit(origin.x+m.x-drag.x,f.origin.x,f.origin.x+f.size.width-b.size.width),
-                                     limit(origin.y+m.y-drag.y,f.origin.y,f.origin.y+f.size.height-b.size.height)}];
+        Point requested={origin.x+m.x-drag.x,origin.y+m.y-drag.y},position;
+        if(keyboardDragOrigin(f,b,requested,&position))[panel setFrameOrigin:position];
+        else {
+            [self reset];
+            if(!layout()){[panel orderOut:nil];giveBack();}
+        }
     }else{
         unsigned code;
         if([self indexAt:e code:&code]!=downIndex){[self stopTimer];downIndex=-1;[self setNeedsDisplay:YES];}
@@ -285,7 +289,10 @@ static int element(Rect b,Point p,BOOL draw,int active,unsigned *code) {
     int hit=[self indexAt:e code:&k];
     if(hit==downIndex && hit>0 && !repeating){
         if(k==HIDE){hidden=YES;[self reset];[panel orderOut:nil];}
-        else if(k==SMALL){small=!small;layout();}
+        else if(k==SMALL){
+            small=!small;
+            if(!layout()){[self reset];[panel orderOut:nil];giveBack();}
+        }
         else if(k==GRANT){if(!allowed)accessSettings();}
         else if(k==CAPS)caps=!caps;
         else if(flag(k))mods^=flag(k);
@@ -310,8 +317,11 @@ static int element(Rect b,Point p,BOOL draw,int active,unsigned *code) {
     if(!landscape || nativeMode || (switchEnabled && switchEnabled())){
         [(Pad*)[panel contentView] reset];[panel orderOut:nil];giveBack();return;
     }
+    if(!layout()){
+        [(Pad*)[panel contentView] reset];[panel orderOut:nil];giveBack();return;
+    }
     if(allowed)borrow();else giveBack();
-    layout();[(Pad*)[panel contentView] reset];
+    [(Pad*)[panel contentView] reset];
     if(!hidden)[panel orderFrontRegardless];
 }
 - (void)poll:(NSTimer*)timer{

@@ -296,6 +296,15 @@ def install(w, k):
     manifest.write_text(json.dumps(spec))
 
 
+def gesture_host(work):
+    # Independent source-only qualification, no donor files or target inputs.
+    exe = work/'test_double_tap_intent'
+    sp.run([os.environ.get('CXX', 'c++'), '-std=c++17', '-O1', '-Wall', '-Wextra', '-Werror',
+            '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
+            HERE/'test_double_tap_intent.cpp', '-o', exe], check=True)
+    sp.run([exe], check=True)
+
+
 def host(work, d):
     (d/'Y700Native.cpp').write_text(route((NATIVE/'driver.cpp').read_text()))
     # Use the staged worker and its actual HID dispatch order in the frame replay.
@@ -346,6 +355,7 @@ def host(work, d):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--gesture-host-only', action='store_true', help='offline FC touch intent checks only')
     parser.add_argument('--kernel', action='store_true', help='also compile the arm64e pair on macOS')
     experiments = parser.add_mutually_exclusive_group()
     experiments.add_argument('--touch-dma-burst', dest='variant', action='store_const', const='burst')
@@ -355,6 +365,12 @@ if __name__ == '__main__':
         os.environ['Y700_TOUCH_VARIANT'] = args.variant
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
+        if args.gesture_host_only:
+            if args.kernel or args.variant:
+                parser.error('gesture-only checks cannot build a kernel or stage a transport variant')
+            gesture_host(work)
+            sys.exit(0)
+        gesture_host(work)
         src = stage(work)
         host(work, src)
         if args.kernel:

@@ -438,7 +438,7 @@ def source_arguments(argv):
         return namespaces[argv[0]], argv[1:] or ['--help']
     # A modern source action must NOT fall into the old image parser even
     # if someone appends a historical argument such as --boot.
-    source_actions = {'stage', 'native', 'air', 'bugs', 'bluetooth', 'virt', 'gpu', 'hidpi'}
+    source_actions = {'stage', 'native', 'air', 'bugs', 'bluetooth', 'virt', 'gpu', 'hidpi', 'frame-profile'}
     if argv and argv[0] in source_actions:
         return 'v120', argv
     legacy = {

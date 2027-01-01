@@ -4,7 +4,7 @@ import argparse,copy,json,sys,subprocess as sp
 from pathlib import Path
 import stage
 def main():
-    extras={'bluetooth':'radio/run.py','virt':'virt/run.py','gpu':'gpu_target/run.py','hidpi':'hidpi/check.py'}
+    extras={'bluetooth':'radio/run.py','virt':'virt/run.py','gpu':'gpu_target/run.py','hidpi':'hidpi/check.py','frame-profile':'framestudy/compare.py'}
     if sys.argv[1:2] and sys.argv[1] in extras:
         raise SystemExit(sp.call([sys.executable,'-B',str(stage.HERE/extras[sys.argv[1]]),*sys.argv[2:]]))
     ap=argparse.ArgumentParser(description=__doc__,epilog='Independent gates: bluetooth --out NEW; virt {stage,host,stack}; gpu --system S120 --graphics G120 --out NEW; hidpi --inputs LEGACY --out NEW. Each subcommand accepts --help.');ap.add_argument('action',choices=('stage','native','air','bugs'))

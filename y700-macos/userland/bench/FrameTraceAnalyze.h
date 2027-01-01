@@ -31,6 +31,9 @@ typedef struct ErhaiTraceSummary {
     double long_frame_threshold_ms;
     uint64_t gpu_retire_irq;
     uint64_t gpu_retire_polled;
+    uint64_t swap_submit_events, program_events, vsync_events, active_vsync_events;
+    uint64_t vsync_discontinuities, late_gpu_retire_observations;
+    ErhaiDist active_vsync_ms;
     ErhaiDist frame_ms;
     ErhaiDist submit_to_program_ms;
     ErhaiDist gpu_render_ms;
@@ -179,6 +182,7 @@ typedef struct ErhaiContentRec {
     uint64_t flip_req_t;
     uint64_t flip_done_t;
     uint32_t latch_us;
+    int fence_was_retired;
     int has_submit, has_program, has_fence_done, has_flip_req, has_flip_done, has_latch_us;
 } ErhaiContentRec;
 
@@ -196,7 +200,7 @@ static inline int erhaiTraceAnalyzeEntries(const ErhaiTraceEntry *gpu, size_t n_
     if (refresh_hz <= 0.0) refresh_hz = 120.0;
     out->long_frame_threshold_ms = (2000.0 / refresh_hz);
 
-    ErhaiVec v_prior = {0}, v_tail = {0};
+    ErhaiVec v_prior = {0}, v_tail = {0}, v_vsync = {0};
     ErhaiVec v_frame = {0}, v_s2p = {0}, v_gpu = {0}, v_fwait = {0};
     ErhaiVec v_f2f = {0}, v_flip = {0}, v_latch_us = {0}, v_p2s = {0}, v_s2s = {0}, v_gfreq = {0};
 
@@ -242,15 +246,33 @@ static inline int erhaiTraceAnalyzeEntries(const ErhaiTraceEntry *gpu, size_t n_
     memset(contents, 0, sizeof(contents));
     size_t swap_cursor = 0, content_cursor = 0;
 
-    uint64_t first_shown_t = 0, last_shown_t = 0;
+    uint64_t first_shown_t = 0, last_shown_t = 0, last_vsync_t = 0;
+    uint32_t last_vsync_seq = 0;
+    int previous_active = 0;
     for (size_t i = 0; i < n_disp; ++i) {
         const ErhaiTraceEntry *e = &disp[i];
-        if (e->kind == kErhaiTraceSwapSubmit) {
+        if (e->kind == kErhaiTraceVsync) {
+            int active = (e->c & 2u) != 0;
+            ++out->vsync_events;
+            if (active) ++out->active_vsync_events;
+            if (active && previous_active) {
+                // Use consecutive hardware sequence numbers only. A gap is not a long frame.
+                if (e->a == (uint32_t)(last_vsync_seq + 1u) && e->t > last_vsync_t)
+                    erhaiVecPush(&v_vsync, erhaiTicksToMs(e->t - last_vsync_t, numer, denom));
+                else
+                    ++out->vsync_discontinuities;
+            }
+            previous_active = active;
+            last_vsync_seq = e->a;
+            last_vsync_t = e->t;
+        } else if (e->kind == kErhaiTraceSwapSubmit) {
+            ++out->swap_submit_events;
             swaps[swap_cursor].swap_id = e->a;
             swaps[swap_cursor].submit_t = e->t;
             swaps[swap_cursor].valid = 1;
             swap_cursor = (swap_cursor + 1) % kSwapSlots;
         } else if (e->kind == kErhaiTraceSwapProgram) {
+            ++out->program_events;
             uint64_t sub_t = 0;
             int has_sub = 0;
             // Find the newest matching swap_id submitted at or before program time.
@@ -284,7 +306,10 @@ static inline int erhaiTraceAnalyzeEntries(const ErhaiTraceEntry *gpu, size_t n_
                 c->fence_done_t = e->t;
                 c->has_fence_done = 1;
                 // A merged DisplayHold can cover the programmed fence with a later one (HoldFenceCover).
-                if (e->b != 0 && (e->c & 5u) == 5u) c->fence = e->b;
+                if (e->b != 0 && (e->c & 5u) == 5u) {
+                    c->fence = e->b;
+                    c->fence_was_retired = 1;
+                }
             } else if (e->kind == kErhaiTraceFlipRequest && c) {
                 c->flip_req_t = e->t;
                 c->has_flip_req = 1;
@@ -322,11 +347,17 @@ static inline int erhaiTraceAnalyzeEntries(const ErhaiTraceEntry *gpu, size_t n_
                     if (c->has_submit && e->t >= c->submit_t)
                         erhaiVecPush(&v_s2s, erhaiTicksToMs(e->t - c->submit_t, numer, denom));
                     if (c->fence != 0 && n_sub && n_ret) {
-                        // Match GPU submit for c->fence (latest submit <= shown time) and earliest retire covering it.
+                        // A positively retired display fence cannot refer to a later reuse of its ID.
+                        uint64_t submit_bound = c->fence_was_retired ? c->fence_done_t : e->t;
                         uint64_t gsub_t = 0;
-                        int found_sub = 0;
+                        int found_sub = 0, has_next = 0;
+                        uint64_t next_same_id_t = 0;
                         for (size_t s = n_sub; s > 0; --s) {
-                            if (subs[s - 1].fence == c->fence && subs[s - 1].t <= e->t) {
+                            if (subs[s - 1].fence != c->fence) continue;
+                            if (subs[s - 1].t > submit_bound) {
+                                has_next = 1;
+                                next_same_id_t = subs[s - 1].t;
+                            } else {
                                 gsub_t = subs[s - 1].t;
                                 found_sub = 1;
                                 break;
@@ -339,6 +370,13 @@ static inline int erhaiTraceAnalyzeEntries(const ErhaiTraceEntry *gpu, size_t n_
                                 if (ret->t < gsub_t || (int32_t)(c->fence - ret->prev) <= 0 ||
                                     (int32_t)(ret->done - c->fence) < 0)
                                     continue;
+                                // Do not attribute an observation from the next same-ID generation.
+                                if (has_next && ret->t >= next_same_id_t) break;
+                                // A late IRQ/poll is useful telemetry, not evidence of rendering before shown.
+                                if (ret->t > e->t) {
+                                    ++out->late_gpu_retire_observations;
+                                    break;
+                                }
                                 erhaiVecPush(&v_gpu, erhaiTicksToMs(ret->t - gsub_t, numer, denom));
                                 // Only an isolated retirement with an observed predecessor has a split point.
                                 // NativeAdrenoFenceSeq.h reserves fence zero at rollover.
@@ -364,6 +402,8 @@ static inline int erhaiTraceAnalyzeEntries(const ErhaiTraceEntry *gpu, size_t n_
     }
     if (v_frame.len > 0) out->long_frame_pct = 100.0 * (double)out->long_frames / (double)v_frame.len;
 
+    erhaiComputeDist(v_vsync.data, v_vsync.len, &out->active_vsync_ms);
+    erhaiVecFree(&v_vsync);
     erhaiComputeDist(v_frame.data, v_frame.len, &out->frame_ms);
     erhaiComputeDist(v_s2p.data, v_s2p.len, &out->submit_to_program_ms);
     erhaiComputeDist(v_gpu.data, v_gpu.len, &out->gpu_render_ms);
@@ -405,6 +445,13 @@ static inline void erhaiPrintTraceSummaryJson(FILE *fp, const ErhaiTraceSummary 
             (unsigned long long)s->gpu_retire_irq, (unsigned long long)s->gpu_retire_polled);
     fprintf(fp, "  \"gpu_avg_busy_permille\": %.1f, \"gpu_freq_samples\": %llu,\n",
             s->gpu_avg_busy_permille, (unsigned long long)s->gpu_freq_samples);
+    fprintf(fp, "  \"swap_submit_events\": %llu, \"program_events\": %llu,\n",
+            (unsigned long long)s->swap_submit_events, (unsigned long long)s->program_events);
+    fprintf(fp, "  \"vsync_events\": %llu, \"active_vsync_events\": %llu, \"vsync_discontinuities\": %llu,\n",
+            (unsigned long long)s->vsync_events, (unsigned long long)s->active_vsync_events,
+            (unsigned long long)s->vsync_discontinuities);
+    fprintf(fp, "  \"late_gpu_retire_observations\": %llu,\n", (unsigned long long)s->late_gpu_retire_observations);
+    erhaiPrintDistJson(fp, "active_vsync_ms", &s->active_vsync_ms, 1);
     erhaiPrintDistJson(fp, "frame_ms", &s->frame_ms, 1);
     erhaiPrintDistJson(fp, "submit_to_program_ms", &s->submit_to_program_ms, 1);
     erhaiPrintDistJson(fp, "gpu_render_ms", &s->gpu_render_ms, 1);

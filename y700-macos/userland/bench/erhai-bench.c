@@ -11,6 +11,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <math.h>
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdint.h>
@@ -765,21 +766,30 @@ static int analyze_raw_buffers(const uint8_t *gbuf, size_t glen,
     ErhaiTraceEntry *ge = NULL, *de = NULL;
     size_t gn = 0, dn = 0;
     int gw = 0, dw = 0;
-    if (gbuf && glen) {
+    if (gbuf) {
         if (erhaiTraceDecode(gbuf, glen, &gh, &ge, &gn, &gw) != 0) {
             fprintf(stderr, "trace: invalid GPU trace buffer\n");
             return 1;
         }
     }
-    if (dbuf && dlen) {
+    if (dbuf) {
         if (erhaiTraceDecode(dbuf, dlen, &dh, &de, &dn, &dw) != 0) {
             free(ge);
             fprintf(stderr, "trace: invalid display trace buffer\n");
             return 1;
         }
     }
-    uint32_t numer = dh.denom ? dh.numer : (gh.denom ? gh.numer : 1);
-    uint32_t denom = dh.denom ? dh.denom : (gh.denom ? gh.denom : 1);
+    // Both writers use the same mach_absolute_time clock. Different units, missing
+    // clocks or a missing display ring cannot support a cross-ring latency diagnosis.
+    if (!dbuf || !dh.numer || !dh.denom ||
+        (gbuf && (!gh.numer || !gh.denom ||
+                  (uint64_t)gh.numer * dh.denom != (uint64_t)dh.numer * gh.denom))) {
+        fprintf(stderr, "trace: missing or incompatible capture timebase\n");
+        free(ge);
+        free(de);
+        return 1;
+    }
+    uint32_t numer = dh.numer, denom = dh.denom;
     ErhaiTraceSummary sum;
     int rc = erhaiTraceAnalyzeEntries(ge, gn, gw, de, dn, dw, numer, denom, refresh_hz, &sum);
     if (rc == 0) erhaiPrintTraceSummaryJson(stdout, &sum);
@@ -795,11 +805,20 @@ static int cmd_trace(int argc, char **argv) {
     }
     const char *sub = argv[2];
     if (!strcmp(sub, "analyze")) {
-        if (argc < 5) {
+        if (argc < 5 || argc > 6) {
             fprintf(stderr, "Usage: erhai-bench trace analyze <gpu.bin> <disp.bin> [refresh_hz=120]\n");
             return 2;
         }
-        double hz = argc > 5 ? strtod(argv[5], NULL) : 120.0;
+        double hz = 120.0;
+        if (argc == 6) {
+            char *end = NULL;
+            errno = 0;
+            hz = strtod(argv[5], &end);
+            if (errno || end == argv[5] || *end || !isfinite(hz) || hz <= 0 || !isfinite(2000.0 / hz)) {
+                fprintf(stderr, "trace: refresh_hz must be a finite positive rate\n");
+                return 2;
+            }
+        }
         uint8_t *gb = NULL, *db = NULL;
         size_t gl = 0, dl = 0;
         if (strcmp(argv[3], "-") != 0 && read_entire_file(argv[3], &gb, &gl) != 0) {
