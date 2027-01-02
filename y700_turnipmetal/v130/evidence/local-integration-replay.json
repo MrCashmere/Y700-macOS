@@ -1,0 +1,51 @@
+{
+  "abi": 3,
+  "board_inputs": {
+    "elden": "7852d821cf7c3cbd8ce0e70f8d89fdf22c5aaf76",
+    "legacy": "c5dee36fa8637bc6b558168fc0609f5ae8750547"
+  },
+  "count": 2000,
+  "cxx": "g++ (Debian 14.2.0-19) 14.2.0",
+  "git": "git version 2.56.1",
+  "graphics": "59a4371f7d77ec0a1c6a22aea0a7f6aa04f89cd7",
+  "host": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "lanes": {
+    "display": {
+      "end": 2510,
+      "log_sha256": "3aa4ecbd8585d859bc5b53671172e4ea97de250ab4f9a9b17d5e3ddbdea64557",
+      "rows_sha256": "207b224dd4cd9e9a4ab95c54a8bd26736b94473d9e538b2152d887030b787aea",
+      "start": 2011
+    },
+    "gpu": {
+      "end": 2010,
+      "log_sha256": "a3f7be11c7f4624aa2f6c2db295ba9d611acaf748576a21ddda4993b21cd5b87",
+      "rows_sha256": "10e116c42facaf20155c8fea113cf444c91db95944b1f2769ad947619dbfc656",
+      "start": 1511
+    },
+    "peripherals": {
+      "end": 3010,
+      "log_sha256": "e551c582bdb12af8cce0a6299b2cff4fd72c91ab780ca24241ec7b2a17693061",
+      "rows_sha256": "035eeb79b8e09a7d20fff2f7c5b831de131afa6d50c273e955c6a469efb19821",
+      "start": 2511
+    },
+    "systems": {
+      "end": 3510,
+      "log_sha256": "2ac1701a7fdbb7d9701e691f4a9fb05eb65ebafadc0d7f6c12c9f485d58b66de",
+      "rows_sha256": "431fa1c26077be7dd51c550a510945b2d98d7026b5dd1d65f5223e68cf80074f",
+      "start": 3011
+    }
+  },
+  "llvm": "21.1.8",
+  "mesa": "410402205e4a54f6b596f30afbfa48903b2a574b",
+  "python": "3.12.16",
+  "range": [
+    1511,
+    3510
+  ],
+  "rounds_sha256": "5d41ed078d65d807b0a0aae00d57d50fb126b49d095de5dfed77a104e7a12413",
+  "scope": "distinct offline host scenarios, not full builds or hardware runs",
+  "source_tree": "ea39855b262c08ea5d036cf6b49e3376af7cc88f",
+  "stage_commit": "4c466584daecfa1da3f07994f8a3f5a43bf752ab",
+  "stage_receipt_sha256": "9d9ad6283824fc17e7e1fbc8601048296e41846c1ce56da652bfde830ab49563",
+  "system": "58fbb28c3de8e10b79753f79461ecf30169f9f17"
+}

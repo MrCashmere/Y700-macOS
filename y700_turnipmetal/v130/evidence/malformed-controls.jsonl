@@ -1,0 +1,10 @@
+{"actual": [2, "frame-profile: summary must be a JSON object"], "expected": [2, "frame-profile: summary must be a JSON object"], "input": [], "name": "array", "status": "PASS"}
+{"actual": [2, "frame-profile: summary must be a JSON object"], "expected": [2, "frame-profile: summary must be a JSON object"], "input": null, "name": "null", "status": "PASS"}
+{"actual": [2, "frame-profile: summary must be a JSON object"], "expected": [2, "frame-profile: summary must be a JSON object"], "input": "not an object", "name": "string", "status": "PASS"}
+{"actual": [2, "frame-profile: summary must be a JSON object"], "expected": [2, "frame-profile: summary must be a JSON object"], "input": true, "name": "bool", "status": "PASS"}
+{"actual": [2, "frame-profile: summary must be a JSON object"], "expected": [2, "frame-profile: summary must be a JSON object"], "input": 12, "name": "number", "status": "PASS"}
+{"actual": [2, "frame-profile: unknown trace schema"], "expected": [2, "frame-profile: unknown trace schema"], "input": {"trace_schema": true}, "name": "schema-bool", "status": "PASS"}
+{"actual": [2, "frame-profile: unknown trace schema"], "expected": [2, "frame-profile: unknown trace schema"], "input": {"trace_schema": "2"}, "name": "schema-string", "status": "PASS"}
+{"actual": [2, "frame-profile: unknown trace schema"], "expected": [2, "frame-profile: unknown trace schema"], "input": {"trace_schema": null}, "name": "schema-null", "status": "PASS"}
+{"actual": [2, "frame-profile: unknown trace schema"], "expected": [2, "frame-profile: unknown trace schema"], "input": {"trace_schema": 0}, "name": "schema-zero", "status": "PASS"}
+{"actual": [2, "frame-profile: unknown trace schema"], "expected": [2, "frame-profile: unknown trace schema"], "input": {"trace_schema": 3}, "name": "schema-three", "status": "PASS"}

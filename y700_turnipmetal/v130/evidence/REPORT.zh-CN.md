@@ -42,3 +42,7 @@ FC 显示快照现在在同一锁内取序号和时间。原有 `v110/formats/ga
 |display|`207b224dd4cd9e9a4ab95c54a8bd26736b94473d9e538b2152d887030b787aea`|
 |peripherals|`035eeb79b8e09a7d20fff2f7c5b831de131afa6d50c273e955c6a469efb19821`|
 |systems|`431fa1c26077be7dd51c550a510945b2d98d7026b5dd1d65f5223e68cf80074f`|
+
+本地从封板提交重新执行正式 `lab.py stage`，完整 [stage.json](stage.json) SHA-256 为 `4c77870319e4fe8369e1b4333e51f5b3e8ea6db0386d31b3cec3fc7c0523bd6a`，与最终 hosted 内部收据完全一致，796 个已暂存源码摘要可逐个核对。两个功能提交的这批实际导出文件逐一相同，两行差异只在旧颜色 gate 的预期摘要。
+
+两个 Linux 本地完整正式入口也从干净源码各自重新编译、四组逐号运行结束；不是拼接四份既有日志。[正式功能 f741 本地回放](local-source-replay.json) 和[更早内部集成树本地回放](local-integration-replay.json)所得 583,480 字节总索引及四组原始摘要均与两个 hosted run 完全一致。本地额外回放不重复计数。

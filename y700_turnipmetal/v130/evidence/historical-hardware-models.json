@@ -1,0 +1,34 @@
+{
+  "commit": "5910837720e40f71ca633b46d8f33f77fa05954b",
+  "hosted_lsan_required": false,
+  "modules": {
+    "bluetooth": {
+      "assertions": 7722,
+      "new_differences": 0,
+      "previous_differences": 890,
+      "receipt_sha256": "ac130132b77d142a3cdfa8009f598367a628f37a06e6fdbb4efeef5016c97ce4",
+      "scenarios": 217
+    },
+    "gpu": {
+      "hardware": "BLOCKED",
+      "receipt_sha256": "fbe1a58f1e7ea1cae2b74bd7bc4479bbae730232c7823a63995ed6ec1961db0b",
+      "reserve_mib": 1536,
+      "ring_trace": "A830 NativeAdrenoRing: 18 traces, 6038 successful synthetic submissions, no register IO",
+      "unlinked_arm64e_leaves": 5
+    },
+    "hidpi": {
+      "physical_dp": "NOT RUN",
+      "pixels": 15667200,
+      "receipt_sha256": "3195b48c2291229d0d45928248963c4a8ddb42f28063f558a17f4a7d0785aa38"
+    },
+    "virt": {
+      "approved_guest_bytes": 0,
+      "host_cases": 35,
+      "lsan": false,
+      "receipt_sha256": "3cb6fb218009ed834de1adb211293606b1168ed7bbf7c70961852cb294f57f66"
+    }
+  },
+  "physical_device": "NOT RUN",
+  "target": "BLOCKED",
+  "tree": "ac3a6a2a9e99a9d94bfcf5f7be32531de102adbc"
+}
