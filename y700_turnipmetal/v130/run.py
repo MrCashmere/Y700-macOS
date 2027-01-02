@@ -2,6 +2,7 @@
 """Y700 FC main 1.3.0 source-only validation. Nothing is installed, connected or flashed."""
 import argparse
 import json
+import math
 import os
 import platform
 import subprocess
@@ -17,6 +18,24 @@ def inputs(a):
             (a.legacy or Path(os.environ.get('Y700_TM130_LEGACY',m.parent/'legacy'))).resolve(),
             (a.elden or Path(os.environ.get('Y700_ELDEN_SOURCE',m.parent/'elden'))).resolve())
 
+def equal_json(a,b):
+    # JSON has one number kind, but a boolean is never a number. An overflowing
+    # exponent can become inf without calling json.loads(parse_constant=...).
+    if type(a) in (int,float) and type(b) in (int,float):
+        return all(type(x) is int or math.isfinite(x) for x in (a,b)) and a==b
+    if type(a) is not type(b):return False
+    if isinstance(a,dict):return a.keys()==b.keys() and all(equal_json(a[k],b[k]) for k in a)
+    if isinstance(a,list):return len(a)==len(b) and all(equal_json(x,y) for x,y in zip(a,b))
+    return a==b
+
+def oracle_controls():
+    checks=[(False,0,False),(True,1.0,False),([False],[0.0],False),
+            ({'x':1},{'x':True},False),({'x':[4]},{'x':[4.0]},True),
+            (None,False,False),({'x':1},{'y':1},False),([0],[],False),
+            (2**64-1,float(2**64-1),False),(-0.0,0,True),
+            (float('inf'),float('inf'),False),(float('nan'),float('nan'),False)]
+    if any(equal_json(a,b) != want for a,b,want in checks):raise ValueError('JSON oracle control failed')
+
 def read_rows(path,name,start):
     def keys(pairs):
         result={}
@@ -29,7 +48,7 @@ def read_rows(path,name,start):
     if len(rows)!=500 or [r.get('round') for r in rows]!=list(range(start,start+500)):raise ValueError('incomplete '+name)
     for row in rows:
         if (not isinstance(row.get('name'),str) or not row['name'].strip() or row.get('status')!='PASS'
-            or not {'expected','actual'}<=row.keys() or row['expected']!=row['actual']):
+            or not {'expected','actual'}<=row.keys() or not equal_json(row['expected'],row['actual'])):
             raise ValueError('invalid oracle/result for '+str(row.get('round')))
     if len({r['name'] for r in rows})!=500:raise ValueError('duplicate scenario')
     return rows
@@ -41,6 +60,7 @@ def run(a):
         r=stage.stage(s,g,m,l,e,o)
         print(f"TM130 ABI3 source: {len(r['patches'])} Mesa patches applied; no target or image.")
         return
+    oracle_controls()  # Independent positive/negative controls, never part of the 2,000.
     o.mkdir(parents=True);staged=o/'stage';rec=stage.stage(s,g,m,l,e,staged)
     env={**stage.ENV,'Y700_TM130_LEGACY':str(l),'Y700_ELDEN_SOURCE':str(e)}
     rows=[];receipts={}
