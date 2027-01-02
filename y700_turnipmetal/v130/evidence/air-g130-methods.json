@@ -1,0 +1,1427 @@
+[
+  {
+    "log_sha256": "a45dad4fd444cb9e72182452f39a8584dbe9a98071a4b13a0f0bdea940378c66",
+    "name": "test_atomics.Floats.test_exchange",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "49188b150b9237c60460b56c8a50a034e1248b6cc447afe09a35cc7b881ad75f",
+    "name": "test_atomics.Floats.test_of_no_number",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "0f49295e4d84c81364fa46c351e00c3f0d2c06cbbfe1a22b942edd1a0c3efd5e",
+    "name": "test_atomics.Floats.test_what_they_leave_and_return",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "436c464df022dd40cf29805c14fc0c9d490b547900763fe50547d89274ba29b1",
+    "name": "test_atomics.Fragments.test_each_pixel_counts_once",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "f12e0363487e659ac94cbc779b9d18ea24ab0d9067c582329d48047e2da2d628",
+    "name": "test_atomics.Integers.test_exchange_what_is_expected",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "064f1cca2d08e4b7de87c8d1ad2fae3a0bf0f4c0e41af107f4f80ff934128c5e",
+    "name": "test_atomics.Integers.test_in_threadgroup_memory",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "708e7948cf3898db807927fab007b033b82155b0909acdbd3c2e26b6361941d7",
+    "name": "test_atomics.Integers.test_what_they_leave_and_return",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "827cdce8ea959b50e497b703b426bb847472bbab5aa197af152dc34eebde0e6e",
+    "name": "test_atomics.Orders.test_of_metal",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "9be45fd6892cc32251c4b52e5122aa51e75d5b18b1526c3034e8e07932cef6da",
+    "name": "test_atomics.Orders.test_of_other_instructions",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "191087a742837193d85f99b0d5a7661fe101c0b3b32de24e005a95470ef8e792",
+    "name": "test_atomics.Orders.test_what_the_gpu_is_told",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "bbea66d3b748f89dcdf07c0ab7a5cc1722455b19082a02831c5a3efab101d658",
+    "name": "test_atomics.Refusals.test_what_the_gpu_does_not_have",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "4199303cc090d5282591a52cbf405ad72641f5b54daac55871ebc8c7f1d6fc55",
+    "name": "test_builtins.Builtins.test_a_shuffle_from_a_constant_lane_is_a_broadcast",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "72f33a6fd2b8f9a6caa59c7041a0d40f31744963cb90c6ff6b6aed861d7b4b0b",
+    "name": "test_builtins.Builtins.test_any_and_all",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "9cd1324828b5f6602d8b3cccd7f639edf91e44a6ccf83b291bb5e42b5a8c9ce9",
+    "name": "test_builtins.Builtins.test_arithmetic",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "cdbcd70b591f86cf42b9a738346bedb1c4dfe3f11ac57f4ef066437770c0aa71",
+    "name": "test_builtins.Builtins.test_arithmetic_of_other_widths",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "8dcc29ccb948cf6c830549aa33009d31fe90e0b64681475da582ded2fa2d8413",
+    "name": "test_builtins.Builtins.test_as_exact_as_metal_promises",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "1eabd6b39d2ab0100b53b9d72d23ba0dbc381f1f48a95cb64e1fb820f6544855",
+    "name": "test_builtins.Builtins.test_atomics_of_64_bits",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "8b173bbdaeb20d4c33fbf06ebea781544c40e24726be3eb91fc7f46dfc63cf30",
+    "name": "test_builtins.Builtins.test_ballots",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "e1cc2a7f9108f321a12d4f6c20085c86a8b47e944a296d8c0decf0012d26688b",
+    "name": "test_builtins.Builtins.test_barrier_of_opencl",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "26e18ad465d41dad2765427c3a84ed9884955c505872050d084a81f44d022e82",
+    "name": "test_builtins.Builtins.test_barrier_scopes",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "dea2d686ecebd643bfd63189f07ef293f2573a4b43de1e8456a2b89ecce652af",
+    "name": "test_builtins.Builtins.test_bfloat_arithmetic",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "1a263e2a2d708d0069e462b62a9107beac22641c72d73226b1e2cd343f6a9884",
+    "name": "test_builtins.Builtins.test_bfloat_exact_multiples",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "1e62b63c09f015e890e20a37d91c3c7283e9dc14406a3de77d2438de8df2d5a2",
+    "name": "test_builtins.Builtins.test_bfloat_integers",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "13fb9f3d04b978843eac7c48f59a9798db92d56ce812bcb273ab29ce2536ed65",
+    "name": "test_builtins.Builtins.test_bfloat_multiply_add",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "859c9c9026be2450cb46525f0c04b1f0a4af1631cb6773c6ef38e741cf84eb40",
+    "name": "test_builtins.Builtins.test_bfloat_negation",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "5df7e0f4ee2284f90b86d1e1286139307741a71d5f0de32cb60071d204b221e3",
+    "name": "test_builtins.Builtins.test_bfloat_remainders",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "d2015ac73e552d6d2af054dfbd819089b6c2040fefad5f893dd32e662d5d1ac6",
+    "name": "test_builtins.Builtins.test_bfloat_vector",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "e98dba97c79649fd6493c26d2703cd334bd442518a8c9da9ea983330c1ee26ee",
+    "name": "test_builtins.Builtins.test_calls_under_disjoint_comparisons",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "35bf0eaa83569d4b2307946c8b4ff8cb5b6ee8bf843679bbadb763d99766d57f",
+    "name": "test_builtins.Builtins.test_coordinate_lanes",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "aee8815109a81266a42370279e4cffb1970e048c2118d90f8c088d53038f631c",
+    "name": "test_builtins.Builtins.test_coordinate_limits",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "1931cc14c8a48f05acf529ae7d75d3c2214e5c41d115a572af1f1bc7c7c73bba",
+    "name": "test_builtins.Builtins.test_coordinate_scales",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "62c763b903ea8c0a455baa285dfe6b91061135f18a9ea24a0a775d9958061cb4",
+    "name": "test_builtins.Builtins.test_coordinates_of_a_rate_map",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "6ca1241936d4dd837a0e7f90ad468cb17ec5b41beb1fac4ac0bcb14cf2611f3e",
+    "name": "test_builtins.Builtins.test_counts_of_zero",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "8fffe76421a0c9d39d4ad6380bb353fbd80cd43b7bf42a9867b09224e5244af5",
+    "name": "test_builtins.Builtins.test_division_across_exponents",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "4e513f89e35c1b6fc3caac44cba844d186b5358844864f8d6c85286ae0410311",
+    "name": "test_builtins.Builtins.test_division_mixed_lanes",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "a5b0699be023c359f9bc54094c3776cf6cf83b8c42612ba8577afbc679283988",
+    "name": "test_builtins.Builtins.test_fast_math_chooses_the_number_beside_nan",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "76ffd8cef24c7805eb150d9f96c5e9d7ca2104fb1d287f812cdcc95d1ade0066",
+    "name": "test_builtins.Builtins.test_fmod_across_exponents",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "38b41d54cc56328a6fb980a6c1b95dc343fe4cb27664116be2824b375eab2903",
+    "name": "test_builtins.Builtins.test_fmod_near_multiples",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "7f6e2102f52642415f2934e9dbb09ca66d3a1d3f89880712c83a903dedd28fd4",
+    "name": "test_builtins.Builtins.test_half_fmod",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "4481b861e16a98170a43e4d7dafad83761c7729accba788eb230827dbf9ceb17",
+    "name": "test_builtins.Builtins.test_half_fmod_vector",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "f7f5bedfc5181146d3880a2d6ef5bfaaff26a3594064f9f1d8a4738a7d7f85f8",
+    "name": "test_builtins.Builtins.test_inline_assembly",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "db712c290b98d037dde726e365cd086318c46334bb7394d5e2168911e9ed5780",
+    "name": "test_builtins.Builtins.test_integers_of_other_widths",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "56d980b9931c73fb0ee935ba4c8520486dfdf3a1ab28bab3bed05e9292aaca56",
+    "name": "test_builtins.Builtins.test_large_half_turns",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "dd66d9db86e0bc07a6a611c7494c780209af80a962dad34c48fdcb403533f178",
+    "name": "test_builtins.Builtins.test_loops_that_hand_values_round_compile_as_fast_as_others",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "6f6f8d3eb993325b178dedf3b3a56d6b0922e220b4531a29aa53c71c86beeb85",
+    "name": "test_builtins.Builtins.test_nextafter",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "4a6d34d68313afc03db9e8468096218c554528b0960348fdc677e58b826d389c",
+    "name": "test_builtins.Builtins.test_of_infinity",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "3e0de8018318be152ba20da18c5862c09d0aca74cc00eec56a8987a89b92fc8d",
+    "name": "test_builtins.Builtins.test_one_bit_comparisons_and_bitcasts",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "399b16eb8e77577c823879c5de9eaa53d73b1a85d13c4adf4f13a9909324813a",
+    "name": "test_builtins.Builtins.test_power_signed_zero_bits",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "fa2c6c8a0fc4b23db2ee5fe166e5420b5b151f6c0a955e5b32f4a063c99e0abe",
+    "name": "test_builtins.Builtins.test_powers_of_whole_numbers_are_whole",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "9c0be2120b4d9d137be8e9c19ed31dd8e168c22b004da3861e80333f4b43314d",
+    "name": "test_builtins.Builtins.test_products_that_are_zero_beside_zero",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "ec526a98bd7e5e2d71cad8b676ab98fc950c0ff73fb5345ee118ef3aa00503c8",
+    "name": "test_builtins.Builtins.test_quads_of_a_wide_wave",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "e0a0f4c93a44008d91211d7f62a0ba6811791b5a3737aed9ed013539573b5707",
+    "name": "test_builtins.Builtins.test_reflected_argument_cannot_recurse_again",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "025b585c10e8c1066378129616b0cdeab68f5bf5984f1fd276aaf4dab25ea8d6",
+    "name": "test_builtins.Builtins.test_remainder_bits",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "139b403198933ac09185e125a1b4b7e12b30c8e4539b3f13952f959bab64d56e",
+    "name": "test_builtins.Builtins.test_remainder_mixed_lanes",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "17d9f06467ff642870b61f97f5233a1e23cc76b3a8825b51ce912300dcea632b",
+    "name": "test_builtins.Builtins.test_resource_pointers_through_phi_and_comparison",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "5d58d55ba6050757cfb1f26d4d8357eb4d5b34880f9d7229264f8143a3e0b9f1",
+    "name": "test_builtins.Builtins.test_round_signed_zero",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "cd868876d2f04fb69eb891a6df4d1a800be7e7b15dc49b29de2eb9eae409e58a",
+    "name": "test_builtins.Builtins.test_scans_of_a_quad",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "c6fbe8264d9617e44ce3d7ef42e374443e12561e6d75ea42acdb2b356250f93a",
+    "name": "test_builtins.Builtins.test_simdgroup",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "bc08ebbd1ef08a1f504df86e60ffebad1045f04df35307d929af704c368c15df",
+    "name": "test_builtins.Builtins.test_tanh_limits",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "bfecf327435ecaebb34df44d4ce859ae32a679f7162f14733b50871fa7192cd5",
+    "name": "test_builtins.Builtins.test_tanh_of_half",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "878e8e33b491f1c983535f3efa89a9a1dde82f76963347a7bce1dcbddc10157e",
+    "name": "test_builtins.Builtins.test_two_results",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "4e4785eff82a855c71b1497959272da9c7c0714cd98a5370f15ba4b8237b9169",
+    "name": "test_builtins.Builtins.test_two_results_of_bfloat",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "54fc0c64f2eb8021a70c47a7b92488400c2c9c3a734fbf3ecfc41910f8766dc5",
+    "name": "test_builtins.Builtins.test_types_without_a_register",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "1c611e7ebf507361bb4b0877489a78b0bc39726d15a66ba85a298e99690c92e8",
+    "name": "test_builtins.Builtins.test_unknown_function",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "b020254c84b9c2f57eab6f399c45e13f148214f0124a784171b66c801945cdc4",
+    "name": "test_builtins.Builtins.test_unproved_cycles_are_still_refused",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "7eadfe46595e4a4e34dd033c88f1f1cd69d6d1b24a2e65cfc6b610ccfe4ed60a",
+    "name": "test_builtins.Builtins.test_vectors_of_ten",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "2b52ea0b66d2ce4f970907a2eb1c48f204a7c22eec7433c7c83358a5ee30f427",
+    "name": "test_builtins.Builtins.test_votes",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "a3c0deb910b5754315dbc9c4fdaf74717d523ed5dafc7bf4fcd593230da9aa7c",
+    "name": "test_builtins.Builtins.test_whole_part_beside_the_fraction",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "b52d5936f4924d0fc03fa3b7892b48e5efb996a8797f8c418db9cee7deef2370",
+    "name": "test_commands.DispatchedWith.test_a_kernel_finds_its_dispatch_in_the_command",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "e88a11bc6cb697f7ec07e97c151f48f8ea8d03495eb27358a26beabc15025215",
+    "name": "test_commands.DispatchedWith.test_a_kernel_finds_the_strides_of_buffers",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "13daa1848ff76f72fa7512e5dcb7a784bb88722a484f6abd8f9df692f29c1bbd",
+    "name": "test_commands.DrawnWith.test_buffers_and_numbers_are_the_commands",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "d0b7f8dbe9fb2c1d755659fb801ad5faf43220b0b78e202b27ec1587f61696e1",
+    "name": "test_commands.Written.test_buffers",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "db49a4e59bacf93f65cd6dfdea9dd7d732197d87b971663515a464bafa610159",
+    "name": "test_commands.Written.test_copy",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "64d336c05c073ded1954be51094fb47f170d1d5f83adf66fc830b1ab8a651d46",
+    "name": "test_commands.Written.test_draw",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "5762f9899ba646385ffe7289decd26fecd7d8ac6fb73b31a16737efc461426e0",
+    "name": "test_commands.Written.test_indexed_draw",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "84e6f474acfd1d989fdb45713a4722e1134f26ca3493fa11093cf0c3034c702f",
+    "name": "test_commands.Written.test_patches",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "9f96b27bad4fc1c3afa921a06c7e4137cfc17f3140bb0f4589d26ba9de125dcc",
+    "name": "test_commands.Written.test_pipeline",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "1b326a2bd224b6d7765e1e724d4e674b44ce0fd1684acd81eeecf31130f0f60e",
+    "name": "test_commands.Written.test_reset",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "8f6d801b4a539da167202a89d46ce299d21ae78cf81d00531929bfc3037a44a2",
+    "name": "test_commands.Written.test_strides",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "4549646e7f37dacf490ec62cef1b0315d6f1c93466d7b2f8515c20c791bcff25",
+    "name": "test_commands.WrittenDispatches.test_barrier",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "52605f3e475050a5a5affa72f557444574045dcb5f67cead47d6462199b15488",
+    "name": "test_commands.WrittenDispatches.test_buffers",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "53e41c177937f17154faad226da4ead7b2fa448863fae240467a82158fd13136",
+    "name": "test_commands.WrittenDispatches.test_copy",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "97ac8fd5aab6012fa46a3f20b15c30c0aabfb2f78dda3f56c24a77ff8929b9c9",
+    "name": "test_commands.WrittenDispatches.test_dispatches",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "26766a920f975dbe718de9e1e98712d70cc16630634c14cceeced4e5f26d6542",
+    "name": "test_commands.WrittenDispatches.test_pipeline_and_threadgroup_memory_in_any_order",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "e60817276fbfd25d83fb60fe69945e538fd611f0a2d5ed50f602191a97fd53d7",
+    "name": "test_commands.WrittenDispatches.test_region",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "6e93415b01184768f262ecbb560a2941f87c6196e1ef0cf51006fdf7a1f2d322",
+    "name": "test_commands.WrittenDispatches.test_reset",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "f92d7c36a264fe29ecc551c04e155d0603e1ccff04d9e86a148d6fb59d7c8a6f",
+    "name": "test_commands.WrittenDispatches.test_the_number_of_commands",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "e6dc9d4889af6912b86dd8d3c5435695218c3c22624aad04295ed901730fb8af",
+    "name": "test_fetches.Fetches.test_a_chain_of_branches_gets_one_around_it",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "199e340375ca4be24649ee224db1dfbe153ae2709b8b95692bef9401fd795236",
+    "name": "test_fetches.Fetches.test_a_sample_that_picks_its_own_level_stays",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "0a83c4d30ed98df8bcb37eb037b38cf8297c388e014dc39f544d645f625a0081",
+    "name": "test_fetches.Fetches.test_fetches_go_in_front_of_the_branches",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "4fc909393e1d8c1347cb60ec0a6276201ce51461d1094d65948a2acbfe644f9f",
+    "name": "test_fetches.Fetches.test_no_fetch_passes_a_discard_or_a_barrier",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "7404aacbb9450682d7e892ab7615bd1af70d53e11cc3bd328ac85ed2526a0635",
+    "name": "test_fetches.Fetches.test_what_moves_along_leaves_room_for_every_wave",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "65e441ffa100c4299c9d02f7377a55b4b3e5f7a986d6e22de3e749cefe5368f5",
+    "name": "test_matrices.Matrices.test_element_coordinates",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "7ccb26f1429dcee66b9b478a791ecb59973053d0d266089cca44f591137238be",
+    "name": "test_matrices.Matrices.test_factors_that_the_function_widened",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "e0e5da9c3416e404b9bc2aaab64cf72f2831e81bee9dd6f75a125e1b4d29cc4c",
+    "name": "test_matrices.Matrices.test_filled_and_diagonal",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "8f8ad09854b891a39197f56cc6ddd01a7d82a5da23d09cd3b33d58184a40c538",
+    "name": "test_matrices.Matrices.test_larger_matrices",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "9093ce4a2f34e1a6b7c3bf62d5d04d5ee065bfd05b1db2c0e1d67f7e335fa058",
+    "name": "test_matrices.Matrices.test_load_and_store",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "20c051e6b61d25128d2abbd1a773a4fe616698539b6229eea32b04b9009e0d9c",
+    "name": "test_matrices.Matrices.test_multiply_accumulate",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "05a73de8e9270bfce765f092dc6a7a6843d1b93d37c190569e39b44cd5f4cb1b",
+    "name": "test_matrices.Matrices.test_private_memory",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "e31c9f65846e6794bf6fae90d1ac05c821a694a1e6b5615245f2250f998986ac",
+    "name": "test_matrices.Matrices.test_products_of_16_bytes",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "74c0882e9d9884e2f4fb00f8d4e3d5212d52235795e53213c1c8161eb3b29ec9",
+    "name": "test_matrices.Matrices.test_products_of_16_halves",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "e974b7a84d1b5131853f05183d171da6cab690781696a61995ac90353d190440",
+    "name": "test_matrices.Matrices.test_products_of_pairs",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "4286f69f75b11b978dfbc8ecbc115520b80b86da929281427a08fa85a922928f",
+    "name": "test_matrices.Matrices.test_simdgroups_apart",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "626464b1ad604b5bd9ed6697fce0d2268a669facfe20194495a6a884e6b90f30",
+    "name": "test_matrices.Matrices.test_sum_in_a_loop",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "babdea28dc650a40d4368a0c61edb353ba72a2b1f37c156731b7d79c28171951",
+    "name": "test_matrices.Matrices.test_threadgroup_memory",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "a1e9baeb0a5907b3cadb9c1cd4b738f21a856c3b77f50fdd59b594364c70422e",
+    "name": "test_matrices.Matrices.test_words_between_quads",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "9e65d7ca8ec0dc914a8ee969a72a8812926046a4edb5f79fb02fdb65b9506a58",
+    "name": "test_matrices.Tiles.test_a_simdgroup_copies_a_tile_together",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "da633d2830ee5f6a298c772c3c17e488f76235e500fd31f8264e87de4067ea27",
+    "name": "test_memory.Accesses.test_a_hint_to_the_caches",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "e319d9fe31dfb77deb594241ad303d224df0431227bcc3147d696ed77e77e05a",
+    "name": "test_memory.Accesses.test_elements_that_are_left_out",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "103f369f11b481f2f14624394c948e419c696f3f50a2bce3dc42ef2868da0f48",
+    "name": "test_memory.Addresses.test_out_of_loops",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "f8177ba4f5470c90c9dc12654f4d37a23e30d9dc13b45b684ef0ab17efc17bf6",
+    "name": "test_memory.Addresses.test_out_of_loops_compile_as_fast_as_others",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "b6f5806fba7c70215c187eb8590036e4a0de7d45358154b317bd3b176b76e856",
+    "name": "test_memory.Branches.test_do_not_each_keep_a_copy_of_what_is_known",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "09d52af80533f2a2f4ca2b9a314684adac41d706d58a73e4b9b26b3ae2191cb6",
+    "name": "test_memory.Branches.test_nested_fences_leave_private_arrays_alone",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "16e32ca666f3b95a7410e4c74a856d4d71ef6a18efeeda9fc94ddd8e05670820",
+    "name": "test_memory.Branches.test_write_a_buffer",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "7b1d3aff28cbddf0cc86098f34ec2af79f853d2bbca0ca9d71a961cf0910b194",
+    "name": "test_memory.Clears.test_from_inside_a_variable",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "eea9464bdf2fc035b0d43533a03f05fde5bbfda6f833ec2a637dc0b1c66aae97",
+    "name": "test_memory.Clears.test_of_as_much_as_a_buffer_says",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "09a4994b24504182af7d7202577cee68455188c1be40b8d8b4964250daec0c18",
+    "name": "test_memory.Clears.test_of_much_memory",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "e8c0827a7603c0f0271181705ef3abff4f4b96e0cb5b2a5f656187e3b629b206",
+    "name": "test_memory.Clears.test_of_padding_byte_by_byte_cost_nothing",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "2673f8cb4f9985c5cb009bc981826bdc86ae002e98cbbed1521759fcf0f06eda",
+    "name": "test_memory.Moves.test_a_slice_of_a_resource_array",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "106e4609a4ee78ba0ce1f53d8496d656395c814fc135be2faf101661de2781c2",
+    "name": "test_memory.Moves.test_as_much_as_the_program_says",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "8391a9605a66f32438c4e6f6ed2f399e33d70c130fd2fe7ee1cfe858efa031c4",
+    "name": "test_memory.Moves.test_of_much_memory",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "1627a097b33d330cf3b5e155088e224946830696c3e7e521fd59c103f7977296",
+    "name": "test_memory.Moves.test_onto_themselves",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "2127c278850e68d461c5cca30f35d8c45ee08b1c310230241ac7bb95aec7711c",
+    "name": "test_memory.Pointers.test_back_by_a_signed_four_bit_index",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "69c06d0eeadce4977fd45c882b373f4c207b09cff4dbb3a470faa292eef1bcfc",
+    "name": "test_memory.Pointers.test_back_by_a_signed_one_bit_index",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "5efcd99df5b4ff7853c182df79be42718e6d582443598e65a12b9298b42d9d02",
+    "name": "test_memory.Pointers.test_back_by_records_of_three_words",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "937913ca0d139d84ad50e8a40842dcceaa5965b38bc69bf8b23b67973623ae08",
+    "name": "test_memory.Pointers.test_back_from_where_the_buffer_is_bound",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "c124f5ca01b68070f8556e21e194d8d5bc4847b7962cbb478ffb91bebca84929",
+    "name": "test_memory.Pointers.test_by_lanes_counted_through_an_array_of_vectors",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "aea46ce5afe7569e75d53c7bdbf3046d1cb9a66618429d16663567142799cd2b",
+    "name": "test_memory.Pointers.test_in_a_constant_table",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "cf2e457fa44941b30cf505281c80ae461ed8a79869df6510a91e21f7afc9d7ef",
+    "name": "test_memory.Pointers.test_into_variables_make_the_same_code_every_time",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "b90d8a165257db6eb4b383122cf6b7940b085a064901605a0e7966232ab4a31d",
+    "name": "test_memory.Pointers.test_of_a_variable_is_not_null",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "991fc11db9b08162508ae7f7f734eb9221557ed511f956bbe60680c59a88c0a0",
+    "name": "test_memory.Pointers.test_past_the_end_of_a_vector",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "1875ecf054b857d5b3507e11dad3ee5bf23e996864c9ae5c816f0306171ca375",
+    "name": "test_memory.Pointers.test_that_start_before_the_buffer",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "74930bf149016270d9a18e8e0063aeebd051483369e04395b221b8902f27d9bf",
+    "name": "test_memory.Pointers.test_to_a_constant_table_is_not_null",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "191ca1a7fbb431f6e243e69d4904994993ee77973afd1656aec98608542965a6",
+    "name": "test_memory.Pointers.test_to_a_constant_table_or_to_a_buffer",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "1d550fd820be993498954a1b318bc3167e18c9748be13ed7e3fbe3ecb5d7d77d",
+    "name": "test_memory.Pointers.test_to_floats_written_as_integers",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "fcb0613ce0ad1a12f2fee2284399c63962b76655c6cde47ad31965eed6c27888",
+    "name": "test_memory.Pointers.test_to_variable_arguments",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "d5be81754fddbfdca9c084ab21e265f5e2f3eb4d0f4cee4664b5c95943bf09fd",
+    "name": "test_memory.Pointers.test_to_what_only_a_condition_makes_readable",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "088ae040e4e7ba1a3de94054524dfe2e216c2453cf8c08c46e0eb02f5b3542aa",
+    "name": "test_memory.Serialization.test_small_shaders_do_not_copy_the_whole_buffer",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "c74d8cf2fb94fda1c22a0bc4e7b08616f70fb52db535c4b3529c0c70c084b5a4",
+    "name": "test_memory.ThreadLocals.test_belong_to_one_thread_of_one_dispatch",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "89e369c5183644f0d1265b5c20ce04a58f23397a69ebdc6792eff457390bb5a8",
+    "name": "test_memory.Unrolling.test_leaves_room_for_marked_loops",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "3795ff3879b44131ac74215a1aa606e03e9d41fb6567a6156de10a36af246ae3",
+    "name": "test_memory.Unrolling.test_respects_instruction_budget_and_keeps_smaller_candidate",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "151c37d58bc0280cfc5e1df4c66ecf7cd1c33c5d20a47f3e5f3a8998521ff6d3",
+    "name": "test_memory.Unrolling.test_respects_unroll_disable_and_count_pragmas",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "29b151e343f5bf6fae0ce178ee113830068831754aab483851060d2e0e78c5b2",
+    "name": "test_memory.Unrolling.test_runtime_loop_does_not_block_private_loop_unroll",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "8551c669a731b60ab7946d0169197595527f1fa5acb1744c8ebca445d0154ab5",
+    "name": "test_memory.Unrolling.test_skipped_retry_does_not_mutate_takes_commands_module",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "bb1d03bba4fa31991891e4802a685cfa88793d79244459aac818be6e749ab452",
+    "name": "test_memory.Unrolling.test_unannotated_loop_over_private_array_unrolls",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "6a7eccc1b644d9c06cfed3132b7baf5b2584160e3cb8bacc0917d408b03af1d7",
+    "name": "test_memory.Unrolling.test_unrolls_private_loop_alongside_runtime_indexed_array",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "d6db4aae54ba67eae3580f23c5e55c8ff8089c2517d4fec875d4d9acf5953bb0",
+    "name": "test_memory.Unrolling.test_what_is_refused_unrolled_compiles_as_it_is",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "deeba1e20fc710418c5d72253e97d0736ae82bc3f00ce2c406c3b7b27b9b6940",
+    "name": "test_mesh.Meshes.test_a_draw_is_of_256_threadgroups",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "dd7d2b1006fc8eda3dde7eff66e1798b3f3f96eebbe6cf2249bac004979c4c56",
+    "name": "test_mesh.Meshes.test_a_payload_needs_an_object_function",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "5f967a9cce882dfe4fe6ee6bdcba0abed4771baa2fbe52ac2478902f2e34b133",
+    "name": "test_mesh.Meshes.test_a_threadgroup_that_is_too_large",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "b6b4692ec3e37f329a753fe37c8dc25ad3fc7e54909a1e2cccbf2c6bedc7188d",
+    "name": "test_mesh.Meshes.test_objects_launch_meshes_in_their_order",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "1339961bee3a0fd6009c347a8e66c9440d8b7f4b5a080032329c92f050fe4c6e",
+    "name": "test_mesh.Meshes.test_points_layers_and_clip_distances",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "4f257618de6d0e01b8e86d209a698f939ffb8817d6140ac91ee6ac7d3421e553",
+    "name": "test_mesh.Meshes.test_primitives_with_data_of_their_own",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "b42ac8c76a52c0677acddcd29d9ddc7cd3bf8945e63875a297e5ede3034638f1",
+    "name": "test_mesh.Meshes.test_the_gpu_counts_the_threadgroups",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "96bd12ac732992b2bab81537e13a859b76cd6a144fd01f253a3415bbb0d27734",
+    "name": "test_mesh.Meshes.test_threads_share_the_work",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "d698de403569fdd7dce54dc5c68ab82d919f91d3ce2d9d02615f06c8856b9ff1",
+    "name": "test_mesh.Meshes.test_vertices_that_primitives_share",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "d167d5cf5324c5b37cd836a2c7d04c79d74384488a9f0acab6cd2e3845997c26",
+    "name": "test_mesh.Meshes.test_what_does_not_fit_is_known",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "62e1699287a571827b036a8922ef0654ab99170c47883e79591677e5190892cf",
+    "name": "test_plugin.Refusals.test_leave_a_line_in_the_log",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "4afa04557860cdf1506cdb1edacf60e96adb92a4fb6c6ef051b04ccc763fb1a1",
+    "name": "test_raytracing.Functions.test_a_buffer_has_the_function_of_a_geometry",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "75f7bfdecf88ac77f3f74555dcc43592a819df769874d388867df01a1d74dab2",
+    "name": "test_raytracing.Functions.test_a_function_ends_the_search",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "8a6e39f67f559b022827bdcaae92e4998c70f665c5c0ebba7fd1af94310764fd",
+    "name": "test_raytracing.Functions.test_a_table_has_the_function_of_a_geometry",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "c42651ae1b5aa1af8d8d12f50e1f49e6ff3e657b49f948d5a9a74fc99b9ac5b6",
+    "name": "test_raytracing.Levels.test_a_function_gets_the_way",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "a4a497261c2104567f5a72e9c9d0d3d8bf5b6be47bd39ed277c12a842c4f401b",
+    "name": "test_raytracing.Levels.test_a_query_goes_the_same_way",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "a1323b6f0a97540d5c04a2f252f9594209f1967b4d773bcf5b308753e49a1dfd",
+    "name": "test_raytracing.Levels.test_the_way_to_the_nearest",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "d05749fcdf8dbe646e6f426149f934751409daaa7f081a50cbd6fe92754447da",
+    "name": "test_raytracing.Queries.test_a_motion_query_resets",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "9dd7ccf5aaf0969dd962b440fe95af00f0f081635ac133cbb4888d25fdaec7b0",
+    "name": "test_raytracing.Queries.test_every_candidate",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "67397d712bd79b7aaf9ad2ae09a25b195fb32f4eadf387289354c3c57dce4100",
+    "name": "test_raytracing.Rays.test_a_callback_reads_the_same",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "947778d0193dd64f8c792ed2b6179c5ef3c11fca890108cbaa40ed8de0645a73",
+    "name": "test_raytracing.Rays.test_any_hit",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "a3ab251e5909d761cb56db1e9c96eb40507b8c5cfb11b712bbdf13cee9bfc8a8",
+    "name": "test_raytracing.Rays.test_distances",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "2330c5985676e56f32ab3094eb540fa81723d33fe5b849496578ed7bf204134b",
+    "name": "test_raytracing.Rays.test_facing_and_opacity",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "ca932ad86f7024766ab40a0bfbf0d2ad21608679aff3267c51fa8127438ff397",
+    "name": "test_raytracing.Rays.test_instances",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "e054118adb835ec9f623eb23403b62c703b1573c33a6c4bf8f27eada26d32eb9",
+    "name": "test_raytracing.Rays.test_invalid_rays",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "b9e71986f89a5ee04f80ed1a85c1c070b257fea2960d1b1f08866acaf22c66f1",
+    "name": "test_raytracing.Rays.test_matrices_and_data",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "721762a1f75292ac302c0fb8d939b9b9673ac755922f6fd21711826fcfa89be5",
+    "name": "test_raytracing.Rays.test_triangles",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "8aa1f1309a9430bb2b1a1a0dfebb01e4d5d28367001466ffe52a179633f1e03b",
+    "name": "test_stages.Amplification.test_a_fragment_that_reads_its_view_and_an_attachment_is_refused",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "c8afca0a0b3496209b3bcd077e2cab19210c71e4266207c88006bc903c363d63",
+    "name": "test_stages.Amplification.test_patches_are_refused",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "a33ed4a7d18ef7c7cb023d1786910cb6cc80c560a9045fd8ea8e188878743931",
+    "name": "test_stages.Attachments.test_a_function_reads_what_the_attachments_hold",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "3705882e98d231970b809f5744d5aaaaaaa906f415ca34511dd849f38def1220",
+    "name": "test_stages.Attachments.test_an_unused_attachment_is_not_read",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "f51d2c4eb34edb4f30351bb3d411c3399358d7ee37d8634ba67405940709cca6",
+    "name": "test_stages.Attachments.test_extended_range_is_read_as_colours",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "95b082daa4dfa51759763704e387b0e8c0eca331dfe953dbe824396aeee97496",
+    "name": "test_stages.Attachments.test_extended_range_is_written_as_codes",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "264a3a8a6845839c2ca8b2ec70d1295c47b47dcf063384a38dbf8e999e1605fa",
+    "name": "test_stages.Attachments.test_narrow_integers_keep_their_sign",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "f7773cee677b8bc0cac23d49dc4788133f88bb2486eef7fff42c0e72767303b9",
+    "name": "test_stages.Branches.test_without_an_else_compile_as_fast_as_with_one",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "4ac9a9553f775e8c7413001f46b974618c11e553a3e46f4348fc90c7654eac8c",
+    "name": "test_stages.CodedTextures.test_a_texture_of_colours_is_left_alone",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "7de65ca94c8246fd3d18f9860d831b4c91e0dd35f9325cdeb1521fe9e35e49c9",
+    "name": "test_stages.CodedTextures.test_alpha_is_a_code_too",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "a70328ddc2b3062cdfdc13e02d2d5b52c8d1e80360e4cbedde5243c331f26372",
+    "name": "test_stages.CodedTextures.test_beside_textures_of_colours",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "a9c10b135197f39ebf94c5dc9bab2eab458b79074bda010fb8b171875d922590",
+    "name": "test_stages.CodedTextures.test_encoded_colours_become_linear",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "e9f92e9a4fb03de2c8aad27a4713999741f925e46f5a9d54f3627cf7e70366dc",
+    "name": "test_stages.CodedTextures.test_one_plane",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "26d503eb2fe3cefa364eee283d4a05610afc04816e5e7438b91fac52b427d737",
+    "name": "test_stages.CodedTextures.test_sample_ending_at_the_bias",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "fbc27ff8555c471e84983ffcee0c9be82aeebc4a21bee325d6ce135842a2a9d6",
+    "name": "test_stages.CodedTextures.test_sample_still_requires_the_bias",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "34fe293f4b30a560317975ed9b973b77ef7a7cfdf437d8ce8c88e468f212a604",
+    "name": "test_stages.CodedTextures.test_the_second_plane_is_filtered",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "832ea03e56ce3a0f6fdc3858f38ff9be082d4df3287a9ce66ec9a2d4785333ac",
+    "name": "test_stages.CodedTextures.test_the_second_plane_is_sampled_in_pixels",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "446226e136708404cf4dad951c55117e06e6b2240822ce0c108ac2ef57b37448",
+    "name": "test_stages.CodedTextures.test_what_cannot_be_decoded_is_refused",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "5f11a4a576341ff60ec2371f7080b0217ef2db92dca1ec4e2de288e0790d3a33",
+    "name": "test_stages.DepthTests.test_coverage_behind_the_tests",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "2e932b087fea60b12e453d02a6a5babf63d5726dca1c4461253685fce437b35c",
+    "name": "test_stages.DepthTests.test_early_ones_keep_the_function_from_running",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "c4c262cf4306e9f631d7d49e78a258e843c872bc8c6572c96a9de5c778b63912",
+    "name": "test_stages.DynamicLibraries.test_a_function_and_the_kernel_share_the_selected_global",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "b5475aa6073303da1204b3897ca0c41909ea99b16b156e93923892d0bcba106b",
+    "name": "test_stages.DynamicLibraries.test_a_function_brings_what_it_uses",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "ea9801ec9cbb3ee73419324cf061da78be713e33dfea3797de5d7ef65a93fe36",
+    "name": "test_stages.DynamicLibraries.test_a_global_brings_its_constructor_and_its_imports",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "20b1f98b7922c29ce67d05efccbc5a717db61ac2d8ef24c341c9c5d853988443",
+    "name": "test_stages.DynamicLibraries.test_a_library_calls_a_callback_returning_a_structure",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "6e75c33d08e582e3afe849615e914e545b92848369a1c71d48e9672f496bbeff",
+    "name": "test_stages.DynamicLibraries.test_a_library_declares_a_texture_read_in_its_own_way",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "ca4867ed3da0d69649b9ba5dfb74bc3410eb7654db99532f3178df71288fb23b",
+    "name": "test_stages.DynamicLibraries.test_a_sampler_keeps_its_states",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "dbd37c768b3609c9cc95a6bcf701f1b083cdd0883a4de545d87387ffe8296ee4",
+    "name": "test_stages.DynamicLibraries.test_a_struct_global_is_reshaped_and_checked",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "dd871e65f81d2f40fcc185c1fe21514f61778e589ac7eace47a2454448a3751e",
+    "name": "test_stages.DynamicLibraries.test_a_variadic_callback_reads_its_extra_arguments",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "0741f5b7db60c3e55b4c50de4ca247edba885086443300c8fcf694ba6830a18c",
+    "name": "test_stages.DynamicLibraries.test_a_variadic_callback_without_extra_arguments",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "c0ebe63c75e35157d24af4ece313d6ada0443165b057e2569b46cd9f866645d7",
+    "name": "test_stages.DynamicLibraries.test_functions_of_two_libraries_share_a_global",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "bf36d0a87bf9ba801f716eea776723d3d24171629079ac206bb570d5e68375dc",
+    "name": "test_stages.DynamicLibraries.test_libraries_pass_structures_to_each_other",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "fd0964b98618fbfbe1e330ca3b7d04dcc7a96c0ccd3c83ea8d6667d6c15f39b5",
+    "name": "test_stages.DynamicLibraries.test_local_symbols_do_not_hide_library_imports",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "d4fc49af3b56df7d8cd3f58f86639d6c52517a4b24103e37a4ca8488d006fa38",
+    "name": "test_stages.DynamicLibraries.test_program_scope_values_are_made_first",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "da191e1b7fa1dc231dc7fa165f35a2237ac634e5e1b3734fc01b2948002ecbec",
+    "name": "test_stages.DynamicLibraries.test_shapes_that_differ_do_not_match",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "732b7f61eaf7f1a1d45c6e8ae7d58d1de050222e426d8b2c1fc0792d7fbd5dc6",
+    "name": "test_stages.DynamicLibraries.test_structures_match_by_their_shape",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "ad3cafbb56406f6270eda827ce5ee4f48b70daa0f43cd683ce50b416af1259ee",
+    "name": "test_stages.DynamicLibraries.test_the_first_library_with_a_name_wins",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "ff488808635de2588f38c8b61e78925eb61c10225d0c35456004fef35a107d0e",
+    "name": "test_stages.DynamicLibraries.test_what_no_library_has_is_refused_by_name",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "e8bbffb0e7d32400021c262964cdf8c7ac28d5a7469f66fb43a6f31bf986fe60",
+    "name": "test_stages.EndlessLoops.test_a_function_that_never_returns",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "5298db9da74903832f237cabb3a2bda77be574630c0db9713d8ceaaf08d4718d",
+    "name": "test_stages.EndlessLoops.test_a_loop_that_some_threads_never_leave",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "e66cfd165e6999427ab38c70cd5e943973445eccf6c53b5d355de49f4a9d3c11",
+    "name": "test_stages.FunctionTables.test_a_function_passed_to_another_is_called",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "55aec85fb1f638e2384a8975b6eb9ceabe1f3556691f9dce4c908c0a62181139",
+    "name": "test_stages.FunctionTables.test_a_pointer_to_a_function_is_kept_and_compared",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "d60593231592707218c8daef69f83c6a61c886d80944c2a43c1c8ffe9d4b1af8",
+    "name": "test_stages.FunctionTables.test_a_table_brings_buffers",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "39f36894aa7ca9be9fc6bdd16b783c7f3c4f07f2dacc3fd64194b3303eb30cf7",
+    "name": "test_stages.FunctionTables.test_a_table_calls_the_function_whose_handle_it_holds",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "ad11f1a0f7478896ceebab1ef0ceb9c7abb94ab0557e351bc594d29f88a37857",
+    "name": "test_stages.FunctionTables.test_calls_go_as_deep_as_the_pipeline_says",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "e84e169072564c1a14bdc99b422d103a64d13cda77023d833f2286475ccddd38",
+    "name": "test_stages.FunctionTables.test_functions_call_each_other_in_thousands_of_ways",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "a1d3a451e5a04be716e217bae8ed9755d35d0e80865818f1918d1dd9e58cb51a",
+    "name": "test_stages.FunctionTables.test_with_nothing_linked_in_there_is_nothing_to_call",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "cb952da2a2e8f43be4f9f211a73c8f59318572006ea61706d460aac51ee1c948",
+    "name": "test_stages.Metadata.test_what_cannot_be_read_is_refused",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "d3823e652094cbde6cab1e426ac998d3b1443f08a9a0ec4db0c86aae6dfea8a6",
+    "name": "test_stages.Patches.test_an_edge_factor_of_zero_discards_the_patch",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "947e63d7af047d181a2ea45fc053c7251413981e5b4492e59bcdab65eadf18d6",
+    "name": "test_stages.Patches.test_each_edge_has_its_own_factor",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "8b7a54506d74c2e692506b38c4595fc04d6d2df18b772d5c07c3f639640f27a0",
+    "name": "test_stages.Patches.test_partitions_round_factors",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "e979b695e1fb4d64a6e8be4cabafd589842e087b3588270835630f00cfb9962e",
+    "name": "test_stages.Patches.test_patches_and_instances_have_their_own_factors_and_numbers",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "f4aecf5708616354c8d59ce67cc724a4540b206ff6a09e342ccd469da7dbd042",
+    "name": "test_stages.Patches.test_the_function_knows_how_many_control_points_there_are",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "80b9223a4e91b3fd6bd2959359500f3e8ba3c64eaa2b5c6a7356fbbe541b6a8c",
+    "name": "test_stages.Patches.test_the_function_reads_the_indices_of_control_points",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "458f8e1ea4b8afb8607086b4619ec9ebaf026f8dd524ae5a1ed0a9689927e407",
+    "name": "test_stages.Patches.test_winding",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "de510c24a4717b77118be54727ad2f4f3afb832ca794d5487a166c883f50c952",
+    "name": "test_stages.Positions.test_an_invariant_one_is_the_same_from_every_function",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "9d348fd446efb02b75613182d284b178b922d3640acf9854b1ee81f200316c20",
+    "name": "test_stages.RasterOrderGroups.test_a_buffer_in_one_orders_the_fragments",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "e0e7d8cc36bf5255a46788d6d886d6e498b702f4c6b8243c919c82d97323a214",
+    "name": "test_stages.Resources.test_a_kept_pointer_reaches_an_array_the_function_made",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "ffd608af5c81f5682234b92eca85cd2aee255a99db1f626af7611a46e24cde40",
+    "name": "test_stages.Resources.test_pointers_from_private_memory_reach_an_array",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "c6a143f8274a3358dd8b17961457f34ee82abf701f2289bd30c75c4ea26d5210",
+    "name": "test_stages.Resources.test_the_address_of_an_array_is_kept",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "b4dbbbe0665e48009d657744fa35a061d7587b35017b24ccd2bdf47758aa42ed",
+    "name": "test_stages.Textures.test_a_branch_chooses_between_constexpr_samplers",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "453fab1e54729310d2be5250b98cc81e40685a9f60bdc608817eb33bc22b49c1",
+    "name": "test_stages.Textures.test_a_cube_is_read_by_face",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "4d14b6179d42109ace623eee2fe12018a6d656a17de96587b066a28aad2e5fee",
+    "name": "test_stages.Textures.test_a_gather_compares_each_texel",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "a4be6eb9e5d9acd000f8d0cc7b992882ac22be321e17148b67341e6233e6f851",
+    "name": "test_stages.Textures.test_a_level_that_may_be_none_is_not_fetched_ahead",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "cf32e12eff0b28d8e1d21d419100e6e028220cf8fd5c8bcb521845abc4e527dc",
+    "name": "test_stages.Textures.test_a_read_goes_no_further_than_the_edge",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "b60ff3261264497c85541e991dc87901b86115c7fadeae10b52621f6e65fa277",
+    "name": "test_stages.Textures.test_a_sampler_filters_by_a_spline",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "ce837d76e2ff7171dd26f64b32ee83559421a9f82309e36b7cc0e725eb2f2fe6",
+    "name": "test_stages.Textures.test_a_texel_is_exchanged_with_what_it_is_expected_to_be",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "3636a83ae87325d07c12c895576b721e1725567d8d82c0be3c79860fc36c9a43",
+    "name": "test_stages.Textures.test_a_texel_of_64_bits",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "3f137f992cf28cd7c49e33d356be4af98f9f3d041b5e0171899dde9285983c1c",
+    "name": "test_stages.Textures.test_a_wave_loads_its_handles_once",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "2d576d47f5311372dee4f53fd89f47ce54116dac3446e5943bdbe747a5521bf1",
+    "name": "test_stages.Textures.test_an_array_is_indexed_while_the_function_runs",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "54dc25cd8376edd515fe6e675ab0393b687f9e098f11ab4b46f0351f7ed028c3",
+    "name": "test_stages.Textures.test_compute_sample_clamps_min_lod",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "7cf8a1c79ee9804739d8eec6b91d1f69f01cae78b94bc935bbb4fb835da939fe",
+    "name": "test_stages.Textures.test_cube_reads_out_of_bounds_return_zero",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "331c0ae417abe40d117b30cd6ca4614b1f5cc5f80897bb3fafbc29728c0d90f0",
+    "name": "test_stages.Textures.test_each_level_is_read_back",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "139545a1325ad08a1b5a5bb17685bf140c7664c327d417277e989b0fd22e971c",
+    "name": "test_stages.Textures.test_each_level_is_written",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "d159b8d44d9863eee58aa3dbe4c6dc791e3da5ec48e61809a8d3564bd66f62aa",
+    "name": "test_stages.Textures.test_handles_from_memory_are_written",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "7caa0ca93598add3ed47be8a1adcbfecb11584e877a9da8e85de9a778b34fc3a",
+    "name": "test_stages.Textures.test_only_integers_are_not_filtered",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "f97879d83c68f2e90c61b37df79afd9cd442616d61cc4f0c105b605e39982f0f",
+    "name": "test_stages.Textures.test_only_who_asks_whether_memory_is_there_pays_for_it",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "e1aa15976c33fb90b89637801f26ed7852e39996a9b07f0de83753cfb7178dc9",
+    "name": "test_stages.Threads.test_the_stage_in_region",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "ab3da2b397de77d68dd74e346043a2e561df2c1713c48e50733d228dcd4cec35",
+    "name": "test_stages.Threads.test_the_threadgroups_at_the_edge_are_smaller",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "6cf7856a54628442e57e54d70d13f2504ba3c61d11739c1b6980b882a26af16b",
+    "name": "test_stages.Varyings.test_a_name_is_no_attribute",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "e2d79f97abb2ab23a70db908be9427c634f733aa584d124633fbd617b658bece",
+    "name": "test_stages.Varyings.test_an_input_nothing_connects_is_refused",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "f24e741c345691cbe2a0393ed977b5a1134aebf79c6d26b21d1aa365c1ce0671",
+    "name": "test_stages.Varyings.test_infinite_float_varyings_are_signed_max_finite",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "f85fead81a78eaaa39ae2083507925042ceb4df1724703b7c1c3f0a4f06e6f11",
+    "name": "test_stages.Varyings.test_infinite_half_varyings_are_infinite",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "166c246312e0aefa314807ccaa4a0a9d6f6d0a46496af079a6b0e8b9692a2d87",
+    "name": "test_stages.Varyings.test_infinite_integer_varying_is_unchanged",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "cc50b46171aa096e3c6a4899d14d971b117b1cb93036a5cc15a37344e94346e5",
+    "name": "test_stages.Varyings.test_interpolants",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "fd7ca57de86ffd82b5eb5c6994c1b0f3e411f4570afdec31f2011599a5397748",
+    "name": "test_stages.Varyings.test_locations_connect_the_stages_in_any_order",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "a71e0626402f845db2f223a118fe09604e66db5f72271aff6b25fe809203a538",
+    "name": "test_stages.Varyings.test_names_connect_what_has_no_location",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "c66d47a83db02e2f5a97338bd29696463bcc1e1f74b21c4c1ede795f27d83941",
+    "name": "test_tensors.Tensors.test_large_private_stride_in_bytes",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "7fb7813195ceb9e7b13dceae40685ca98d032790ff52af743b03b12c90d2148a",
+    "name": "test_tensors.Tensors.test_made_of_a_pointer_and_sliced",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "045ae024091017b946e2c718e547d3102f6922e1882148b1abc91b63041e30b1",
+    "name": "test_tensors.Tensors.test_null",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "e3ce09714772537ed20c69390c8847480a7f25770b600ff402e24abd5e1f4f1b",
+    "name": "test_tensors.Tensors.test_shape_and_elements_of_a_bound_one",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "dc3f30dcbc5111b71bf4d6750d3756dae83bf3dcaf9a40720153b91deeb43d83",
+    "name": "test_tensors.Tensors.test_strides_in_bytes",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "5073f1169638262c5db64fa7df54be5bfe84a2baebbff5f05a0a065e7417ba16",
+    "name": "test_tensors.Tensors.test_two_elements_to_a_byte",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "83d635e539a5e85efb0d80d3e5cb149e04da6d0871952dc39b5a347c8ba1e63b",
+    "name": "test_tensors.Tensors.test_what_is_refused",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "11357e949efafcdcb4dc4189c5519912c90b572a523df6667fbd59a313fc239d",
+    "name": "test_tiles.Drawn.test_a_function_reads_back_what_the_attachment_holds",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "06319dfd2c8f117fc5f32895ec8047784ddc5d2c192c07d127c9a7281e00f4b5",
+    "name": "test_tiles.Drawn.test_every_count_of_samples_and_every_attachment",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "548c2ba4acf77b958bbc69cdb0b4207ccc15a300f1a6970dead95d0b2203c03d",
+    "name": "test_tiles.Drawn.test_packed_formats",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "b7bd8d5cd5f5e3defde0732d9a5cae4a445987468e7e95f9cbb129c5210441c5",
+    "name": "test_tiles.Drawn.test_samples",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "87afc2a97927ae1a36c767645750bac4317becfd5d9d34bbcf53ead6a42e06b9",
+    "name": "test_tiles.Explicit.test_threads_fill_it_and_one_writes_its_slices",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "f7d6507aa59468523bc68a55141b01c1ad200ea31a483c0bcf02a82b9e619d18",
+    "name": "test_tiles.Shared.test_a_fragment_function_that_returns_a_pixel",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "b07bea5f43a0ffc61acdb90c805f80ffeb16734ef3c9e4530fc9aa3137b3b77b",
+    "name": "test_tiles.Shared.test_aliased_imageblock_passes_data_and_keeps_unaliased_attachments",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "3844a4b4247e46ddae7b71c80e90f1a0f70864e9973d1c1ac9288d94826c1053",
+    "name": "test_tiles.Shared.test_aliased_imageblock_refusals",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "0f93cd67b43e8428b86435c9fbfc6cb120562be2cf05df35f0fa5558d9a42bfa",
+    "name": "test_tiles.Shared.test_all_find_the_same",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "7a62c8bcd86431cd4e7bb446240d10bf915400ff04720321aeeb35d6190fca08",
+    "name": "test_tiles.Shared.test_each_sample_has_a_part_of_the_pixel",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "4cce0cf284fc2444ae63175fa0be810380c372da4cc434faf9f0f7215838c5b6",
+    "name": "test_tiles.Shared.test_the_draws_of_commands_find_it_too",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "f52ab2306864fb4e8e96d44ff4f1d046f977e7e73e5b1389e22b638ce0a8e0b4",
+    "name": "test_tiles.Tiles.test_a_mask_without_the_sample_writes_nothing",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "46d000525debd6b9ed25f8192e15caa9ca990962cf819509406474b82f5e4235",
+    "name": "test_tiles.Tiles.test_a_tile_reads_and_writes_its_attachments",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "6e22acc43dc16dfb377cfcc37a2f43890775f10bf5f3f114b66f4b5a817483bc",
+    "name": "test_tiles.Tiles.test_colours_go_through_the_curve_of_srgb",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "7f308c71db18ce3feeea236db9f32dc1e88fe72bcd48e10436aa46fbdb5e4f54",
+    "name": "test_tiles.Tiles.test_each_layer_has_its_tiles",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "c15c1a7d076ea90bd57143a1f5672f0feb77d0e28c7e0de55450dda731082c4f",
+    "name": "test_tiles.Tiles.test_integers_keep_their_sign",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "538a3aeb0a6728ddf38c933d419eb949964ec9789e5fa7e85260facaacff3276",
+    "name": "test_tiles.Tiles.test_the_grid_is_the_pass",
+    "status": "PASS"
+  },
+  {
+    "log_sha256": "7b3feb750f814f2ef374c10fdc47694a36a8028623d5470e55d85f088048d90a",
+    "name": "test_tiles.Tiles.test_what_is_not_there_is_named",
+    "status": "PASS"
+  }
+]

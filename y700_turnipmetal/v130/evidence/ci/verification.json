@@ -44,8 +44,8 @@
   ],
   "rounds_sha256": "5d41ed078d65d807b0a0aae00d57d50fb126b49d095de5dfed77a104e7a12413",
   "scope": "distinct offline host scenarios, not full builds or hardware runs",
-  "source_tree": "3206f54bd21ecc2ce2e578c43e415f556e9a91d3",
-  "stage_commit": "98076ac9a1b3e7940827c85ddb5cd993c924cc3c",
-  "stage_receipt_sha256": "4c77870319e4fe8369e1b4333e51f5b3e8ea6db0386d31b3cec3fc7c0523bd6a",
+  "source_tree": "7a4bd24b544fceaf7284468129edda0bccbbdf66",
+  "stage_commit": "615252917aa2b1345b4be125cdc846a8f1ab9747",
+  "stage_receipt_sha256": "929a1ba854ad5c2a3be098c79e17a8cda0a8ed17ae3b5cc9454da5ce22a821be",
   "system": "58fbb28c3de8e10b79753f79461ecf30169f9f17"
 }

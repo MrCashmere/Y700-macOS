@@ -1,0 +1,1899 @@
+[
+  {
+    "round": 740,
+    "name": "test_atomics.Floats.test_exchange",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "d7f2b893c8cda47a61b33331b3a0312ab168e1edc5586c4d8c141a204e9f7597"
+  },
+  {
+    "round": 741,
+    "name": "test_atomics.Floats.test_of_no_number",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "8458edc571b6d04de48bf5f6d2b038618e0abd11561ebc5c22492c07ad5852dc"
+  },
+  {
+    "round": 742,
+    "name": "test_atomics.Floats.test_what_they_leave_and_return",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "d5b58de15896d5893ba3035d7dc63bd77be6f0afb715dab586c6f90baf525565"
+  },
+  {
+    "round": 743,
+    "name": "test_atomics.Fragments.test_each_pixel_counts_once",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "8ee9e77b5379b2065b095ef86bbb096366d71e1c795bbf106811b5754905f67c"
+  },
+  {
+    "round": 744,
+    "name": "test_atomics.Integers.test_exchange_what_is_expected",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "6dd9f7fb8eeea15be0d40899ebd26f68755caa69bd62b16bed45677040550b41"
+  },
+  {
+    "round": 745,
+    "name": "test_atomics.Integers.test_in_threadgroup_memory",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "c9d37d948c3b7060b78dd688b2bc6cc66823d34dcca830e0b6b0525c6daabce3"
+  },
+  {
+    "round": 746,
+    "name": "test_atomics.Integers.test_what_they_leave_and_return",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "7f9376c888030222d492c0130af6eac46a950c1fed58694420e39aa510ec5d1c"
+  },
+  {
+    "round": 747,
+    "name": "test_atomics.Orders.test_of_other_instructions",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "5496133d3eeaf692e72c94792cd132f9e1a3f89448c436401acdd7517fb0e776"
+  },
+  {
+    "round": 748,
+    "name": "test_atomics.Orders.test_what_the_gpu_is_told",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "f4288fa11343b3ba0f41a30e82cac419b65af80ccee1929042f59e44af0bdeb4"
+  },
+  {
+    "round": 749,
+    "name": "test_atomics.Refusals.test_what_the_gpu_does_not_have",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "0a7f775c9c9788b5f62af1bdeef8577d772a63ec984a4498936051c5f7a2d277"
+  },
+  {
+    "round": 750,
+    "name": "test_builtins.Builtins.test_any_and_all",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "847b7b2ead78946925671d834009211f2ee501b85ea9ead8bbf066e637e0c5ad"
+  },
+  {
+    "round": 751,
+    "name": "test_builtins.Builtins.test_arithmetic",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "b0c3e1b7134fe47ff828ba336eff2a3c04753cd04ecb26f9dd3ce3b6f410f070"
+  },
+  {
+    "round": 752,
+    "name": "test_builtins.Builtins.test_arithmetic_of_other_widths",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "04b8ca1004efd0804a2de72047ce7c55622e545989aa204f70e0737bb448259a"
+  },
+  {
+    "round": 753,
+    "name": "test_builtins.Builtins.test_as_exact_as_metal_promises",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "0d548ec656ffbae8d6244eb1407ed19aeea5475e39f1f918465cf51170cbfaa9"
+  },
+  {
+    "round": 754,
+    "name": "test_builtins.Builtins.test_atomics_of_64_bits",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "489be4ff31c58f3b0fc7e163dce1da40b0cda426ad0331946809577a423d81ed"
+  },
+  {
+    "round": 755,
+    "name": "test_builtins.Builtins.test_ballots",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "260cad6c265a9775ff8ae98fd36d399bebc25c89274258d824c75f65e4037481"
+  },
+  {
+    "round": 756,
+    "name": "test_builtins.Builtins.test_barrier_of_opencl",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "25bd15c9daa50288588b7ebe7fbed3869041876ce104366e038e44b3040b75fa"
+  },
+  {
+    "round": 757,
+    "name": "test_builtins.Builtins.test_barrier_scopes",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "24ecbd7a22ebcf8cb94f6f7429f7bb4e3bbafdd7cc480c850858c8b0e2f3bf1a"
+  },
+  {
+    "round": 758,
+    "name": "test_builtins.Builtins.test_bfloat_arithmetic",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "72512bd204f01ffecd1b1b6f60662c64e9e0c79c412fefa35322caf19b57e843"
+  },
+  {
+    "round": 759,
+    "name": "test_builtins.Builtins.test_bfloat_exact_multiples",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "bebac1ee82f3c9ccb1cf02fc05f2f854e2ac509576876eef79a2baf7aa693d02"
+  },
+  {
+    "round": 760,
+    "name": "test_builtins.Builtins.test_bfloat_integers",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "8f1ca4b5f5f4733af9831c56c9827babc0e742c43f983dd03d04aed1d1c06308"
+  },
+  {
+    "round": 761,
+    "name": "test_builtins.Builtins.test_bfloat_multiply_add",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "ccd7db2d29b95dbfcdf2e8236038a60470271ce6c6632a0107dfd9fe6d400946"
+  },
+  {
+    "round": 762,
+    "name": "test_builtins.Builtins.test_bfloat_negation",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "e1b54aa1c22b7aec7b1b79f48fc585eab1762cb0e232f7340cfa2acc0e439f60"
+  },
+  {
+    "round": 763,
+    "name": "test_builtins.Builtins.test_bfloat_remainders",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "4b2d7f2a52ff0d97c3f9d7e7f2ff5d99bab3e772c0a1b6fcf8b863951fae0426"
+  },
+  {
+    "round": 764,
+    "name": "test_builtins.Builtins.test_bfloat_vector",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "9de1abf76d617014dece694b49fb803a42ca966c5cea4ff644fb5c6f285ddb1a"
+  },
+  {
+    "round": 765,
+    "name": "test_builtins.Builtins.test_calls_under_disjoint_comparisons",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "a988d3815ebe9cc8619b60ce0a9df04b74e85a7bed417234255613a47e1275b5"
+  },
+  {
+    "round": 766,
+    "name": "test_builtins.Builtins.test_coordinate_lanes",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "c018d2576172f846ec966f3b503ebc72a84ccec85760cf91e9c6084ebea2e5e7"
+  },
+  {
+    "round": 767,
+    "name": "test_builtins.Builtins.test_coordinate_limits",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "47e0d675c33b6a7ea8283405a427668b79fea9d4d2e772ea7c85b48f0d4c6ff0"
+  },
+  {
+    "round": 768,
+    "name": "test_builtins.Builtins.test_coordinate_scales",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "2f7d97a918d915546bdd7d57a59b4fb33306bcaa4a82b26ea11f190732f109ad"
+  },
+  {
+    "round": 769,
+    "name": "test_builtins.Builtins.test_coordinates_of_a_rate_map",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "a2402907d06d669815b999d899e74aa8c7497b5d7525a7147de52fe07ef704a3"
+  },
+  {
+    "round": 770,
+    "name": "test_builtins.Builtins.test_counts_of_zero",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "1de4885c02471b946ba088b0b947f3fd3b3504991ddbcc261ba5066aafa904e5"
+  },
+  {
+    "round": 771,
+    "name": "test_builtins.Builtins.test_division_across_exponents",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "8792278c7489c9a3baadecb57f912d8d7fe0d5188b8efa8f9fbcf8accc1447fb"
+  },
+  {
+    "round": 772,
+    "name": "test_builtins.Builtins.test_division_mixed_lanes",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "f914cb52ab91656afccd0d8bd7f381e2c8b282cb96f00511fb12268a96f8ac56"
+  },
+  {
+    "round": 773,
+    "name": "test_builtins.Builtins.test_fast_math_chooses_the_number_beside_nan",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "e575bb77af613c9a33f40c144a2f2761e8e6bebb56300db52b037e07c54fcc72"
+  },
+  {
+    "round": 774,
+    "name": "test_builtins.Builtins.test_fmod_across_exponents",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "0998c6ed55589af6224f607275c0cf98c5e594cdddf115c563d327fb54528348"
+  },
+  {
+    "round": 775,
+    "name": "test_builtins.Builtins.test_fmod_near_multiples",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "5e48d7f67567b51953e8e4bb4143d34b908797199ba75108eb9da9bb7cfffa8a"
+  },
+  {
+    "round": 776,
+    "name": "test_builtins.Builtins.test_half_fmod",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "f7f7ca194dc25ed7286bd2d10ca1e2e56e64c884b980c7f281f198e67d2e4afc"
+  },
+  {
+    "round": 777,
+    "name": "test_builtins.Builtins.test_half_fmod_vector",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "2f24e3513611e5b2b0dff11cb410b554cdc4a1dffd3742273c8a66ebe586defa"
+  },
+  {
+    "round": 778,
+    "name": "test_builtins.Builtins.test_inline_assembly",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "22dbedee69e3d42b34d9f91562a5d1c0acaccbc4a7b2cf549acb4e9179f61904"
+  },
+  {
+    "round": 779,
+    "name": "test_builtins.Builtins.test_integers_of_other_widths",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "f8836ccfbc48889e79e20e97d1a4d384f5b37cf966dd3268a941d61968a30cce"
+  },
+  {
+    "round": 780,
+    "name": "test_builtins.Builtins.test_large_half_turns",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "89d3fcbacfcbedabea95d3c9fe918896db0fca24f9cd7d9072e4c91add51a9da"
+  },
+  {
+    "round": 781,
+    "name": "test_builtins.Builtins.test_loops_that_hand_values_round_compile_as_fast_as_others",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "64f6de20900321e160c4f7f074142f3da11ea76cd61568eaa11b1c3377d8996f"
+  },
+  {
+    "round": 782,
+    "name": "test_builtins.Builtins.test_nextafter",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "c6c7e2852242bf51ed71ea4ae2e341bb77e3f834d0913343038db02695699ca2"
+  },
+  {
+    "round": 783,
+    "name": "test_builtins.Builtins.test_of_infinity",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "16190a73462c54c665d4bb6e5a1bcc17e71e932ffc84f6a21f4e5f5b17647c35"
+  },
+  {
+    "round": 784,
+    "name": "test_builtins.Builtins.test_power_signed_zero_bits",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "657c972fb7dd88250d5b32aa4bcafc209e3a92d12652dbf4b5a677001820ddd2"
+  },
+  {
+    "round": 785,
+    "name": "test_builtins.Builtins.test_powers_of_whole_numbers_are_whole",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "e9215aac4b8f5d4d90ee4290e6b1beb4cdc8a8e80ea1bd4bdd51b7dc574b45ea"
+  },
+  {
+    "round": 786,
+    "name": "test_builtins.Builtins.test_products_that_are_zero_beside_zero",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "348557895dc64bc89282cb08b1218cd36d638f174d77a2581714d091757570e6"
+  },
+  {
+    "round": 787,
+    "name": "test_builtins.Builtins.test_quads_of_a_wide_wave",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "490e8b7534e162c3eac514c88754dcc1aeb4d27e016de30aa39c5ac450008482"
+  },
+  {
+    "round": 788,
+    "name": "test_builtins.Builtins.test_reflected_argument_cannot_recurse_again",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "369cba426f701224b4aa18166f7c6c6195fb85a31029f99aa87d89f250e883fd"
+  },
+  {
+    "round": 789,
+    "name": "test_builtins.Builtins.test_remainder_bits",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "c7a9fa08dd77e0cee509de3295c455528abaf06c8d077b6398c336b4fa50eab4"
+  },
+  {
+    "round": 790,
+    "name": "test_builtins.Builtins.test_remainder_mixed_lanes",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "ccf34f8fb831ac454a38acfbd27a50fa446085c08ad490624720527af6ba6650"
+  },
+  {
+    "round": 791,
+    "name": "test_builtins.Builtins.test_round_signed_zero",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "1d9ca2826bf27c416062fae18fe4cabba730e82a3e20cf0f141776ae8fe0ac46"
+  },
+  {
+    "round": 792,
+    "name": "test_builtins.Builtins.test_scans_of_a_quad",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "7aa02c98ebfe4b5e730d1cceab1249008c5b069c293503a80a60111840373add"
+  },
+  {
+    "round": 793,
+    "name": "test_builtins.Builtins.test_simdgroup",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "49c6b48140099c7001017009c24e579c040371c3d2b0e97ba93b4d05c362b65f"
+  },
+  {
+    "round": 794,
+    "name": "test_builtins.Builtins.test_tanh_limits",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "046efe68aa5115c68b3181fa337b25d6e8f969342c2634f3c1d3efba0f1c80aa"
+  },
+  {
+    "round": 795,
+    "name": "test_builtins.Builtins.test_tanh_of_half",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "890a7563cfc124f34fa9c3dcae50d321988f51570019ccb4da53d3565cb72e65"
+  },
+  {
+    "round": 796,
+    "name": "test_builtins.Builtins.test_two_results",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "6a1ea398e3d26f8a42ed19bffc13332f2cb39d1a3fb6d1b6322e1eabbdcf55e5"
+  },
+  {
+    "round": 797,
+    "name": "test_builtins.Builtins.test_two_results_of_bfloat",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "a8dbe12a766b1d37579e71e80c53c8381d72830c533b61cfc54d5af926407123"
+  },
+  {
+    "round": 798,
+    "name": "test_builtins.Builtins.test_types_without_a_register",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "c18e300c758617c97e6ed9fe2d488fe49d0bd1af822137518b0c3441eb48cd44"
+  },
+  {
+    "round": 799,
+    "name": "test_builtins.Builtins.test_unknown_function",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "6f56d169054d55d5a5258213d8f8ceacd0ab98cf2ac907c3532e98ec6432585b"
+  },
+  {
+    "round": 800,
+    "name": "test_builtins.Builtins.test_unproved_cycles_are_still_refused",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "e7cc03f9a9e8980edf58d407b66e4e47ebe48a44e9402dda7cc360141b29538e"
+  },
+  {
+    "round": 801,
+    "name": "test_builtins.Builtins.test_vectors_of_ten",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "8757f2db9522d6fc32c170c75fcd6c9ecdedc15a9cfe53c3a68700ad5e1f6c5e"
+  },
+  {
+    "round": 802,
+    "name": "test_builtins.Builtins.test_votes",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "9d0a2d26d1b6a48e33117c2122b3ae25e1819131fceabd15e76c8499f667adde"
+  },
+  {
+    "round": 803,
+    "name": "test_builtins.Builtins.test_whole_part_beside_the_fraction",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "68d977721a11af2fa6a1f619618873a0ab1c22b44e5ce5b34b1f187216254bcb"
+  },
+  {
+    "round": 804,
+    "name": "test_commands.DispatchedWith.test_a_kernel_finds_its_dispatch_in_the_command",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "3e4cd43083b62c42850f8eeb716966ce16fa04982ba1c938d3ea9631ed5169d0"
+  },
+  {
+    "round": 805,
+    "name": "test_commands.DispatchedWith.test_a_kernel_finds_the_strides_of_buffers",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "948813af6861daa99f066253f57254b7fb7840fee38823fff2c0fc4e7a26f79c"
+  },
+  {
+    "round": 806,
+    "name": "test_commands.DrawnWith.test_buffers_and_numbers_are_the_commands",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "0706a3eea6045e2fb64f1f0ce18a58dfd0f18c5a08fed08dbf500350a5b8f502"
+  },
+  {
+    "round": 807,
+    "name": "test_commands.Written.test_buffers",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "d4c099d2f4bea9963447d54a621576f39374d1096fcfd5f25e71157d37b74b5b"
+  },
+  {
+    "round": 808,
+    "name": "test_commands.Written.test_copy",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "6a96f4dd46d8427eefc24a1f102a9aab014887053b34745a5bdf5d90f0c4566d"
+  },
+  {
+    "round": 809,
+    "name": "test_commands.Written.test_draw",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "151111308f5fa06d56dfe9a5a2d95e064da5d3a163cf968d5ef070f99a26f78f"
+  },
+  {
+    "round": 810,
+    "name": "test_commands.Written.test_indexed_draw",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "8ee0c36658ce1951f78e94d3c1e6ef627d3e935fc89d701dd57a9c2e83aa768c"
+  },
+  {
+    "round": 811,
+    "name": "test_commands.Written.test_patches",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "953d11bfcb96e499d1ee923e78335f941daa61882e0efea6ea6d24e6c612d5c6"
+  },
+  {
+    "round": 812,
+    "name": "test_commands.Written.test_pipeline",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "2398df0b2e96caec98de9c10d83efc0809f97773b6eeeb307ff5c99f80c91170"
+  },
+  {
+    "round": 813,
+    "name": "test_commands.Written.test_reset",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "c1f4ead37d3ec9e9d0b9fe336f8a8bdc64b06e705a4bc54ec242fad4b95191e2"
+  },
+  {
+    "round": 814,
+    "name": "test_commands.Written.test_strides",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "d9a2691b53a01dfca13e9d7e79d42f8c5d5b80b0a3163207edbbbe0ccb9ed0e4"
+  },
+  {
+    "round": 815,
+    "name": "test_commands.WrittenDispatches.test_barrier",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "fd91f5a60efe7a39486d412b5dd766d08f4320b97b7100dd57961724c1c17da5"
+  },
+  {
+    "round": 816,
+    "name": "test_commands.WrittenDispatches.test_buffers",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "c6077904504616e41a9552bf467cd796d9498f2214ed3ad534334762db8de513"
+  },
+  {
+    "round": 817,
+    "name": "test_commands.WrittenDispatches.test_copy",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "278138475bc706f55a386a3854d655649a36deb359e6a90f8000d561cae0a6d9"
+  },
+  {
+    "round": 818,
+    "name": "test_commands.WrittenDispatches.test_dispatches",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "6f0a2b70fa0d25d35f5fe59196f5bce86a1a635843a446c97ac50dadf7a7c6f8"
+  },
+  {
+    "round": 819,
+    "name": "test_commands.WrittenDispatches.test_pipeline_and_threadgroup_memory_in_any_order",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "10c1fd5c832855ca785e8d48df3fc233c725c16d43d1da18ca64b011076a2d7d"
+  },
+  {
+    "round": 820,
+    "name": "test_commands.WrittenDispatches.test_region",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "64e052dc8ea3bd265f5a1fd5e2d94d636e9fb7b6be53e57329bb3d164143c570"
+  },
+  {
+    "round": 821,
+    "name": "test_commands.WrittenDispatches.test_reset",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "5be21af32bcfe3d9c70dadb36c5f43caa82031596fb83506384e1529b1f181b8"
+  },
+  {
+    "round": 822,
+    "name": "test_commands.WrittenDispatches.test_the_number_of_commands",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "d83f98559ec075588dfdf11d49ae7f32c4b6c791c62cb5ca4e3100acd2a4260e"
+  },
+  {
+    "round": 823,
+    "name": "test_fetches.Fetches.test_a_chain_of_branches_gets_one_around_it",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "ae023768c9025ef46af6a67fdb9413be3af3f9c50e68ada21d5d15f2ed34dab0"
+  },
+  {
+    "round": 824,
+    "name": "test_fetches.Fetches.test_a_sample_that_picks_its_own_level_stays",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "5d658f7fd4566541c96234d880b6f52f6b6e093fd16ecfaaac507a24e42061d0"
+  },
+  {
+    "round": 825,
+    "name": "test_fetches.Fetches.test_fetches_go_in_front_of_the_branches",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "eb1e50093d08d7a99cd24d908bb6ca3923c34b65ae5a80ffdd0ff0bd7e5e918a"
+  },
+  {
+    "round": 826,
+    "name": "test_fetches.Fetches.test_no_fetch_passes_a_discard_or_a_barrier",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "8f825878d1b511d68c6c74c050961ce678ea74406115626c4c758daae7d1ec72"
+  },
+  {
+    "round": 827,
+    "name": "test_fetches.Fetches.test_what_moves_along_leaves_room_for_every_wave",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "ac2cdfaba41671b63cdeb791638cfd4da78675257391fbe9e2f288adc084e8a0"
+  },
+  {
+    "round": 828,
+    "name": "test_matrices.Matrices.test_element_coordinates",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "ac0fadafdb3248bbfe48a176018d4b3efeb8ea651be9bb928a3f16f6fb210a97"
+  },
+  {
+    "round": 829,
+    "name": "test_matrices.Matrices.test_factors_that_the_function_widened",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "7b6ed58ef0fcb263bc291a2471845c80be7d73be0c99780f8d0b4d6f23536db8"
+  },
+  {
+    "round": 830,
+    "name": "test_matrices.Matrices.test_filled_and_diagonal",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "e9e2594a0126e66d105dfea439f1b8ae572e268ee6a090b869bb7d0f447eccea"
+  },
+  {
+    "round": 831,
+    "name": "test_matrices.Matrices.test_larger_matrices",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "36b50686831c2c356f1772eba29b7ac416742df936490ea40df2d36a9ecd0dd5"
+  },
+  {
+    "round": 832,
+    "name": "test_matrices.Matrices.test_load_and_store",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "476fa661aa86288ce16ea11967f4a3bec2fed1edd6543de2cbb078947e0735b9"
+  },
+  {
+    "round": 833,
+    "name": "test_matrices.Matrices.test_multiply_accumulate",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "757623086d02798c721e4b451d0a2ee1ef915661fa7bc1ed3450a7b1603ca605"
+  },
+  {
+    "round": 834,
+    "name": "test_matrices.Matrices.test_private_memory",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "94c47da672c80f3ab7a38b39cec8cec3ec47fb64e78e2d80b95c498daffa9925"
+  },
+  {
+    "round": 835,
+    "name": "test_matrices.Matrices.test_products_of_16_bytes",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "1093965b18d22914b5d9e02b7f3391ed4ac60d2b5a598b5ef3560d21ca5fce1b"
+  },
+  {
+    "round": 836,
+    "name": "test_matrices.Matrices.test_products_of_16_halves",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "ad499add59899a41fe68b02e083f8a53947a10329ef9b9228c4981837c1e4196"
+  },
+  {
+    "round": 837,
+    "name": "test_matrices.Matrices.test_products_of_pairs",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "2da6556683d2d270089023769ad79f3a954de00a8bcce250ae98e4ef0cf36bd1"
+  },
+  {
+    "round": 838,
+    "name": "test_matrices.Matrices.test_simdgroups_apart",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "a98548dd07f110789c77a8f6590ee8e442c9a3e6cdeeb1826d36098b3e3d75d9"
+  },
+  {
+    "round": 839,
+    "name": "test_matrices.Matrices.test_sum_in_a_loop",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "ea672000451192f1df3226d8745439d97107c8178cfc2ccc2da99d38807a3e60"
+  },
+  {
+    "round": 840,
+    "name": "test_matrices.Matrices.test_threadgroup_memory",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "32d097b1a42f60a1093ea7361db5e907bc379e1e250912079d1453bbeb8c4d38"
+  },
+  {
+    "round": 841,
+    "name": "test_matrices.Matrices.test_words_between_quads",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "6aa21680155189ddd012af71fb5cb7af4d983edccef48082bdb755d9317534a3"
+  },
+  {
+    "round": 842,
+    "name": "test_matrices.Tiles.test_a_simdgroup_copies_a_tile_together",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "5a2b135e0076b526037a5a1077c7edcf0bda159500f95b8bfbddc0a9d3511067"
+  },
+  {
+    "round": 843,
+    "name": "test_memory.Accesses.test_a_hint_to_the_caches",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "8ef59472feb3cdc3c44c96a4262e7c418914d30a8bbb2b4c15b4450bf8f4ce2d"
+  },
+  {
+    "round": 844,
+    "name": "test_memory.Accesses.test_elements_that_are_left_out",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "db3a0c542fd2a3615ddfa7c38aec187a9c892c3694c8c56aa9205336e96d418f"
+  },
+  {
+    "round": 845,
+    "name": "test_memory.Addresses.test_out_of_loops",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "98c35c2e2347b23a4dc93d769c6184120b70ccbaf2a0184b5480adb494e7ca7e"
+  },
+  {
+    "round": 846,
+    "name": "test_memory.Addresses.test_out_of_loops_compile_as_fast_as_others",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "cef02945db12f9bd488428a195b6b8d4404b026d2fae6e9a2a2771fbde5c5a08"
+  },
+  {
+    "round": 847,
+    "name": "test_memory.Branches.test_do_not_each_keep_a_copy_of_what_is_known",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "aae421be0599d291a82d21cfe206bbe04228b434ed90bc024d60182a4e04086c"
+  },
+  {
+    "round": 848,
+    "name": "test_memory.Branches.test_nested_fences_leave_private_arrays_alone",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "8b3653125a4e7714b09890cc845f7c4bf51a4104cb42257b88c834e744c53973"
+  },
+  {
+    "round": 849,
+    "name": "test_memory.Branches.test_write_a_buffer",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "b1e624543124ac080822384b0fc8f2796f883b999dc1fca9b3af1395f5346751"
+  },
+  {
+    "round": 850,
+    "name": "test_memory.Clears.test_from_inside_a_variable",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "eafceef46721f2a02d91d7fdd54fc343461b4e5eab61ce6386d367aa168c82a0"
+  },
+  {
+    "round": 851,
+    "name": "test_memory.Clears.test_of_as_much_as_a_buffer_says",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "fc21558a462bc0d22bd13a25009be60e85c414ac5e4a0adc998950d8f4249e70"
+  },
+  {
+    "round": 852,
+    "name": "test_memory.Clears.test_of_much_memory",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "e174cbde5ed4e05b999b12b36d1fcbaece338190ac33b25d6a69ceea3bf36231"
+  },
+  {
+    "round": 853,
+    "name": "test_memory.Clears.test_of_padding_byte_by_byte_cost_nothing",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "27ff020afdeccedf3e365c40e00f7fb7629d653f33531386fe6d0b0994b4a5b5"
+  },
+  {
+    "round": 854,
+    "name": "test_memory.Moves.test_as_much_as_the_program_says",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "89ee600b1f45825e79fd21496f2847745b916affca4e08aba1fc7b2277db58af"
+  },
+  {
+    "round": 855,
+    "name": "test_memory.Moves.test_of_much_memory",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "212f2da0e99afb38804d351e578a9524ee002ca5f2de782cee03e09addbd7b5c"
+  },
+  {
+    "round": 856,
+    "name": "test_memory.Moves.test_onto_themselves",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "7dac3ef6135322b626d2ef9d7f2d48f33654f17347e10b2a5e9099d53c005c14"
+  },
+  {
+    "round": 857,
+    "name": "test_memory.Pointers.test_back_by_a_signed_four_bit_index",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "4a573751d89cd28cd2892b6ef73d3239ca985f39c32312d73e94f284857951bd"
+  },
+  {
+    "round": 858,
+    "name": "test_memory.Pointers.test_back_by_a_signed_one_bit_index",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "173c31b6270b47c17a30e46f3b4b9b3a5cc7e70d65759cc9b08cbeea850498a0"
+  },
+  {
+    "round": 859,
+    "name": "test_memory.Pointers.test_back_by_records_of_three_words",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "c7323852cfb018c821d35ac3a2cd064966d1b708ec386a278f84794e77baaff9"
+  },
+  {
+    "round": 860,
+    "name": "test_memory.Pointers.test_back_from_where_the_buffer_is_bound",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "937913ca0d139d84ad50e8a40842dcceaa5965b38bc69bf8b23b67973623ae08"
+  },
+  {
+    "round": 861,
+    "name": "test_memory.Pointers.test_by_lanes_counted_through_an_array_of_vectors",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "abddcce71d40626cb9a61fdffe4fa186e9615e755414237f22083519045de19a"
+  },
+  {
+    "round": 862,
+    "name": "test_memory.Pointers.test_in_a_constant_table",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "46d27e8c224cf25e9e9011f2a1f2a9259759fe461c08aae545674faf6a7d6952"
+  },
+  {
+    "round": 863,
+    "name": "test_memory.Pointers.test_into_variables_make_the_same_code_every_time",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "8fd0e143c13d139152f0eafcf753ff12de4b5a82fbd8e92dad9f8b20e6ed0b82"
+  },
+  {
+    "round": 864,
+    "name": "test_memory.Pointers.test_of_a_variable_is_not_null",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "32ae60251329fbd90f1c1bfddfc8d00bca949fd441c876b8a55c731f1f95abc5"
+  },
+  {
+    "round": 865,
+    "name": "test_memory.Pointers.test_past_the_end_of_a_vector",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "12eb844952ad653d581ebe6a4675fdfa92bba5e2032119548e21cb1740df0596"
+  },
+  {
+    "round": 866,
+    "name": "test_memory.Pointers.test_that_start_before_the_buffer",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "b985779029da12f20e2bd90aba960de1fe02fd6f9ac71286faa424473a81b30e"
+  },
+  {
+    "round": 867,
+    "name": "test_memory.Pointers.test_to_a_constant_table_is_not_null",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "084179dff195f5b5c04e8343c5349e0e7e18664f8586f824cec6fd3c1e3354dc"
+  },
+  {
+    "round": 868,
+    "name": "test_memory.Pointers.test_to_a_constant_table_or_to_a_buffer",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "70d0483d41651a56c2d18252c3013931281b9a794fc8bdb7fcc7c5042b8b5e62"
+  },
+  {
+    "round": 869,
+    "name": "test_memory.Pointers.test_to_floats_written_as_integers",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "e72241945edd075c06bbf876e094e353f0642a2fb5ae2143f447e9a78a48b17a"
+  },
+  {
+    "round": 870,
+    "name": "test_memory.Pointers.test_to_variable_arguments",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "190f1fa6aa228aae2f7ea7ac813b674653044a92831d831ff60fc359b70e1124"
+  },
+  {
+    "round": 871,
+    "name": "test_memory.Pointers.test_to_what_only_a_condition_makes_readable",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "be412d211c3921d34b4b7c720df2fb517b80c982f3c160e894637fa586c4bb28"
+  },
+  {
+    "round": 872,
+    "name": "test_memory.Serialization.test_small_shaders_do_not_copy_the_whole_buffer",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "beb58dbca7aecc2276a5814c3bfd6816ff69aa75740f619dc84961876dfe54ae"
+  },
+  {
+    "round": 873,
+    "name": "test_memory.ThreadLocals.test_belong_to_one_thread_of_one_dispatch",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "d0e861690f21e69ab6d23f0b02e78b5e512aeb256d24172edff95cbe7c07a2a9"
+  },
+  {
+    "round": 874,
+    "name": "test_memory.Unrolling.test_leaves_room_for_marked_loops",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "1c555030f73efcbef706518060a0600737d66b4fa33229de6e4cd397d588034e"
+  },
+  {
+    "round": 875,
+    "name": "test_memory.Unrolling.test_respects_instruction_budget_and_keeps_smaller_candidate",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "3c48b6ef968b81642f913ea90b81e490c92805c9b605b5d9fb1aca1927bb49dd"
+  },
+  {
+    "round": 876,
+    "name": "test_memory.Unrolling.test_respects_unroll_disable_and_count_pragmas",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "91f7a6521cdd5b214785fcc49b59a179af0bed835bbb36e55f82cdaf6d449f67"
+  },
+  {
+    "round": 877,
+    "name": "test_memory.Unrolling.test_runtime_loop_does_not_block_private_loop_unroll",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "2ed58babdacc336528f59ed6610e4a57a592802f2cc2f9840e24cd2f7c266bdb"
+  },
+  {
+    "round": 878,
+    "name": "test_memory.Unrolling.test_skipped_retry_does_not_mutate_takes_commands_module",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "c740e26b0d1950d568f2ab7e0dbf16b81bd617170a237f0d9410f87583d842f6"
+  },
+  {
+    "round": 879,
+    "name": "test_memory.Unrolling.test_unannotated_loop_over_private_array_unrolls",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "76cf1af1c928dcc601f043f06808ceb98d3e5cb09ba49e21a316024e52e99585"
+  },
+  {
+    "round": 880,
+    "name": "test_memory.Unrolling.test_unrolls_private_loop_alongside_runtime_indexed_array",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "ed0d095a8f5878b91dca6f4d1c0073602dc892c2aa2318dca37466759ac6d945"
+  },
+  {
+    "round": 881,
+    "name": "test_memory.Unrolling.test_what_is_refused_unrolled_compiles_as_it_is",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "0e60b60e75860b92ab0321b7c25aba788d632f5e51da96366698f9c274328383"
+  },
+  {
+    "round": 882,
+    "name": "test_mesh.Meshes.test_a_draw_is_of_256_threadgroups",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "dbc245f3fdc1cda132b668fa28e8721bc2506300f6c527a1b6cd46286f329353"
+  },
+  {
+    "round": 883,
+    "name": "test_mesh.Meshes.test_a_payload_needs_an_object_function",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "1673d00ec595befb90566dc67eff011d783ab0646de60dfd663cd17edb5f4ab0"
+  },
+  {
+    "round": 884,
+    "name": "test_mesh.Meshes.test_a_threadgroup_that_is_too_large",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "39a1e432245cdd6a03ea87fc442e5d6f70e835847424477cbe672197126fea5a"
+  },
+  {
+    "round": 885,
+    "name": "test_mesh.Meshes.test_objects_launch_meshes_in_their_order",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "b9705e4320bd48c3153abb0ed5154e5ceefed900ecae1610ae026e3224f36094"
+  },
+  {
+    "round": 886,
+    "name": "test_mesh.Meshes.test_points_layers_and_clip_distances",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "9c220339ae6016afb534893b24094282996eea9da42fbdfce2743c6729c652d2"
+  },
+  {
+    "round": 887,
+    "name": "test_mesh.Meshes.test_primitives_with_data_of_their_own",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "eaa8c49c0067ee4f2e55d1237b86bfd75b7592ab82e9d436adc78805e4a64fed"
+  },
+  {
+    "round": 888,
+    "name": "test_mesh.Meshes.test_the_gpu_counts_the_threadgroups",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "766942bd6483837b3aed2bfe66f7dc08a9094d5ddc07fa2697b508201d700158"
+  },
+  {
+    "round": 889,
+    "name": "test_mesh.Meshes.test_threads_share_the_work",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "ad8cefcee97e138cd465fcbdf90bd48a5039c4d887d52e427dee0e957f183046"
+  },
+  {
+    "round": 890,
+    "name": "test_mesh.Meshes.test_vertices_that_primitives_share",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "a93cd8951490494ce0f5a0a522faed65b6d595347a1679f84f7ef313694252e4"
+  },
+  {
+    "round": 891,
+    "name": "test_mesh.Meshes.test_what_does_not_fit_is_known",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "9fc91b52c87356f222aef86b12da47cde21edf61af8b002745df54b608fa87c4"
+  },
+  {
+    "round": 892,
+    "name": "test_plugin.Refusals.test_leave_a_line_in_the_log",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "d58c2583fef85fe010833e433179fabe81a832b9fabe6a4879115a3d96b7e2bd"
+  },
+  {
+    "round": 893,
+    "name": "test_raytracing.Functions.test_a_buffer_has_the_function_of_a_geometry",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "995c2ba1fd8c62bcbf2730c15a3e49f324f3d39b64500147c2a6b40415c93355"
+  },
+  {
+    "round": 894,
+    "name": "test_raytracing.Functions.test_a_function_ends_the_search",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "c07d2317e52f64dfb0b86b103adfeee726acb33b1a35ed4d66ee7cb6686618ef"
+  },
+  {
+    "round": 895,
+    "name": "test_raytracing.Functions.test_a_table_has_the_function_of_a_geometry",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "c5fbcf1db92c660f7f62471c52831ba3b9eb3720a0a2a0395ea8455874d4f474"
+  },
+  {
+    "round": 896,
+    "name": "test_raytracing.Levels.test_a_function_gets_the_way",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "31c031a6e6263e547eae36fabcb32353fba3817a204ccd65c2a73d172230a8ad"
+  },
+  {
+    "round": 897,
+    "name": "test_raytracing.Levels.test_a_query_goes_the_same_way",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "3d5e3d66e4a5b708f64a570b8ffbce36861f50775d7d084122496de606a9f4fb"
+  },
+  {
+    "round": 898,
+    "name": "test_raytracing.Levels.test_the_way_to_the_nearest",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "70f029e54accddb7b9256b66bb1df522a7d0c343c5b5489a8ed3e0023f1f66a6"
+  },
+  {
+    "round": 899,
+    "name": "test_raytracing.Queries.test_every_candidate",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "39fcb9bf2965ad42e2102eede02783b20f3f10d31743e42825ae50da8e32add7"
+  },
+  {
+    "round": 900,
+    "name": "test_raytracing.Rays.test_a_callback_reads_the_same",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "36236f05fac3a015fe0b1bf7ad24330dd270f861f4c7d38d9e71a7c85d998fdc"
+  },
+  {
+    "round": 901,
+    "name": "test_raytracing.Rays.test_any_hit",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "9badb33e3715acc14f1f5ee92e4a7dcc66ccf4b54daace9db180363359d6f9fd"
+  },
+  {
+    "round": 902,
+    "name": "test_raytracing.Rays.test_distances",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "e2e4286e2475344308ec78bfb5e81c6b54d289ede75f988fa9ca496b9dd5328b"
+  },
+  {
+    "round": 903,
+    "name": "test_raytracing.Rays.test_facing_and_opacity",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "4de7986dfc65707c807c7ed7461f0d8fc24ded4f818a35c66009ae2d3bbc8e84"
+  },
+  {
+    "round": 904,
+    "name": "test_raytracing.Rays.test_instances",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "123cbf27adc74365e6961ab51a63541a5b32c90bc5bd1630e4d2521cb24fb2ab"
+  },
+  {
+    "round": 905,
+    "name": "test_raytracing.Rays.test_invalid_rays",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "162a425ceaa1b0c63c9441b22fed742e2e2e3e2d0d120fcfa16fc1cc6c711f9b"
+  },
+  {
+    "round": 906,
+    "name": "test_raytracing.Rays.test_matrices_and_data",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "3ad5e29d3e33f41e9e9824c89b40d86642a3f938aa43005d45d5e6671b98e2a7"
+  },
+  {
+    "round": 907,
+    "name": "test_raytracing.Rays.test_triangles",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "50069f87f9f22d96e2e39c4de0ae5d94e40985e06502cef1c20ecf133961ca43"
+  },
+  {
+    "round": 908,
+    "name": "test_stages.Amplification.test_a_fragment_that_reads_its_view_and_an_attachment_is_refused",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "9a90400fe2c5b9b1f5a1bdb3c93af0591abc0bb91991eb65bb37e278e3b021c9"
+  },
+  {
+    "round": 909,
+    "name": "test_stages.Amplification.test_patches_are_refused",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "4c27e0e7a475ffa7c69f2502f54f047d2b5b5baf76a36ecf51eba0cd4378c1f4"
+  },
+  {
+    "round": 910,
+    "name": "test_stages.Attachments.test_a_function_reads_what_the_attachments_hold",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "11a22f836ccd2dad7f5e198c41dfebfa9d2089dd7669037936beb86a1f4557d7"
+  },
+  {
+    "round": 911,
+    "name": "test_stages.Attachments.test_an_unused_attachment_is_not_read",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "792f9db4e3688165ba679fd9759a377ef89325f7295c3ab38e7a0ad4c082a6b4"
+  },
+  {
+    "round": 912,
+    "name": "test_stages.Attachments.test_extended_range_is_read_as_colours",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "5792632851154329f716268a0ec297c030398cee5a5f605ed21837480f3989b6"
+  },
+  {
+    "round": 913,
+    "name": "test_stages.Attachments.test_extended_range_is_written_as_codes",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "8d84e8afbd902660aef58946db45355d9966cb0caea40e2d342e2440b12c3ca3"
+  },
+  {
+    "round": 914,
+    "name": "test_stages.Attachments.test_narrow_integers_keep_their_sign",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "7011bcd8cae48deea36efd747bfd2d258358683cc14132de05b2f834558c9f64"
+  },
+  {
+    "round": 915,
+    "name": "test_stages.Branches.test_without_an_else_compile_as_fast_as_with_one",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "70355c282ef835b2547463758ce2221d9341269da136bf8ca7b63cd33c49398f"
+  },
+  {
+    "round": 916,
+    "name": "test_stages.CodedTextures.test_a_texture_of_colours_is_left_alone",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "2cbecff9b0975fd63c24218526253594d457407e123a4b912ff56e23bb93f28b"
+  },
+  {
+    "round": 917,
+    "name": "test_stages.CodedTextures.test_alpha_is_a_code_too",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "c7312ded2fb2595bda9867fc5f2d89f1a7f069ec2206f5c42734e05f0873dbe5"
+  },
+  {
+    "round": 918,
+    "name": "test_stages.CodedTextures.test_beside_textures_of_colours",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "07cc9921d839ea1e6e42152931d4feefffb0c0387d730b54d786ff8e9746c2ef"
+  },
+  {
+    "round": 919,
+    "name": "test_stages.CodedTextures.test_encoded_colours_become_linear",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "c07114dc7108fc3fe71318cab16e09a7f0ae52445fa5b005246e7166995049a0"
+  },
+  {
+    "round": 920,
+    "name": "test_stages.CodedTextures.test_one_plane",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "47c70bca73dc0dc1c41f1d8199c845328786858b10631f73ae994c0dd2142718"
+  },
+  {
+    "round": 921,
+    "name": "test_stages.CodedTextures.test_sample_ending_at_the_bias",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "fe0df5c658edeb065d4847a422ee0164ae059be3d46bb870e536db3258f249f0"
+  },
+  {
+    "round": 922,
+    "name": "test_stages.CodedTextures.test_sample_still_requires_the_bias",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "0c16f61e6648271d01e7f8ab9683012d5ff6eb4fef546f5866958fb8605675a0"
+  },
+  {
+    "round": 923,
+    "name": "test_stages.CodedTextures.test_the_second_plane_is_filtered",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "73834532ce854db628eac87e5d4ca6769c9e4f0dd2c4d246bc92be203aada6e5"
+  },
+  {
+    "round": 924,
+    "name": "test_stages.CodedTextures.test_the_second_plane_is_sampled_in_pixels",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "34b69769b992eebeacc355cfbe88245807325e11e2c5acf306dbbc8df45d2214"
+  },
+  {
+    "round": 925,
+    "name": "test_stages.CodedTextures.test_what_cannot_be_decoded_is_refused",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "e1382e401e15e0aa18b2a6130bc488179eded539b98ffd14b6bcad061ed2f87c"
+  },
+  {
+    "round": 926,
+    "name": "test_stages.DepthTests.test_coverage_behind_the_tests",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "c14e6b73506ff3f584db64463086944151de2641dfdd8a859860bd136ee87c0e"
+  },
+  {
+    "round": 927,
+    "name": "test_stages.DepthTests.test_early_ones_keep_the_function_from_running",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "82798d6b13499e6355bf45cc2d86ab4439a2ac3ca069457cf44a1ee1beaceed5"
+  },
+  {
+    "round": 928,
+    "name": "test_stages.DynamicLibraries.test_a_function_and_the_kernel_share_the_selected_global",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "7124c6735a020a9a57481e58975e6547f8bae5b11fa361d2e6009d215d72b2d5"
+  },
+  {
+    "round": 929,
+    "name": "test_stages.DynamicLibraries.test_a_function_brings_what_it_uses",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "d661cba9cbde22701a61fd3b49f12d2d2be04d8da78c08d4ae15809f20f08de1"
+  },
+  {
+    "round": 930,
+    "name": "test_stages.DynamicLibraries.test_a_global_brings_its_constructor_and_its_imports",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "2bfabffd591692ca689450ee1c067353ff10ace881178f2654c0529e4eee52df"
+  },
+  {
+    "round": 931,
+    "name": "test_stages.DynamicLibraries.test_a_library_calls_a_callback_returning_a_structure",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "798cb346d9398e4e1a45ccd0c967e1335cd988b7a49f097f8efcd4e13f5d7cd9"
+  },
+  {
+    "round": 932,
+    "name": "test_stages.DynamicLibraries.test_a_sampler_keeps_its_states",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "651cdc0e6137463a945c1a82ecdb0f5592f9b84db342c12db6fd09bc1742c00d"
+  },
+  {
+    "round": 933,
+    "name": "test_stages.DynamicLibraries.test_a_variadic_callback_reads_its_extra_arguments",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "feb618bdbfebfaa4b368c0d4486bbb563dbbc3bfb161c80cca7dd4b54c2102b0"
+  },
+  {
+    "round": 934,
+    "name": "test_stages.DynamicLibraries.test_a_variadic_callback_without_extra_arguments",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "14f21fb7210734a7593f932b2cb87d1bc48e6f955ae1422be5bf73f24ae2b533"
+  },
+  {
+    "round": 935,
+    "name": "test_stages.DynamicLibraries.test_functions_of_two_libraries_share_a_global",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "b3b5c7868809043aa1f185593dbe2a55067045bf0a791e9cb3e0fe0eb23b3ed2"
+  },
+  {
+    "round": 936,
+    "name": "test_stages.DynamicLibraries.test_libraries_pass_structures_to_each_other",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "5cac7842c51488eee52dda6a318fb0401c1ab86068a2bf235b1c1d038d73ec9c"
+  },
+  {
+    "round": 937,
+    "name": "test_stages.DynamicLibraries.test_program_scope_values_are_made_first",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "ad1af6fed00000400c55400740292cf0a187ecc4c433db3ae4703786aa69f409"
+  },
+  {
+    "round": 938,
+    "name": "test_stages.DynamicLibraries.test_shapes_that_differ_do_not_match",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "00d36cce468cb54409c9cfb6c799e92731cfe2bcda56b14318257497c7b3c477"
+  },
+  {
+    "round": 939,
+    "name": "test_stages.DynamicLibraries.test_structures_match_by_their_shape",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "b06655251a2c863dfa58c315994cd4f739afec3d1318d2f3f06e94b943aac578"
+  },
+  {
+    "round": 940,
+    "name": "test_stages.DynamicLibraries.test_the_first_library_with_a_name_wins",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "727c114a798e903dc93013c241ec3d7a86c660c548fe45446d9d42803ce995e9"
+  },
+  {
+    "round": 941,
+    "name": "test_stages.DynamicLibraries.test_what_no_library_has_is_refused_by_name",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "1a4a04d69e4d27f105bafc19cad92a3b094bb4764bbe7d4741e7eaf0c97f2031"
+  },
+  {
+    "round": 942,
+    "name": "test_stages.EndlessLoops.test_a_function_that_never_returns",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "97673f8a8794c4c32e30a2c474a87cc371e4c811643823ad4b96d07402d6acb5"
+  },
+  {
+    "round": 943,
+    "name": "test_stages.EndlessLoops.test_a_loop_that_some_threads_never_leave",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "4bf75df372e270537854dbee7bf4f2b45dff7aeb3a0dadab64b407b6703da3d9"
+  },
+  {
+    "round": 944,
+    "name": "test_stages.FunctionTables.test_a_function_passed_to_another_is_called",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "1ecc4cf93e12b5bbdb488a46f9369486403d2312fcc57f160eade4f144e1c78e"
+  },
+  {
+    "round": 945,
+    "name": "test_stages.FunctionTables.test_a_pointer_to_a_function_is_kept_and_compared",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "382d838d5f238b4e011b9a1de8bd6a50531dc59c292b268ad9e3a7c638d805a4"
+  },
+  {
+    "round": 946,
+    "name": "test_stages.FunctionTables.test_a_table_brings_buffers",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "6f0c73a8ff3d44181feeda348c9d7175e57458d22cff44bf7ea2a42e61d9fdaa"
+  },
+  {
+    "round": 947,
+    "name": "test_stages.FunctionTables.test_a_table_calls_the_function_whose_handle_it_holds",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "189418728d58d95561f3e8c72b3b53258182bfa8253f6c9958c5d0fe308950f6"
+  },
+  {
+    "round": 948,
+    "name": "test_stages.FunctionTables.test_calls_go_as_deep_as_the_pipeline_says",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "5ce6564c037dffac38a9d1d87af0a4007eacffddc24c0728d5ca449a63d11412"
+  },
+  {
+    "round": 949,
+    "name": "test_stages.FunctionTables.test_functions_call_each_other_in_thousands_of_ways",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "6c53a888274d603806f30358b52abee6a894ac66b17a866ff6de556f0d62ce9a"
+  },
+  {
+    "round": 950,
+    "name": "test_stages.FunctionTables.test_with_nothing_linked_in_there_is_nothing_to_call",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "dcd0422668a7c01103d1c68adba800f9dd09ebe0f2692a9a9f49293ec3bdb721"
+  },
+  {
+    "round": 951,
+    "name": "test_stages.Metadata.test_what_cannot_be_read_is_refused",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "147faab6500cd127a9f600f133cd2e0430af2db22b1774a12b7a048041ff1854"
+  },
+  {
+    "round": 952,
+    "name": "test_stages.Patches.test_an_edge_factor_of_zero_discards_the_patch",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "5ba2a4067cdb861d1411c8c0dc8a0dcdcf7713be4aa62fa59650077fccb00b9f"
+  },
+  {
+    "round": 953,
+    "name": "test_stages.Patches.test_each_edge_has_its_own_factor",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "26ba2c64a9e97c57e949801741cfc6288269315e89e1804a047f1cc1a17dcf04"
+  },
+  {
+    "round": 954,
+    "name": "test_stages.Patches.test_partitions_round_factors",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "57d803109e634c98ceef0de89f759735804fe0b7007d2fdfdcc7ec0166344c6c"
+  },
+  {
+    "round": 955,
+    "name": "test_stages.Patches.test_patches_and_instances_have_their_own_factors_and_numbers",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "be81e74b8b11c048077186951d590ccf0a507cc45c9b36cc65706783fb9b689c"
+  },
+  {
+    "round": 956,
+    "name": "test_stages.Patches.test_the_function_knows_how_many_control_points_there_are",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "d2912e986e2b7b3ee7fc90c0b85a82e907a052215e1d356b3a8c148b2e891ab5"
+  },
+  {
+    "round": 957,
+    "name": "test_stages.Patches.test_the_function_reads_the_indices_of_control_points",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "82fc9bc30cfe655cade749e888bc4b124dc7b8750a17c92cda923a8a5e4def7e"
+  },
+  {
+    "round": 958,
+    "name": "test_stages.Patches.test_winding",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "e154fcb52b02d4d17c4b6c55d8e5c46b554a667402644561f233a27c1201c40b"
+  },
+  {
+    "round": 959,
+    "name": "test_stages.Positions.test_an_invariant_one_is_the_same_from_every_function",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "9c8fa5bd0b73817e4fc51fe5667f1c9d2db3b25e54455a2c8460a167eed87798"
+  },
+  {
+    "round": 960,
+    "name": "test_stages.RasterOrderGroups.test_a_buffer_in_one_orders_the_fragments",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "139b18ab773985c80ea3c3670c520ab4a9d71dc3afa82c589b345c8d931bf8a9"
+  },
+  {
+    "round": 961,
+    "name": "test_stages.Resources.test_a_kept_pointer_reaches_an_array_the_function_made",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "74846d1d2641546cbde1389b2ca6cd1f4183537782ad80fb8783b154bf9f89b8"
+  },
+  {
+    "round": 962,
+    "name": "test_stages.Resources.test_pointers_from_private_memory_reach_an_array",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "d591ebc40928e8746c5f356437c97927a4a6bd0ac6916db2ade2acac3625c6fc"
+  },
+  {
+    "round": 963,
+    "name": "test_stages.Resources.test_the_address_of_an_array_is_kept",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "2e596aa3fc2c3ca33113505593340cea3f8750f853411e47e639faed4694d38d"
+  },
+  {
+    "round": 964,
+    "name": "test_stages.Textures.test_a_branch_chooses_between_constexpr_samplers",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "c6a058c2b914ffc2deb4bba5efa89fbec4e6bb176fade6f4edc5ce5c967032cc"
+  },
+  {
+    "round": 965,
+    "name": "test_stages.Textures.test_a_cube_is_read_by_face",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "ae8404cd672e515789b7da3f66c8f3f9e7f539336bca9d03b4479bdf5fd082af"
+  },
+  {
+    "round": 966,
+    "name": "test_stages.Textures.test_a_gather_compares_each_texel",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "e9a7aaf44baeb552f15dac450b7fe07c85565b5e8e7953867ceb876eab3329e6"
+  },
+  {
+    "round": 967,
+    "name": "test_stages.Textures.test_a_read_goes_no_further_than_the_edge",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "450892f85f4b169f9e98e5554a7d998324d85656d39c46df9d67e01e78fe2cf6"
+  },
+  {
+    "round": 968,
+    "name": "test_stages.Textures.test_a_sampler_filters_by_a_spline",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "3f957c76f8b99ee17bd68f64c75ebc8a8d7b71b2024bbb49d22260d39dfeafe6"
+  },
+  {
+    "round": 969,
+    "name": "test_stages.Textures.test_a_texel_is_exchanged_with_what_it_is_expected_to_be",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "223f1de7726989d1cbae21514d95fdbbeec3d6c42af62a2256e8f4b40f5b8132"
+  },
+  {
+    "round": 970,
+    "name": "test_stages.Textures.test_a_texel_of_64_bits",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "98397a290b1c8c17c6d690a162e916a694fbfe4874b72101600e8647191273e7"
+  },
+  {
+    "round": 971,
+    "name": "test_stages.Textures.test_a_wave_loads_its_handles_once",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "bdcc5f8c44357fcda08c32f989ddbcf3c46f1c32607c1d22f3824fc96b3c5b19"
+  },
+  {
+    "round": 972,
+    "name": "test_stages.Textures.test_an_array_is_indexed_while_the_function_runs",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "74425edc6a7804a2ac77d423a2a1dd7a6b27eb39d131219313f0ac0a5f5ea8dc"
+  },
+  {
+    "round": 973,
+    "name": "test_stages.Textures.test_each_level_is_read_back",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "5c7648e02c779e85f2e09d7a62f3b46455337c70ba3bc2bead208774642667c2"
+  },
+  {
+    "round": 974,
+    "name": "test_stages.Textures.test_each_level_is_written",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "b2d047183d068220f40bc82f75415642ea639a8d8a9d0aff48efe035c6c27aa6"
+  },
+  {
+    "round": 975,
+    "name": "test_stages.Textures.test_handles_from_memory_are_written",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "b8c0577b670e9b0e16d3e99766ece6674c43009a4ff7bbd67bcd0e26fc65e2f9"
+  },
+  {
+    "round": 976,
+    "name": "test_stages.Textures.test_only_integers_are_not_filtered",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "5b97e7836871f90f0d9bce7ee9930a386a19cf0a13cd50321b6f4d65f29d0790"
+  },
+  {
+    "round": 977,
+    "name": "test_stages.Textures.test_only_who_asks_whether_memory_is_there_pays_for_it",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "685520ed1899dd90f622c26b33c2b7af291bc63cfe2ab564faa631a0a6f03c2a"
+  },
+  {
+    "round": 978,
+    "name": "test_stages.Threads.test_the_stage_in_region",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "f3f7a47fba225ef94a78dfb15f985259ddc65af8f0d22d1dae5a6884fe91d846"
+  },
+  {
+    "round": 979,
+    "name": "test_stages.Threads.test_the_threadgroups_at_the_edge_are_smaller",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "3449bd14356dea292d6d969980f31244ce2918e1186873e34ee53d1966bb4c9f"
+  },
+  {
+    "round": 980,
+    "name": "test_stages.Varyings.test_a_name_is_no_attribute",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "7277f90644bea5c9032480bc9adb18c377001b37e26e4be79cca504a4a406976"
+  },
+  {
+    "round": 981,
+    "name": "test_stages.Varyings.test_an_input_nothing_connects_is_refused",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "82b1b9d8c772f5dc91369b1be07e23efc586f89d3acec9c125823cc8f0787472"
+  },
+  {
+    "round": 982,
+    "name": "test_stages.Varyings.test_infinite_float_varyings_are_signed_max_finite",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "11d6e4c40d70b3ca2ea48c314cfe586dbea14426aab3a6f9ad6d521a09a2be3f"
+  },
+  {
+    "round": 983,
+    "name": "test_stages.Varyings.test_infinite_half_varyings_are_infinite",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "615e24cbf02e1e57ddb1636cc20a863ad40bbd40f2c95fdc99d649ffd5124f95"
+  },
+  {
+    "round": 984,
+    "name": "test_stages.Varyings.test_infinite_integer_varying_is_unchanged",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "8a4764d127ff4aad9f6c2f1604727126ba929a817ac0df24d89847254893e065"
+  },
+  {
+    "round": 985,
+    "name": "test_stages.Varyings.test_interpolants",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "eaa4e9a55b769865bce30aa34afefb74d080638cd42a5667723455fccf9bdea8"
+  },
+  {
+    "round": 986,
+    "name": "test_stages.Varyings.test_locations_connect_the_stages_in_any_order",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "0c3d5fbe75315c654cf8384878c07551f534c3e2cb1c67c7cc4e9e048a6f1446"
+  },
+  {
+    "round": 987,
+    "name": "test_stages.Varyings.test_names_connect_what_has_no_location",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "c76e3da06e487c6c960846da1a81f1df1dac992823518af3ea759dd35a7b67fd"
+  },
+  {
+    "round": 988,
+    "name": "test_tensors.Tensors.test_large_private_stride_in_bytes",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "f6a0809808aede206141414c23e2e6109bd08ae6fec2098321485c749d6cfb51"
+  },
+  {
+    "round": 989,
+    "name": "test_tensors.Tensors.test_made_of_a_pointer_and_sliced",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "d31def70b54f02dfac91b257665c4f44711ce3856ff2d267b3826c19b885d7dc"
+  },
+  {
+    "round": 990,
+    "name": "test_tensors.Tensors.test_null",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "78ee7d1398d027593603da06607de8e006e758fc8f98f8b7420b6092e3e3f6ce"
+  },
+  {
+    "round": 991,
+    "name": "test_tensors.Tensors.test_shape_and_elements_of_a_bound_one",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "fdad6b762564fb24707d4290e8c329cf80efa847c41e558f8d2cd7b0c66e61b5"
+  },
+  {
+    "round": 992,
+    "name": "test_tensors.Tensors.test_strides_in_bytes",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "ebd96227f79ea8ede491ea4505b3fb18c214ee1ec2660f3b8d88f4234b796225"
+  },
+  {
+    "round": 993,
+    "name": "test_tensors.Tensors.test_two_elements_to_a_byte",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "195c7426a400b4afe5c6984092448cffe229130c716fd6b1e76ca7639cef7687"
+  },
+  {
+    "round": 994,
+    "name": "test_tensors.Tensors.test_what_is_refused",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "847854f99a95e925e0764738a3f166e5063783ad1c61571fe3367440678530bc"
+  },
+  {
+    "round": 995,
+    "name": "test_tiles.Drawn.test_a_function_reads_back_what_the_attachment_holds",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "323f99ceb8d1c7973754359bb530c919e821a4ee85ddb57dd418fa69b300bade"
+  },
+  {
+    "round": 996,
+    "name": "test_tiles.Drawn.test_every_count_of_samples_and_every_attachment",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "584d677fa6065e6972c2d6bfc0063447dcd51884d5d74b96bca5aac52fd62739"
+  },
+  {
+    "round": 997,
+    "name": "test_tiles.Drawn.test_packed_formats",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "43c56c2df4a28b80bf96e6a91168c9947bbae87493cab675b76d1a3b57369b83"
+  },
+  {
+    "round": 998,
+    "name": "test_tiles.Drawn.test_samples",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "f643768642ade7970c51f94a5f2696325e7623adf5724a3abbd953c5e71bf9d5"
+  },
+  {
+    "round": 999,
+    "name": "test_tiles.Explicit.test_threads_fill_it_and_one_writes_its_slices",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "cc91588aa04d15c833c3fe31acc467a7aec8b5fa04822fb5b0abb2888a392051"
+  },
+  {
+    "round": 1000,
+    "name": "test_tiles.Shared.test_a_fragment_function_that_returns_a_pixel",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "e0a5f1f73fdabdc00a9c66136710b9c7b25006d71d5b7c1cfd6378181c5c9e02"
+  },
+  {
+    "round": 1001,
+    "name": "test_tiles.Shared.test_all_find_the_same",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "400d4eeaf8f9b2b86ba44cabba384519122f540d56c897a0a6478bcddf67741e"
+  },
+  {
+    "round": 1002,
+    "name": "test_tiles.Shared.test_each_sample_has_a_part_of_the_pixel",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "a7e8f2c498a24b7d5f071402ae1953918fbb062c1d0b32eb7531f03daa8c17a4"
+  },
+  {
+    "round": 1003,
+    "name": "test_tiles.Shared.test_the_draws_of_commands_find_it_too",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "519a0c712e5a59570cbe5ee087bb911537ef2a99b07aaeb0561998d2be411367"
+  },
+  {
+    "round": 1004,
+    "name": "test_tiles.Tiles.test_a_mask_without_the_sample_writes_nothing",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "005f984ebb69448c302f8bb40d2b043ac8e9911b24c04d0e445f5673eacc5045"
+  },
+  {
+    "round": 1005,
+    "name": "test_tiles.Tiles.test_a_tile_reads_and_writes_its_attachments",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "e72ab0b531f9d404a1c226cd1e675ed9835ef15e3618ae89be2f209e792fc257"
+  },
+  {
+    "round": 1006,
+    "name": "test_tiles.Tiles.test_colours_go_through_the_curve_of_srgb",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "ad8c5208d6f4f5326e6c0a8ba9e78b75fb667be1938588e6d22251e60e826353"
+  },
+  {
+    "round": 1007,
+    "name": "test_tiles.Tiles.test_each_layer_has_its_tiles",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "94d20c5b77096a5bcf9a4be870c52a17a505040778d0ccec59e94bfa2de69bd7"
+  },
+  {
+    "round": 1008,
+    "name": "test_tiles.Tiles.test_integers_keep_their_sign",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "88acc9be036267c08ec77b112bb93f1f2a84ff4dc6243293280543f8b4143ba7"
+  },
+  {
+    "round": 1009,
+    "name": "test_tiles.Tiles.test_the_grid_is_the_pass",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "bd001453db3ca0b3961ae6c942fa7377378d709f0bd7661414a6d6a8482f534c"
+  },
+  {
+    "round": 1010,
+    "name": "test_tiles.Tiles.test_what_is_not_there_is_named",
+    "scope": "G120 AIR / LLVM + host software Vulkan",
+    "status": "PASS",
+    "log_sha256": "85879570cf9dcaff6d70b7eed621d42bba2bfe30803d301fd2bfc518db551e99"
+  }
+]

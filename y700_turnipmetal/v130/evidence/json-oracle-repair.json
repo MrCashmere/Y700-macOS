@@ -1,0 +1,29 @@
+{
+  "before_source": "98076ac9a1b3e7940827c85ddb5cd993c924cc3c",
+  "built_in_controls": 12,
+  "cases": [
+    {
+      "after": "REJECT",
+      "before": "ACCEPT",
+      "case": "bool-number"
+    },
+    {
+      "after": "REJECT",
+      "before": "ACCEPT",
+      "case": "nested-bool-number"
+    },
+    {
+      "after": "REJECT",
+      "before": "ACCEPT",
+      "case": "overflow-exponent"
+    },
+    {
+      "after": "ACCEPT",
+      "before": "ACCEPT",
+      "case": "equal-number-int-float"
+    }
+  ],
+  "counted_in_2000": false,
+  "final_checker_sha256": "53f532426d5b37a7acf8b13bd0c11806f5e5489ba3df160def02891ffcf3f858",
+  "unmodified_rows_passed": 2000
+}

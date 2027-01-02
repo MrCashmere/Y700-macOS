@@ -231,10 +231,12 @@
     "tools/test": "017af87aace5297554fd32ead9780f78df47ac148354338531586f9cc1e6f4b4"
   },
   "final_files_total": 461,
+  "final_oracle_source": "615252917aa2b1345b4be125cdc846a8f1ab9747",
   "final_source": "98076ac9a1b3e7940827c85ddb5cd993c924cc3c",
   "graphics": "59a4371f7d77ec0a1c6a22aea0a7f6aa04f89cd7",
   "identical_files": 457,
   "inputs_files_total": 461,
   "scope": "AIR build inputs used before final host-only fixture/notice edits; all actual compiler/test/compiler and Mesa patches, build machinery identical to the final pinned source export",
+  "staged_files_identical_between_98076ac9_and_61525291": 796,
   "system": "58fbb28c3de8e10b79753f79461ecf30169f9f17"
 }

@@ -972,7 +972,7 @@
     "9001-fc-empty-work.patch"
   ],
   "scope": "paired source export + FC board gates; hardware NOT RUN; Apple target NOT LINKED; package NONE",
-  "source_tree": "3206f54bd21ecc2ce2e578c43e415f556e9a91d3",
-  "stage_commit": "98076ac9a1b3e7940827c85ddb5cd993c924cc3c",
+  "source_tree": "7a4bd24b544fceaf7284468129edda0bccbbdf66",
+  "stage_commit": "615252917aa2b1345b4be125cdc846a8f1ab9747",
   "system": "58fbb28c3de8e10b79753f79461ecf30169f9f17"
 }

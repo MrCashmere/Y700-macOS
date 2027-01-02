@@ -1,0 +1,592 @@
+{
+  "basis": {
+    "baseline": {
+      "legacy_linux": {
+        "counts": {
+          "BLOCKED: needs Apple CF/IOKit framework runtime": 1,
+          "PASS": 21,
+          "PASS (expected rejection)": 3
+        },
+        "hardware": "NOT RUN",
+        "receipt": {
+          "artifact": "legacy/verification.json",
+          "bytes": 18737,
+          "sha256": "ae67fceb4ddf42922a2928406c91aedc72e2e7180c1e426d9706df1c5b79d627"
+        }
+      },
+      "nonduplicated_pass": 1510,
+      "numbered": [
+        {
+          "count": 10,
+          "range": [
+            1,
+            10
+          ],
+          "receipt": {
+            "artifact": "selfcheck/verification.json",
+            "bytes": 10413,
+            "sha256": "1bed216dc6d9c05be4511616e5ada995b495d4f5ef466f96a199c34a10765ac8"
+          },
+          "status": "PASS"
+        },
+        {
+          "count": 100,
+          "range": [
+            11,
+            110
+          ],
+          "receipt": {
+            "artifact": "audit100/verification.json",
+            "bytes": 166205,
+            "sha256": "2173d51df9e7dbd9f5d2f608f77c80d815c808d2fc4c9dfe572c227a6f35b1bc"
+          },
+          "status": "PASS"
+        },
+        {
+          "count": 100,
+          "range": [
+            111,
+            210
+          ],
+          "receipt": {
+            "artifact": "audit210/verification.json",
+            "bytes": 87903,
+            "sha256": "601f04b00d62d03687ba969b579cf3bcf2325dfa7b4272cdffee8c449969c604"
+          },
+          "status": "PASS"
+        },
+        {
+          "count": 100,
+          "range": [
+            211,
+            310
+          ],
+          "receipt": {
+            "artifact": "audit310/result.json",
+            "bytes": 67498,
+            "sha256": "04292ed42732312eeed0ead7f02cbf94eaae50074aa7e424669d8a41da8c1b61"
+          },
+          "status": "PASS"
+        },
+        {
+          "count": 200,
+          "range": [
+            311,
+            510
+          ],
+          "receipt": {
+            "artifact": "audit510/result.json",
+            "bytes": 53910,
+            "sha256": "c78116bdadbb4db2e1beeadcb9bf6d6fb2833630b63be777bb76af5a6213e79b"
+          },
+          "status": "PASS"
+        },
+        {
+          "count": 229,
+          "range": [
+            511,
+            739
+          ],
+          "receipt": {
+            "artifact": "native/native.json",
+            "bytes": 66984,
+            "sha256": "7028b13660e1ff99489cc3883a8e10e7bf2ff7440a7edcff8c92c17956eab984"
+          },
+          "status": "PASS"
+        },
+        {
+          "count": 271,
+          "range": [
+            740,
+            1010
+          ],
+          "receipt": {
+            "artifact": "air/air.json",
+            "bytes": 75136,
+            "sha256": "5853b0da3e168abe2d2eafa7ae1a9961ddd9aaaf63e69240b0dd10fd1d4303ed"
+          },
+          "status": "PASS"
+        },
+        {
+          "count": 500,
+          "range": [
+            1011,
+            1510
+          ],
+          "receipt": {
+            "artifact": "frame500/receipt.json",
+            "bytes": 1629,
+            "sha256": "c83fe508e4116661c2e687fc772fd21e6fc4de99e3e782e1ddc4ef60ca0c35cc"
+          },
+          "rows": {
+            "artifact": "frame500/rounds.jsonl",
+            "bytes": 213774,
+            "sha256": "3f47fa80476e8c50de9892bca8fea4afd314123857a9d570bed016713c08b843"
+          },
+          "status": "PASS"
+        }
+      ],
+      "source": {
+        "commit": "5910837720e40f71ca633b46d8f33f77fa05954b",
+        "tree": "ac3a6a2a9e99a9d94bfcf5f7be32531de102adbc"
+      },
+      "supplementary": [
+        {
+          "artifact": "module-check-local.json",
+          "bytes": 1124,
+          "sha256": "c74fa98950d390de5ae5e1a6ffbe36c294f7667985f0c1e2301e665d6b5e09bc"
+        },
+        {
+          "artifact": "gpu/receipt.json",
+          "bytes": 10569,
+          "sha256": "fbe1a58f1e7ea1cae2b74bd7bc4479bbae730232c7823a63995ed6ec1961db0b"
+        },
+        {
+          "artifact": "virt-local/receipt.json",
+          "bytes": 12244,
+          "sha256": "3cb6fb218009ed834de1adb211293606b1168ed7bbf7c70961852cb294f57f66"
+        },
+        {
+          "artifact": "radio/bluetooth.json",
+          "bytes": 8527,
+          "sha256": "ac130132b77d142a3cdfa8009f598367a628f37a06e6fdbb4efeef5016c97ce4"
+        },
+        {
+          "artifact": "hidpi/receipt.json",
+          "bytes": 3395,
+          "sha256": "3195b48c2291229d0d45928248963c4a8ddb42f28063f558a17f4a7d0785aa38"
+        },
+        {
+          "artifact": "unitoolkit.log",
+          "bytes": 10817,
+          "sha256": "862bed0c08e0526032254b283ebf0fd74d7460ac6a42348a44d6ff98af6312d8"
+        },
+        {
+          "artifact": "routing.log",
+          "bytes": 104,
+          "sha256": "f83df653665f8ab3bf53ec5f08d34ff6a788833895e9d1fd20202d62a0ac815d"
+        },
+        {
+          "artifact": "historical-release-contract.log",
+          "bytes": 1907,
+          "sha256": "7ccb92d1c4155e8ca4dc7ecafb077493e324b6b89107ae7b03290cda0af97c7d"
+        },
+        {
+          "artifact": "provenance-7.json",
+          "bytes": 1762,
+          "sha256": "25e04bf597069bafc8fa2b51b1c31fe871bd0f8ee5e15418b2555ae01eff17db"
+        }
+      ]
+    },
+    "frozen_1_3_source": {
+      "nonduplicated_pass": 1029,
+      "numbered": [
+        {
+          "count": 100,
+          "range": [
+            211,
+            310
+          ],
+          "receipt": {
+            "artifact": "final/audit310/result.json",
+            "bytes": 67498,
+            "sha256": "77d07f7efbfe2cb6249dbfc07567eeeea8790177dc763f4958782798e24ae3f6"
+          },
+          "status": "PASS"
+        },
+        {
+          "count": 200,
+          "range": [
+            311,
+            510
+          ],
+          "receipt": {
+            "artifact": "final/audit510/result.json",
+            "bytes": 53910,
+            "sha256": "1974210036406de78a5506873b1563ccfdfc91fa9ff5fd8bcfc27d64ad0e68b4"
+          },
+          "status": "PASS"
+        },
+        {
+          "count": 229,
+          "range": [
+            511,
+            739
+          ],
+          "receipt": {
+            "artifact": "final/native/native.json",
+            "bytes": 66984,
+            "sha256": "2bdd9d3d90cfecb226633bb79b5ce1a1fcadc60cd8b3694ec8d7f122689cc5b9"
+          },
+          "status": "PASS"
+        },
+        {
+          "count": 500,
+          "range": [
+            1011,
+            1510
+          ],
+          "receipt": {
+            "artifact": "final/frame500/receipt.json",
+            "bytes": 1630,
+            "sha256": "bfc7fd3237528fecaa8508649fbc1f2e56c160e7ba6843c57d7d907140a4e9bc"
+          },
+          "rows": {
+            "artifact": "final/frame500/rounds.jsonl",
+            "bytes": 213774,
+            "sha256": "3f47fa80476e8c50de9892bca8fea4afd314123857a9d570bed016713c08b843"
+          },
+          "status": "PASS"
+        }
+      ],
+      "source": {
+        "commit": "4c466584daecfa1da3f07994f8a3f5a43bf752ab",
+        "tree": "ea39855b262c08ea5d036cf6b49e3376af7cc88f"
+      },
+      "supplementary": [
+        {
+          "artifact": "final/inventory.log",
+          "bytes": 106,
+          "sha256": "2265fbc220a3af5024e674b618a44a010dd2ef4a73ed00e9c2d8bfa6e72de3a0"
+        },
+        {
+          "artifact": "final/routing.log",
+          "bytes": 105,
+          "sha256": "360c99e2762227d2cba04826b5d6577b905271aa1882e23b293cb990b3adc64f"
+        },
+        {
+          "artifact": "final/release-contract.log",
+          "bytes": 1907,
+          "sha256": "7ccb92d1c4155e8ca4dc7ecafb077493e324b6b89107ae7b03290cda0af97c7d"
+        },
+        {
+          "artifact": "final/unitoolkit.log",
+          "bytes": 10937,
+          "sha256": "e28696bfed72058eb37bbbf46d4f96fad96ec929a6835acc9f48688577629b6c"
+        },
+        {
+          "artifact": "final/legacy-controls-pinned.log",
+          "bytes": 325,
+          "sha256": "ddb31074342960f6bb574a9c3838a1b88d37b6b7548b3795ec285caa7fe3aad5"
+        },
+        {
+          "artifact": "final/dpu-panel-host-pinned-gcc.log",
+          "bytes": 2149,
+          "sha256": "e5d7a3d9fc0e200df3b4718fb03d678beacc3f9c1d238e732a05c914e877a373"
+        }
+      ],
+      "unitoolkit": 61
+    },
+    "independent_guardfix_source": {
+      "legacy_linux": {
+        "counts": {
+          "BLOCKED: needs Apple CF/IOKit framework runtime": 1,
+          "PASS": 21,
+          "PASS (expected rejection)": 3
+        },
+        "hardware": "NOT RUN",
+        "receipt": {
+          "artifact": "guardfix/legacy/verification.json",
+          "bytes": 18729,
+          "sha256": "a2af5eaf9a4f2d3bc47098102632bb4dc2c07ac4f7759f89d5b0c9bd04724c90"
+        }
+      },
+      "nonduplicated_pass": 210,
+      "numbered": [
+        {
+          "count": 10,
+          "range": [
+            1,
+            10
+          ],
+          "receipt": {
+            "artifact": "guardfix/selfcheck/verification.json",
+            "bytes": 10413,
+            "sha256": "ed44545682eb0856c7130d9c9fc31cdc975b3c45f32d43af06696fb38b11a29f"
+          },
+          "status": "PASS"
+        },
+        {
+          "count": 100,
+          "range": [
+            11,
+            110
+          ],
+          "receipt": {
+            "artifact": "guardfix/audit100/verification.json",
+            "bytes": 166205,
+            "sha256": "e622338bdc628ad333c3a77a82f712007fdb33003052fd6f61a24d08f25bcd5c"
+          },
+          "status": "PASS"
+        },
+        {
+          "count": 100,
+          "range": [
+            111,
+            210
+          ],
+          "receipt": {
+            "artifact": "guardfix/audit210/verification.json",
+            "bytes": 87903,
+            "sha256": "a22ca619b0c0dfd9ceedffb3f98489f5553e36ed458a523e93bb3acc5ad7f675"
+          },
+          "status": "PASS"
+        }
+      ],
+      "source": {
+        "commit": "10f53e501d61f8d8a3502238044709ebd35cb396",
+        "tree": "33714f24882d3d096e9665b3b8293c2e619956e9"
+      }
+    }
+  },
+  "guard_defect": {
+    "actual_results": [
+      {
+        "actual_exit": 3,
+        "expected_exit": 3,
+        "gate": "unsafe-color-pair-rejected",
+        "log": {
+          "bytes": 1750,
+          "path": "guardfix/unsafe-color-pair-rejected.log",
+          "sha256": "5a1886a9bc5606b000a365719166bd67c7dfed9d8efbc7379cb8d30794163aa1"
+        },
+        "status": "PASS (expected rejection)"
+      },
+      {
+        "actual_exit": 0,
+        "expected_exit": 0,
+        "gate": "fc8-user-driver",
+        "log": {
+          "bytes": 19564,
+          "path": "guardfix/fc8.log",
+          "sha256": "ebeaaf008e31a1d302be4be13b50bb22d5e705b3e4a4f2e017b4a80f61eebc63"
+        },
+        "status": "PASS"
+      },
+      {
+        "actual_exit": 0,
+        "assertions": 407513,
+        "expected_exit": 0,
+        "gate": "fc10-conditional-source",
+        "log": {
+          "bytes": 729,
+          "path": "guardfix/fc10.log",
+          "sha256": "01366ab13784464f8a28fadaa4dd7fb69843dec0e6c020c76f6df1822cdc1348"
+        },
+        "status": "PASS"
+      },
+      {
+        "actual_exit": 3,
+        "expected_exit": 3,
+        "gate": "fc10-target-rejected",
+        "log": {
+          "bytes": 431,
+          "path": "guardfix/fc10-target-rejected.log",
+          "sha256": "7be22d0e1212fb05d7f3ceb84c9119aa8ecaa95115e25559b2796ba638a949f1"
+        },
+        "no_target_output": true,
+        "status": "PASS (expected rejection)"
+      }
+    ],
+    "baseline_guard_failure": {
+      "actual_exit": 1,
+      "expected_exit": 3,
+      "gate": "unsafe-color-pair-rejected",
+      "log": {
+        "bytes": 613,
+        "path": "final/legacy/unsafe-color-pair-rejected.log",
+        "sha256": "bfdcef4ef3fcd8956a00ae1d1f6e2b4fd7add611bae5c628ef77f0246b85e335"
+      },
+      "result": "FAIL unreviewed FC source: fc-panel",
+      "source": "4c466584daecfa1da3f07994f8a3f5a43bf752ab",
+      "tree": "ea39855b262c08ea5d036cf6b49e3376af7cc88f"
+    },
+    "correction": {
+      "changed_paths": [
+        "y700_turnipmetal/v110/formats/gate.py",
+        "y700_turnipmetal/v110/formats10/run.py"
+      ],
+      "historical_generated_fc_panel_sha256": "4c0d1809193653fb3eb70a48eb7ff98c99d4b7ff6402f42431decf0c0141c305",
+      "new_generated_fc_panel_sha256": "7206d43ed48dea7b106fb869cec9fecc818cfb59db724213b329e66fcd0e0e5a",
+      "source": "10f53e501d61f8d8a3502238044709ebd35cb396",
+      "tree": "33714f24882d3d096e9665b3b8293c2e619956e9",
+      "verified_difference": "only sequence/timestamp pair loads protected by the existing IRQ lock; exact digest guard retained; no format changes"
+    },
+    "final_pre_guardfix_source_replays": {
+      "distinct_historical_passed": 1029,
+      "other_gates": [
+        {
+          "bytes": 106,
+          "path": "final/inventory.log",
+          "sha256": "2265fbc220a3af5024e674b618a44a010dd2ef4a73ed00e9c2d8bfa6e72de3a0"
+        },
+        {
+          "bytes": 105,
+          "path": "final/routing.log",
+          "sha256": "360c99e2762227d2cba04826b5d6577b905271aa1882e23b293cb990b3adc64f"
+        },
+        {
+          "bytes": 1907,
+          "path": "final/release-contract.log",
+          "sha256": "7ccb92d1c4155e8ca4dc7ecafb077493e324b6b89107ae7b03290cda0af97c7d"
+        },
+        {
+          "bytes": 10937,
+          "path": "final/unitoolkit.log",
+          "sha256": "e28696bfed72058eb37bbbf46d4f96fad96ec929a6835acc9f48688577629b6c"
+        },
+        {
+          "bytes": 325,
+          "path": "final/legacy-controls-pinned.log",
+          "sha256": "ddb31074342960f6bb574a9c3838a1b88d37b6b7548b3795ec285caa7fe3aad5"
+        },
+        {
+          "bytes": 2149,
+          "path": "final/dpu-panel-host-pinned-gcc.log",
+          "sha256": "e5d7a3d9fc0e200df3b4718fb03d678beacc3f9c1d238e732a05c914e877a373"
+        }
+      ],
+      "ranges": [
+        [
+          211,
+          310
+        ],
+        [
+          311,
+          510
+        ],
+        [
+          511,
+          739
+        ],
+        [
+          1011,
+          1510
+        ]
+      ],
+      "receipts": [
+        {
+          "bytes": 67498,
+          "path": "final/audit310/result.json",
+          "sha256": "77d07f7efbfe2cb6249dbfc07567eeeea8790177dc763f4958782798e24ae3f6"
+        },
+        {
+          "bytes": 53910,
+          "path": "final/audit510/result.json",
+          "sha256": "1974210036406de78a5506873b1563ccfdfc91fa9ff5fd8bcfc27d64ad0e68b4"
+        },
+        {
+          "bytes": 66984,
+          "path": "final/native/native.json",
+          "sha256": "2bdd9d3d90cfecb226633bb79b5ce1a1fcadc60cd8b3694ec8d7f122689cc5b9"
+        },
+        {
+          "bytes": 1630,
+          "path": "final/frame500/receipt.json",
+          "sha256": "bfc7fd3237528fecaa8508649fbc1f2e56c160e7ba6843c57d7d907140a4e9bc"
+        },
+        {
+          "bytes": 213774,
+          "path": "final/frame500/rounds.jsonl",
+          "sha256": "3f47fa80476e8c50de9892bca8fea4afd314123857a9d570bed016713c08b843"
+        }
+      ],
+      "source": "4c466584daecfa1da3f07994f8a3f5a43bf752ab",
+      "tree": "ea39855b262c08ea5d036cf6b49e3376af7cc88f"
+    },
+    "scope": "read-only host tests; no hardware; no target build or deployment"
+  },
+  "integrated_count_boundary": "The two exact downstream trees differ only in two source-hash guard constants; no claim that G120 historical AIR ran on either downstream tree.",
+  "integrated_host_regression_nonduplicated_count_across_frozen_and_guardfix": 1239,
+  "lsan": {
+    "probe_failure": {
+      "artifact": "frame500-lsan.log",
+      "bytes": 219,
+      "sha256": "a6d55f753cfe63b1b3fbe0062b8500cd80b9960f92ad3ef64bd5fa94b454ad1e"
+    },
+    "status": "BLOCKED by ptrace; no leak check pass claim",
+    "virt_initial_failure": {
+      "artifact": "virt.log",
+      "bytes": 1361,
+      "sha256": "7ec9d89d0702a2957975181207b0e5b1884a505543e76ac0064ea5f1f1eeaad0"
+    }
+  },
+  "other_failure_controls_retained": [
+    {
+      "artifact": "final/legacy-controls.log",
+      "bytes": 1000,
+      "sha256": "b2194f0df02ffd6cc22da75d85b382b76e4d0fba9fe821955c95a92af615a04a"
+    },
+    {
+      "artifact": "final/dpu-panel-host.log",
+      "bytes": 952,
+      "sha256": "3f66f9490af200529e5a59515f7f8abcda21b6d9ca6dde829cb61bbd9af1bb8f"
+    },
+    {
+      "artifact": "final/dpu-panel-host-gcc.log",
+      "bytes": 1605,
+      "sha256": "196a4282ab0986d316f9cfab125653d8d3f1fe5cd30224f0dcfcd73a48b649f0"
+    }
+  ],
+  "scope": "independent offline regression only; no device, target/native link, signing, flash, or physical performance. Historical counts never add to new R1511–3510.",
+  "software_vulkan": {
+    "actual_methods": 271,
+    "collector_log": {
+      "artifact": "air/recovered-collect.log",
+      "bytes": 17757,
+      "sha256": "971ca9e869cf876222e2980f232ea1502e7c4f244f94cea573404319a179b482"
+    },
+    "compiler_sha256": "8f662bb87426eae04010da125c9a75ad3be6b4beecb97accae7076be62e267c3",
+    "expected_methods": 271,
+    "failure": "missing runtime shared libs in isolated prefix; non-PIC static libexpat.a selected; Lavapipe link rejected",
+    "first_failed_driver": {
+      "artifact": "air.log",
+      "bytes": 1248,
+      "sha256": "944db2e409942d4eafe85c38589c72e0eab25049d4310b85383b2eb8e87fc57d"
+    },
+    "first_failed_link": {
+      "artifact": "air/build.log",
+      "bytes": 109674,
+      "sha256": "27de0acef313f127ad6310d06d3e975f38369de4e701ac6d3c2c38b4ec17b46f"
+    },
+    "gpu_sha256": "b5c53980ba8f160331337481598eceb7dfc8c6527bb4ed3cf34477730bcb7543",
+    "receipt": {
+      "artifact": "air/air.json",
+      "bytes": 75136,
+      "sha256": "5853b0da3e168abe2d2eafa7ae1a9961ddd9aaaf63e69240b0dd10fd1d4303ed"
+    },
+    "reconfigure": {
+      "artifact": "air/reconfigure-shared.log",
+      "bytes": 17166,
+      "sha256": "2acd336ec9e5aaa750898e114a847eeefed2bc2ea1beab132be467c885285268"
+    },
+    "recovery": "two signature-index-verified runtime packages matching dev packages; meson setup --reconfigure --clearcache retained existing objects; generated shared-lib link command; same 271 original test methods unchanged",
+    "recovery_build": {
+      "artifact": "air/build-recovered.log",
+      "bytes": 4332,
+      "sha256": "f9059d88d026b10edc5c1c1cd463a225a5c2050398259bba7da04059a4aa342d"
+    },
+    "row_manifest": {
+      "artifact": "air/air-rows.json",
+      "bytes": 70334,
+      "sha256": "2f7c6fd9f62c4434ee957d50a6b5fed1f090152f7d192903b1323f17c90745fb"
+    },
+    "scope": "G120 pinned Mesa/LLVM software Vulkan on historical baseline only",
+    "status": "PASS",
+    "verified_link_command": {
+      "artifact": "air/reconfigured-link-command.log",
+      "bytes": 1798,
+      "sha256": "12e58344880fa3877886c3ca43f4226561fe99f6d98f5bfee24b19fa565572f4"
+    }
+  },
+  "tools": {
+    "gcc": "Debian 14.2.0-19",
+    "llvm_clang": "21.1.8 (Debian 3~bpo13+2)",
+    "meson": "1.13.1",
+    "ninja": "1.13.2",
+    "package_count": 38,
+    "runtime_packages": 2,
+    "signed_package_hash_index_sha256": "430ecb33f822f745e63db2131c1c556e356a2a505cf17e05997ca063d8227154",
+    "signed_runtime_hash_index_sha256": "805090c853cd00b1d2ae612a7cffce6b159531f8a5129344450102039d58ee3a"
+  }
+}
