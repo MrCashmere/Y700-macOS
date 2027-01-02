@@ -1,0 +1,30 @@
+[
+  {
+    "case": "wrong-system",
+    "exit": 1,
+    "refusal": "require clean pinned source",
+    "output_untouched": true,
+    "status": "EXPECTED_REJECTION"
+  },
+  {
+    "case": "wrong-graphics",
+    "exit": 1,
+    "refusal": "require clean pinned source",
+    "output_untouched": true,
+    "status": "EXPECTED_REJECTION"
+  },
+  {
+    "case": "missing-mesa-pin",
+    "exit": 1,
+    "refusal": "rev-parse",
+    "output_untouched": true,
+    "status": "EXPECTED_REJECTION"
+  },
+  {
+    "case": "existing-out",
+    "exit": 1,
+    "refusal": "fresh external output",
+    "output_untouched": true,
+    "status": "EXPECTED_REJECTION"
+  }
+]

@@ -1,0 +1,62 @@
+{
+  "compiler": "g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0",
+  "elden": "7852d821cf7c3cbd8ce0e70f8d89fdf22c5aaf76",
+  "fail_count": 0,
+  "flags": [
+    "-std=c++20",
+    "-O1",
+    "-g",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-fsanitize=address,undefined",
+    "-fno-sanitize-recover=all",
+    "-I",
+    "/home/runner/work/_temp/tm130/systems/thermal"
+  ],
+  "legacy": "c5dee36fa8637bc6b558168fc0609f5ae8750547",
+  "native_iokit": "NOT BUILT",
+  "pass_count": 500,
+  "physical_target": "NOT RUN",
+  "rounds_sha256": "431fa1c26077be7dd51c550a510945b2d98d7026b5dd1d65f5223e68cf80074f",
+  "sanitizer": "ASan+UBSan; leak behavior follows recorded ASAN_OPTIONS",
+  "sanitizer_env": {
+    "ASAN_OPTIONS": "detect_leaks=1:halt_on_error=1",
+    "UBSAN_OPTIONS": "halt_on_error=1"
+  },
+  "service_regression": {
+    "after": {
+      "legacy_protection": "PASS",
+      "log": "service-after/test.log",
+      "regressions": [
+        "regression-peak=missing gpu=missing",
+        "all-withdrawn-peak=missing"
+      ],
+      "sha256": "77ee522db88d9362a8232edc3cccdb9c0542210add1c56cd4a70432e8f741b0e"
+    },
+    "before": {
+      "legacy_protection": "PASS",
+      "log": "service-before/test.log",
+      "regressions": [
+        "regression-peak=present gpu=present",
+        "all-withdrawn-peak=present"
+      ],
+      "sha256": "6071dd9d54c8baa33ce7ba1e48cd31859216ef25ff7f21765e29d31475334f67"
+    }
+  },
+  "source_sha256": {
+    "ErhaiThermalBoard.h": "6a35b1c094ded74c9432803de0b268bb09c1cc9b081d8e12e693177b58886ddf",
+    "FcTelemetry.h": "a1dd7645eea2b4ab0946152cc4fb19e27d41428be7fcd69cfbd05fc1e67227e3",
+    "Scmi.h": "83e3b325750630882be5a54da373f5eba3bdbfc139d2a73e87fe8001c4035c24",
+    "Sm8750Thermal.before.cpp": "860b2d291dd07d52f08765661c42fc3ed29c4523e540be59401f1a7303b7ba33",
+    "Sm8750Thermal.cpp": "a21760dc3421ec2c1e072f40aa067191788754549daf2af3cc985da8ccaaeba4",
+    "probe.cpp": "4ca97422029ba1a97bccff1b84f0c9588feef2b5255d50d948e69ac3fd253a83",
+    "run.py": "ec9925b9b85bf5725876fe0db13fbb71a308006738bec6da20af2562840cf888",
+    "service_test.py": "a49e50d4c3246868e17067044061732b8096b9b57143a840c5f097b2f877504d",
+    "stage.py": "4e364653b9c3a9279e8d82d2fe8643cec2f24fecac5a20e2ab7862b5d6e3acbe",
+    "test_poll.inc": "5da54a15d7b6d82d33e4d1daf8e2e5758663aa5be11605893be7b4b01bf182ee",
+    "test_thermal.cpp": "8efcd5e8ee51d13bc5f26b005099ab5c32d42899344a243534fa1377828cb87c"
+  },
+  "staged_source_tree_note": "legacy FC board stage with 1.3 telemetry adaptation",
+  "system": "58fbb28c3de8e10b79753f79461ecf30169f9f17"
+}

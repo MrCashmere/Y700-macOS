@@ -1,0 +1,157 @@
+{
+  "actual_results": [
+    {
+      "actual_exit": 3,
+      "expected_exit": 3,
+      "gate": "unsafe-color-pair-rejected",
+      "log": {
+        "bytes": 1750,
+        "path": "guardfix/unsafe-color-pair-rejected.log",
+        "sha256": "5a1886a9bc5606b000a365719166bd67c7dfed9d8efbc7379cb8d30794163aa1"
+      },
+      "status": "PASS (expected rejection)"
+    },
+    {
+      "actual_exit": 0,
+      "expected_exit": 0,
+      "gate": "fc8-user-driver",
+      "log": {
+        "bytes": 19564,
+        "path": "guardfix/fc8.log",
+        "sha256": "ebeaaf008e31a1d302be4be13b50bb22d5e705b3e4a4f2e017b4a80f61eebc63"
+      },
+      "status": "PASS"
+    },
+    {
+      "actual_exit": 0,
+      "assertions": 407513,
+      "expected_exit": 0,
+      "gate": "fc10-conditional-source",
+      "log": {
+        "bytes": 729,
+        "path": "guardfix/fc10.log",
+        "sha256": "01366ab13784464f8a28fadaa4dd7fb69843dec0e6c020c76f6df1822cdc1348"
+      },
+      "status": "PASS"
+    },
+    {
+      "actual_exit": 3,
+      "expected_exit": 3,
+      "gate": "fc10-target-rejected",
+      "log": {
+        "bytes": 431,
+        "path": "guardfix/fc10-target-rejected.log",
+        "sha256": "7be22d0e1212fb05d7f3ceb84c9119aa8ecaa95115e25559b2796ba638a949f1"
+      },
+      "no_target_output": true,
+      "status": "PASS (expected rejection)"
+    }
+  ],
+  "baseline_guard_failure": {
+    "actual_exit": 1,
+    "expected_exit": 3,
+    "gate": "unsafe-color-pair-rejected",
+    "log": {
+      "bytes": 613,
+      "path": "final/legacy/unsafe-color-pair-rejected.log",
+      "sha256": "bfdcef4ef3fcd8956a00ae1d1f6e2b4fd7add611bae5c628ef77f0246b85e335"
+    },
+    "result": "FAIL unreviewed FC source: fc-panel",
+    "source": "4c466584daecfa1da3f07994f8a3f5a43bf752ab",
+    "tree": "ea39855b262c08ea5d036cf6b49e3376af7cc88f"
+  },
+  "correction": {
+    "changed_paths": [
+      "y700_turnipmetal/v110/formats/gate.py",
+      "y700_turnipmetal/v110/formats10/run.py"
+    ],
+    "historical_generated_fc_panel_sha256": "4c0d1809193653fb3eb70a48eb7ff98c99d4b7ff6402f42431decf0c0141c305",
+    "new_generated_fc_panel_sha256": "7206d43ed48dea7b106fb869cec9fecc818cfb59db724213b329e66fcd0e0e5a",
+    "source": "10f53e501d61f8d8a3502238044709ebd35cb396",
+    "tree": "33714f24882d3d096e9665b3b8293c2e619956e9",
+    "verified_difference": "only sequence/timestamp pair loads protected by the existing IRQ lock; exact digest guard retained; no format changes"
+  },
+  "final_pre_guardfix_source_replays": {
+    "distinct_historical_passed": 1029,
+    "other_gates": [
+      {
+        "bytes": 106,
+        "path": "final/inventory.log",
+        "sha256": "2265fbc220a3af5024e674b618a44a010dd2ef4a73ed00e9c2d8bfa6e72de3a0"
+      },
+      {
+        "bytes": 105,
+        "path": "final/routing.log",
+        "sha256": "360c99e2762227d2cba04826b5d6577b905271aa1882e23b293cb990b3adc64f"
+      },
+      {
+        "bytes": 1907,
+        "path": "final/release-contract.log",
+        "sha256": "7ccb92d1c4155e8ca4dc7ecafb077493e324b6b89107ae7b03290cda0af97c7d"
+      },
+      {
+        "bytes": 10937,
+        "path": "final/unitoolkit.log",
+        "sha256": "e28696bfed72058eb37bbbf46d4f96fad96ec929a6835acc9f48688577629b6c"
+      },
+      {
+        "bytes": 325,
+        "path": "final/legacy-controls-pinned.log",
+        "sha256": "ddb31074342960f6bb574a9c3838a1b88d37b6b7548b3795ec285caa7fe3aad5"
+      },
+      {
+        "bytes": 2149,
+        "path": "final/dpu-panel-host-pinned-gcc.log",
+        "sha256": "e5d7a3d9fc0e200df3b4718fb03d678beacc3f9c1d238e732a05c914e877a373"
+      }
+    ],
+    "ranges": [
+      [
+        211,
+        310
+      ],
+      [
+        311,
+        510
+      ],
+      [
+        511,
+        739
+      ],
+      [
+        1011,
+        1510
+      ]
+    ],
+    "receipts": [
+      {
+        "bytes": 67498,
+        "path": "final/audit310/result.json",
+        "sha256": "77d07f7efbfe2cb6249dbfc07567eeeea8790177dc763f4958782798e24ae3f6"
+      },
+      {
+        "bytes": 53910,
+        "path": "final/audit510/result.json",
+        "sha256": "1974210036406de78a5506873b1563ccfdfc91fa9ff5fd8bcfc27d64ad0e68b4"
+      },
+      {
+        "bytes": 66984,
+        "path": "final/native/native.json",
+        "sha256": "2bdd9d3d90cfecb226633bb79b5ce1a1fcadc60cd8b3694ec8d7f122689cc5b9"
+      },
+      {
+        "bytes": 1630,
+        "path": "final/frame500/receipt.json",
+        "sha256": "bfc7fd3237528fecaa8508649fbc1f2e56c160e7ba6843c57d7d907140a4e9bc"
+      },
+      {
+        "bytes": 213774,
+        "path": "final/frame500/rounds.jsonl",
+        "sha256": "3f47fa80476e8c50de9892bca8fea4afd314123857a9d570bed016713c08b843"
+      }
+    ],
+    "source": "4c466584daecfa1da3f07994f8a3f5a43bf752ab",
+    "tree": "ea39855b262c08ea5d036cf6b49e3376af7cc88f"
+  },
+  "scope": "read-only host tests; no hardware; no target build or deployment"
+}
