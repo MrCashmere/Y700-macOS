@@ -38,19 +38,20 @@ def main():
         for name in ('system101','graphics101','system110','legacy','elden'):args+=['--'+name,inputs/name]
         cmd('base-stage',args+['--out',o/'base'])
         base=o/'base/dp'
+    work=o/'dp'; changed=stage.stage(base,work)
     # The approved digest still refuses changes outside the four anchor files.
     # Test on a disposable copy, never on the verified production input.
     altered=Path('drivers/soc/display/Sm8750Dpu/DpuFlip.h')
     with tempfile.TemporaryDirectory(prefix='tm130-hidpi-inventory-',dir=o) as temp:
         bad=Path(temp)/'input'; dest=Path(temp)/'output'
-        shutil.copytree(base,bad)
+        shutil.copytree(base,bad,symlinks=True)
+        if any(p.is_symlink() for p in bad.rglob('*')):raise ValueError('links in isolated inventory probe')
         (bad/altered).write_bytes((bad/altered).read_bytes()+b'\n')
         try:stage.stage(bad,dest)
         except ValueError as exc:
             if str(exc)!='FC DP subtree or tests differ from isolated baseline' or dest.exists():raise
         else:raise ValueError('whole-tree DPU inventory mutation was accepted')
     print('PASS 129-file HiDPI inventory rejects a mutated transitive DPU header before output',flush=True)
-    work=o/'dp'; changed=stage.stage(base,work)
     common=ROOT/'y700-macos/drivers'
     g=work/stage.G.parent; d=work/stage.D
     inc=[o,HERE,ROOT/'y700_turnipmetal',d,g,work,common/'common/include',common/'soc/usb/Sm8750Dwc3',
