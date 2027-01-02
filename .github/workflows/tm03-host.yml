@@ -2,7 +2,7 @@
 name: Y700 public host tests
 on:
   push:
-    branches: [main, astra/turnipmetal-1.1.0-integration-20261230, astra/turnipmetal-1.2.0-integration-20261231]
+    branches: [main, astra/turnipmetal-1.1.0-integration-20261230, astra/turnipmetal-1.2.0-integration-20261231, astra/turnipmetal-1.3.0-integration-20270102]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -45,7 +45,7 @@ jobs:
       - name: Run full UniToolKit host tests
         run: python3 -B UniToolKit/test_unitoolkit.py
       - name: Replay separate FC external HiDPI source contract
-        if: github.repository == 'MrCashmere/Y700-macOS' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/astra/turnipmetal-1.2.0-integration-20261231')
+        if: github.repository == 'MrCashmere/Y700-macOS' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/astra/turnipmetal-1.2.0-integration-20261231' || github.ref == 'refs/heads/astra/turnipmetal-1.3.0-integration-20270102')
         env:
           CXX: g++-14
           CC: gcc-14
@@ -55,7 +55,7 @@ jobs:
           python3 -Bu y700_turnipmetal/lab.py hidpi --inputs "$RUNNER_TEMP/tm110-inputs" --out "$RUNNER_TEMP/tm120-hidpi"
           python3 -Bu y700_turnipmetal/v120/module_receipts.py --hosted --hidpi "$RUNNER_TEMP/tm120-hidpi" --out "$RUNNER_TEMP/tm120-hidpi/module-verification.json"
       - name: Rebuild and verify standalone UniToolKit release archive
-        if: github.repository == 'MrCashmere/Y700-macOS' && github.ref == 'refs/heads/main'
+        if: github.repository == 'MrCashmere/Y700-macOS' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/astra/turnipmetal-1.3.0-integration-20270102')
         id: toolkit-bundle
         shell: bash
         run: |
@@ -83,7 +83,7 @@ jobs:
             tail -n 15 "$log"
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always() && github.repository == 'MrCashmere/Y700-macOS' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/astra/turnipmetal-1.2.0-integration-20261231')
+        if: always() && github.repository == 'MrCashmere/Y700-macOS' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/astra/turnipmetal-1.2.0-integration-20261231' || github.ref == 'refs/heads/astra/turnipmetal-1.3.0-integration-20270102')
         with:
           name: tm120-fc-hidpi-evidence
           path: |
@@ -103,7 +103,7 @@ jobs:
           path: ${{ runner.temp }}/tm110-host
           if-no-files-found: warn
   toolkit-windows:
-    if: github.repository == 'MrCashmere/Y700-macOS' && github.ref == 'refs/heads/main'
+    if: github.repository == 'MrCashmere/Y700-macOS' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/astra/turnipmetal-1.3.0-integration-20270102')
     needs: linux-host
     runs-on: windows-2025
     timeout-minutes: 30

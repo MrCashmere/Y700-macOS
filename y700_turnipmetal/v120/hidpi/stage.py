@@ -23,7 +23,9 @@ def stage(base,out):
     # transitive copied headers, internal GOP, board geometry and license files count.
     files=sorted(p for p in base.rglob('*') if p.is_file())
     inventory=hashlib.sha256(b''.join(str(p.relative_to(base)).encode()+b'\0'+hashlib.sha256(p.read_bytes()).digest() for p in files)).hexdigest()
-    if len(files)!=129 or inventory!='ce42dbf2869db473bf7b4520eb3dd2ed99ece2ced1a4181dcf0595e354d616ab':raise ValueError('FC DP subtree or tests differ from isolated baseline')
+    # TM130 updated only DpuFlip.cpp/.h and the vblank race host fixture.
+    # The 129-file contract remains exact; see source_repin_tm130.json.
+    if len(files)!=129 or inventory!='86bcc01d14abe6ea81de42e1e2e6979119664ff1038023b919c4a0ec79edca3f':raise ValueError('FC DP subtree or tests differ from isolated baseline')
     shutil.copytree(base,out)
     shutil.copyfile(HERE/'Preferred.h',out/D/'FcPreferred.h')
     p=out/H; s=p.read_text()

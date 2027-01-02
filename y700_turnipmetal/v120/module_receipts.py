@@ -42,6 +42,7 @@ def verify(p,kind,rev,tree,hosted):
   host_asan(d['asan_options'],hosted)
   must(d['physical_gpu']=='NOT RUN' and d['physical_dp']=='NOT RUN' and d['apple_target_link']=='BLOCKED' and d['capability'].startswith('not advertised'),'HiDPI target status wrong')
   must(len(d['tests'])==11,'HiDPI gate count wrong')
+  must(d.get('transitive_header_mutation')=='REJECTED_BEFORE_OUTPUT','HiDPI whole-tree mutation control missing')
   for name,e in d['tests'].items():must(e['exit']==0 and e['sha256']==sha(p/(name+'.log')),'HiDPI log changed')
   result.update(pixels=15667200,physical_dp='NOT RUN')
  return result

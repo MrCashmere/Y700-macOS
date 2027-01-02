@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.1
 """Offline host verification. Does not provision dependencies or access a device."""
-import argparse,hashlib,json,os,subprocess as sp,sys
+import argparse,hashlib,json,os,shutil,subprocess as sp,sys,tempfile
 from pathlib import Path
 import stage
 HERE=Path(__file__).resolve().parent
@@ -38,6 +38,18 @@ def main():
         for name in ('system101','graphics101','system110','legacy','elden'):args+=['--'+name,inputs/name]
         cmd('base-stage',args+['--out',o/'base'])
         base=o/'base/dp'
+    # The approved digest still refuses changes outside the four anchor files.
+    # Test on a disposable copy, never on the verified production input.
+    altered=Path('drivers/soc/display/Sm8750Dpu/DpuFlip.h')
+    with tempfile.TemporaryDirectory(prefix='tm130-hidpi-inventory-',dir=o) as temp:
+        bad=Path(temp)/'input'; dest=Path(temp)/'output'
+        shutil.copytree(base,bad)
+        (bad/altered).write_bytes((bad/altered).read_bytes()+b'\n')
+        try:stage.stage(bad,dest)
+        except ValueError as exc:
+            if str(exc)!='FC DP subtree or tests differ from isolated baseline' or dest.exists():raise
+        else:raise ValueError('whole-tree DPU inventory mutation was accepted')
+    print('PASS 129-file HiDPI inventory rejects a mutated transitive DPU header before output',flush=True)
     work=o/'dp'; changed=stage.stage(base,work)
     common=ROOT/'y700-macos/drivers'
     g=work/stage.G.parent; d=work/stage.D
@@ -80,7 +92,7 @@ def main():
         (o/'refusal.inc').write_text(src[start:src.index('\n    }',start)+6])
         cmd('build-'+name,[*args,'-DOLD='+str(int(name=='old')),HERE/'retry.cpp','-o',o/name]);cmd('retry-'+name,[o/name])
     if git('rev-parse','HEAD')!=rev or git('status','--porcelain','--untracked-files=all'):raise ValueError('FC source changed during HiDPI gate')
-    receipt={'tested_commit':rev,'tested_tree':tree,'changed':changed,'tests':logs,'linear_pixel_checks':15667200,'physical_gpu':'NOT RUN','physical_dp':'NOT RUN',
+    receipt={'transitive_header_mutation':'REJECTED_BEFORE_OUTPUT','tested_commit':rev,'tested_tree':tree,'changed':changed,'tests':logs,'linear_pixel_checks':15667200,'physical_gpu':'NOT RUN','physical_dp':'NOT RUN',
              'apple_target_link':'BLOCKED','source_hashes':{p.name:stage.sha(p) for p in sorted(HERE.iterdir()) if p.suffix in ('.h','.py','.cpp','.inc')},
              'capability':'not advertised to WindowServer; FC8 presentation backend not qualified','asan_options':env.get('ASAN_OPTIONS','default')}
     (o/'receipt.json').write_text(json.dumps(receipt,sort_keys=True,indent=2)+'\n');print('PASS external DP HiDPI host lane; physical display NOT RUN.')

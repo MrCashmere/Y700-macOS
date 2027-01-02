@@ -18,7 +18,8 @@ ROOT = HERE.parents[2]
 BRANCH = 'refs/heads/astra/turnipmetal-1.1.0-integration-20261230'
 MAIN = 'refs/heads/main'
 BRANCH120 = 'refs/heads/astra/turnipmetal-1.2.0-integration-20261231'
-BRANCHES = {MAIN, BRANCH, BRANCH120}
+BRANCH130 = 'refs/heads/astra/turnipmetal-1.3.0-integration-20270102'
+BRANCHES = {MAIN, BRANCH, BRANCH120, BRANCH130}
 PINS = {
     'system101': 'c19de4b5e850b762a1ce3d471b4d2b8133ddfad8',
     'system110': '7e6ee045c7da64aacc8f24fb7ec8e6a7ea2e34e0',
