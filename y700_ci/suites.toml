@@ -27,6 +27,7 @@ upstream = [
 # Compound checks keep the project's own build and run sequence. No --kernel,
 # --ports or full PowerKit link here: those have additional local prerequisites.
 [groups.gates]
+tm130-controls = "python3 -Bu y700_turnipmetal/v130/legacy_controls.py"
 early-display = "python3 -B y700_ci/test_early_framebuffer.py"
 fc-touch = "python3 -Bu y700_ci/models.py touch-native"
 fc-store = "python3 -Bu y700_ci/models.py ramblock-persist-system"
@@ -115,6 +116,9 @@ aggregate = "python3 -Bu y700_ci/tm100.py aggregate"
 
 # Indirect inputs to compound jobs. Direct script names come from the commands.
 [inputs]
+"gates.tm130-controls" = ["Y700Keyboard/test_geometry.c", "y700_touch_dma/test_double_tap_intent.cpp",
+  "y700_turnipmetal/v120/framestudy/test_provenance.py", "y700_turnipmetal/v130/systems/service_test.py",
+  "y700_turnipmetal/v130/display/test_malformed.py"]
 "tm100.chain" = [
     "y700_turnipmetal/v100/",
     "y700_turnipmetal/v100/test_fc_chain.py", "y700_turnipmetal/v100/test_driver_contract_gate.py",
@@ -272,7 +276,7 @@ aggregate = "python3 -Bu y700_ci/tm100.py aggregate"
     "y700_turnipmetal/ModeBlock.inc", "y700_turnipmetal/test_dp_modes.inc", "y700_dp/live.py",
     "y700_turnipmetal/test_panel_frames.c", "y700-macos/userland/bench/erhai-bench.c",
     "y700_turnipmetal/display.py", "y700_turnipmetal/panel.py", "y700_turnipmetal/DpBank.inc", "y700_turnipmetal/external.py",
-    "y700_turnipmetal/test_panel.cpp", "y700_turnipmetal/test_panel_writes.cpp", "y700_turnipmetal/test_boot_reply.cpp", "y700_turnipmetal/test_windows.cpp",
+    "y700-macos/drivers/soc/display/Sm8750Dpu/tests/dpu_flip_host.cpp", "y700_turnipmetal/test_panel.cpp", "y700_turnipmetal/test_panel_writes.cpp", "y700_turnipmetal/test_boot_reply.cpp", "y700_turnipmetal/test_windows.cpp",
     "y700_turnipmetal/test_readout.cpp", "y700_turnipmetal/test_external.cpp", "y700_turnipmetal/test_dp_stop.py",
     "y700_turnipmetal/test_bands.cpp", "y700_turnipmetal/test_bands.py", "y700_turnipmetal/test_cursor_queue.py",
     "y700_turnipmetal/test_cursor_queue.cpp", "y700_turnipmetal/test_cursor_dirty.py", "y700_turnipmetal/test_cursor_dirty.cpp",

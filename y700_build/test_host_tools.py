@@ -564,11 +564,11 @@ class SourceRoutingTests(unittest.TestCase):
 
     def test_source_help_default(self):
         implicit = self.cli('--help')
-        explicit = self.cli('--tm120', '--help')
+        explicit = self.cli('--tm130', '--help')
         self.assertEqual(implicit.returncode, 0, implicit.stderr)
         self.assertEqual(explicit.returncode, 0, explicit.stderr)
         self.assertEqual(implicit.stdout, explicit.stdout)
-        self.assertIn('main 1.2.0 source-only validation', implicit.stdout)
+        self.assertIn('main 1.3.0 source-only validation', implicit.stdout)
         self.assertIn('--system SYSTEM', implicit.stdout)
         historical = self.cli('--tm100', '--help')
         self.assertEqual(historical.returncode, 0, historical.stderr)
@@ -577,14 +577,14 @@ class SourceRoutingTests(unittest.TestCase):
 
     def test_bare_command_shows_only_source_help(self):
         bare = self.cli()
-        explicit = self.cli('--tm120', '--help')
+        explicit = self.cli('--tm130', '--help')
         self.assertEqual(bare.returncode, 0, bare.stderr)
         self.assertEqual(bare.stdout, explicit.stdout)
         self.assertEqual(bare.stderr, '')
 
     def test_missing_public_source_argument(self):
         implicit = self.cli('stage', '--system')
-        explicit = self.cli('--tm120', 'stage', '--system')
+        explicit = self.cli('--tm130', 'stage', '--system')
         self.assertEqual(implicit.returncode, 2)
         self.assertEqual(explicit.returncode, 2)
         self.assertEqual(implicit.stderr, explicit.stderr)
@@ -597,18 +597,24 @@ class SourceRoutingTests(unittest.TestCase):
         self.assertIn('required: --turnipmetal', legacy.stderr)
 
     def test_source_action_never_dispatches_old_boot_parser(self):
-        for module in ('bluetooth', 'virt', 'gpu', 'hidpi'):
+        for module in ('bluetooth', 'virt', 'hidpi', 'frame-profile'):
             with self.subTest(module=module):
                 implicit = self.cli(module, '--help')
                 explicit = self.cli('--tm120', module, '--help')
                 self.assertEqual(implicit.returncode, 0, implicit.stderr)
                 self.assertEqual(implicit.stdout, explicit.stdout)
-        for args in (('--tm120', '--boot', 'forbidden'), ('stage', '--boot', 'forbidden')):
+        for args in (('--tm120', '--boot', 'forbidden'), ('--tm130', '--boot', 'forbidden'), ('stage', '--boot', 'forbidden')):
             with self.subTest(args=args):
                 r = self.cli(*args)
                 self.assertEqual(r.returncode, 2, r.stderr)
                 self.assertIn('run.py: error:', r.stderr)
                 self.assertNotIn('lab.py: error:', r.stderr)
+
+    def test_old_stage_is_still_explicit(self):
+        old=self.cli('--tm120','--help')
+        self.assertEqual(old.returncode,0,old.stderr)
+        self.assertIn('1.2.0 source-only validation',old.stdout)
+        self.assertNotEqual(old.stdout,self.cli('--help').stdout)
 
     def test_old_host_help_preserved(self):
         explicit = self.cli('--tm03', '--help')

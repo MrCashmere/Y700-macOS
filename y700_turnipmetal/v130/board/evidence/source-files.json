@@ -1,0 +1,766 @@
+{
+  "graphics": {
+    "gpu_abi.h": {
+      "blob": "202709329d6ce7e84836a5d91d5667548b81788f",
+      "sha256": "d07ad8e5a444d82b70c862c5a3922f7650f25e1beb4f794b6fd9b9889b71c872"
+    },
+    "kernel/ArmSmmu4K/ArmSmmu4K.h": {
+      "blob": "8120f8230f79853a56ef4c0855d342b5efdc44fc",
+      "sha256": "69288c3d9fb4ea759bb668e3c6c3bf1aa82058cb6dedff7403a2453a682bc3fa"
+    },
+    "kernel/ArmSmmu4K/ArmSmmu4KContext.c": {
+      "blob": "cc8cd868e31fdf75c45fbe1b0a0f0e86c6f95f72",
+      "sha256": "14f245312cb8e0014e1e81ef742002e600403bc66f86ad19dd933ec61d7d0ce5"
+    },
+    "kernel/ArmSmmu4K/ArmSmmu4KContext.h": {
+      "blob": "ce258090164650f2faa7072edd9a4713ef0580a5",
+      "sha256": "e89e79d361e24d674af0ca14b1ba51965d9e7bc0692244953ef2c5e55ee29105"
+    },
+    "kernel/ArmSmmu4K/ArmSmmu4KPaged.c": {
+      "blob": "e61097edefcc990c9bf339ac61ce462b88fddc40",
+      "sha256": "62401269a1e51f77e91d03d997c7c7b3f0ec5d6c84ff292bc72b4ccd2cbb8362"
+    },
+    "kernel/ArmSmmu4K/ArmSmmu4KPaged.h": {
+      "blob": "a59e942419335c6fec7de754973fa69f77920f47",
+      "sha256": "94540840519c02d86a89da4df43a17bb2821f1af226da8fc5581202b6d6ac318"
+    },
+    "kernel/ArmSmmu4K/ArmSmmu4KProgram.c": {
+      "blob": "d8ec85d4f0c2e82594d60639bc7e0885ab39077d",
+      "sha256": "6f55e047a6ec63203f1865e3e424110b73416e5a211b88d1194b343350501ef8"
+    },
+    "kernel/ArmSmmu4K/ArmSmmu4KProgram.h": {
+      "blob": "1ac04d9dc646246a80557a315d1467a28242e0a4",
+      "sha256": "0b6815aa238f05e92a88689d3ef86ce28dc0596dd5c27aa3cdd5e501c8f26212"
+    },
+    "kernel/ArmSmmu4K/LICENSE": {
+      "blob": "f5c414937b4ed3a6ab74952b5c2f29ad4471f563",
+      "sha256": "7a730b868c1ff986cdfc210a7b140ab4e0a31bf7db1d15db901427973efaa70f"
+    },
+    "kernel/ArmSmmu4K/LICENSE.license": {
+      "blob": "9f2c8a9562c518337d728ce70fdef7c289040881",
+      "sha256": "1601c9f29d3c08059d858b008d5503e937c5d22dd705710a22e503af5ba3d36d"
+    },
+    "kernel/ArmSmmu4K/README.md": {
+      "blob": "ae6352a9bf911f400d664bb1fa7eca172ca1aba9",
+      "sha256": "8d876f3b2490c39ce009cd942043ceec91d6b6a19ebe121e584d6fbe52cec0bd"
+    },
+    "kernel/ArmSmmu4K/README.md.license": {
+      "blob": "9f2c8a9562c518337d728ce70fdef7c289040881",
+      "sha256": "1601c9f29d3c08059d858b008d5503e937c5d22dd705710a22e503af5ba3d36d"
+    },
+    "kernel/GpuDevice.h": {
+      "blob": "9f65dce7453df4bbfa77f66f1371e94d1cf59780",
+      "sha256": "75799ca0a115525b2ac83a30d24e933ba13b670a7b7e4d30c27809e6ed4db2ca"
+    },
+    "kernel/GpuResidency.cpp": {
+      "blob": "683b5d32af10301ea8b223bc60adff47a6b81a76",
+      "sha256": "1699eef216c81183a23522a9080439fe411fbf6ed53752f549fc5c3895dca599"
+    },
+    "tests/kernel/GpuHost.h": {
+      "blob": "d1a9f39030c0237cd625c8075b1b0dfdfa20864f",
+      "sha256": "b4eb34185475a38ab260e7ee9cd1d003a66fbf9b00f7ef520f26f37345cdf2bf"
+    },
+    "tests/kernel/GpuModel.h": {
+      "blob": "f34602564478d8e9225a8821da4017d50a64fda5",
+      "sha256": "4c388928bb19d484fcc5a34606abceb49dec883cd73bcabf54f7f2bdebb3de5c"
+    },
+    "tests/kernel/GpuRig.h": {
+      "blob": "d67e124f340e5456d7b923a3df9dd133435831f8",
+      "sha256": "8bc43eb45c5a22d4e9a591a88dafdab2acf2a8cec7408f3eab788dd7b6fe9735"
+    },
+    "tests/kernel/HostSched.cpp": {
+      "blob": "7894730264b8dea0c061f773fba32e20b8f58e7a",
+      "sha256": "ccd7b8ee78ed47653d0e7b958e70a609bd441c56eba325e7137c4d47a8e6ceaa"
+    },
+    "tests/kernel/HostSched.h": {
+      "blob": "982257a75a87f41fe87232857f68f1fbf4402e47",
+      "sha256": "cd5d7d6c109f25c5325fbc419d5c4a72b8f605d70805f3bbae42e9ccde78624f"
+    },
+    "tests/kernel/IOSurfaceModel.h": {
+      "blob": "51a89c75d61c849ffcb0a6c640513c1d8c473aaa",
+      "sha256": "781ff276c454992b06c542063f6df02b163d4e6b504b8b52b80606e4bb88ef32"
+    },
+    "tests/kernel/fake/GpuMachine.h": {
+      "blob": "01919c55ec4e75c7b0a947692c255e57cd59091f",
+      "sha256": "a36abd48bd50eba3521eef373ca4f9fc4b267dd0e642d6a04e1390398889ef37"
+    },
+    "tests/kernel/gpu-device.cpp": {
+      "blob": "dce1fbe4a80a32ddf3e0b56c8e9ca64cdf439692",
+      "sha256": "95744880b1fe8728c5926e4d5da33fa74423a130b123775079e51fdb79a47371"
+    },
+    "tests/kernel/paged-boundaries.c": {
+      "blob": "a200673d3880c5860eb47c899dd4bf4fdf356592",
+      "sha256": "a75affe4a6dce8b8907d27b2b1acf8d719b669833357f0e7b6b5cbe4079f3698"
+    },
+    "tests/kernel/sparse-memory.cpp": {
+      "blob": "43f99dcc1fb554016845a5974f6fe8cedad96ffe",
+      "sha256": "c32e76dda14e0a18b165b3bc67555a737872cf50259c1b3b4fd84a7036ef3072"
+    }
+  },
+  "system": {
+    "drivers/common/include/AppleARMIODevice.h": {
+      "blob": "587b99f1a9f28ffb051ecabc4db978ac7325e082",
+      "sha256": "6e26d10fa30167a25a067122ef05903337bfd2993cf55f48ca5fcc8030a6944e"
+    },
+    "drivers/common/include/BootArg.h": {
+      "blob": "59cac49000a41a5c351e5e251cdf78a766d4dc28",
+      "sha256": "82dd0d8716fa7dcc0b02d1b9a8e85a6baaf9013deaf788338df68fb0aa6c1b6b"
+    },
+    "drivers/common/include/ErhaiBacklightClient.h": {
+      "blob": "3209c3f2e335af9e7dc40c91166d9dd97e0422c1",
+      "sha256": "e34d7cdcf7dd83640899869c04ffb5e1340c537f126643c2e44e3c73f34cbad0"
+    },
+    "drivers/common/include/Sm8750AdspContract.h": {
+      "blob": "ce4f8554840ac2da61ed982223af59e477e83185",
+      "sha256": "2485cfe1adc82f36fc21b8003e2c6a9294164d01b89dd64338210741aeb94bdc"
+    },
+    "drivers/common/include/Sm8750BacklightProperties.h": {
+      "blob": "cfb62a75d088aa745b475b2b110e752f731eb7e2",
+      "sha256": "adaa9057a79f06021cdd11f30643a63793884e9093fc0e68ca5f21281b9cfc66"
+    },
+    "drivers/common/include/Sm8750Bandwidth.h": {
+      "blob": "ad6525bb5e5c905061619e1073ce88477b386235",
+      "sha256": "cb275aa93be0ee13d226fc241d85cb4d0af09ddfacf5480c623fd67b08ab3d5c"
+    },
+    "drivers/common/include/Sm8750BitI2c.h": {
+      "blob": "5d3c21c437933a773066aa3e4f0a8f185205e8b1",
+      "sha256": "11bb1bdb286324384fb3cdf8584d93f4ceb24fb6c3f34e5066990b4f8efc975b"
+    },
+    "drivers/common/include/Sm8750BoardServices.h": {
+      "blob": "d7a8766bc70a9621f6eb38568fa417067894aba7",
+      "sha256": "3a9b3768413cea40339145430a42e8ed2dc2c389c3a8956ce09843f2848a031f"
+    },
+    "drivers/common/include/Sm8750CpuQos.h": {
+      "blob": "d700cec3f709a0f5adb53d207f7c99518a3786d8",
+      "sha256": "53e906e6533b3403c3c9c20228cf9827d5bd290535056bfe72b8826282e3bf70"
+    },
+    "drivers/common/include/Sm8750DisplayFollow.h": {
+      "blob": "51f43c9bd8c135b0d4dba40db9eeab52199d13e3",
+      "sha256": "279f7c80965859803b0d1469e2a6b59055f3fcdd158e1d3b116bb22c2e559e31"
+    },
+    "drivers/common/include/Sm8750DpClient.h": {
+      "blob": "b4e524841e9ef3f5fb4060457873886782d316c2",
+      "sha256": "1c6489dc44d60adf2251ab52db081dce529e8a7335f778c28f6045efc8208a6b"
+    },
+    "drivers/common/include/Sm8750DpuOutput.h": {
+      "blob": "feb9c6a3f5f1e399077999982376b429ad65a4f1",
+      "sha256": "7628eaf69d2fa90043c480aa3df083fbffb9f7de3797f43ce6ed834cd97970e8"
+    },
+    "drivers/common/include/Sm8750DpuSteady.h": {
+      "blob": "d5a1178380db4c9d121dcf7102f91f11c2237ae8",
+      "sha256": "74d63496d325fc19bddf67a5a85f46c1bcafe0c466cd48985ee98d8177da61a7"
+    },
+    "drivers/common/include/Sm8750GpuScale.h": {
+      "blob": "9dc09ed3f7a2551f0a266e75d2f8525e1d654ee6",
+      "sha256": "a32e972209f581d4ba8a22f4cd1b6538a5ef584e5b3a2a473741ee950c47081b"
+    },
+    "drivers/common/include/Sm8750MmVotes.h": {
+      "blob": "57c802df04df9f075d0555c5d644e0e99076c6d1",
+      "sha256": "e6b7a8e483163ad8ae2ce04d15d4d3327dff4081b200f4093fe403e0f009ffce"
+    },
+    "drivers/common/include/Sm8750PowerContract.h": {
+      "blob": "cf59800ce2b69311e2a98325391998d8df5da9a7",
+      "sha256": "a060ce85240bbcf7014a460f9b303c7bcd4f3d02c46a34acf7fea7c97eed0565"
+    },
+    "drivers/common/include/Sm8750ScmLock.h": {
+      "blob": "d05b416582108dae83274408b9c6c1ac97156cf0",
+      "sha256": "4b614b180f9979b758d53e589a978af827b85aef52ef359f5d467d2678cb51b8"
+    },
+    "drivers/common/include/Sm8750SensorsContract.h": {
+      "blob": "caba3a52a26b3a92ee5d208e6b721faba62bc7cd",
+      "sha256": "1422ad74393173b368d689d30664f8efb9088244b128c4d3f428d9a71742592f"
+    },
+    "drivers/common/include/Sm8750SmmuStream.h": {
+      "blob": "0f936dd24949eb10222d3a3161a189379b07a252",
+      "sha256": "225e9bc6ceadb2fc8f7348f4f5f1aebc75fc966f23a068a3122943c715e537ea"
+    },
+    "drivers/common/include/Sm8750Spmi.h": {
+      "blob": "cac791f6174433086ffe58913817a5b306ff2380",
+      "sha256": "b2f4517f26f1d03c301c7c6f98eaae4bea0fe3f38da786afae6cddfbf189f843"
+    },
+    "drivers/common/include/Sm8750SpmiObserver.h": {
+      "blob": "979ef57ad12ec2ebfd835d1a930bc2c5b85084db",
+      "sha256": "c626dfbcf18ce3ad1236682a1455335de8455213b1b799177f4f99f754c191ab"
+    },
+    "drivers/common/include/Sm8750TlmmConfig.h": {
+      "blob": "374d5b687ed9ff5bdcfdff25c01858065745c736",
+      "sha256": "6e28b348911ed4c7fa82d82a6219cfaae7d2c32e9317d414db4b0542da7519b4"
+    },
+    "drivers/common/include/Sm8750UsbcContract.h": {
+      "blob": "be6dbde8996b9f6eaa325a73cd3569737b7ce87f",
+      "sha256": "781c095567fe7a39a738f5e7bf63b9217626ce71f4cc0ef6d70c18dcb753868c"
+    },
+    "drivers/common/include/Sm8750UsbcPort.h": {
+      "blob": "48925ecc8a49a7f670c74202710d596185b1eafe",
+      "sha256": "d1a672791a5b5d4c07a97a0495cac812082a6ade66a6e7b438e2e9a94434684d"
+    },
+    "drivers/common/include/Sm8750Usbss.h": {
+      "blob": "92c0cd76b76459e21f739bf15552643e3590fd84",
+      "sha256": "225155a3809b85a29405d8fb87bb5fb7ac71285e00480d27b7c407ef36f0610f"
+    },
+    "drivers/common/include/Sm8750WcnRails.h": {
+      "blob": "24db955d8b13029e29ef0ad8d090ecfc0701bf07",
+      "sha256": "376670e30f7cf5c49497b6ba0587c42621cd6b463babf0a6c62e03a3ce9db35b"
+    },
+    "drivers/common/include/TouchRotation.h": {
+      "blob": "edd245e7004164dea392ee07d5754a59173a70b3",
+      "sha256": "37400ebff4ccb8f37f5d7c97147806c69e628ab78a4af3841d9d9d43cee432b3"
+    },
+    "drivers/common/include/tests/display_follow_fixture.h": {
+      "blob": "501a99150cf6e3c992b5cd8ffeeb34428004c59e",
+      "sha256": "5d8adffd8f6c84e25a7c619e169b3aa6eb060dd2f41232a18d1c9e63efd54b30"
+    },
+    "drivers/common/include/tests/display_follow_host.cpp": {
+      "blob": "89cafd87dc77ab5dc494b5f4b1a41beb5177a757",
+      "sha256": "6b9f1fd3756a9b8fe756e79462e4ecf8e794a74c63b049a7d28435c529f95f47"
+    },
+    "drivers/common/include/tests/mm_votes_host.cpp": {
+      "blob": "f53f9eafc207b324fa606c6606dac3706dffe281",
+      "sha256": "846fef8b981e13a4a2a9946bd75b45ad128cc54638af1532c58bc9ebf94904ca"
+    },
+    "drivers/common/include/tests/run.sh": {
+      "blob": "fe9019d97ea62170b4e7cb33d07dab3c3a75df2a",
+      "sha256": "a0968125cd18e646bee3edf977169d5d929cb6e58fe921d20b2cdf6f58c30346"
+    },
+    "drivers/common/include/tests/run.sh.license": {
+      "blob": "8bb64badb166d3e41909002604750e0014b5d99d",
+      "sha256": "835a557ec2276fd161551c711b1fa1d13426da42834a37e107c32921bbc1f2e1"
+    },
+    "drivers/common/include/tests/scm_lock_host.cpp": {
+      "blob": "c28ec70be87af55b1e89468f470d8b55018a0e75",
+      "sha256": "28623f341772aae6bdb1c49e854a49a07f86461006e1b24c24f986668e10b281"
+    },
+    "drivers/common/include/tests/spmi_lock_host.cpp": {
+      "blob": "60ddc893b098847e902dc1bccee2283f973f8cc0",
+      "sha256": "5ecfc4d543e237e4ccbdf80b2f6086f9d6cb4d4a4511f7868e187ca30f10f9c8"
+    },
+    "drivers/common/include/tests/wcn_rails_host.cpp": {
+      "blob": "ec003becf29fc29bd146febe176e93a12c5ad752",
+      "sha256": "8afd7ed95049c21fb95d0cac4e0f9187fbf90207ec376121547b7f877c9c37d1"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/.gitignore": {
+      "blob": "3eff796f209d1a71a5c6d1a5704643eccbdac277",
+      "sha256": "8b25ddaabf39b65aa360c19cb6c4084210a0c3584492b1389b9952d2f3f9d706"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/.gitignore.license": {
+      "blob": "9f2c8a9562c518337d728ce70fdef7c289040881",
+      "sha256": "1601c9f29d3c08059d858b008d5503e937c5d22dd705710a22e503af5ba3d36d"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Clock.h": {
+      "blob": "b2334feb5fb112611a906565ee8d635c9ac39c7d",
+      "sha256": "8e3add0091ea448890c42bbbba310e9a7b0e1e782b5868b203fa5f4500155694"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Cp.cpp": {
+      "blob": "6e749e9f8a0d653630d7c6901c2ba9c84396cdcb",
+      "sha256": "650ba10698b7eb90d92b8e19fd8607b91ea9fc65bd6a86904abeb5a922f4e1c3"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Cp.h": {
+      "blob": "2d4837b8c465aa4e6d061d0d48c73496b8fa6c18",
+      "sha256": "b03c88b5dfa1d34f095598eb8896a21e030bdbf470d3f5df1931ae8f1e3843df"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830CxGate.h": {
+      "blob": "0863d531ef53f9d05d89c173026809168094942b",
+      "sha256": "df3b02d08990c4889534f92a36503df2b2403f8f440c07ca4cf844fe4b77afc7"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Dcvs.cpp": {
+      "blob": "55afd86a2413573df5cdae952be5eb745809a738",
+      "sha256": "31bada558a10b6d80d12fa19741cfcf1a373c9bcc40f5d669b8f84706980f691"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Dcvs.h": {
+      "blob": "05e3c2d7a477ef851e646ecaf12be1c20009d592",
+      "sha256": "ec73ce1d3cbf9fff0597fff3fcf42bea5c395fb4ab4e728d2d3372638be92866"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Fence.cpp": {
+      "blob": "ca447a98590cef2f22bdb21b43cb68f96a817ed5",
+      "sha256": "b4624a7206420ce8293d389dbfd94bb4a782a3d7903fac04f23a0fb8bfa1000c"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Fence.h": {
+      "blob": "00491b2754bd84c1ae47a169aa7a5f8cce63485b",
+      "sha256": "977eff907b852d47c4567fc3e48daf3f5abe76979a43d3a7084bb4bf5bbbe1b2"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Gmu.cpp": {
+      "blob": "6620950ad266cb94e8ad8c9a94e7ef6db5d51df4",
+      "sha256": "127336b4920fa46044ec39344a282f1c60e9a976e7b24c957744ce92c812c22c"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Gmu.h": {
+      "blob": "6f42b8c7f2baab936d397a66f2bdc2cd04f40705",
+      "sha256": "df240b7c7d1841d0959685cf63a9ef6bee837631396aa00d5dd3b60c41206c8e"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830GmuFirmware.cpp": {
+      "blob": "10249389b8bc9322d45f569c934a79a0c688e83c",
+      "sha256": "4fe41d7ccc63787467338232fc84fd2d68b67aa75a38a1a2e02d877545a72cef"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830GmuFirmware.h": {
+      "blob": "173e833b45b12f4856dd83cdf86fc13cff350506",
+      "sha256": "4d1b4e67f8ad9bea8a7f6102d3dc9e8c94c7cbb932e2fc17548513604b00a1f3"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Governor.h": {
+      "blob": "8271226191ea144b30fe7de92523fd70aff74d15",
+      "sha256": "229ed0f3287df084b193563e28d64e2858b42bbff24fb7e5d9de90c02b8e3e5a"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Hfi.cpp": {
+      "blob": "036dc45dddd222881981d667ac10b88097b972cd",
+      "sha256": "dc7e08bf004010889c502483ddd4365db067f66b8373fe4ff57cbd6d1cadc569"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Hfi.h": {
+      "blob": "2f2e9fde3f01d4e2e7183d7d38d475ff5efdac02",
+      "sha256": "8f42f1264bba89df820314a90282610e6c1a433ab46b1ecadfcca2dbc487a2d7"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830HwInit.h": {
+      "blob": "714e79768bbc615f9f2a7d1886d88e25cd116da7",
+      "sha256": "7fcb9ca9565c7cf1a5d8317a3e1a9478f66a5e7a0795b34b887642f65e3a5035"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Idle.h": {
+      "blob": "4ca78dcd55ce6a1c27ae47219f904f9166719647",
+      "sha256": "908770517a363e5cc43c9276ea002a518f200d46dc4b8c4c1ea5bb4256a6490e"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Irq.cpp": {
+      "blob": "38bb9d423b57b1ae29e595d8de60265bc75a7c03",
+      "sha256": "4c3a41362be5be4502fa805b0901cc506f524113646a36befe945907cd1c4df2"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Irq.h": {
+      "blob": "14edc56cb5429ecba4bada222c86c76cadb2f9d5",
+      "sha256": "2497e3a5252fdc9b581a068e77a98e6fa0f9e9e273f175e2b107c7ee4452e820"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830PowerState.cpp": {
+      "blob": "9440316f6a9a450ecb0734f55d23db2ebad54e55",
+      "sha256": "6a2ab71e88a6f40af4d44a9747ad65acfaea210a9afd1d5e527fc8505a718a43"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830PowerState.h": {
+      "blob": "c94bf7c4e339348e7ac0acc06c5783bd0f0250b7",
+      "sha256": "a7e0af819f53646d445c7239e84486723955a7a48a3d09e76d03ad6c896fa992"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Recovery.cpp": {
+      "blob": "92d6be784cafa233832f3dbdfd24999b44e68755",
+      "sha256": "e4b08365716f9ab7f34c52f8e6ed72c2134eec70c01be38f3631a712d6daeab9"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Recovery.h": {
+      "blob": "d23b6855a197cd56d9e0e913528a1876df4b4179",
+      "sha256": "fac40f8a034b5ab9051d2438db52fa471cbaff36ec125f437781c27d608a4dd3"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Regs.h": {
+      "blob": "dec9cc82eace8c19973c6b2345ed80757cff2589",
+      "sha256": "7bd35475754785da61a556da0c87a76809fd575d7dc0d2fa81aa97cf1795358e"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Rings.cpp": {
+      "blob": "8a410daa81ff377d5c007e23ce750eb1fd1bb8be",
+      "sha256": "db5bc9ca5f2f39026978077599786d718c56b2e753a56c0f1bc6fa59cdd366b0"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Rings.h": {
+      "blob": "57dea66e81b585217ebe84f1ffb03affcdf2cf4b",
+      "sha256": "cf693ec06ac92a79b6c08a3914b8717d3613aa2767b3f1e5dc0e60648b01e987"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830RsccSnap.h": {
+      "blob": "0b9cc72107cf53e65e2b864f8ddf6fb51c01b488",
+      "sha256": "b132ff57cbdc161bcf321d0b930005c80810e7aabfaa7c0857b93bd11d03087b"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830SelfTest.cpp": {
+      "blob": "b3ab523488c2d656f5a2d7bad0f774564b793424",
+      "sha256": "94178600719c435ebbdd4ea1d66cb574ca5ef8dc14fb3330e7d0b63d2b0dfe4c"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830SelfTest.h": {
+      "blob": "16b341923daa6c12bfe5a833641b29be8a5b9297",
+      "sha256": "58a47205ac93d5bcedfd1da20b0d68a1d93d08d57b78e81cd48756b33c03a6f9"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Smmu.cpp": {
+      "blob": "ae0ee4bd16a5dfe877c532d00e2b66901e5fa361",
+      "sha256": "5c83430ef4e1e8c5ce2884bfca0eb7d0eab10c08ee9781fceb5e5c742d524728"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Smmu.h": {
+      "blob": "145da57609373071d822bdf26adc2d5b11a8fd30",
+      "sha256": "a8e734f8130bdf18722fb1d8e49652c02c2bec0122f1910e9e85e14ce109b970"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Suspend.h": {
+      "blob": "e860ce10021f2bf93a82e0053b1a319b68100b1e",
+      "sha256": "453812a547eca0d768351363a30050d347be1664da6c028332b718b1c232a9a6"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Votes.cpp": {
+      "blob": "e68910519feeb8addcf6c22246a9a2a162cbbaf7",
+      "sha256": "563dbec6a61b212c4d86119ac1d2a28795f5eb18c6f0ede60fd3282ab2bef186"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Votes.h": {
+      "blob": "97fefdc8f867c7f38d5c7d34e6db2926e1e273e9",
+      "sha256": "763bd0bf1fa1cbb37a77c1112295104e3f777f5fbe93bbaff0c4560d7ee9809e"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Zap.cpp": {
+      "blob": "367e65c9d931ba073ee3caa4ec60278cf81b1c65",
+      "sha256": "5c5de9238e5a3c19c1e1b8a304cd67cc184a637d02f004eeb7d525bb79c26328"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/A830Zap.h": {
+      "blob": "f0999625dfeeb6f1b287910b6a7e441f0188e0b3",
+      "sha256": "8e72479e0dfb79c3d70a9a9a44946ac4290670617ffb6c939480e73719a83884"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/Adreno830Board.h": {
+      "blob": "812ff90d83b5cfb1948557ce4a7f4fdd3b6a449c",
+      "sha256": "d218f634f68a30cecaf3912ae90b1952ca66487e6630ca39ab1874a31b475f26"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/Adreno830Device.h": {
+      "blob": "9e5d99df6f06cca5fb63df81e99f9da20e63e41c",
+      "sha256": "e3991ed45914b5585d4b27ca74ae73660e7cd8501cfc7762c6d07d892aacfefd"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/Adreno830Mirror.h": {
+      "blob": "8cfd50763e2ca5d96a3b98f257aab91fc537e909",
+      "sha256": "f6485989401991d2c79bd9ba66fe3684b9596eb6371feb90b88fab6317eabb34"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/Adreno830Scale.h": {
+      "blob": "4cd4e9151ad98a015c025c0466f11340f4c145e3",
+      "sha256": "5eadb63cf67ffdb477b7e301f6de197a061b802c15b4fbb365abe0b31164ad41"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/Adreno830Start.cpp": {
+      "blob": "320d9dc4ecbc3474ca55c83ac23e59e9d25d32ea",
+      "sha256": "cb49a982932a5980347e23dc8681fc6b50b1d57d51502b6215b47fc5e3b14366"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/Adreno830Start.h": {
+      "blob": "27f11bd7c10e4a9b48bf362fb9fd7ea3d1058239",
+      "sha256": "7be51dea3b6ff8671b7ae901c37c3ec4f28eccccd8a264b99d0a9b9a9aa50e91"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/Adreno830Status.cpp": {
+      "blob": "c43958a9dfc30f0fdecf08ea7162ab187fd482ae",
+      "sha256": "550c2c138bd5aac039444df6bfa43e185b059a34513beb21b09b401fa99ea306"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/Adreno830Status.h": {
+      "blob": "c93f26fd4b93a61354692753b0f7d1a02cb41882",
+      "sha256": "e73c5cecadd48c2e3b7e5f6d2560fa233894b6864777989c46ccf5b946b16167"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/LICENSE": {
+      "blob": "8803ca3258ca670bd45c3ee0d411aa8297932a73",
+      "sha256": "16fbc0170994a48f60938d9f0d992d3bad113383cf90882f75c206e079c2a2dc"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/LICENSE.license": {
+      "blob": "9f2c8a9562c518337d728ce70fdef7c289040881",
+      "sha256": "1601c9f29d3c08059d858b008d5503e937c5d22dd705710a22e503af5ba3d36d"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/NativeAdrenoFirmware.cpp": {
+      "blob": "024ae708780d3a8520838691203a2ae1e0e4fb19",
+      "sha256": "9c6018abfb9862b3ac6fe55f20255748fafbdfe8415b6f0c061d19c16e3bad82"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/NativeAdrenoFirmware.h": {
+      "blob": "f57e4997822a789fe6fa7e03a9d468236338ecfb",
+      "sha256": "d46be2d9658a8c9e448a578c35c709bcf1a8eff2a1c7ded479c8ba0fa41da871"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/NativeAdrenoFirmwareDefaults.cpp": {
+      "blob": "5f33c47afdc3264759b25bde67714463373f5636",
+      "sha256": "651439f6eba9e5d5011195498a7a5faad7ae945226b5f92529e2166f72e17a86"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/NativeAdrenoGmuContext.cpp": {
+      "blob": "e5ad2eb539a0f072d533787887790c3104c5c341",
+      "sha256": "b6f8f78918fb6b88786d7c50708343b1509eecfa93007b8b9657229085e81359"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/NativeAdrenoGmuContext.h": {
+      "blob": "72a1f8c97945303709544e9dc522f981157fa3af",
+      "sha256": "6464c5e2bcb32a22f0fd813cc4e5d43ee7b5b8be8fefebc2d977ecdf8efde868"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/NativeAdrenoGmuMemory.cpp": {
+      "blob": "e2b2a476a51ff773174d51f88e419c7e946771b5",
+      "sha256": "41979f6f1ffd483083d8d15234bddc71308ca913a0ff7d8c9184e40762617c3b"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/NativeAdrenoGmuMemory.h": {
+      "blob": "df268f2dc7a637c904cbccbee7bc7956c378361c",
+      "sha256": "a46cc3ff85720f48549760d4d6a269f8564a4f16437463581707f14e0f937e49"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/NativeAdrenoGpuContext.cpp": {
+      "blob": "3d3de82802c216fe8e319bdcb36cd39f0606c081",
+      "sha256": "520c529fee73abd39e24fc5d2e8d466ca3cc45e3a1e9736bc6b5ed6a2a0d41d8"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/NativeAdrenoGpuContext.h": {
+      "blob": "99ba8eb7024d146e0713a8bc09e2356e5c81a226",
+      "sha256": "0a72d820d733457b506e48c9c51bf54e32b519c4bee24acad27e697c37fa6e77"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/NativeAdrenoPciIdentity.h": {
+      "blob": "691c7b71929059e64821c40f8b2c37aadb218650",
+      "sha256": "3a1345b377198b7666c481eb366e4ceb1415a49c630e6d3348711c8b04054cd8"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/NativeAdrenoPwrup.cpp": {
+      "blob": "e8ef591299c98daab45423f9d7fd27378d2df996",
+      "sha256": "01530adba47bc21e8a07a8683fcf0048cd3674cc6713ed51ff927384e2c569d5"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/NativeAdrenoPwrup.h": {
+      "blob": "47e00b989b6875a58a68aeef60e11aead5d601c7",
+      "sha256": "eb9b737309796d9d8d405f01ef66ad6e19caa317b06e60f390c6a5a6606d8e29"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/NativeAdrenoRing.cpp": {
+      "blob": "c6fa8e4101a1a892814f23b340eb651ebfc0853e",
+      "sha256": "e27199187393ac9f6580e94b4fc01d0a0dc3296a86294c0a3d72246bb344292d"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/NativeAdrenoRing.h": {
+      "blob": "bc3c05f29dff612c7883a0de162e02c3045b5808",
+      "sha256": "8e96ce94728e8eff71651afeaf26392693bbcc58ca95de8e12c4522725efbc13"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/NativeAdrenoSha256.cpp": {
+      "blob": "ecef8ad3fc4ca94a3665792da897ead0c29cac08",
+      "sha256": "ee624a483a075b8ca44f1dff2efd66acee38c5ccd784192c23614cdb6605db1f"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/NativeAdrenoSha256.h": {
+      "blob": "fab08e81c445d24deb9615e6cc2421fa2b8645a2",
+      "sha256": "4c4f1a23f146c1370615ee52912b9bb0c2a3b919ccf14e07314460ffcdb34a74"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/NativeAdrenoSmmuContext.cpp": {
+      "blob": "72a51f87a5f39cfae9eb60b3642b26977a33ed16",
+      "sha256": "6c0cd32c0cd18d3eba559af5ef8aaf2e8f16164410f473a2251bd57a638540ff"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/NativeAdrenoSmmuContext.h": {
+      "blob": "18d936c508c3790ba0f26bd0f306298eb7356c55",
+      "sha256": "40daa86066d048e2fe069590df7cb66eb6ff9b0ba15ed4b48181f9a8e62044b0"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/README.md": {
+      "blob": "856f667cb71f04d9eeba77e0aebf4ec36482fedf",
+      "sha256": "cba4ded032bb29f77d9d10f16a7f91b81cfc595f1bf7702e0c57104d6adeb672"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/README.md.license": {
+      "blob": "9f2c8a9562c518337d728ce70fdef7c289040881",
+      "sha256": "1601c9f29d3c08059d858b008d5503e937c5d22dd705710a22e503af5ba3d36d"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/platform/sm8750/Sm8750AossQmp.c": {
+      "blob": "789614107f5254a1bf8dcd8c2189f9ab038a90f2",
+      "sha256": "2cc5031ae6dba645ebbda33ef1f49d419c610ffecd5b60290a2332b157f8f288"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/platform/sm8750/Sm8750AossQmp.h": {
+      "blob": "00c23f694eb6946d8eab7f0ba854c1fc22a63431",
+      "sha256": "dbfd1d619e97ced90d9266915f65c657692fa153741a888467d853a6ec976591"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/platform/sm8750/Sm8750BandwidthVotes.cpp": {
+      "blob": "7a0b248b13b23f607925c2e28be4b02e1a672577",
+      "sha256": "a57f8bce5b64eb983cc991c31cff1bfacd405fec787152e6ebf136de98598ce0"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/platform/sm8750/Sm8750BandwidthVotes.h": {
+      "blob": "10aeda8b9ded070f20f6ccdf8faff310d69ce6a4",
+      "sha256": "f3798296ea05810c2610ed2ad5cebb0841c652d4ece072697d062ae576b573cc"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/platform/sm8750/Sm8750GpuLevels.h": {
+      "blob": "a25633d05a43ebfee9c3f85a51cf242fe824469b",
+      "sha256": "7d6fe65803bc96a76bb3630077badea2c1d84ae7430c4e2dd941e16906bb3dba"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/platform/sm8750/Sm8750GpuPower.c": {
+      "blob": "0e23e5efcef608b9bbeaca8d77c69f7a8d50189c",
+      "sha256": "85c4a81fdd424da1d172e29cf24575209252fd56ef21343408fd85a54b40757e"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/platform/sm8750/Sm8750GpuPower.h": {
+      "blob": "4b7799bc6ace494c7caaa169e7211a5151d93f5c",
+      "sha256": "347f09cce97deff415b01ee81c0a01411d5ee9085c95281084e95064cb29f693"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/platform/sm8750/Sm8750Rpmh.c": {
+      "blob": "427614e8722329a812fb5cf33ea35d30287a54f3",
+      "sha256": "b104f485502292de40d4f40f378d3d957a644a1b42236af2f225dffb8339cd39"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/platform/sm8750/Sm8750Rpmh.h": {
+      "blob": "10c14d532c80888e569d4f318219d4f64e48ddcc",
+      "sha256": "0e40668cde2429c0d66f46cfceb6fd3abf35362ac82e9b188cc7ad5b9c133574"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/platform/sm8750/Sm8750SocInfo.c": {
+      "blob": "756a99b3bd069964c8853e1bfbe9aaa839200236",
+      "sha256": "90eaebbfeb4edabcd03b47e9c8599f243f8a26396c685765eff252b7818ae68c"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/platform/sm8750/Sm8750SocInfo.h": {
+      "blob": "348308213b3c77ecf70594908c7394a6a1cc11f0",
+      "sha256": "7efc338af0d146c75a41c055f09884c4d70a9731247705082179c56683fa3a90"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/platform/sm8750/Sm8750Tsens.c": {
+      "blob": "775d98733dba6721b4310d05627c13ada9e39bd0",
+      "sha256": "a395406398360589e88e467a1279a4ed490d2f57d477b20c6c8aa818e57c35b0"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/platform/sm8750/Sm8750Tsens.h": {
+      "blob": "22ad73de1c1dff2e63ff4eccf88cd25730234235",
+      "sha256": "cee1e4a99c4fd8be6692c87b40af6c63ddf6a38e7c0ba33d4f7d814d78f1c743"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/scripts/derive-a830-hwinit.py": {
+      "blob": "2dd9588bd0a071b08a979f95a6ee5b35f569baf7",
+      "sha256": "440426abce5549179e6d43d7b3a94bdfda9f215072ba991a1d2099464586bf7d"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/scripts/gen-sm8750-gpu-levels.py": {
+      "blob": "6ee13957b08548d2625a885c8db494d1f8ec4afd",
+      "sha256": "a53aa91eccb1cd13158fa6a8575060119dc757402ea9ef7302627f6debf1f141"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/tests/A830FakeGpu.h": {
+      "blob": "fe92febf2e071a5e9763cbb1f2de3f9ccf481371",
+      "sha256": "b1f791406dd73417ee2667b53e489a4da4adf03a4c5866ed59b3d3c60f6cb1e0"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/tests/A830PowerFakes.h": {
+      "blob": "4fcbad1e6ebf7a9c4070184b5e959b794b7066f0",
+      "sha256": "e528246c8bfc52463d25fa0f0d3a01aef058b44d5e15b3281ed4ec4fbb64d84f"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/tests/A830SmmuModel.h": {
+      "blob": "6eb50a9c159f8e7b098cf4c6ea1497112f3d3dee",
+      "sha256": "c6dadb38e230bb3d6e6ae3833696710c1e00e57a3476d0f5a582073b12f5e8d8"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/tests/Adreno830HostClock.h": {
+      "blob": "3a5f7886dc576224553749db521b78642a411bc6",
+      "sha256": "7ab36f90a8c3974ec2b8ecd812bd949619f0fe97c07056019b1c13047aa77a91"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/tests/GpuMachine.h": {
+      "blob": "17f608cb04640b2c288191902ec60bba8ccdd5b2",
+      "sha256": "02466337ea8e5a5a12d148bef30bd9401a7ab9a53c93ecb0d0d3fc8cc8fd3fa0"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/tests/XnuMemoryFixture.h": {
+      "blob": "ff30ddb31fa2527c9aad710ceaaab533389cf29b",
+      "sha256": "62b98a1d437dc261ad037c9040a3490e303656cd5ce5ab2d85c70f04c1538a2e"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/tests/mutate_sm8750_power.py": {
+      "blob": "9fc78963c5d8e6abd726a31a66ca8ca4bcd515e3",
+      "sha256": "d4ce4ce75e74758ca6a5792959819a9719e1c0be0dc423e7dad6b9bda37a134f"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/tests/run-host-tests.py": {
+      "blob": "94b21c1b3f50d27b9b85b67203943d6ed8124be2",
+      "sha256": "f99b25a9de0f36172c94dd5b0e3cb02c859b78c1b3c2c411542f076984dcf194"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/tests/test_a830cp.cpp": {
+      "blob": "e269de1ff106dd52db5bf4aedc4301eba715d800",
+      "sha256": "94465878234e98c4cd608a6a395794fc0e918863b42472834bfddeeeb7cd9c14"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/tests/test_a830cxgate.cpp": {
+      "blob": "199b3342fa5006ab572b94c1c2742dbb03d3e907",
+      "sha256": "322a12efb00fcd80d55ff1598e926b485476a2399999f16945968efd0109c1a1"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/tests/test_a830gmu.cpp": {
+      "blob": "1c6f4054bca6530c7499a3fadedfc7ecf135e2fd",
+      "sha256": "1817096cd4a38ccf7fd77ff6622885a4ad0873854a3e73ce069fbc3813d3fbad"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/tests/test_a830gmufw.cpp": {
+      "blob": "3c5877405744e6806aaeea699a2b019481d004e8",
+      "sha256": "c216225c0a63edba687f9f14e03937c9b5a5117aa404a0620c43d420125c7993"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/tests/test_a830hfi.cpp": {
+      "blob": "3ee00492e0d0fedc2706f131c0d271ee55750cba",
+      "sha256": "8f837354ef9e32e91988eac88d543505bdb279eec56ee8123b815bf2848ec3fb"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/tests/test_a830irq.cpp": {
+      "blob": "f727e1d852cfc02f8647a069e754fb80201b9d0b",
+      "sha256": "30ea560786fd2f65a53584ac972650294f9bd37e0f7d53716a84badec847280b"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/tests/test_a830powerstate.cpp": {
+      "blob": "23d67bef15d87679fc26a56fb11f90a059c00d1f",
+      "sha256": "c77760f7fb396af9d1276ffb8ce99ebe20443ef86c86b8cead19de2d55835bd7"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/tests/test_a830smmu.cpp": {
+      "blob": "02b51c85b6c0937aa354831601e43146a5282d71",
+      "sha256": "37f991d7d4f518bff1a9a72d607f1217ab5417966e76f1c49195985aaf33f859"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/tests/test_a830votes.cpp": {
+      "blob": "70c73e294f25b321f7e4b0f82173d0e9b7d72860",
+      "sha256": "cd5652175a04d270a48551fe1cc3db0edd43fdcb92403beeab698ad7f703181b"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/tests/test_a830zap.cpp": {
+      "blob": "e24e0feb54b38fc684325bccc7f6f4e1cea03c63",
+      "sha256": "75523eb556ac285567ad25c5d6455804df5f4de2fff9544530bc886c22d650e4"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/tests/test_hwinit.cpp": {
+      "blob": "06ebcfde2852eb561c2dcb10a40b9f0c446a4904",
+      "sha256": "4a9fcf4b3c292c397c0532640b76a83165b5414bc1981a125aebc266116c1872"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/tests/test_pwrup.cpp": {
+      "blob": "899a65fff2e0e8c1733aacba9d0fd943a39bd79c",
+      "sha256": "7a8fc0b7c468e69cbe27b35f3904196c130b17f1abcd525d310d0cf1c3156c5f"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/tests/test_sha256.cpp": {
+      "blob": "a9563d83a0c5c88af309c75c06724f7a0ffd8f66",
+      "sha256": "9b6c58a2cca5757295df078a69dc48dcef38ba5ca24d9f81ef8a3c5bd163d442"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/tests/test_sm8750_aossqmp.c": {
+      "blob": "a0d4ce41403da7a174940c3d6fdbc09ee8ee849b",
+      "sha256": "ab4fc2a7e8229566d0ea0c1ce790d6da7ee64a68a851083b20966577e0a6ed8c"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/tests/test_sm8750_power.c": {
+      "blob": "fef19df5d3caac98ac512650c640ade0c6ccdc99",
+      "sha256": "ff47986b61081e625b8f4279cd4b7adb2cfcb4666059171b5d6c7b57c4aab522"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/tests/test_sm8750_rpmh.c": {
+      "blob": "133b80293dc97430991ed081d3816c2d95309f19",
+      "sha256": "72dac2aeed580aa6f5b1d10eadb760fa94e43ab2137429c5646afd2349361130"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/tests/test_sm8750_scm.c": {
+      "blob": "9fda0f693c89776665d2062e7219fba79c2094b7",
+      "sha256": "194faf13c285b62d1df831d9650d596c307e91a01e59adeea6928e159c698d13"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/tests/test_sm8750_socinfo.c": {
+      "blob": "837d28f18c71c6aac736ed2ba1a3507bdb54e366",
+      "sha256": "1c277525f7d30d20cfb0827694d2c2a0641d33ccea98c08ae44836df7bab6df7"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/adreno830/tests/test_sm8750_tsens.c": {
+      "blob": "f9096a5e7107b8009eccc7a6ea567431074322cf",
+      "sha256": "e3587a15079751d71b1c70ba66c6769ac7784ea67cd89465561d43bc107a912c"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/board/Sm8750Gpu.cpp": {
+      "blob": "a156415fa6105b9814a6ab78416d2afedd2fff38",
+      "sha256": "248daa1015c27bed46a0d5a5c0eab485229dc085e75fc36ec271e4e45624852d"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/board/Sm8750Gpu.h": {
+      "blob": "49a3e70be86dbab24c32acf7dd01b3cd545acb4e",
+      "sha256": "baafca1a7c6c5a54bbbf135d27bfdf9c2acddc72aaaccfa103c61442fcaeb8bf"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/board/Sm8750GpuBoard.cpp": {
+      "blob": "133337fad23e20f8b917ab93b4297a55cfef7741",
+      "sha256": "b490c43be675dcd74e3f5704b04827077494420610efeb67f24f5fac69a78c66"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/board/Sm8750GpuCeiling.h": {
+      "blob": "8536b771def713b8634b3a6844b5a05b844868c3",
+      "sha256": "b8ff9cc331dd0466286edc28db2a1ee8fd3f00c51d855286e8dd5916712e4634"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/board/Sm8750GpuIdle.h": {
+      "blob": "58ba7741bde50e8ad5ff92724e85ec3c034c35de",
+      "sha256": "2f98fd88b8a0dd16fbc57cb5f39a37ced5fcdc7053fcbbc2d4c5229b42bbdefc"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/board/Sm8750GpuPublished.cpp": {
+      "blob": "97f00da44788239318a08fe46715590e5a944fd7",
+      "sha256": "d9631d442e70c3290232ffc46983068e05093d88951fc3c729fc93a28c275498"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/board/Sm8750GpuRoutes.cpp": {
+      "blob": "6424dc5aa97fba754b3f69166c5f09659fd90113",
+      "sha256": "4a22dc02cc594fc1a77504ac9cfa92ec8a4de816b9f551c32a846180b2dc932d"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/board/Sm8750GpuRows.h": {
+      "blob": "4948cc974759a3a24615ed348940431d64a0245b",
+      "sha256": "49e68429503b12df45a42a0c2431d100b24a8e3b58dd09f80c3367d8b8b410c5"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/board/Sm8750GpuSysctl.h": {
+      "blob": "2d37675e50cbcf163791a598b72cea8d4fc92941",
+      "sha256": "5f4f4748b5ed84fa123b1be7ba20369f9da5a150e04862faa3eea634fe991481"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/board/Sm8750Mirror.h": {
+      "blob": "79e2ac166fb667cd83fee263bd19273ed5f4bf23",
+      "sha256": "4cad3ced204f8e9af2b86f33392a3c858842dff81cd857890058bf47c2c4885c"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/board/sm8750-gpu-inputs.json.license": {
+      "blob": "8bb64badb166d3e41909002604750e0014b5d99d",
+      "sha256": "835a557ec2276fd161551c711b1fa1d13426da42834a37e107c32921bbc1f2e1"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/board/tests/test_gpu_ceiling.cpp": {
+      "blob": "4636a78488d8db33c053a29cc7ba8ad4704bf7af",
+      "sha256": "d4893aa50f60f15bea093fb3540f133e112aad47e4ce07b9210c7f9c958d0cdf"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/board/tests/test_gpu_idle.cpp": {
+      "blob": "e1bcaf73d211eb36f690268e1a514bd6979fd318",
+      "sha256": "2ad3e1c38b56891225c2f330d07a6df1105a0066e351b6fa5abfa287303f3d61"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/board/tests/test_gpu_sysctl.cpp": {
+      "blob": "9ab220141c8c3ed4f00ce2a2cb93d40fa5e32937",
+      "sha256": "e67349d075dbb0bb1d1df5c6544ac70ed542abb50178bebd31f06decc5c3409e"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/kits/AdrenoPM4/AdrenoPM4.c": {
+      "blob": "ff4cd47a299c13748841fe5f4a76312b03903f18",
+      "sha256": "d14c60a34008c5591eb3f17be541ffb2d8a16337ceb3c5c0ed17216d4d98110c"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/kits/AdrenoPM4/AdrenoPM4.h": {
+      "blob": "3d3016529ed5c1920cb62fcc956c9596b529efe4",
+      "sha256": "96c55cbf82417c1d3fba7a5a189d02ed848ff8a54007f18f0f907a5ec84da528"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/kits/AdrenoPM4/LICENSE": {
+      "blob": "9bcaf670ca29916983de09d9659d5fa8c7895660",
+      "sha256": "199298ccf9aba4cfe9d364199ff19b9d0688b07d83b770b313cf80a6a3924c69"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/kits/AdrenoPM4/LICENSE.license": {
+      "blob": "9f2c8a9562c518337d728ce70fdef7c289040881",
+      "sha256": "1601c9f29d3c08059d858b008d5503e937c5d22dd705710a22e503af5ba3d36d"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/kits/AdrenoPM4/README.md": {
+      "blob": "3100efb23db2d72df61da20fc57b71816dc890d0",
+      "sha256": "de90efa1f16aac88606fcee76f45b6e60c95c9577767e4869dcd6dbb17125551"
+    },
+    "drivers/soc/gpu/Sm8750Gpu/kits/AdrenoPM4/README.md.license": {
+      "blob": "9f2c8a9562c518337d728ce70fdef7c289040881",
+      "sha256": "1601c9f29d3c08059d858b008d5503e937c5d22dd705710a22e503af5ba3d36d"
+    },
+    "pins/turnipmetal.lock.toml": {
+      "blob": "a43070c38c2e4d466d0fbed50246905e3bb8ae2d",
+      "sha256": "f6ea33f55ea2e17541c191191e6b96b3d71d8a2f633ff3e79b54305b891760f3"
+    }
+  }
+}

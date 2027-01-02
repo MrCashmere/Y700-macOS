@@ -779,6 +779,11 @@ static int analyze_raw_buffers(const uint8_t *gbuf, size_t glen,
             return 1;
         }
     }
+    if (gbuf && dbuf && gh.version != dh.version) {
+        fprintf(stderr, "trace: incompatible trace schemas\n");
+        free(ge); free(de);
+        return 1;
+    }
     // Both writers use the same mach_absolute_time clock. Different units, missing
     // clocks or a missing display ring cannot support a cross-ring latency diagnosis.
     if (!dbuf || !dh.numer || !dh.denom ||
@@ -791,7 +796,7 @@ static int analyze_raw_buffers(const uint8_t *gbuf, size_t glen,
     }
     uint32_t numer = dh.numer, denom = dh.denom;
     ErhaiTraceSummary sum;
-    int rc = erhaiTraceAnalyzeEntries(ge, gn, gw, de, dn, dw, numer, denom, refresh_hz, &sum);
+    int rc = erhaiTraceAnalyzeEntriesSchema(ge, gn, gw, de, dn, dw, numer, denom, refresh_hz, dh.version, &sum);
     if (rc == 0) erhaiPrintTraceSummaryJson(stdout, &sum);
     free(ge);
     free(de);
@@ -1105,7 +1110,7 @@ static int cmd_touchlat(unsigned samples, unsigned settle_ms, int x0, int y0, in
             size_t dn = 0;
             if (erhaiTraceDecode(dbuf, dlen, &dh, &de, &dn, NULL) == 0) {
                 uint64_t shown_abs = 0, submit_abs = 0;
-                if (erhaiTraceFindFirstShown(de, dn, move_abs, &shown_abs, &submit_abs)) {
+                if (dh.version == 1u && erhaiTraceFindFirstShown(de, dn, move_abs, &shown_abs, &submit_abs)) {
                     lat_ms[valid++] = erhaiTicksToMs(shown_abs - move_abs, tb.numer, tb.denom);
                     if (submit_abs > move_abs)
                         sub_ms[valid_sub++] = erhaiTicksToMs(submit_abs - move_abs, tb.numer, tb.denom);

@@ -1,0 +1,7 @@
+FAIL line 44: !f.tx.r.error&&f.tx.r.decoded==decoded+unsigned(expect)
+FAIL line 45: outputs==unsigned(expect)&&requeued==unsigned(!expect)
+FAIL line 47: f.tx.ledger.rawHeld[raw]==expect&&f.peer.rawPending[raw]==!expect
+FAIL line 50: f.tx.popOutput(out)&&out.token==token&&out.index==raw&&out.bytes==0
+FAIL line 51: f.tx.releaseOutput(out.index,out.token)==0
+FAIL line 58: f.tx.ledger.pending==0&&f.tx.ledger.loansEmpty()
+{"round":2511,"name":"fc-avc-empty/depth=1/raw=0/token-class=0/picture=0","expected":{"outputCount":1,"rawRequeued":0,"unretired":1},"actual":{"outputCount":0,"rawRequeued":1,"unretired":1},"status":"FAIL"}

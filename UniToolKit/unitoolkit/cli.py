@@ -248,8 +248,8 @@ def cmd_verify_candidate(args) -> int:
 # This is a source-candidate report, not an extension of the package version set.
 _DISPLAY_LANES = ("panel", "dp", "cursor", "color", "bands")
 _SOURCE_REPORTS = {"1.0.0": _DISPLAY_LANES, "1.0.1": (*_DISPLAY_LANES, "blank-wake")}
-# Neither TM110 nor TM120 accepts the TM100 report schema or install-package version.
-_PARTIAL_GRAPHICS = {"1.1.0":"TM110", "1.2.0":"TM120"}
+# No post-TM100 generation accepts the TM100 report schema or install-package version.
+_PARTIAL_GRAPHICS = {"1.1.0":"TM110", "1.2.0":"TM120", "1.3.0":"TM130"}
 _FRAME_LANE = "panel-frame-personalities"
 
 
@@ -458,7 +458,7 @@ def build_parser() -> argparse.ArgumentParser:
     candidate.add_argument("--version", default=DEFAULT_PACKAGE_VERSION, help="预期候选版本，历史候选需明确指定")
     candidate.set_defaults(func=cmd_verify_candidate)
 
-    status = sub.add_parser("candidate-status", help="只读查询主线 TM120、历史 TM100/TM110 源码或既有安装候选")
+    status = sub.add_parser("candidate-status", help="只读查询主线 TM130、历史 TM100/TM110/TM120 源码或既有安装候选")
     status.add_argument("--version", default=PROJECT_SOURCE_VERSION, choices=(DEFAULT_PACKAGE_VERSION, *_SOURCE_REPORTS, *_PARTIAL_GRAPHICS),
                         help="选择待说明的源码版本（默认 %(default)s）；不改变既有打包匹配")
     status.add_argument("--display-report", type=Path, help="TM100 --display-out 生成的 display-verification.json")

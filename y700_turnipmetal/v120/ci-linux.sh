@@ -17,7 +17,7 @@ fetch mesa https://gitlab.freedesktop.org/mesa/mesa.git 410402205e4a54f6b596f30a
 # From here on no git network, device operations, signing or target I/O.
 export PYTHONDONTWRITEBYTECODE=1 GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL='' GIT_TERMINAL_PROMPT=0
 export ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 LP_NATIVE_VECTOR_WIDTH=256 JOBS=3
-python3 -Bu y700_turnipmetal/lab.py virt host --system "$target/inputs/system" --out "$target/virt"
-python3 -Bu y700_turnipmetal/lab.py gpu --system "$target/inputs/system" --graphics "$target/inputs/graphics" --clang /usr/bin/clang-21 --out "$target/gpu"
+python3 -Bu y700_turnipmetal/lab.py --tm120 virt host --system "$target/inputs/system" --out "$target/virt"
+python3 -Bu y700_turnipmetal/lab.py --tm120 gpu --system "$target/inputs/system" --graphics "$target/inputs/graphics" --clang /usr/bin/clang-21 --out "$target/gpu"
 python3 -Bu y700_turnipmetal/v120/module_receipts.py --hosted --virt "$target/virt" --gpu "$target/gpu" --out "$target/module-verification.json"
-python3 -Bu y700_turnipmetal/lab.py bugs --system "$target/inputs/system" --graphics "$target/inputs/graphics" --mesa "$target/inputs/mesa" --out "$target/run" --llvm /usr/lib/llvm-21
+python3 -Bu y700_turnipmetal/lab.py --tm120 bugs --system "$target/inputs/system" --graphics "$target/inputs/graphics" --mesa "$target/inputs/mesa" --out "$target/run" --llvm /usr/lib/llvm-21

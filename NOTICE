@@ -1007,3 +1007,12 @@ Apple inputs (never included)
   (pins/kernel-build.lock.toml). They stay in the external cache and build
   directories. Only their names, download locations and digests are
   recorded in this repository.
+
+TM130 public source cohort (2027-01-02): yzddMr6 and contributors,
+onepluspad-2pro-macos 58fbb28c3de8e10b79753f79461ecf30169f9f17 and
+TurnipMetal 59a4371f7d77ec0a1c6a22aea0a7f6aa04f89cd7. Preserve upstream
+BSD-2-Clause-Patent notices and per-file exceptions; Mesa patches are governed by the
+license of their underlying components. New FC source adaptation, staging and tests
+follow the file headers; no relicensing of external code. The public preparation
+script downloads only named source objects. No authorization, credentials, firmware
+images, individual calibration or Apple SDK is included or granted here.

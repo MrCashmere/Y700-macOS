@@ -158,7 +158,7 @@ jobs:
           python -B UniToolKit/test_unitoolkit.py 2>&1 | Tee-Object -FilePath (Join-Path $proof 'unitoolkit-tests.log')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $testLog = Get-Content -Raw (Join-Path $proof 'unitoolkit-tests.log')
-          if ($testLog -notmatch '(?m)^Ran 60 tests' -or $testLog -notmatch '(?m)^OK\s*$' -or $testLog -match 'OK \(skipped=') { throw 'incomplete Windows source tests' }
+          if ($testLog -notmatch '(?m)^Ran 61 tests' -or $testLog -notmatch '(?m)^OK\s*$' -or $testLog -match 'OK \(skipped=') { throw 'incomplete Windows source tests' }
           $unpacked = Join-Path $env:RUNNER_TEMP 'unitoolkit-unpacked'
           Expand-Archive -Path $archive -DestinationPath $unpacked
           Remove-Item Env:PYTHONPATH
@@ -169,11 +169,11 @@ jobs:
             $raw = (python -B -m unitoolkit candidate-status --json | Out-String)
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             $candidate = $raw | ConvertFrom-Json
-            if ($candidate.toolkit_version -ne '1.2.0' -or $env:TOOL_VERSION -ne '1.2.0' -or $candidate.default_source_version -ne '1.2.0' -or $candidate.default_source_graphics -ne 'TM120' -or $candidate.selected_source_version -ne '1.2.0' -or $candidate.selected_source_graphics -ne 'TM120' -or $candidate.installable_package -or $candidate.default_package_version -ne '0.17.1') { throw 'candidate status contract changed' }
+            if ($candidate.toolkit_version -ne '1.3.0' -or $env:TOOL_VERSION -ne '1.3.0' -or $candidate.default_source_version -ne '1.3.0' -or $candidate.default_source_graphics -ne 'TM130' -or $candidate.selected_source_version -ne '1.3.0' -or $candidate.selected_source_graphics -ne 'TM130' -or $candidate.installable_package -or $candidate.default_package_version -ne '0.17.1') { throw 'candidate status contract changed' }
             python -B -m unitoolkit verify-release $archive --expected-sha256 $env:TOOL_SHA256
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             $raw | Set-Content -Encoding utf8 (Join-Path $proof 'candidate-status.json')
-            @{ commit=$env:GITHUB_SHA; platform='Windows x64'; toolkit_version=$env:TOOL_VERSION; source_archive_sha256=$actual; source_tests=60; extracted_archive_verified=$true; offline_only=$true; physical_device='NOT CONNECTED' } | ConvertTo-Json | Set-Content -Encoding utf8 (Join-Path $proof 'receipt.json')
+            @{ commit=$env:GITHUB_SHA; platform='Windows x64'; toolkit_version=$env:TOOL_VERSION; source_archive_sha256=$actual; source_tests=61; extracted_archive_verified=$true; offline_only=$true; physical_device='NOT CONNECTED' } | ConvertTo-Json | Set-Content -Encoding utf8 (Join-Path $proof 'receipt.json')
           } finally {
             Pop-Location
           }

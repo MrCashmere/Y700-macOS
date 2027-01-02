@@ -27,7 +27,34 @@ static_assert(kRenderMaxWidth == 2560 && kRenderMaxHeight == 4096 && kSmmuSlotBy
 static_assert(sizeof(kModes) / sizeof(kModes[0]) == 5 && kModes[0].hz == 120 &&
               kModes[1].hz == 165 && kModes[2].hz == 144 && kModes[3].hz == 90 && kModes[4].hz == 60);
 
+// S130 9a53ab9d: exercise the local FC flipper, not the donor panel.
+static void testVsyncTimestampAtomic() {
+    Rig r;
+    FakeSurface a(0x8d0000000ull,7616ull*3040), b(0x8e0000000ull,7616ull*3040);
+    CHECK(r.ready());
+    auto q=req(&a,7616);
+    CHECK(r.f.request(q)==kSm8750DpuFlipShown && q.latched && q.latchSeq && q.latchTimeAbs);
+    uint64_t seq=0, ts=0;
+    r.hw.onVsyncIrq=[&] {
+        seq=r.hw.vsyncSeq; ts=r.hw.vsyncAbs;
+        r.hw.injectVsyncRace=true;
+        return false;
+    };
+    q=req(&b,7616);
+    CHECK(r.f.request(q)==kSm8750DpuFlipShown && q.latched);
+    CHECK(seq && ts && q.latchSeq==seq && q.latchTimeAbs==ts);
+    CHECK(r.hw.vsyncSeq==seq+1 && r.hw.vsyncAbs==ts+8333*24);
+    CHECK(!r.hw.injectVsyncRace && !r.hw.deferredVsyncRace && !r.hw.intrLockDepth);
+    r.hw.onVsyncIrq={};
+    releasePanelFixture(r);
+    checkSurfaceReleased(a);
+    checkSurfaceReleased(b);
+    if (!failures) puts("PASS FC panel latch pairs seq and timestamp with deferred vsync IRQ");
+}
+
 int main() {
+    testVsyncTimestampAtomic();
+    if (failures) return 1;
     const auto image = y700frame::native(1904, 3040);
 #ifdef Y700_TM03
     testPanelScale();

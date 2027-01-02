@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+name: FC 1.3 paired sources and 2000 offline cases
+on:
+  push:
+    branches: [main, astra/turnipmetal-1.3.0-integration-20270102]
+    paths-ignore: ['y700_turnipmetal/v130/evidence/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Prepare fixed source inputs
+        run: bash y700_turnipmetal/v130/prepare.sh "$RUNNER_TEMP/tm130-inputs"
+      - name: Validate version identities and FC production-source boundaries
+        run: |
+          python3 -B y700_build/test_host_tools.py SourceRoutingTests
+          python3 -B y700_peripherals/test_release.py
+          python3 -B UniToolKit/test_unitoolkit.py
+          python3 -B y700_turnipmetal/v130/legacy_controls.py --legacy "$RUNNER_TEMP/tm130-inputs/legacy" --elden "$RUNNER_TEMP/tm130-inputs/elden"
+      - name: Replay new host matrices with sanitizers
+        env:
+          CC: gcc-14
+          CXX: g++-14
+          ASAN_OPTIONS: 'detect_leaks=1:halt_on_error=1'
+          UBSAN_OPTIONS: 'halt_on_error=1'
+          # Official G130 host Rig retains permanent modeled address space. Other lanes retain LSan.
+          TM130_GPU_MODEL_NO_LSAN: '1'
+        run: |
+          if ! command -v g++-14 >/dev/null; then sudo apt-get update && sudo apt-get install -y --no-install-recommends g++-14; fi
+          i="$RUNNER_TEMP/tm130-inputs"
+          python3 -Bu y700_turnipmetal/lab.py board --system "$i/system" --graphics "$i/graphics" --out "$RUNNER_TEMP/tm130-board"
+          python3 -Bu y700_turnipmetal/lab.py bugs --system "$i/system" --graphics "$i/graphics" --mesa "$i/mesa" --out "$RUNNER_TEMP/tm130"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: tm130-host-evidence
+          path: |
+            ${{ runner.temp }}/tm130/*.json
+            ${{ runner.temp }}/tm130/*.jsonl
+            ${{ runner.temp }}/tm130/*.log
+            ${{ runner.temp }}/tm130/*/receipt.json
+          if-no-files-found: warn

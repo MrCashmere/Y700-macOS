@@ -480,9 +480,10 @@ void KernelHw::handler(void *context)
     if (bits & flip::kVsyncIntf1) {
       IOSimpleLock *lock = __atomic_load_n(&gIntrLock, __ATOMIC_ACQUIRE);
       if (lock) IOSimpleLockLock(lock);
-      const uint64_t seq = gVsyncSeq + 1;
-      gVsyncSeq = seq;
-      gVsyncTimeAbs = irqTs;
+      // A locked pair is one IRQ; publish the sequence after its timestamp for acquire readers.
+      const uint64_t seq = __atomic_load_n(&gVsyncSeq, __ATOMIC_RELAXED) + 1;
+      __atomic_store_n(&gVsyncTimeAbs, irqTs, __ATOMIC_RELAXED);
+      __atomic_store_n(&gVsyncSeq, seq, __ATOMIC_RELEASE);
       if (gFlipper.vblank.onVsyncIrq()) {
         gFlipper.intrEn &= ~flip::kVsyncIntf1;
         wr32(h->mdss + uintptr_t(kMdp + kTopIntrEn - kMdss), gFlipper.intrEn);
@@ -736,8 +737,8 @@ bool vsyncFunction(const OSSymbol *name, void *request, IOReturn *result)
         *result = kIOReturnBadArgument;
         return;
     }
-    r->timestampAbs = gVsyncTimeAbs;
-    r->seq = gVsyncSeq;
+    r->timestampAbs = gHw.lastVsyncAbs();
+    r->seq = gHw.lastVsyncSeq();
     r->irqLive = live ? 1u : 0u;
     r->active = gFlipper.vblank.enabled ? 1u : 0u;
   });

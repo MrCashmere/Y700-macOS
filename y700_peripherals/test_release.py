@@ -171,12 +171,12 @@ def main():
     assert release.VERSION == '0.17.1' and release.SERIES == 'I'
     assert release.PREVIOUS == '0.14.9'
     assert (release.ROOT/'CANDIDATE_VERSION').read_text().strip() == release.VERSION
-    assert (release.ROOT/'VERSION').read_text().strip() == '1.2.0'
-    assert (release.ROOT/'UniToolKit/VERSION').read_text().strip() == '1.2.0'
+    assert (release.ROOT/'VERSION').read_text().strip() == '1.3.0'
+    assert (release.ROOT/'UniToolKit/VERSION').read_text().strip() == '1.3.0'
     assert (release.ROOT/'y700-macos/VERSION').read_text().strip() == '0.14.0'
     touch_dependency(rows)
     commit = '123456789abc'
-    reject('source version is not a firmware version', lambda: release.firmware(commit, version='1.2.0'))
+    reject('source version is not a firmware version', lambda: release.firmware(commit, version='1.3.0'))
     record = release.FIRMWARE_KEY + struct.pack('<I', len(release.BASE)) + release.BASE
     loader = b'firmware-version'.ljust(32, b'\0') + struct.pack('<I', 4) + b'abc\0'
     updated = release.stamp_tree(record + loader, commit)

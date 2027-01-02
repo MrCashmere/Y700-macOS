@@ -25,6 +25,10 @@ def load(path):
         raise ValueError('window_px requires two positive integers')
     data = (path.parent / spec['summary']).read_bytes()
     s = json.loads(data)
+    if not isinstance(s, dict):
+        raise ValueError('summary must be a JSON object')
+    if type(s.get('trace_schema', 1)) is not int or s.get('trace_schema', 1) not in (1, 2):
+        raise ValueError('unknown trace schema')
     if s['display_wrapped']:
         raise ValueError('display ring wrapped: use a shorter interaction for the same run')
     if (s['shown_frames'] < 2 or s['frame_ms']['n'] != s['shown_frames'] - 1 or
@@ -50,6 +54,10 @@ def compare(left, right):
     # call either a device effect or fraud: the supplied evidence is inconclusive.
     if a['evidence'] == 'device' and ah == bh:
         raise ValueError('inconclusive: byte-identical device summaries cannot establish independent captures')
+    if a['evidence'] == 'device' and sa == sb:
+        raise ValueError('inconclusive: equivalent device summaries cannot establish independent captures')
+    if sa.get('trace_schema', 1) != sb.get('trace_schema', 1):
+        raise ValueError('unmatched trace schemas: legacy shown events and v2 new frames are different metrics')
     if max(sa['duration_s'], sb['duration_s']) > 1.25 * min(sa['duration_s'], sb['duration_s']):
         raise ValueError('observed shown intervals differ by more than 25 percent')
     def data(s):
@@ -61,7 +69,7 @@ def compare(left, right):
                 'gpu_ring_wrapped': bool(s['gpu_wrapped'])}
     l, r = data(sa), data(sb)
     return {'schema': 1, 'scope': 'from first to last shown event only; excludes leading/trailing stalls; not GPU throughput or panel scanout proof',
-            'evidence': a['evidence'], 'paired_controls': {k: a[k] for k in FIELDS},
+            'evidence': a['evidence'], 'trace_schema': sa.get('trace_schema', 1), 'paired_controls': {k: a[k] for k in FIELDS},
             'left': {'id': a['capture_id'], 'effect': a['effect'], 'summary_sha256': ah, **l},
             'right': {'id': b['capture_id'], 'effect': b['effect'], 'summary_sha256': bh, **r},
             'right_minus_left_shown_event_hz': r['shown_event_hz'] - l['shown_event_hz'],

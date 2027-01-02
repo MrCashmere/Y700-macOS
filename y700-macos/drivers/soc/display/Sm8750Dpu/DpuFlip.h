@@ -494,8 +494,12 @@ class Flipper {
       l.us = uint32_t(dt);
       if (!(l.flush & mask)) {
         l.ok = true;
-        const uint64_t seqNow = hw.lastVsyncSeq();
-        const uint64_t tsNow = hw.lastVsyncAbs();
+        uint64_t seqNow = 0, tsNow = 0;
+        // Match the interrupt writer's lock: separate atomic loads alone can tear the pair.
+        hw.withIntrLock([&] {
+          seqNow = hw.lastVsyncSeq();
+          tsNow = hw.lastVsyncAbs();
+        });
         if (tsNow && (l.irqs > 0 || seqNow != beforeSeq)) {
           l.latchTimeAbs = tsNow;
           l.latchSeq = seqNow;

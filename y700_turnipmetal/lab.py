@@ -431,15 +431,18 @@ def main():
 
 
 def source_arguments(argv):
-    # A bare command or 1.2 source subcommand is source-only. Older
+    # A bare command or 1.3 source subcommand is source-only. Older
     # model/production entry points retain their separate explicit namespace.
-    namespaces = {'--tm100': 'v100', '--tm110': 'v110', '--tm120': 'v120'}
+    namespaces = {'--tm100': 'v100', '--tm110': 'v110', '--tm120': 'v120', '--tm130': 'v130'}
     if argv and argv[0] in namespaces:
         return namespaces[argv[0]], argv[1:] or ['--help']
     # A modern source action must NOT fall into the old image parser even
     # if someone appends a historical argument such as --boot.
-    source_actions = {'stage', 'native', 'air', 'bugs', 'bluetooth', 'virt', 'gpu', 'hidpi', 'frame-profile'}
+    source_actions = {'stage', 'bugs', 'gpu', 'display', 'peripherals', 'systems', 'air', 'board'}
     if argv and argv[0] in source_actions:
+        return 'v130', argv
+    # Stable specialized tools keep their original pins and definitions.
+    if argv and argv[0] in {'native','bluetooth','virt','hidpi','frame-profile'}:
         return 'v120', argv
     legacy = {
         '--tm03', '--host-only', '--tools', '--boot', '--verify',
@@ -448,7 +451,7 @@ def source_arguments(argv):
     }
     if any(arg.partition('=')[0] in legacy for arg in argv):
         return None
-    return 'v120', argv or ['--help']
+    return 'v130', argv or ['--help']
 
 
 if __name__ == '__main__':

@@ -1,0 +1,6 @@
+    6 | static_assert(GpuAbiVersion==3 && GpuOpenType==0x41330003 && GpuMethodCount==13);
+      |                                                              ^~~~~~~~~~~~~~~~~~
+y700_turnipmetal/v130/board/AbiLeaf.cpp:6:76: note: expression evaluates to '12 == 13'
+    6 | static_assert(GpuAbiVersion==3 && GpuOpenType==0x41330003 && GpuMethodCount==13);
+      |                                                              ~~~~~~~~~~~~~~^~~~
+1 error generated.

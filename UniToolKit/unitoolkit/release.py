@@ -43,7 +43,7 @@ def _release_notes(version: str, tag: str | None, digest: str, archive: str) -> 
 TB322FC（Lenovo Legion Y700 Gen 4 / SM8750）工具源码、测试、文档与许可独立发布。
 支持只读候选状态、离线 ZIP/版本/双层摘要检查，以及现有输入匹配的本地归档。
 工具 {version}；主线源码 {DEFAULT_SOURCE_GRAPHICS} {PROJECT_SOURCE_VERSION}；打包匹配保持 {DEFAULT_PACKAGE_VERSION} / TM03。
-默认只读查询 TM120；显式查询 TM100 1.0.0/1.0.1 与 TM110 1.1.0。
+默认只读查询 TM130；保留 TM100、TM110、TM120 的显式历史查询。
 
 ### 只读使用
 
@@ -55,7 +55,7 @@ Python 3.11+，采用标准库。先从可信发布记录取得独立 SHA-256，
 解压后进入 UniToolKit 目录：
 
     python3 -B -m unitoolkit --version
-    python3 -B -m unitoolkit candidate-status --version 1.2.0 --json
+    python3 -B -m unitoolkit candidate-status --version {PROJECT_SOURCE_VERSION} --json
 
 Windows PowerShell 可使用 py -3 与 Get-FileHash -Algorithm SHA256。
 候选状态只报告源码/版本匹配。归档只含工具源码，
@@ -86,7 +86,7 @@ def _add_checksums(payload: dict[str, bytes]) -> None:
 def verify_release(archive: str | Path, expected_sha256: str, version: str = __version__) -> None:
     """Check a download against an independent digest without extracting or executing it."""
     path = Path(archive)
-    if version not in (__version__, "0.17.1", "0.17.0", "0.15.0", "v0.15.0") or path.name != f"UniToolKit-{version}.zip":
+    if version not in (__version__, "1.2.0", "0.17.1", "0.17.0", "0.15.0", "v0.15.0") or path.name != f"UniToolKit-{version}.zip":
         raise ReleaseError("归档名称与指定的工具版本不一致")
     if not re.fullmatch(r"[0-9a-fA-F]{64}", expected_sha256):
         raise ReleaseError("需要独立提供的 64 位十六进制 SHA-256")

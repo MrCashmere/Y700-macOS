@@ -1,0 +1,109 @@
+{
+  "abi": 3,
+  "arm64e_unlinked_only": {
+    "AbiLeaf.o": {
+      "bytes": 464,
+      "format": {
+        "arch": "arm64e",
+        "kind": "MH_OBJECT",
+        "minos": "26.0.0",
+        "platform": "macos",
+        "sdk": null
+      },
+      "object_sha256": "87eefb64250c29cdea22432889f6b5685df2aed137c2dc6a089ef061154aed40",
+      "source_sha256": "92a96c823f73c94a3abf3f7fd572fd6b9d4cc3d698110e6f73a59e3e309b0063"
+    },
+    "AdrenoPM4.o": {
+      "bytes": 688,
+      "format": {
+        "arch": "arm64e",
+        "kind": "MH_OBJECT",
+        "minos": "26.0.0",
+        "platform": "macos",
+        "sdk": null
+      },
+      "object_sha256": "5e70e636eb889bac8c07910a7e2df7c9f38515aa1981655673e4cdaae4e60e66",
+      "source_sha256": "d14c60a34008c5591eb3f17be541ffb2d8a16337ceb3c5c0ed17216d4d98110c"
+    },
+    "ArmSmmu4KContext.o": {
+      "bytes": 1992,
+      "format": {
+        "arch": "arm64e",
+        "kind": "MH_OBJECT",
+        "minos": "26.0.0",
+        "platform": "macos",
+        "sdk": null
+      },
+      "object_sha256": "726362ed8910d55bca6862248ac25d6ee5d759cead716c36fc438db1c15d9e31",
+      "source_sha256": "14f245312cb8e0014e1e81ef742002e600403bc66f86ad19dd933ec61d7d0ce5"
+    },
+    "ArmSmmu4KPaged.o": {
+      "bytes": 14400,
+      "format": {
+        "arch": "arm64e",
+        "kind": "MH_OBJECT",
+        "minos": "26.0.0",
+        "platform": "macos",
+        "sdk": null
+      },
+      "object_sha256": "c4809358dc34ac7ccb424985c2b7ad2c9ce09365bd61b25d4f2c446960772887",
+      "source_sha256": "62401269a1e51f77e91d03d997c7c7b3f0ec5d6c84ff292bc72b4ccd2cbb8362"
+    },
+    "ArmSmmu4KProgram.o": {
+      "bytes": 1176,
+      "format": {
+        "arch": "arm64e",
+        "kind": "MH_OBJECT",
+        "minos": "26.0.0",
+        "platform": "macos",
+        "sdk": null
+      },
+      "object_sha256": "3e651fb501f669b1aca5f3b3fb339a39c859c0c6b6c53c98dad2e200e190b9f1",
+      "source_sha256": "6f55e047a6ec63203f1865e3e424110b73416e5a211b88d1194b343350501ef8"
+    }
+  },
+  "budget_cases": 160,
+  "classifier_cases": 49,
+  "cxx": "c++ (Debian 14.2.0-19) 14.2.0",
+  "generated_board_sha256": "68959272d80a851558aeb4bed050fd3c32469760f2359f6e2ee2e66603ee97f8",
+  "graphics": "59a4371f7d77ec0a1c6a22aea0a7f6aa04f89cd7",
+  "local_source_commit": "67c4bb6569fdd7ee5cdeab0dec5332477f2a7ba9",
+  "outputs": {
+    "budget_observer": "budget source cases=160 old_policy_differences=147 candidate_mismatches=0\npresentation classifier cases=49, independent scanout NOT OBSERVED",
+    "ring": "A830 NativeAdrenoRing: 18 traces, 6038 successful synthetic submissions, no register IO"
+  },
+  "reserve_mib": 1536,
+  "ring_cases": 18,
+  "sanitizers": {
+    "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+    "UBSAN_OPTIONS": "halt_on_error=1"
+  },
+  "scope": "Host-only classifier, budget and simulated ring; no device access. These 227 cases are supplementary, not new 2000 rounds.",
+  "snippet_sha256": {
+    "candidate.inc": "49454c7117bee3e99da18968995498c6b49e9854a12d6eac9d547ee7cf9cd3fd",
+    "info.inc": "d999df322eb9b68a6eb4725bf3bd19fef853bf6f8b610873ff845a6b5dcf9ded",
+    "kept.inc": "6d066c2889885252e21ad8feaace260d9f1720d1a2e06203edd1f0edd9cea6aa",
+    "prior.inc": "f3312ddd045f1c92e8908e64f34ca03d0e5b5bb52526eee4ad4626dce8c19210"
+  },
+  "source_ledger_sha256": "1144ce8f681fc918881fd9a8ee4b1a42ce56b902ec95e495c4f8e04736c73f71",
+  "source_sha256": {
+    "y700_turnipmetal/v120/gpu_target/FcGpuBudget.h": "c53f1a79a4e5f3d217b645668bbeb798ddfb8f7aec26e3fb58836d184c852da4",
+    "y700_turnipmetal/v120/gpu_target/FcObserve.h": "344c589899c2600603b7aafe43ef58072d66aa33b37973c5d7281b005760d469",
+    "y700_turnipmetal/v120/gpu_target/host.cpp": "f8ab75e449f5846583573200f6951cd632abea9473827baee6166cee81ed8970",
+    "y700_turnipmetal/v120/gpu_target/ring.cpp": "c2eab30a294423beec4326d00c61c2a30933ec6a75a3012c1e97bcc9c1cfadc0",
+    "y700_turnipmetal/v120/gpu_target/run.py": "5f3417c504fea9349a86ec5fc8503988c8d1a1c8593cd24ae5ce09b7118ca631",
+    "y700_turnipmetal/v130/board/run.py": "44030df469404d45b986399d4fa45054601ff4f833ba6dc155e52ee12f2aad81"
+  },
+  "source_units_bound": {
+    "graphics": 24,
+    "system": 166
+  },
+  "status": "HOST_SOURCE_PASS",
+  "system": "58fbb28c3de8e10b79753f79461ecf30169f9f17",
+  "target": "BLOCKED: no FC verified board input/authorized firmware and Apple target SDK/KDK; no complete target driver/link or deployment",
+  "test_binary_sha256": {
+    "pm4.o": "f436208e68dab6c16dcb70e026f96aec887b786b893d1638f104b428237b8536",
+    "policy": "405ae3f866507f1ee260ed5a08217001b7cf2d51afcbb5a14329005eb21a504e",
+    "rings": "e84b7f8c6a0eab1f10f1f2dabcbef126da4898ed1a0e680a8584902316740626"
+  }
+}

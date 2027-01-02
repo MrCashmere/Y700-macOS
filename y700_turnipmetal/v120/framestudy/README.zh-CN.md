@@ -12,7 +12,9 @@
 {"capture_id":"synthetic-a","board":"TB322FC","system_commit":"f54fbf6c","graphics_commit":"13d1782c","display":"internal","mode_hz":165,"scale_percent":100,"window_px":[1200,900],"interaction":"same drag path","duration_goal_s":10,"effect":"solid","evidence":"synthetic","summary":"solid-summary.json"}
 ```
 
-支持 `solid/shadow/blur`；来源 `synthetic/device`。设备记录即使 ID/标签不同，只要摘要文件字节相同就报告“无法确立两次独立采样”，不会当作零差异测量。两个真正独立的实验也可能聚合出相同值；这不指控伪造。保留两次原始采样及操作起止标记，必要时才能区分；不同摘要哈希本身也不是独立性证明。明确标记为合成数据的相等值可用于对照。
+支持 `solid/shadow/blur`；来源 `synthetic/device`。设备记录即使 ID/标签不同，只要摘要文件字节相同或 JSON 数据语义相同就报告“无法确立两次独立采样”，不会当作零差异测量。两个真正独立的实验也可能聚合出相同值；这不指控伪造。保留两次原始采样及操作起止标记，必要时才能区分；不同摘要哈希本身也不是独立性证明。明确标记为合成数据的相等值可用于对照。
+
+v1（本地 FC 旧版）与 v2（S130 导出）不混配；v2 单独计 pointer-only 事件，不计入新帧，GPU retirement 的 c 只在 v2 表示 ring。若同 fence 同时出现在多个 ring 上而显示侧没有 ring 标识，拒绝该 GPU 归因。
 
 两个结果的 `shown_event_hz` 是“已显示事件”数减一除以首末事件间隔，不包括第一个 shown 之前或最后一个 shown 之后的停顿，不是完整采样窗/硬件渲染器的每秒帧数。要得出物理设备端到端吞吐结论需另有原始采样窗口起止时间。若硬件 vsync 信息缺失则显示 null，不编造面板频率。比较器同时显示是否丢失 GPU 环早期数据，不用这类数据断言 GPU 归因。
 

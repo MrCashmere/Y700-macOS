@@ -100,4 +100,4 @@ python3 -B y700_sdhc/make_y700_sensor_pack.py \
 
 ## TB322FC / TurnipMetal 1.2 源码入口
 
-默认**源码**选择为 TM120 1.2.0：`python3 -B y700_turnipmetal/lab.py` 仅显示提示；固定公开输入必须由调用者明确提供。[Y700 TM120](y700_turnipmetal/v120/README.zh-CN.md) 提供源码导出、500 轮主机编译与回归以及四专项入口；以 `--tm120` 显式选择等价。历史 [TM100](y700_turnipmetal/v100/README.md) 与 [TM110](y700_turnipmetal/v110/README.md) 分别指定 `--tm100` 和 `--tm110`。`--tm03`、既有 `--host-only` 回归和原有镜像制作/回读的参数仍走旧解析器；0.17.1 / 26C62 / TM03 的历史构建方式、生产配对及版本检查不变。TM120 命令只处理源码和主机测试。
+默认**源码**选择为 [TM130 1.3.0](y700_turnipmetal/v130/README.zh-CN.md)。`python3 -B y700_turnipmetal/lab.py` 只显示帮助；`stage` / `bugs` 实际使用一对固定的 S130/G130 源码与 FC 旧板级输入，没有安装入口。原 TM120 入口明确选择 `--tm120`，TM100/TM110 也各自保留。历史 `--tm03`、`--host-only`、0.17.1 / 26C62 / TM03 的原材料、配对和回读流程独立于 1.3 源码。

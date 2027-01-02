@@ -425,6 +425,8 @@ struct HostHw {
   unsigned misses = 0, handled = 0, strays = 0;
   uint32_t gen = 0, armed = 0, sticky = 0;
   uint64_t vsyncAbs = 0, vsyncSeq = 0;
+  unsigned intrLockDepth = 0;
+  bool injectVsyncRace = false, deferredVsyncRace = false;
   std::function<bool()> onVsyncIrq;
   std::vector<std::string> notes;
   bool verbose = false, allocFails = false;
@@ -445,10 +447,27 @@ struct HostHw {
   void barrier() { if (traceClean) cleanEvents.emplace_back("barrier"); }
   uint32_t smmuRd(uint32_t off) { return smmu.rd(off); }
   void smmuWr(uint32_t off, uint32_t v) { smmu.wr(off, v); }
-  uint64_t lastVsyncAbs() const { return vsyncAbs; }
-  uint64_t lastVsyncSeq() const { return vsyncSeq; }
+  void afterVsyncRead()
+  {
+    if (!injectVsyncRace) return;
+    if (intrLockDepth) { deferredVsyncRace = true; return; }
+    injectVsyncRace = false;
+    ++vsyncSeq;
+    vsyncAbs += 8333 * 24;
+  }
+  uint64_t lastVsyncAbs() { const uint64_t v = vsyncAbs; afterVsyncRead(); return v; }
+  uint64_t lastVsyncSeq() { const uint64_t v = vsyncSeq; afterVsyncRead(); return v; }
   template <class Fn>
-  void withIntrLock(Fn &&fn) { fn(); }
+  void withIntrLock(Fn &&fn)
+  {
+    ++intrLockDepth;
+    fn();
+    --intrLockDepth;
+    if (!intrLockDepth && deferredVsyncRace) {
+      deferredVsyncRace = false;
+      afterVsyncRead();
+    }
+  }
   uint64_t nowUs() { return now; }
   void tick()   // one frame start: the DPU, then the interrupt when live
   {
