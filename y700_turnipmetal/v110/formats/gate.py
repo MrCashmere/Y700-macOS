@@ -15,7 +15,7 @@ ROOT = HERE.parents[2]
 PIN = ('20f51840c8c2849e208c6e60def9065c5ec51d14', '39d81f482b9b9487c342f113470ca6cd59a47a90',
        '7e6ee045c7da64aacc8f24fb7ec8e6a7ea2e34e0')
 FC_INPUTS = {
-    'fc-panel':'4c0d1809193653fb3eb70a48eb7ff98c99d4b7ff6402f42431decf0c0141c305',
+    'fc-panel':'7206d43ed48dea7b106fb869cec9fecc818cfb59db724213b329e66fcd0e0e5a',
     'fc-dp':'08f1ad44b2661c3ea20eb0a09a2daf521c066e69cd42a516cefc92b09a74542d',
     'dma':'b1e230958fdbeb4070d1e2dbd4e227fd1f6560ba21b9719f68eb0774c70c46a4',
     'fc-image':'ec9a2920518636fb83e0da6a0519660b716c6d7aa6651e8220fcf2c7d0d6f7a5',

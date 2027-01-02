@@ -40,7 +40,7 @@ def extract(a,out):
     # producer/consumer contracts, not any arbitrary output tree.
     fc=a.fc
     fixed={
-      'DpuFlip.h':(fc/'panel/DpuFlip.h','4c0d1809193653fb3eb70a48eb7ff98c99d4b7ff6402f42431decf0c0141c305'),
+      'DpuFlip.h':(fc/'panel/DpuFlip.h','7206d43ed48dea7b106fb869cec9fecc818cfb59db724213b329e66fcd0e0e5a'),
       'PanelLatch.inc':(ROOT/'y700_turnipmetal/PanelLatch.inc','f2086c3b311bce5a485f0da7e2148f35b5967a984df5f21186bba60fca2237a2'),
       'Dma.inc':(ROOT/'y700_turnipmetal/Dma.inc','b1e230958fdbeb4070d1e2dbd4e227fd1f6560ba21b9719f68eb0774c70c46a4'),
       'Layout.h':(ROOT/'y700_turnipmetal/Layout.h','970b68fcb8c86a75b3e227b53f0e133c470bea86d964b283faaebc5a78e0be98'),
