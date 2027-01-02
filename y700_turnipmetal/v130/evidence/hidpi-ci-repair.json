@@ -1,0 +1,243 @@
+{
+  "complete_129_file_review": {
+    "changed_files": [
+      "DpuFlip.cpp",
+      "DpuFlip.h",
+      "tests/dpu_flip_host.cpp"
+    ],
+    "file": "y700_turnipmetal/v120/hidpi/source_repin_tm130.json",
+    "identical_files": 126,
+    "local_guard_tests": "exact stage accepted; obsolete inventory, one-byte mutation and renamed file rejected before creating stage output",
+    "local_lsan": "BLOCKED by ptrace; no test downgrade; actual full gate run with LSan in hosted CI",
+    "new_digest": "86bcc01d14abe6ea81de42e1e2e6979119664ff1038023b919c4a0ec79edca3f",
+    "old_digest": "ce42dbf2869db473bf7b4520eb3dd2ed99ece2ced1a4181dcf0595e354d616ab",
+    "sha256": "7d8928810a6f4356252723a800c20a91be6f1b44b765244bd99b1e695e94f3b5"
+  },
+  "failure": {
+    "exception": "FC DP subtree or tests differ from isolated baseline",
+    "job": 164952774425,
+    "run": 53265140793
+  },
+  "initial_repair_confirmed": {
+    "linux_windows_run": 53266251748,
+    "results": "both success; then only pre-copy source validation / symlink refusal were strengthened and exact final source replayed",
+    "source": "2f5dc46b99283182516c8ecc2633e29f3e6751da",
+    "source_run": 53266251744
+  },
+  "prior_main": "db9cf93529aaefbf426eaa214286c40a118a1987",
+  "public_host_ci": {
+    "hidpi_artifact": {
+      "artifact_id": 18452787363,
+      "receipt_sha256": {
+        "module-verification.json": "81b8ace582c2ce478e17bfafd059dff7054afdf673c531df4cf3f5d066395678",
+        "receipt.json": "6f6dfb105d7fb04db4f17762c02b36b36bcf5fc280822ebb66e848c95c502f7c"
+      },
+      "receipts": {
+        "module-verification.json": {
+          "commit": "7de18e54b387d8518fbf93589a550b0c5bf16ae3",
+          "hosted_lsan_required": true,
+          "modules": {
+            "hidpi": {
+              "physical_dp": "NOT RUN",
+              "pixels": 15667200,
+              "receipt_sha256": "6f6dfb105d7fb04db4f17762c02b36b36bcf5fc280822ebb66e848c95c502f7c"
+            }
+          },
+          "physical_device": "NOT RUN",
+          "target": "BLOCKED",
+          "tree": "4a3bbfca95694ea222d853db8aaeb3aab439e691"
+        },
+        "receipt.json": {
+          "apple_target_link": "BLOCKED",
+          "asan_options": "detect_leaks=1:halt_on_error=1",
+          "capability": "not advertised to WindowServer; FC8 presentation backend not qualified",
+          "changed": {
+            "drivers/soc/display/NativeGopDisplay/NativeGopDisplay.cpp": {
+              "after": "f04b0e47cb6dc4d134886edfe3912674d6d9dc7701f0061d4faf2ee0afdd180c",
+              "before": "b8163ee9bd2099d0ddab36464e93b3314b360938bcf0c13ff34c468bc9acc922"
+            },
+            "drivers/soc/dp/DpHotplug.h": {
+              "after": "1df520783e234b2b37743a0e89df6e2315aed67c9574fafa124bcaea1084d195",
+              "before": "35c1f6679ebbe9d0162378558c7779e231db2a84407b0fba1ff107691b1300dd"
+            },
+            "drivers/soc/dp/Sm8750Dp.cpp": {
+              "after": "fbb48180eba516c665090f5a79c86987858b7d477383a33a6876d7158ebad950",
+              "before": "4f428907d6a7282f7292f122091341e5cbbbe2dc12c210d2af07267a3dd8bf4a"
+            },
+            "drivers/soc/dp/Sm8750DpBridge.h": {
+              "after": "167ae6fd5c8cf2574df11eb02903734cd949ee9b291f8e696483048cd0f4229d",
+              "before": "f5f014ddc9bed96002688198f9be958d36d67e3dc83cd484379d9ab170224126"
+            }
+          },
+          "linear_pixel_checks": 15667200,
+          "physical_dp": "NOT RUN",
+          "physical_gpu": "NOT RUN",
+          "source_hashes": {
+            "Frame.h": "97b0a7e7a34a558c8206d2a259577a86f1be38f66e348fbc89c3e66554171a59",
+            "Preferred.h": "cbd06ad12d5abf7d0a84e3d5e51a262848e47903552e591645c0e92058e6e6b6",
+            "check.py": "df990dce49fa1f8cec96f8e0d63d958a853abccac252659cfdd959d4e626d230",
+            "edid-pixels.inc": "d0ecc0882dd979b4abfc57e3e07e37b6be84391c0c54b96458d8303039bae684",
+            "pixels.cpp": "5cb70d424b6989b613a0977dcd8f9852891a7874e325bc5dd5dbb7fcc07a94eb",
+            "retry.cpp": "9c2bb3a999bba246df729e7cc9cd4dc667f7e8f076a35943bf6aae37f381428a",
+            "rpc.cpp": "962bc236c2a8a7b3820d338c4c3d1d0a95e648ea66aef4d8391db283b359179d",
+            "stage.py": "0f484d0a563f0953ac49590e003b142a68a4b0d9bb96ee31f634a748479ad0c9"
+          },
+          "tested_commit": "7de18e54b387d8518fbf93589a550b0c5bf16ae3",
+          "tested_tree": "4a3bbfca95694ea222d853db8aaeb3aab439e691",
+          "tests": {
+            "base-stage": {
+              "exit": 0,
+              "sha256": "da342051647acfaef2d888d128a33ff3397f44d9847dee94930971f96063473f"
+            },
+            "build-hotplug": {
+              "exit": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "build-new": {
+              "exit": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "build-old": {
+              "exit": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "build-pixels": {
+              "exit": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "build-rpc": {
+              "exit": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "hotplug": {
+              "exit": 0,
+              "sha256": "a9cb420b541d8a0408bf4c259fc5543656ef74d26b1c2921cde3bc09a1f71632"
+            },
+            "pixels": {
+              "exit": 0,
+              "sha256": "70f6c17e23e221dd941c625e1f0ad039cabafac30d047bafc8e7ca4988b34ad1"
+            },
+            "retry-new": {
+              "exit": 0,
+              "sha256": "53f389bff252388782cd6ae2d0d8599d698e5bd5c646bfdfff54a4d7ac25eda5"
+            },
+            "retry-old": {
+              "exit": 0,
+              "sha256": "075906927120b232ae8fac38b99c90454038d78aa44b6d7a030dfed09c189cc8"
+            },
+            "rpc": {
+              "exit": 0,
+              "sha256": "fccadc5ad5c2a0ffc209497bc7206ce1ac34212bf5ee1e835972c4e3bec80f07"
+            }
+          },
+          "transitive_header_mutation": "REJECTED_BEFORE_OUTPUT"
+        }
+      },
+      "zip_bytes": 4538,
+      "zip_sha256": "834ba9313f5d0be894e73f79056fd73181b31fc9f5702570ef9f9ae1c1267fc3"
+    },
+    "historical_darwin_job": "skipped (manual runtime gate only)",
+    "historical_package": "0.17.1/TM03/26C62",
+    "linux_conclusion": "success",
+    "linux_job": 164957508845,
+    "physical_device": "NOT CONNECTED",
+    "run": 53266639420,
+    "toolkit_sha256": "e87b418fa3943cdf1a53ca81904c40a27e03b68489164021d5e61d65db12f1f1",
+    "toolkit_source_tests": 61,
+    "toolkit_version": "1.3.0",
+    "windows_artifact": {
+      "artifact_id": 18453500589,
+      "receipt_sha256": {
+        "receipt.json": "768bb349e0f0e59345074720d7bd2f687d97d83ece712307718e741309ae75a2"
+      },
+      "receipts": {
+        "receipt.json": {
+          "commit": "7de18e54b387d8518fbf93589a550b0c5bf16ae3",
+          "extracted_archive_verified": true,
+          "offline_only": true,
+          "physical_device": "NOT CONNECTED",
+          "platform": "Windows x64",
+          "source_archive_sha256": "e87b418fa3943cdf1a53ca81904c40a27e03b68489164021d5e61d65db12f1f1",
+          "source_tests": 61,
+          "toolkit_version": "1.3.0"
+        }
+      },
+      "zip_bytes": 3972,
+      "zip_sha256": "c312661437f43e3e0d8e437b7284887461e2ff533f0a8c06e38093ea25c9b741"
+    },
+    "windows_conclusion": "success",
+    "windows_job": 164958728439
+  },
+  "scope": "CI-only repin; no production driver, firmware, toolkit, release, source scenarios, history IDs or prior sealed evidence changed",
+  "source_ci": {
+    "artifact": {
+      "artifact_id": 18452318861,
+      "receipt_sha256": {
+        "verification.json": "7fb9e32d756d8f74c7b0aa8f5e6b74ee02afab577421f67ef5c3a153b6aae58a"
+      },
+      "receipts": {
+        "verification.json": {
+          "abi": 3,
+          "board_inputs": {
+            "elden": "7852d821cf7c3cbd8ce0e70f8d89fdf22c5aaf76",
+            "legacy": "c5dee36fa8637bc6b558168fc0609f5ae8750547"
+          },
+          "count": 2000,
+          "cxx": "g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0",
+          "git": "git version 2.56.1",
+          "graphics": "59a4371f7d77ec0a1c6a22aea0a7f6aa04f89cd7",
+          "host": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+          "lanes": {
+            "display": {
+              "end": 2510,
+              "log_sha256": "3aa4ecbd8585d859bc5b53671172e4ea97de250ab4f9a9b17d5e3ddbdea64557",
+              "rows_sha256": "207b224dd4cd9e9a4ab95c54a8bd26736b94473d9e538b2152d887030b787aea",
+              "start": 2011
+            },
+            "gpu": {
+              "end": 2010,
+              "log_sha256": "a3f7be11c7f4624aa2f6c2db295ba9d611acaf748576a21ddda4993b21cd5b87",
+              "rows_sha256": "10e116c42facaf20155c8fea113cf444c91db95944b1f2769ad947619dbfc656",
+              "start": 1511
+            },
+            "peripherals": {
+              "end": 3010,
+              "log_sha256": "796eea63931413379e4885314dad957adc6c814eb340322d46cc990e3a74e223",
+              "rows_sha256": "035eeb79b8e09a7d20fff2f7c5b831de131afa6d50c273e955c6a469efb19821",
+              "start": 2511
+            },
+            "systems": {
+              "end": 3510,
+              "log_sha256": "2ac1701a7fdbb7d9701e691f4a9fb05eb65ebafadc0d7f6c12c9f485d58b66de",
+              "rows_sha256": "431fa1c26077be7dd51c550a510945b2d98d7026b5dd1d65f5223e68cf80074f",
+              "start": 3011
+            }
+          },
+          "llvm": "21.1.8",
+          "mesa": "410402205e4a54f6b596f30afbfa48903b2a574b",
+          "python": "3.12.16",
+          "range": [
+            1511,
+            3510
+          ],
+          "rounds_sha256": "5d41ed078d65d807b0a0aae00d57d50fb126b49d095de5dfed77a104e7a12413",
+          "scope": "distinct offline host scenarios, not full builds or hardware runs",
+          "source_tree": "4a3bbfca95694ea222d853db8aaeb3aab439e691",
+          "stage_commit": "7de18e54b387d8518fbf93589a550b0c5bf16ae3",
+          "stage_receipt_sha256": "7366de7a01b697c2e3c6f8778641d19889f4162b7025019947739cd24fd04a2b",
+          "system": "58fbb28c3de8e10b79753f79461ecf30169f9f17"
+        }
+      },
+      "zip_bytes": 42678,
+      "zip_sha256": "80d868de8ac3d510de799b9cde6fa5d1b7d5fe13d11b6f5162d6c1c7e2de3b5b"
+    },
+    "conclusion": "success",
+    "count": 2000,
+    "index_equals_original": true,
+    "index_sha256": "5d41ed078d65d807b0a0aae00d57d50fb126b49d095de5dfed77a104e7a12413",
+    "job": 164957508866,
+    "run": 53266639437
+  },
+  "tested_source": "7de18e54b387d8518fbf93589a550b0c5bf16ae3",
+  "tested_tree": "4a3bbfca95694ea222d853db8aaeb3aab439e691"
+}
